@@ -30,3 +30,4 @@ export class ToolRegistry {
     return await tool.execute(params);
   }
 }
+

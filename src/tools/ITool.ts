@@ -10,3 +10,4 @@ export interface ITool {
   description: string;
   execute(params: Record<string, any>): Promise<ToolResult>;
 }
+
