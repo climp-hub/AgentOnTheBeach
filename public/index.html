@@ -149,6 +149,7 @@
       <button class="btn btn-glass" id="light-toggle-btn" onclick="toggleTimeOfDay()">☀️ Switch to Noon Day</button>
       <button class="btn btn-glass" id="break-toggle-btn" onclick="toggleCoffeeBreak()">🍹 Break Time / Chill Out</button>
       <button class="btn btn-glass" onclick="callMorningStandup()">☕ Convene Beach Standup</button>
+      <button class="btn btn-glass" onclick="openWorkspaceModal()">📁 Workspace Files</button>
       <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch Initiative</button>
     </div>
   </div>
@@ -220,6 +221,25 @@
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
         <button class="btn btn-glass" onclick="closeModal()">Cancel</button>
         <button class="btn btn-green" onclick="submitInitiative()">Launch Pipeline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace File Viewer Modal -->
+  <div class="modal" id="workspace-modal">
+    <div class="modal-box" style="width: 780px; max-width: 95%; max-height: 85vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <h2 style="margin: 0; font-size: 18px;">📁 Autonomous Workspace & Real Code Files</h2>
+        <button class="btn btn-glass" onclick="closeWorkspaceModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 240px 1fr; gap: 14px; flex: 1; min-height: 380px; overflow: hidden;">
+        <div style="background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; overflow-y: auto;" id="workspace-file-tree">
+          <div style="color: var(--text-muted); font-size: 12px;">Loading workspace files...</div>
+        </div>
+        <div style="background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; overflow: hidden;">
+          <div id="file-viewer-header" style="font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--glass-border);">Select a file to inspect</div>
+          <pre id="file-viewer-content" style="flex: 1; overflow: auto; font-family: monospace; font-size: 11px; color: #e2e8f0; white-space: pre-wrap; line-height: 1.5;">// File contents will appear here</pre>
+        </div>
       </div>
     </div>
   </div>
@@ -1240,6 +1260,65 @@
 
     function openDispatchModal() { document.getElementById('dispatch-modal').style.display = 'flex'; }
     function closeModal() { document.getElementById('dispatch-modal').style.display = 'none'; }
+
+    async function openWorkspaceModal() {
+      const modal = document.getElementById('workspace-modal');
+      modal.style.display = 'flex';
+      const tree = document.getElementById('workspace-file-tree');
+      tree.innerHTML = '<div style="color: var(--text-muted); font-size: 12px;">Loading workspace files...</div>';
+
+      try {
+        const res = await fetch('/api/workspace');
+        const data = await res.json();
+        if (!data.tasks || data.tasks.length === 0) {
+          tree.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 10px;">No files generated yet. Dispatch an initiative to create files!</div>';
+          return;
+        }
+
+        let html = '';
+        data.tasks.forEach(task => {
+          html += `<div style="margin-bottom: 12px;">`;
+          html += `<div style="font-weight: 700; color: var(--accent); font-size: 11px; margin-bottom: 4px;">📁 ${task.taskId}</div>`;
+          task.files.forEach(f => {
+            html += `<div style="padding: 4px 8px; font-size: 11px; color: #cbd5e1; cursor: pointer; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='transparent'" onclick="loadWorkspaceFile('${task.taskId}', '${f.name}')">
+              <span>📄 ${f.name}</span>
+              <span style="color: var(--text-muted); font-size: 10px;">${f.size}B</span>
+            </div>`;
+          });
+          html += `</div>`;
+        });
+        tree.innerHTML = html;
+
+        // Auto select first file
+        if (data.tasks[0] && data.tasks[0].files[0]) {
+          loadWorkspaceFile(data.tasks[0].taskId, data.tasks[0].files[0].name);
+        }
+      } catch (err) {
+        tree.innerHTML = `<div style="color: #ef4444; font-size: 12px;">Error: ${err.message}</div>`;
+      }
+    }
+
+    function closeWorkspaceModal() {
+      document.getElementById('workspace-modal').style.display = 'none';
+    }
+
+    async function loadWorkspaceFile(taskId, fileName) {
+      const header = document.getElementById('file-viewer-header');
+      const content = document.getElementById('file-viewer-content');
+      header.textContent = `📄 ${taskId}/${fileName}`;
+      content.textContent = 'Loading...';
+      try {
+        const res = await fetch(`/api/workspace/${taskId}/${fileName}`);
+        const data = await res.json();
+        if (data.success) {
+          content.textContent = data.content;
+        } else {
+          content.textContent = `Error loading file: ${data.error}`;
+        }
+      } catch (err) {
+        content.textContent = `Network error: ${err.message}`;
+      }
+    }
 
     async function submitInitiative() {
       const title = document.getElementById('task-title').value;

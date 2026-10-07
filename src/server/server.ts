@@ -197,5 +197,63 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, events: engine.getRecentEvents() });
   });
 
+  // Workspace Files API
+  app.get('/api/workspace', async (req: Request, res: Response) => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const workspaceRoot = path.resolve(process.cwd(), 'workspace');
+
+    if (!fs.existsSync(workspaceRoot)) {
+      return res.json({ success: true, tasks: [] });
+    }
+
+    try {
+      const taskDirs = fs.readdirSync(workspaceRoot);
+      const results: Array<{ taskId: string; files: Array<{ name: string; size: number; mtime: string }> }> = [];
+
+      for (const tDir of taskDirs) {
+        const fullDir = path.join(workspaceRoot, tDir);
+        if (fs.statSync(fullDir).isDirectory()) {
+          const files = fs.readdirSync(fullDir).map(fname => {
+            const fStat = fs.statSync(path.join(fullDir, fname));
+            return {
+              name: fname,
+              size: fStat.size,
+              mtime: fStat.mtime.toISOString()
+            };
+          });
+          results.push({ taskId: tDir, files });
+        }
+      }
+      res.json({ success: true, tasks: results });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/workspace/:taskId/:fileName', async (req: Request, res: Response) => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const { taskId, fileName } = req.params;
+    const safeFile = path.basename(fileName as string);
+    const safeTask = path.basename(taskId as string);
+    const target = path.resolve(process.cwd(), 'workspace', safeTask, safeFile);
+
+    if (!target.startsWith(path.resolve(process.cwd(), 'workspace'))) {
+      return res.status(403).json({ success: false, error: 'Access denied' });
+    }
+
+    if (!fs.existsSync(target)) {
+      return res.status(404).json({ success: false, error: 'File not found' });
+    }
+
+    try {
+      const content = fs.readFileSync(target, 'utf-8');
+      res.json({ success: true, taskId: safeTask, fileName: safeFile, content });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
   return { app, server, wsManager };
 }
