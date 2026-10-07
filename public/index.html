@@ -4081,9 +4081,11 @@
 
       detectAvailableVoices() {
         if (!('speechSynthesis' in window)) return [];
-        this.voices = window.speechSynthesis.getVoices();
-        this.updateActiveVoiceInfo();
-        this.populateVoiceSelectUI();
+        this.voices = window.speechSynthesis.getVoices() || [];
+        if (this.voices.length > 0) {
+          this.updateActiveVoiceInfo();
+          this.populateVoiceSelectUI();
+        }
         return this.voices;
       },
 
@@ -4100,7 +4102,12 @@
 
       selectPreferredVoice() {
         if (!this.voices || this.voices.length === 0) {
-          this.detectAvailableVoices();
+          if ('speechSynthesis' in window) {
+            this.voices = window.speechSynthesis.getVoices() || [];
+          }
+        }
+        if (!this.voices || this.voices.length === 0) {
+          return null;
         }
         if (this.selectedVoiceURI && this.selectedVoiceURI !== 'auto') {
           const match = this.voices.find(v => (v.voiceURI && v.voiceURI === this.selectedVoiceURI) || v.name === this.selectedVoiceURI);
@@ -5384,7 +5391,7 @@
     });
 
     // Start
-    VoiceService.init();
+    try { VoiceService.init(); } catch (e) { console.warn('VoiceService init error:', e); }
     updateDrawerStates();
     initSchedule();
     initAgents();
