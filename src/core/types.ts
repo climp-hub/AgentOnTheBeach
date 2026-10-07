@@ -253,18 +253,47 @@ export interface AgentMemory {
   importance: number; // 1-10
 }
 
-// Phase 3: Departmental Slack-Style Chat Types
+// Phase 3 & 8: Departmental Slack-Style Chat & Inter-Agent Collaboration Types
+export type CollaborationStatus = 'pending' | 'accepted' | 'in_progress' | 'completed' | 'declined';
+
+export interface CollaborationDialogueTurn {
+  speakerId: string;
+  speakerName: string;
+  speakerAvatar: string;
+  content: string;
+  timestamp: string;
+}
+
+export interface CollaborationRequest {
+  id: string;
+  requesterId: string;
+  requesterName: string;
+  targetId: string;
+  targetName: string;
+  channel: string;
+  reason: string;
+  urgent: boolean;
+  location: RoutineDestination;
+  status: CollaborationStatus;
+  startedAt: string;
+  endedAt?: string;
+  dialogue: CollaborationDialogueTurn[];
+}
+
 export interface ChatMessage {
   id: string;
-  channel: string; // e.g. '#all-beach-office', '#engineering', '#research-lab', '#watercooler-tiki'
+  channel: string; // e.g. '#general', '#engineering', '#security', '#qa', '#research', '#management', '#watercooler-tiki', or 'dm:<id1>:<id2>'
   authorId: string;
   authorName: string;
   authorAvatar: string;
   authorDepartment?: string;
   authorRole?: RoleLevel | string;
+  recipientId?: string;
+  recipientName?: string;
   content: string;
   timestamp: string;
   reactions?: Record<string, number>;
+  collaborationId?: string;
 }
 
 // Phase 3: Dynamic HR Agent Hiring Request
@@ -346,7 +375,7 @@ export interface CompanyExecutiveState {
 }
 
 export interface ManagerActionCommand {
-  type: 'create_task' | 'call_standup' | 'set_schedule_phase' | 'order_team_drink' | 'inspect_agent' | 'assign_task';
+  type: 'create_task' | 'call_standup' | 'set_schedule_phase' | 'order_team_drink' | 'inspect_agent' | 'assign_task' | 'collaborate_agents';
   parameters: Record<string, any>;
 }
 

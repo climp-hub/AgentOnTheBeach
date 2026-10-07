@@ -353,6 +353,16 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
     return updatedRoutine;
   }
 
+  public setRoutine(routine: AgentRoutineState): void {
+    this.profile.routine = routine;
+    this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${routine.currentActivity.replace('_', ' ').toUpperCase()} -> ${routine.destination.replace('_', ' ').toUpperCase()} (${routine.activityReason})`, {
+      routine,
+      action: 'routine_shift',
+      destination: routine.destination,
+      activity: routine.currentActivity
+    });
+  }
+
   public async think(prompt: string): Promise<string> {
     this.emitEvent('agent:thought', `${this.profile.name} is thinking: "${prompt.slice(0, 100)}..."`);
     return await this.provider.generate(prompt, {

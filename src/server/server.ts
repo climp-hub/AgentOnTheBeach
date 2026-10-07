@@ -383,7 +383,7 @@ export function createServer(engine: OfficeEngine) {
   });
 
   app.post('/api/chat/messages', async (req: Request, res: Response) => {
-    const { channel, authorId, authorName, authorAvatar, authorDepartment, authorRole, content } = req.body;
+    const { channel, authorId, authorName, authorAvatar, authorDepartment, authorRole, recipientId, recipientName, content, collaborationId } = req.body;
     if (!channel || !content) {
       return res.status(400).json({ success: false, error: 'channel and content required' });
     }
@@ -395,10 +395,54 @@ export function createServer(engine: OfficeEngine) {
         authorAvatar: authorAvatar || '👑',
         authorDepartment: authorDepartment || 'Executive',
         authorRole: authorRole || 'MANAGER',
-        content
+        recipientId,
+        recipientName,
+        content,
+        collaborationId
       });
 
       res.status(201).json({ success: true, message: msg });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // Direct Messaging
+  app.post('/api/chat/direct-message', async (req: Request, res: Response) => {
+    const { senderId, recipientId, content, senderName, senderAvatar } = req.body;
+    if (!senderId || !recipientId || !content) {
+      return res.status(400).json({ success: false, error: 'senderId, recipientId, and content are required' });
+    }
+
+    try {
+      const msg = await engine.chatManager.postDirectMessage(senderId, recipientId, content, senderName, senderAvatar);
+      res.status(201).json({ success: true, message: msg });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // Cross-Agent Collaboration (Phase 8)
+  app.get('/api/chat/collaborations', (req: Request, res: Response) => {
+    const collaborations = engine.chatManager.getCollaborations();
+    res.json({ success: true, count: collaborations.length, collaborations });
+  });
+
+  app.post('/api/chat/collaborate', async (req: Request, res: Response) => {
+    const { requesterId, targetId, reason, urgent, channel } = req.body;
+    if (!requesterId || !targetId) {
+      return res.status(400).json({ success: false, error: 'requesterId and targetId are required' });
+    }
+
+    try {
+      const collaboration = await engine.chatManager.requestCollaboration(
+        requesterId,
+        targetId,
+        reason || 'Cross-department architectural alignment',
+        Boolean(urgent),
+        channel
+      );
+      res.status(201).json({ success: true, collaboration });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
     }

@@ -439,9 +439,34 @@ export class OfficeEngine {
         return `Inspected ${agent.profile.name} (${agent.profile.title}) - Status: ${agent.profile.status}`;
       }
 
+      case 'collaborate_agents': {
+        const { requesterId, targetId, reason, urgent, channel } = params;
+        if (!requesterId || !targetId) {
+          return 'Failed to initiate collaboration: requesterId and targetId are required.';
+        }
+        const collab = await this.chatManager.requestCollaboration(
+          requesterId,
+          targetId,
+          reason || 'Cross-department architectural alignment',
+          Boolean(urgent),
+          channel
+        );
+        return `Initiated cross-agent collaboration between ${collab.requesterName} and ${collab.targetName} at the beach cabana table on topic "${collab.reason}".`;
+      }
+
       default:
         return 'Action executed and verified by Office Manager.';
     }
+  }
+
+  public async triggerCollaboration(
+    requesterId: string,
+    targetId: string,
+    reason: string,
+    urgent: boolean = false,
+    channel?: string
+  ) {
+    return await this.chatManager.requestCollaboration(requesterId, targetId, reason, urgent, channel);
   }
 }
 

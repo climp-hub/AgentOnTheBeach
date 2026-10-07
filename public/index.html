@@ -997,28 +997,90 @@
     </div>
   </div>
 
-  <!-- Phase 3: Slack-Style Departmental Chat Overlay Drawer -->
+  <!-- Phase 3 & 8: Slack-Style Corporate Chat & Inter-Agent Communication Drawer -->
   <div class="slack-drawer" id="slack-drawer">
     <div class="slack-header">
       <div style="display: flex; align-items: center; gap: 8px;">
         <span style="font-size: 16px;">💬</span>
         <b style="color: #fff; font-size: 13px;">Beach Slack</b>
-        <span id="active-channel-name" style="color: var(--accent); font-size: 11px; font-weight: 600;">#all-beach-office</span>
+        <span id="active-channel-name" style="color: var(--accent); font-size: 11px; font-weight: 600;">#general</span>
       </div>
-      <button class="btn btn-glass" onclick="toggleSlackDrawer()" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <button class="btn btn-glass" onclick="openCollabModal()" title="Start Cross-Agent Collaboration" style="padding: 3px 8px; font-size: 10px; border-color: rgba(245,158,11,0.4); color: #f59e0b;">🤝 Collaborate</button>
+        <button class="btn btn-glass" onclick="toggleSlackDrawer()" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      </div>
     </div>
     <div class="slack-channels">
-      <button class="channel-tab active" onclick="switchChannel('#all-beach-office', this)">#all-beach-office</button>
+      <button class="channel-tab active" onclick="switchChannel('#general', this)">#general</button>
       <button class="channel-tab" onclick="switchChannel('#engineering', this)">#engineering</button>
-      <button class="channel-tab" onclick="switchChannel('#research-lab', this)">#research-lab</button>
+      <button class="channel-tab" onclick="switchChannel('#security', this)">#security</button>
+      <button class="channel-tab" onclick="switchChannel('#qa', this)">#qa</button>
+      <button class="channel-tab" onclick="switchChannel('#research', this)">#research</button>
+      <button class="channel-tab" onclick="switchChannel('#management', this)">#management</button>
       <button class="channel-tab" onclick="switchChannel('#watercooler-tiki', this)">#watercooler-tiki</button>
+    </div>
+    <div class="slack-dm-bar" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: rgba(0,0,0,0.18); border-bottom: 1px solid var(--glass-border); font-size: 11px;">
+      <span style="color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase;">Direct Message:</span>
+      <select id="slack-dm-select" onchange="selectDmRecipient(this.value)" style="flex: 1; background: rgba(0,0,0,0.5); color: #cbd5e1; border: 1px solid var(--glass-border); border-radius: 4px; padding: 2px 6px; font-size: 11px; outline: none;">
+        <option value="">-- Choose Agent to DM --</option>
+      </select>
     </div>
     <div class="slack-messages" id="slack-messages">
       <!-- Populated dynamically -->
     </div>
     <div class="slack-input-box">
-      <input type="text" id="slack-input" placeholder="Message channel as Boss Ava / User..." onkeydown="if(event.key==='Enter') sendSlackMessage()">
+      <input type="text" id="slack-input" placeholder="Message #general as Boss Ava / User..." onkeydown="if(event.key==='Enter') sendSlackMessage()">
       <button class="btn btn-green" onclick="sendSlackMessage()" style="padding: 6px 12px; font-size: 11px;">Send</button>
+    </div>
+  </div>
+
+  <!-- Phase 8: Cross-Agent Collaboration Modal -->
+  <div class="modal" id="collab-modal">
+    <div class="modal-box" style="width: 520px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin: 0; font-size: 18px;">🤝 Initiate Cross-Agent Collaboration</h2>
+        <button class="btn btn-glass" onclick="closeCollabModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+        Order two agents to leave their workstations and meet at the beach cabana table. They will walk across the deck, face each other, and exchange technical dialogue grounded in their personalities and real company state.
+      </p>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label>Requester Agent</label>
+          <select id="collab-requester"></select>
+        </div>
+        <div class="form-group">
+          <label>Partner Agent</label>
+          <select id="collab-target"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Discussion Topic / Architectural Reason</label>
+        <input type="text" id="collab-reason" placeholder="e.g. Distributed Redis locking PR review" value="Distributed Redis locking PR review">
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label>Channel</label>
+          <select id="collab-channel">
+            <option value="#engineering" selected>#engineering</option>
+            <option value="#security">#security</option>
+            <option value="#qa">#qa</option>
+            <option value="#research">#research</option>
+            <option value="#management">#management</option>
+            <option value="#general">#general</option>
+          </select>
+        </div>
+        <div class="form-group" style="display: flex; align-items: center; margin-top: 22px;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #fff; font-size: 12px;">
+            <input type="checkbox" id="collab-urgent" style="width: 16px; height: 16px;">
+            <span style="color: #f59e0b; font-weight: 600;">🚨 Urgent Priority</span>
+          </label>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+        <button class="btn btn-glass" onclick="closeCollabModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitCollaboration()">Start Collaboration</button>
+      </div>
     </div>
   </div>
 
@@ -2268,6 +2330,7 @@
         </div>
       `;
       }).join('');
+      populateSlackDmOptions(agents);
     }
 
     function focusAgent(id) {
@@ -2677,12 +2740,98 @@
               }
             }
 
-            // Phase 3: Departmental Slack Chat Messages
+            // Phase 3 & 8: Departmental Slack Chat Messages
             if (ev.type === 'chat:message') {
               if (ev.data) {
-                if (ev.data.channel === currentSlackChannel) {
+                const isMatch = ev.data.channel === currentSlackChannel ||
+                  (currentSlackChannel === '#general' && ev.data.channel === '#all-beach-office') ||
+                  (currentSlackChannel === '#all-beach-office' && ev.data.channel === '#general') ||
+                  (currentSlackChannel === '#research' && ev.data.channel === '#research-lab') ||
+                  (currentSlackChannel === '#research-lab' && ev.data.channel === '#research');
+                if (isMatch) {
                   appendSlackBubble(ev.data);
                 }
+              }
+            }
+
+            // Phase 8: Inter-Agent Cross-Collaboration Events
+            if (ev.type === 'agent:collaboration') {
+              const reqEntry = agentMeshes.get(ev.agentId);
+              const targetEntry = agentMeshes.get(ev.targetAgentId);
+              const collab = ev.data;
+
+              if (reqEntry && routineDestinations.collab_table) {
+                const reqPos = routineDestinations.collab_table(reqEntry);
+                reqEntry.targetPos.copy(reqPos);
+                reqEntry.agent.status = 'busy';
+                reqEntry.agent.routine = {
+                  currentActivity: 'collaborating',
+                  activityReason: collab.reason,
+                  destination: 'collab_table',
+                  activityStartedAt: collab.startedAt,
+                  targetPartnerId: ev.targetAgentId
+                };
+              }
+
+              if (targetEntry && routineDestinations.collab_table) {
+                const targetPos = routineDestinations.collab_table(targetEntry);
+                targetEntry.targetPos.copy(targetPos);
+                targetEntry.agent.status = 'busy';
+                targetEntry.agent.routine = {
+                  currentActivity: 'collaborating',
+                  activityReason: collab.reason,
+                  destination: 'collab_table',
+                  activityStartedAt: collab.startedAt,
+                  targetPartnerId: ev.agentId
+                };
+              }
+
+              // Pulse halos: bright amber if urgent, bright cyan if normal
+              const pulseColor = collab?.urgent ? 0xf59e0b : 0x38bdf8;
+              if (reqEntry) {
+                reqEntry.haloMat.color.set(pulseColor);
+                reqEntry.haloMat.emissive.set(pulseColor);
+              }
+              if (targetEntry) {
+                targetEntry.haloMat.color.set(pulseColor);
+                targetEntry.haloMat.emissive.set(pulseColor);
+              }
+
+              // Show initial speech bubble from requester
+              if (reqEntry) {
+                showSpeechBubble(ev.agentName, `Hey ${ev.targetAgentName}, syncing at the cabana table on "${collab.reason}"`, reqEntry.group.position);
+              }
+            }
+
+            if (ev.type === 'agent:collaboration_turn') {
+              const speakerEntry = agentMeshes.get(ev.agentId);
+              const targetEntry = agentMeshes.get(ev.targetAgentId);
+              const turn = ev.data?.turn;
+              const content = turn ? turn.content : ev.message;
+
+              if (speakerEntry) {
+                showSpeechBubble(ev.agentName, content, speakerEntry.group.position);
+                speakerEntry.group.position.y += 0.25;
+                setTimeout(() => { speakerEntry.group.position.y -= 0.25; }, 350);
+
+                if (targetEntry) {
+                  speakerEntry.group.lookAt(targetEntry.group.position.x, speakerEntry.group.position.y, targetEntry.group.position.z);
+                }
+              }
+            }
+
+            if (ev.type === 'agent:collaboration_ended') {
+              const reqEntry = agentMeshes.get(ev.agentId);
+              const targetEntry = agentMeshes.get(ev.targetAgentId);
+
+              if (reqEntry) {
+                reqEntry.haloMat.color.set(0x38bdf8);
+                reqEntry.haloMat.emissive.set(0x38bdf8);
+                showSpeechBubble(ev.agentName, `Agreement reached! Moving forward with execution.`, reqEntry.group.position);
+              }
+              if (targetEntry) {
+                targetEntry.haloMat.color.set(0x38bdf8);
+                targetEntry.haloMat.emissive.set(0x38bdf8);
               }
             }
 
@@ -3262,26 +3411,59 @@
       }
     }
 
-    /* 3. Departmental Slack Chat Drawer */
+    /* 3. Departmental Slack Chat Drawer & Inter-Agent Collaboration (Phase 8) */
     let isSlackOpen = false;
-    let currentSlackChannel = '#all-beach-office';
+    let currentSlackChannel = '#general';
 
     function toggleSlackDrawer() {
       isSlackOpen = !isSlackOpen;
       const drawer = document.getElementById('slack-drawer');
       drawer.style.display = isSlackOpen ? 'flex' : 'none';
       if (isSlackOpen) {
+        populateSlackDmOptions();
         loadChannelMessages(currentSlackChannel);
       }
+    }
+
+    function populateSlackDmOptions(agentList) {
+      const select = document.getElementById('slack-dm-select');
+      if (!select) return;
+      const prevVal = select.value;
+      select.innerHTML = '<option value="">-- Choose Agent to DM --</option>';
+
+      const agents = agentList || Array.from(agentMeshes.values()).map(e => e.agent);
+      agents.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = `${a.avatar || '👤'} ${a.name} (${a.department})`;
+        select.appendChild(opt);
+      });
+      if (prevVal) select.value = prevVal;
     }
 
     function switchChannel(channel, btn) {
       currentSlackChannel = channel;
       document.querySelectorAll('.channel-tab').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
+      const dmSelect = document.getElementById('slack-dm-select');
+      if (dmSelect) dmSelect.value = '';
+
       document.getElementById('active-channel-name').textContent = channel;
       document.getElementById('slack-input').placeholder = `Message ${channel} as Boss Ava / User...`;
       loadChannelMessages(channel);
+    }
+
+    function selectDmRecipient(agentId) {
+      if (!agentId) return;
+      const entry = agentMeshes.get(agentId);
+      const agentName = entry ? entry.agent.name : agentId;
+      const sorted = ['boss-user', agentId].sort();
+      currentSlackChannel = `dm:${sorted[0]}:${sorted[1]}`;
+
+      document.querySelectorAll('.channel-tab').forEach(b => b.classList.remove('active'));
+      document.getElementById('active-channel-name').textContent = `💬 ${agentName}`;
+      document.getElementById('slack-input').placeholder = `Direct message to ${agentName}...`;
+      loadChannelMessages(currentSlackChannel);
     }
 
     async function loadChannelMessages(channel) {
@@ -3304,12 +3486,14 @@
       const container = document.getElementById('slack-messages');
       const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const deptTag = msg.authorDepartment ? `<span style="font-size: 9px; color: var(--accent); background: rgba(56,189,248,0.1); padding: 1px 4px; border-radius: 4px;">${msg.authorDepartment}</span>` : '';
+      const collabBadge = msg.collaborationId ? `<span style="font-size: 9px; color: #f59e0b; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); padding: 1px 5px; border-radius: 4px; font-weight: 600;">🤝 Collab</span>` : '';
+      const recipientTag = msg.recipientName ? `<span style="font-size: 9px; color: #cbd5e1;"> ➔ @${msg.recipientName}</span>` : '';
       
       const div = document.createElement('div');
       div.className = 'chat-bubble';
       div.innerHTML = `
         <div class="chat-meta">
-          <span class="chat-author">${msg.authorAvatar || '👤'} ${msg.authorName} ${deptTag}</span>
+          <span class="chat-author">${msg.authorAvatar || '👤'} ${msg.authorName} ${deptTag} ${recipientTag} ${collabBadge}</span>
           <span class="chat-time">${time}</span>
         </div>
         <div style="color: #e2e8f0; font-size: 12px; margin-top: 2px;">${msg.content}</div>
@@ -3324,6 +3508,12 @@
       if (!content) return;
       input.value = '';
 
+      let recipientId;
+      if (currentSlackChannel.startsWith('dm:')) {
+        const parts = currentSlackChannel.split(':');
+        recipientId = parts[1] === 'boss-user' ? parts[2] : parts[1];
+      }
+
       try {
         await fetch('/api/chat/messages', {
           method: 'POST',
@@ -3335,11 +3525,86 @@
             authorAvatar: '👑',
             authorDepartment: 'Executive',
             authorRole: 'MANAGER',
+            recipientId,
             content
           })
         });
       } catch (err) {
         console.error('Failed to post slack message', err);
+      }
+    }
+
+    /* Cross-Agent Collaboration Modal Handlers */
+    function openCollabModal() {
+      const reqSelect = document.getElementById('collab-requester');
+      const targetSelect = document.getElementById('collab-target');
+      if (!reqSelect || !targetSelect) return;
+
+      reqSelect.innerHTML = '';
+      targetSelect.innerHTML = '';
+
+      const entries = Array.from(agentMeshes.values());
+      entries.forEach((e, idx) => {
+        const a = e.agent;
+        const opt1 = document.createElement('option');
+        opt1.value = a.id;
+        opt1.textContent = `${a.avatar || '👤'} ${a.name} (${a.department})`;
+        reqSelect.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = a.id;
+        opt2.textContent = `${a.avatar || '👤'} ${a.name} (${a.department})`;
+        targetSelect.appendChild(opt2);
+      });
+
+      // Default to two distinct agents if available
+      if (entries.length > 1) {
+        reqSelect.selectedIndex = 1; // e.g. Alex
+        targetSelect.selectedIndex = 2; // e.g. Devon
+      }
+
+      document.getElementById('collab-modal').style.display = 'flex';
+    }
+
+    function closeCollabModal() {
+      document.getElementById('collab-modal').style.display = 'none';
+    }
+
+    async function submitCollaboration() {
+      const requesterId = document.getElementById('collab-requester').value;
+      const targetId = document.getElementById('collab-target').value;
+      const reason = document.getElementById('collab-reason').value.trim() || 'Cross-department architectural review';
+      const channel = document.getElementById('collab-channel').value;
+      const urgent = document.getElementById('collab-urgent').checked;
+
+      if (!requesterId || !targetId) {
+        alert('Please select both a requester and a partner agent.');
+        return;
+      }
+      if (requesterId === targetId) {
+        alert('An agent cannot collaborate with themselves! Choose two distinct agents.');
+        return;
+      }
+
+      closeCollabModal();
+      appendFeed(new Date().toLocaleTimeString(), `Initiating cross-agent collaboration: ${reason}...`);
+
+      try {
+        const res = await fetch('/api/chat/collaborate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requesterId, targetId, reason, urgent, channel })
+        });
+        const data = await res.json();
+        if (data.success) {
+          // Open Slack drawer and switch to channel to watch live sync
+          if (!isSlackOpen) toggleSlackDrawer();
+          switchChannel(channel);
+        } else {
+          appendFeed(new Date().toLocaleTimeString(), `Collaboration error: ${data.error}`);
+        }
+      } catch (err) {
+        appendFeed(new Date().toLocaleTimeString(), `Collaboration network error: ${err.message}`);
       }
     }
 

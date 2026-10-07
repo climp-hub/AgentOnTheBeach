@@ -1,5 +1,53 @@
 [
   {
+    "id": "mem-1791387365524-aqqcr",
+    "agentId": "lead-elena",
+    "agentName": "Dr. Elena Rostova",
+    "department": "Research & Strategy",
+    "timestamp": "2026-10-07T15:36:05.524Z",
+    "type": "chat",
+    "content": "Collaborated with Zara Bloom on \"Synthetic benchmark evaluation dataset alignment\". Aligned on resolution and action items.",
+    "tags": [
+      "collaboration",
+      "cross_agent",
+      "Research & Strategy",
+      "Research & Strategy"
+    ],
+    "importance": 6
+  },
+  {
+    "id": "mem-1791387365508-53gj7",
+    "agentId": "qa-chloe",
+    "agentName": "Chloe Bennett",
+    "department": "Quality & Testing",
+    "timestamp": "2026-10-07T15:36:05.508Z",
+    "type": "chat",
+    "content": "Collaborated with Alex Chen on \"Token expiration race condition audit\". Aligned on resolution and action items.",
+    "tags": [
+      "collaboration",
+      "cross_agent",
+      "Quality & Testing",
+      "Engineering"
+    ],
+    "importance": 6
+  },
+  {
+    "id": "mem-1791387365493-bpkkr",
+    "agentId": "lead-alex",
+    "agentName": "Alex Chen",
+    "department": "Engineering",
+    "timestamp": "2026-10-07T15:36:05.493Z",
+    "type": "chat",
+    "content": "Collaborated with Devon Vance on \"Distributed Redis lock PR #42 lease review\". Aligned on resolution and action items.",
+    "tags": [
+      "collaboration",
+      "cross_agent",
+      "Engineering",
+      "Engineering"
+    ],
+    "importance": 8
+  },
+  {
     "id": "mem-1791382133911-5d55z",
     "agentId": "mgr-ava",
     "agentName": "Ava Stone",
