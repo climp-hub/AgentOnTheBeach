@@ -47,8 +47,8 @@ Enhance the beach world with interactive leisure activities, physical mini-games
 ## 2. Deliverables Checklist
 - [x] Cafeteria deck, thatched Tiki bar, beer mugs, beer bottles, coffee mugs, and campfire pit
 - [x] Character kinematics: walking arm swing, keyboard typing, and drink sipping
-- [ ] 3D Volleyball court with ball bounce physics and 2v2 rally loop
-- [ ] Campfire acoustic guitar prop and strumming animation
-- [ ] Tiki Bar drink order menu modal with agent personality perks
-- [ ] Midnight Tiki party lighting preset with neon glow and starry sky
+- [x] 3D Volleyball court with ball bounce physics and 2v2 rally loop
+- [x] Campfire acoustic guitar prop and strumming animation
+- [x] Tiki Bar drink order menu modal with agent personality perks (`POST /api/cafeteria/order`)
+- [x] Midnight Tiki party lighting preset with neon glow and starry sky (3-way day/sunset/midnight cycle)
 

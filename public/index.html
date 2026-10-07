@@ -148,6 +148,7 @@
     <div class="nav-controls">
       <button class="btn btn-glass" id="light-toggle-btn" onclick="toggleTimeOfDay()">☀️ Switch to Noon Day</button>
       <button class="btn btn-glass" id="break-toggle-btn" onclick="toggleCoffeeBreak()">🍹 Break Time / Chill Out</button>
+      <button class="btn btn-glass" onclick="openDrinkModal()">🥥 Tiki Bar Menu</button>
       <button class="btn btn-glass" onclick="callMorningStandup()">☕ Convene Beach Standup</button>
       <button class="btn btn-glass" onclick="openWorkspaceModal()">📁 Workspace Files</button>
       <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch Initiative</button>
@@ -188,6 +189,7 @@
     <button class="cam-btn" onclick="setCameraView('qa', this)">🛡️ QA Cabana</button>
     <button class="cam-btn" onclick="setCameraView('standup', this)">🌊 Standup Circle</button>
     <button class="cam-btn" onclick="setCameraView('cafeteria', this)">🍹 Beach Cafeteria & Lounge</button>
+    <button class="cam-btn" onclick="setCameraView('volleyball', this)">🏐 Volleyball Court</button>
   </div>
 
   <!-- Dispatch Initiative Modal -->
@@ -240,6 +242,46 @@
           <div id="file-viewer-header" style="font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--glass-border);">Select a file to inspect</div>
           <pre id="file-viewer-content" style="flex: 1; overflow: auto; font-family: monospace; font-size: 11px; color: #e2e8f0; white-space: pre-wrap; line-height: 1.5;">// File contents will appear here</pre>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tiki Bar Drink Order Modal -->
+  <div class="modal" id="drink-modal">
+    <div class="modal-box" style="width: 500px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <h2 style="margin: 0; font-size: 18px;">🥥 Beachfront Tiki Bar Menu</h2>
+        <button class="btn btn-glass" onclick="closeDrinkModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
+        Treat an agent to a beachfront beverage! Drinks activate temporary personality boosts and stimulate social dialogue.
+      </p>
+      <div class="form-group">
+        <label>Recipient Employee</label>
+        <select id="drink-agent-select">
+          <!-- Populated dynamically -->
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Select Tropical Beverage</label>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;">
+          <button class="btn btn-glass drink-choice-btn active" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('beer', this)">
+            🍺 <b>Craft Cold IPA</b><br><span style="font-size: 10px; color: #fbbf24;">+25% Creative Ideation</span>
+          </button>
+          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('espresso', this)">
+            ☕ <b>Espresso Tonic</b><br><span style="font-size: 10px; color: #38bdf8;">+50% Token Velocity</span>
+          </button>
+          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('coconut', this)">
+            🥥 <b>Coconut Mocktail</b><br><span style="font-size: 10px; color: #4ade80;">+30% Calm QA Focus</span>
+          </button>
+          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('cocktail', this)">
+            🍹 <b>Sunset Punch</b><br><span style="font-size: 10px; color: #f43f5e;">Sparks Social Banter</span>
+          </button>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
+        <button class="btn btn-glass" onclick="closeDrinkModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitDrinkOrder()">Order Drink</button>
       </div>
     </div>
   </div>
@@ -763,9 +805,96 @@
     createPicnicTable(16, 7);
     createPicnicTable(16, 11);
 
+    // 6. Beach Volleyball Court with Posts, Net and Dynamic Ball Physics
+    const volleyGroup = new THREE.Group();
+    volleyGroup.position.set(-24, 0.4, 22);
+
+    // Sand Court Boundary Tape
+    const courtGeo = new THREE.PlaneGeometry(16, 10);
+    const courtMat = new THREE.MeshStandardMaterial({ color: 0xe2ba7a, roughness: 0.95 });
+    const court = new THREE.Mesh(courtGeo, courtMat);
+    court.rotation.x = -Math.PI / 2;
+    court.position.y = 0.02;
+    volleyGroup.add(court);
+
+    // Court Boundary Lines
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-8, 0.04, -5), new THREE.Vector3(8, 0.04, -5),
+      new THREE.Vector3(8, 0.04, 5), new THREE.Vector3(-8, 0.04, 5),
+      new THREE.Vector3(-8, 0.04, -5)
+    ]);
+    const courtLines = new THREE.Line(lineGeo, lineMat);
+    volleyGroup.add(courtLines);
+
+    // Wooden Volleyball Net Posts
+    const vPostGeo = new THREE.CylinderGeometry(0.12, 0.12, 3.2, 8);
+    const vPostMat = new THREE.MeshStandardMaterial({ color: 0x5a3818 });
+    for (let pz of [-5.2, 5.2]) {
+      const vPost = new THREE.Mesh(vPostGeo, vPostMat);
+      vPost.position.set(0, 1.6, pz);
+      vPost.castShadow = true;
+      volleyGroup.add(vPost);
+    }
+
+    // Checkered Volleyball Net
+    const netGeo = new THREE.PlaneGeometry(10.4, 1.2, 12, 4);
+    const netMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      wireframe: true,
+      side: THREE.DoubleSide
+    });
+    const vNet = new THREE.Mesh(netGeo, netMat);
+    vNet.position.set(0, 2.0, 0);
+    vNet.rotation.y = Math.PI / 2;
+    volleyGroup.add(vNet);
+
+    // 3D Volleyball with Realistic Bounce & Arc Physics
+    const ballGeo = new THREE.SphereGeometry(0.35, 16, 16);
+    const ballMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+    const vBall = new THREE.Mesh(ballGeo, ballMat);
+    vBall.position.set(-3, 1.5, 0);
+    vBall.castShadow = true;
+    volleyGroup.add(vBall);
+
+    scene.add(volleyGroup);
+
+    // 7. Campfire Acoustic Guitar Prop
+    const guitarGroup = new THREE.Group();
+    guitarGroup.position.set(19.2, 2.3, 14.5);
+    guitarGroup.rotation.y = 0.8;
+    guitarGroup.rotation.z = -0.3;
+
+    // Guitar Body
+    const gBodyGeo = new THREE.CylinderGeometry(0.4, 0.48, 0.18, 16);
+    const gWoodMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.4 });
+    const gBody = new THREE.Mesh(gBodyGeo, gWoodMat);
+    gBody.rotation.x = Math.PI / 2;
+    guitarGroup.add(gBody);
+
+    // Soundhole
+    const soundHoleGeo = new THREE.CircleGeometry(0.12, 16);
+    const soundHoleMat = new THREE.MeshBasicMaterial({ color: 0x1c1917 });
+    const soundHole = new THREE.Mesh(soundHoleGeo, soundHoleMat);
+    soundHole.position.set(0, 0.05, 0.1);
+    guitarGroup.add(soundHole);
+
+    // Guitar Neck & Headstock
+    const gNeckGeo = new THREE.BoxGeometry(0.1, 0.9, 0.06);
+    const gNeck = new THREE.Mesh(gNeckGeo, new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    gNeck.position.set(0, 0.65, 0);
+    guitarGroup.add(gNeck);
+
+    const gHeadGeo = new THREE.BoxGeometry(0.12, 0.22, 0.06);
+    const gHead = new THREE.Mesh(gHeadGeo, new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+    gHead.position.set(0, 1.15, 0);
+    guitarGroup.add(gHead);
+
+    cafeGroup.add(guitarGroup);
+
     scene.add(cafeGroup);
 
-    /* 6. Agent 3D Avatars & Workstations */
+    /* 8. Agent 3D Avatars & Workstations */
     const agentMeshes = new Map(); // id -> { group, avatar, halo, data }
 
     function createWorkstation(x, z, rotY = 0) {
@@ -1101,6 +1230,10 @@
           controls.target.set(21, 3.5, 10);
           camera.position.set(21, 10, 28);
           break;
+        case 'volleyball':
+          controls.target.set(-24, 2.0, 22);
+          camera.position.set(-24, 8, 38);
+          break;
       }
     }
 
@@ -1110,7 +1243,7 @@
       const btn = document.getElementById('break-toggle-btn');
       if (!isBreakActive) {
         setCameraView('cafeteria');
-        appendFeed(new Date().toLocaleTimeString(), '🍹 Break time! Agents heading to Beach Cafeteria & Tiki Lounge.');
+        appendFeed(new Date().toLocaleTimeString(), '🍹 Break time! Agents heading to Beach Cafeteria, Volleyball & Tiki Lounge.');
         await fetch('/api/cafeteria/break', { method: 'POST' });
         isBreakActive = true;
         btn.textContent = '💼 Resume Work';
@@ -1147,29 +1280,48 @@
       }
     }
 
-    /* Lighting Day / Golden Hour Toggle (Golden Hour Default) */
-    let isSunset = true;
+    /* Dynamic Atmosphere Engine: Golden Hour -> Tropical Noon -> Midnight Tiki Party */
+    let weatherMode = 0; // 0 = Golden Hour, 1 = Tropical Noon, 2 = Midnight Tiki Party
     function toggleTimeOfDay() {
-      isSunset = !isSunset;
+      weatherMode = (weatherMode + 1) % 3;
       const btn = document.getElementById('light-toggle-btn');
-      if (isSunset) {
+
+      if (weatherMode === 0) {
+        // 🌅 Golden Hour Sunset
         scene.background.set(0xfb923c);
         scene.fog.color.set(0xfdba74);
         hemiLight.color.set(0xfbbf24);
         hemiLight.groundColor.set(0x78350f);
         sunLight.color.set(0xffedd5);
         sunLight.intensity = 1.6;
+        sunLight.position.set(40, 25, 40);
         waterMat.color.set(0x0284c7);
         if (btn) btn.textContent = '☀️ Switch to Noon Day';
-      } else {
+        appendFeed(new Date().toLocaleTimeString(), '🌅 Golden Hour sunset sets over the ocean.');
+      } else if (weatherMode === 1) {
+        // ☀️ Tropical Noon Day
         scene.background.set(0x72c4ec);
         scene.fog.color.set(0x8bd0ee);
         hemiLight.color.set(0xb1e1ff);
         hemiLight.groundColor.set(0xdfcc9f);
         sunLight.color.set(0xfff7d6);
-        sunLight.intensity = 1.3;
+        sunLight.intensity = 1.4;
+        sunLight.position.set(20, 60, 20);
         waterMat.color.set(0x008cb0);
+        if (btn) btn.textContent = '🌌 Switch to Midnight Party';
+        appendFeed(new Date().toLocaleTimeString(), '☀️ Overhead tropical sun illuminates the island.');
+      } else {
+        // 🌌 Midnight Tiki Party
+        scene.background.set(0x050b14);
+        scene.fog.color.set(0x0a192f);
+        hemiLight.color.set(0x1e3a8a);
+        hemiLight.groundColor.set(0x030712);
+        sunLight.color.set(0x60a5fa);
+        sunLight.intensity = 0.35;
+        sunLight.position.set(-30, 40, -30);
+        waterMat.color.set(0x082f49);
         if (btn) btn.textContent = '🌅 Switch to Golden Hour';
+        appendFeed(new Date().toLocaleTimeString(), '🌌 Midnight Tiki Party active! Fire pit glows under starlit sky.');
       }
     }
 
@@ -1370,6 +1522,53 @@
     function openDispatchModal() { document.getElementById('dispatch-modal').style.display = 'flex'; }
     function closeModal() { document.getElementById('dispatch-modal').style.display = 'none'; }
 
+    let selectedDrinkType = 'beer';
+    function openDrinkModal() {
+      const select = document.getElementById('drink-agent-select');
+      select.innerHTML = '';
+      agentMeshes.forEach(entry => {
+        const opt = document.createElement('option');
+        opt.value = entry.agent.id;
+        opt.textContent = `${entry.agent.name} — ${entry.agent.title} (${entry.agent.department})`;
+        select.appendChild(opt);
+      });
+      document.getElementById('drink-modal').style.display = 'flex';
+    }
+
+    function closeDrinkModal() {
+      document.getElementById('drink-modal').style.display = 'none';
+    }
+
+    function selectDrinkChoice(drinkType, btn) {
+      selectedDrinkType = drinkType;
+      document.querySelectorAll('.drink-choice-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    async function submitDrinkOrder() {
+      const agentId = document.getElementById('drink-agent-select').value;
+      closeDrinkModal();
+      setCameraView('cafeteria');
+
+      const res = await fetch('/api/cafeteria/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId, drinkType: selectedDrinkType })
+      });
+      const data = await res.json();
+      if (data.success) {
+        appendFeed(new Date().toLocaleTimeString(), `🍹 Bartender served ${data.drink} to ${data.agent}!`);
+        // React in 3D: Agent drinks and sparkles
+        const entry = agentMeshes.get(agentId);
+        if (entry) {
+          entry.targetPos.copy(entry.chillPos);
+          if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
+          entry.haloMat.color.set(0xfbbf24);
+          entry.haloMat.emissive.set(0xfbbf24);
+        }
+      }
+    }
+
     async function openWorkspaceModal() {
       const modal = document.getElementById('workspace-modal');
       modal.style.display = 'flex';
@@ -1513,6 +1712,27 @@
         entry.halo.rotation.z += 0.02;
         entry.halo.position.y = 2.4 + Math.sin(time * 3 + entry.group.position.x) * 0.08;
       });
+
+      // 🏐 Volleyball Dynamic Parabolic Arc Physics (back and forth over net)
+      if (typeof vBall !== 'undefined') {
+        const vCycle = (time * 1.5) % Math.PI; // Parabolic arc 0 to PI
+        const vSide = Math.sin(time * 0.75); // Side oscillation -1 to 1
+        vBall.position.x = vSide * 4.5;
+        vBall.position.y = 1.0 + Math.sin(vCycle) * 2.8; // Arc above net (height 2.0)
+        vBall.position.z = Math.sin(time * 1.5) * 1.2;
+        vBall.rotation.x += 0.05;
+        vBall.rotation.y += 0.03;
+      }
+
+      // 🎸 Campfire Acoustic Guitar Strumming Animation
+      if (typeof guitarGroup !== 'undefined') {
+        guitarGroup.rotation.z = -0.3 + Math.sin(time * 4) * 0.04;
+      }
+
+      // Campfire Flickering Light Pulse
+      if (typeof fireLight !== 'undefined') {
+        fireLight.intensity = 1.8 + Math.sin(time * 15) * 0.4 + Math.cos(time * 23) * 0.3;
+      }
 
       controls.update();
       renderer.render(scene, camera);

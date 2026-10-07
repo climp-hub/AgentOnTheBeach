@@ -192,6 +192,36 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, resumedCount });
   });
 
+  // Order Drink at Tiki Bar
+  app.post('/api/cafeteria/order', (req: Request, res: Response) => {
+    const { agentId, drinkType } = req.body;
+    const agent = engine.org.getAgent(agentId);
+    if (!agent) {
+      return res.status(404).json({ success: false, error: 'Agent not found' });
+    }
+
+    const drinkMenu: Record<string, { name: string; perk: string; emoji: string }> = {
+      beer: { name: 'Craft Cold IPA', perk: '+25% Creative Ideation & Bold Architecture', emoji: '🍺' },
+      espresso: { name: 'Espresso Tonic', perk: '+50% Token Velocity & Deep Focus', emoji: '☕' },
+      coconut: { name: 'Fresh Coconut Mocktail', perk: '+30% Serene QA Bug Detection', emoji: '🥥' },
+      cocktail: { name: 'Tropical Sunset Punch', perk: 'Sparks Playful Social Chatter', emoji: '🍹' }
+    };
+
+    const drink = drinkMenu[drinkType] || drinkMenu.beer;
+
+    engine.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'agent:drink_served',
+      timestamp: new Date().toISOString(),
+      agentId: agent.profile.id,
+      agentName: agent.profile.name,
+      message: `${drink.emoji} Ordered ${drink.name} for ${agent.profile.name}! Perk active: ${drink.perk}`,
+      data: { drinkType, perk: drink.perk }
+    });
+
+    res.json({ success: true, agent: agent.profile.name, drink: drink.name, perk: drink.perk });
+  });
+
   // Recent Event Logs
   app.get('/api/events', (req: Request, res: Response) => {
     res.json({ success: true, events: engine.getRecentEvents() });
