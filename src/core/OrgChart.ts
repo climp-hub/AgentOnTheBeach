@@ -80,7 +80,19 @@ export class OrgChart {
       status: 'idle',
       provider: req.provider || 'opencode',
       model: req.model || 'muse-spark-1.3-contributor-free',
-      personality
+      personality,
+      vitals: {
+        energy: 100,
+        focus: 95,
+        stress: 10,
+        mood: 'ecstatic',
+        productivity: 1.2,
+        consecutiveWorkMinutes: 0,
+        totalWorkMinutesToday: 0,
+        totalBreakMinutesToday: 0,
+        lastBreakActivity: 'First day onboarding welcome',
+        ...(req.vitals || {})
+      }
     };
 
     if (reportsTo) {

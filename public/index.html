@@ -234,6 +234,71 @@
       gap: 6px;
     }
 
+    /* Phase 6: Agent Vitals Styles */
+    .vitals-container {
+      margin-top: 8px;
+      padding: 6px 8px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+    }
+    .vitals-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .mood-pill {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .mood-ecstatic { background: rgba(52, 211, 153, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.4); }
+    .mood-happy { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .mood-neutral { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4); }
+    .mood-stressed { background: rgba(251, 146, 60, 0.2); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.4); }
+    .mood-exhausted { background: rgba(248, 113, 113, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.4); }
+    .mood-burned_out { background: rgba(239, 68, 68, 0.3); color: #ff4d4d; border: 1px solid #ef4444; }
+    .productivity-tag {
+      font-size: 9px;
+      font-family: monospace;
+      color: #fbbf24;
+      font-weight: 600;
+    }
+    .vital-bars-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .vital-bar-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .vital-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      color: #94a3b8;
+    }
+    .vital-gauge {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .vital-gauge-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.4s ease;
+    }
+    .fill-energy { background: linear-gradient(90deg, #f59e0b, #10b981); }
+    .fill-focus { background: linear-gradient(90deg, #3b82f6, #06b6d4); }
+    .fill-stress { background: linear-gradient(90deg, #10b981, #ef4444); }
+
     /* Right Drawer: Live Telemetry & Tasks */
     .right-panel {
       position: absolute;
@@ -2062,6 +2127,24 @@
               procedurallyConstructDeskForAgent(agent, false);
             }
           });
+
+          // Phase 6: Periodic Agent Vitals live synchronization
+          setInterval(async () => {
+            try {
+              const r = await fetch('/api/agents');
+              const d = await r.json();
+              if (d && d.success && Array.isArray(d.agents)) {
+                renderAgentList(d.agents);
+                d.agents.forEach(a => {
+                  const entry = agentMeshes.get(a.id);
+                  if (entry) {
+                    entry.agent.vitals = a.vitals;
+                    entry.agent.status = a.status;
+                  }
+                });
+              }
+            } catch(e) {}
+          }, 3000);
         }
       } catch (err) {
         console.error('Failed to load agents', err);
@@ -2072,6 +2155,7 @@
       const list = document.getElementById('agent-list');
       list.innerHTML = agents.map(a => {
         const p = a.personality;
+        const v = a.vitals;
         return `
         <div class="agent-card" onclick="focusAgent('${a.id}')">
           <div class="agent-row">
@@ -2080,6 +2164,32 @@
           </div>
           <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${a.title}</div>
           <div style="font-size: 10px; color: var(--accent); margin-top: 2px;">${a.department} • <span id="status-${a.id}">● ${a.status.toUpperCase()}</span></div>
+
+          ${v ? `
+            <div class="vitals-container">
+              <div class="vitals-header-row">
+                <span class="mood-pill mood-${v.mood}">
+                  ${v.mood === 'ecstatic' ? '🤩' : (v.mood === 'happy' ? '😊' : (v.mood === 'neutral' ? '😐' : (v.mood === 'stressed' ? '😰' : (v.mood === 'exhausted' ? '😫' : '💥'))))} ${v.mood.replace('_', ' ')}
+                </span>
+                <span class="productivity-tag">📈 ${v.productivity}x pace</span>
+              </div>
+              <div class="vital-bars-grid">
+                <div class="vital-bar-item">
+                  <div class="vital-label"><span>⚡ Energy</span><span>${Math.round(v.energy)}%</span></div>
+                  <div class="vital-gauge"><div class="vital-gauge-fill fill-energy" style="width: ${Math.round(v.energy)}%;"></div></div>
+                </div>
+                <div class="vital-bar-item">
+                  <div class="vital-label"><span>🎯 Focus</span><span>${Math.round(v.focus)}%</span></div>
+                  <div class="vital-gauge"><div class="vital-gauge-fill fill-focus" style="width: ${Math.round(v.focus)}%;"></div></div>
+                </div>
+                <div class="vital-bar-item">
+                  <div class="vital-label"><span>🧘 Stress</span><span>${Math.round(v.stress)}%</span></div>
+                  <div class="vital-gauge"><div class="vital-gauge-fill fill-stress" style="width: ${Math.round(v.stress)}%;"></div></div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
           ${p ? `
             <div class="personality-archetype">🎭 ${p.archetype}</div>
             <div class="personality-quirk">“${p.quirk}”</div>
@@ -2125,9 +2235,11 @@
       const entry = agentMeshes.get(id);
       if (!entry) return;
       const p = entry.agent.personality;
+      const v = entry.agent.vitals;
+      const vitalsText = v ? ` [⚡${Math.round(v.energy)}% • 🧘${Math.round(v.stress)}% • ${v.mood.toUpperCase()}]` : '';
       const quote = (entry.agent.status === 'chilling') 
-        ? (p ? `Chilling at the ${p.preferredHangout.replace('_', ' ')} with a ${p.favoriteDrink}! Quirk: ${p.quirk}` : (chillQuotes[id] || "Enjoying the beach cafeteria breeze!"))
-        : (p ? `[${p.archetype}] "${p.quirk}"` : `${entry.agent.title} (${entry.agent.department})`);
+        ? (p ? `Chilling at the ${p.preferredHangout.replace('_', ' ')} with a ${p.favoriteDrink}! Quirk: ${p.quirk}${vitalsText}` : (chillQuotes[id] || `Enjoying the beach cafeteria breeze!${vitalsText}`))
+        : (p ? `[${p.archetype}] "${p.quirk}"${vitalsText}` : `${entry.agent.title} (${entry.agent.department})${vitalsText}`);
       showSpeechBubble(entry.agent.name, quote, entry.group.position);
       controls.target.copy(entry.group.position);
       camera.position.set(entry.group.position.x + 6, entry.group.position.y + 5, entry.group.position.z + 8);
@@ -2485,6 +2597,28 @@
               if (ev.data) {
                 if (ev.data.channel === currentSlackChannel) {
                   appendSlackBubble(ev.data);
+                }
+              }
+            }
+
+            // Phase 6: Autonomous Break & Vital Status Updates
+            if (ev.type === 'agent:status_changed' && ev.agentId) {
+              const entry = agentMeshes.get(ev.agentId);
+              if (entry) {
+                const newStatus = ev.data?.status || entry.agent.status;
+                entry.agent.status = newStatus;
+                if (ev.data?.vitals) entry.agent.vitals = ev.data.vitals;
+                const statusSpan = document.getElementById(`status-${ev.agentId}`);
+                if (statusSpan) statusSpan.textContent = `● ${newStatus.toUpperCase()}`;
+
+                if (ev.data?.action === 'autonomous_break') {
+                  entry.targetPos.copy(entry.chillPos);
+                  if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
+                  showSpeechBubble(entry.agent.name, `Heading to the beach lounge for a quick stamina break...`, entry.group.position);
+                } else if (ev.data?.action === 'autonomous_resume') {
+                  entry.targetPos.copy(entry.deskPos);
+                  if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
+                  showSpeechBubble(entry.agent.name, `Energy restored! Resuming workstation sprint.`, entry.group.position);
                 }
               }
             }

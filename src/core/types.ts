@@ -42,6 +42,20 @@ export interface AgentPersonality {
   quirk: string;
 }
 
+export type AgentMood = 'ecstatic' | 'happy' | 'neutral' | 'stressed' | 'exhausted' | 'burned_out';
+
+export interface AgentVitals {
+  energy: number;       // 0 - 100 (100 = full stamina, < 25 = needs break)
+  focus: number;        // 0 - 100 (100 = razor sharp, < 30 = fatigued)
+  stress: number;       // 0 - 100 (0 = zen beach mode, > 75 = overloaded)
+  mood: AgentMood;
+  productivity: number; // 0.2 - 1.8x multiplier on execution speed & quality
+  consecutiveWorkMinutes: number;
+  totalWorkMinutesToday: number;
+  totalBreakMinutesToday: number;
+  lastBreakActivity?: string;
+}
+
 export interface AgentProfile {
   id: string;
   name: string;
@@ -57,6 +71,7 @@ export interface AgentProfile {
   provider: 'mock' | 'ollama' | 'openai' | 'opencode';
   model: string;
   personality?: AgentPersonality;
+  vitals?: AgentVitals;
 }
 
 export interface TaskReview {
@@ -236,6 +251,7 @@ export interface HireAgentRequest {
   model?: string;
   reportsTo?: string;
   personality?: Partial<AgentPersonality>;
+  vitals?: Partial<AgentVitals>;
 }
 
 // Manager Voice Interaction & Executive State Types
@@ -272,6 +288,9 @@ export interface CompanyExecutiveState {
     criticalTasks: number;
     completedTasks: number;
     blockedTasks: number;
+    avgEnergy: number;
+    avgStress: number;
+    exhaustedCount: number;
   };
   departments: DepartmentSummary[];
   activeTasks: Array<{

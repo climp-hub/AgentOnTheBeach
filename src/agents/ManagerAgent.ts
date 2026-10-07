@@ -124,6 +124,7 @@ Deliver a concise closing message to the company (2-3 sentences), summarizing te
 ${historyPrompt}CURRENT REAL COMPANY TELEMETRY STATE:
 - Time: ${state.schedule.time} [Phase: ${state.schedule.phaseTitle}] (Paused: ${state.schedule.isPaused})
 - Total Personnel: ${state.metrics.totalAgents} employees (${state.metrics.working} working, ${state.metrics.idle} idle, ${state.metrics.reviewing} reviewing, ${state.metrics.inMeeting} in meeting, ${state.metrics.chilling} chilling/break)
+- Team Vitals & Stamina: Average Energy is ${state.metrics.avgEnergy}%, Average Stress is ${state.metrics.avgStress}%, ${state.metrics.exhaustedCount} agents currently at fatigue threshold.
 - Tasks: ${state.metrics.activeTasks} in progress, ${state.metrics.criticalTasks} high/urgent priority, ${state.metrics.completedTasks} completed, ${state.metrics.blockedTasks} blockers
 - Department Status:
 ${state.departments.map((d: DepartmentSummary) => `  * ${d.name}: Lead ${d.leadName} (${d.leadStatus}), ${d.workerCount} specialists, ${d.activeTaskCount} active tasks, Health: ${d.health.toUpperCase()}, Focus: ${d.currentFocus}`).join('\n')}
@@ -176,7 +177,7 @@ INSTRUCTIONS:
       // If no clean JSON match, clean up raw text response or fall back to live grounding
       this.setStatus('idle');
       const cleanSpeech = response.replace(/^\{[\s\S]*\}$/, '').trim() || response.trim();
-      if (!cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && cleanSpeech.length > 15) {
+      if (!cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && !cleanSpeech.includes('[OpenCode]') && !cleanSpeech.includes('Provider note') && cleanSpeech.length > 15) {
         return {
           speech: cleanSpeech.slice(0, 300),
           action: null,
@@ -263,7 +264,19 @@ INSTRUCTIONS:
       };
     }
 
-    // 5. Actions: Create task
+    // 5. Team Vitals, Burnout & Rest
+    if (q.includes('energy') || q.includes('stress') || q.includes('burnout') || q.includes('tired') || q.includes('exhaust') || q.includes('fatigue') || q.includes('break') || q.includes('chilling') || q.includes('why is')) {
+      const fatigueReport = state.metrics.exhaustedCount > 0
+        ? `We have ${state.metrics.exhaustedCount} team members currently taking restorative beach breaks to replenish energy.`
+        : `All agents have robust stamina with zero burnout reported.`;
+      return {
+        speech: `Our company stamina is steady: average team energy is ${state.metrics.avgEnergy}%, and average stress is ${state.metrics.avgStress}%. ${fatigueReport} Agents autonomously rotate between deep focus and coastal relaxation.`,
+        action: null,
+        reasoning: 'Reported team vitals and stamina telemetry'
+      };
+    }
+
+    // 6. Actions: Create task
     if (q.includes('task') && (q.includes('create') || q.includes('assign') || q.includes('audit'))) {
       let dept: Department = 'Engineering';
       if (q.includes('research')) dept = 'Research & Strategy';

@@ -122,6 +122,13 @@ export class WorkdayScheduler {
       this.handlePhaseTransition(prevPhase, newPhase);
     }
 
+    // Phase 6: Evolve internal Agent Vitals (Energy, Focus, Stress, Mood, Productivity)
+    const elapsedMinutes = this.isRealTime ? 0.05 : Math.max(1, Math.floor(this.speedMultiplier));
+    const allAgents = this.org.getAllAgents();
+    for (const agent of allAgents) {
+      agent.tickVitals(elapsedMinutes, this.currentPhase);
+    }
+
     // Emit clock tick on every second so frontend clock display updates reliably
     this.bus.emit('office_event', {
       id: Math.random().toString(36).substring(2, 9),

@@ -50,6 +50,14 @@ export class MockProvider implements ILlmProvider {
         });
       }
 
+      if (q.includes('energy') || q.includes('stress') || q.includes('burnout') || q.includes('tired') || q.includes('fatigue') || q.includes('break') || q.includes('chilling')) {
+        return JSON.stringify({
+          speech: "Our company stamina is steady, Boss. Average team energy is well-balanced, and agents autonomously step away to the beach or Tiki Bar when fatigue sets in to prevent burnout.",
+          action: null,
+          reasoning: "Answered team vitals, energy and rest inquiry."
+        });
+      }
+
       if (q.includes('task') && (q.includes('create') || q.includes('assign') || q.includes('audit'))) {
         return JSON.stringify({
           speech: "Understood, Boss. I am immediately creating the task and routing it to the Engineering team. Our specialist agents are picking up execution right away.",

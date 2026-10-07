@@ -22,12 +22,15 @@ export class CompanyStateService {
     const tasks = this.taskBoard.getAllTasks();
     const scheduleState = this.scheduler.getState();
 
-    // 1. Calculate Agent Status Metrics
+    // 1. Calculate Agent Status & Vital Metrics
     let workingCount = 0;
     let idleCount = 0;
     let reviewingCount = 0;
     let inMeetingCount = 0;
     let chillingCount = 0;
+    let totalEnergy = 0;
+    let totalStress = 0;
+    let exhaustedCount = 0;
 
     for (const a of agents) {
       if (a.status === 'busy') workingCount++;
@@ -35,7 +38,21 @@ export class CompanyStateService {
       else if (a.status === 'in_meeting') inMeetingCount++;
       else if (a.status === 'chilling') chillingCount++;
       else idleCount++;
+
+      if (a.vitals) {
+        totalEnergy += a.vitals.energy;
+        totalStress += a.vitals.stress;
+        if (a.vitals.energy < 25 || a.vitals.stress > 75 || a.vitals.mood === 'exhausted' || a.vitals.mood === 'burned_out') {
+          exhaustedCount++;
+        }
+      } else {
+        totalEnergy += 90;
+        totalStress += 20;
+      }
     }
+
+    const avgEnergy = agents.length > 0 ? Math.round(totalEnergy / agents.length) : 100;
+    const avgStress = agents.length > 0 ? Math.round(totalStress / agents.length) : 0;
 
     // 2. Calculate Task Metrics & Blockers
     const activeTasksList: Task[] = [];
@@ -130,7 +147,10 @@ export class CompanyStateService {
         activeTasks: activeTasksList.length,
         criticalTasks: criticalTasksCount,
         completedTasks: completedTasksCount,
-        blockedTasks: blockers.length
+        blockedTasks: blockers.length,
+        avgEnergy,
+        avgStress,
+        exhaustedCount
       },
       departments,
       activeTasks: activeTasksList.map(t => {
