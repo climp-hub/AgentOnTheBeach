@@ -3,151 +3,201 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agent Office — Autonomous HQ</title>
+  <title>Agent Office on the Beach — 3D Autonomous HQ</title>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
     :root {
-      --bg: #0d1117;
-      --card-bg: #161b22;
-      --border: #30363d;
-      --text: #c9d1d9;
-      --text-bright: #f0f6fc;
-      --accent: #58a6ff;
-      --accent-green: #3fb950;
-      --accent-purple: #bc8cff;
-      --accent-orange: #d29922;
-      --accent-red: #f85149;
+      --bg: #090d16;
+      --glass: rgba(15, 23, 42, 0.75);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --accent: #38bdf8;
+      --accent-green: #4ade80;
+      --accent-purple: #c084fc;
+      --accent-orange: #fbbf24;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 24px; min-height: 100vh; }
-    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
-    .header h1 { font-size: 22px; color: var(--text-bright); display: flex; align-items: center; gap: 10px; }
-    .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
-    .badge-online { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); border: 1px solid var(--accent-green); }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
-    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
-    .card-title { font-size: 16px; font-weight: 600; color: var(--text-bright); margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
-    .btn { background: #238636; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 13px; }
-    .btn:hover { background: #2ea043; }
-    .btn-secondary { background: #21262d; border: 1px solid var(--border); color: var(--text-bright); }
-    .btn-secondary:hover { background: #30363d; }
-    .btn-group { display: flex; gap: 8px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #000; color: var(--text); }
 
-    /* Org Tree */
-    .org-node { padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; background: rgba(255,255,255,0.02); display: flex; justify-content: space-between; align-items: center; }
-    .org-manager { border-left: 4px solid var(--accent-orange); }
-    .org-lead { border-left: 4px solid var(--accent-purple); margin-left: 18px; }
-    .org-worker { border-left: 4px solid var(--accent-green); margin-left: 36px; }
-    .agent-info { display: flex; align-items: center; gap: 10px; }
-    .agent-avatar { font-size: 20px; }
-    .agent-name { font-weight: 600; color: var(--text-bright); }
-    .agent-title { font-size: 12px; color: #8b949e; }
-    .agent-status { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #21262d; }
+    /* WebGL Canvas */
+    #canvas-container { width: 100%; height: 100%; position: absolute; inset: 0; z-index: 1; }
 
-    /* Telemetry Feed */
-    .feed { height: 350px; overflow-y: auto; background: #090d13; border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-family: 'Consolas', monospace; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
-    .log-item { display: flex; gap: 8px; line-height: 1.4; border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 4px; }
-    .log-time { color: #8b949e; white-space: nowrap; }
-    .log-msg { color: #e6edf3; }
-    .log-task { color: var(--accent); }
-    .log-approved { color: var(--accent-green); }
-    .log-meeting { color: var(--accent-purple); }
+    /* Top Glass Navbar */
+    .top-nav {
+      position: absolute; top: 16px; left: 16px; right: 16px; z-index: 10;
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border); border-radius: 14px; padding: 12px 20px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 18px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
+    .brand span { font-size: 12px; color: var(--accent); background: rgba(56, 189, 248, 0.15); padding: 3px 8px; border-radius: 6px; }
 
-    /* Task Table */
-    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-    th { padding: 10px; border-bottom: 1px solid var(--border); color: #8b949e; font-weight: 600; }
-    td { padding: 12px 10px; border-bottom: 1px solid var(--border); }
-    .task-status { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-block; }
-    .status-completed { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); }
-    .status-in_progress { background: rgba(210, 153, 34, 0.15); color: var(--accent-orange); }
-    .status-backlog { background: #21262d; color: #8b949e; }
+    .nav-controls { display: flex; gap: 10px; align-items: center; }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 8px 14px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: #0369a1; transform: translateY(-1px); }
+    .btn-glass { background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-border); color: #fff; }
+    .btn-glass:hover { background: rgba(255, 255, 255, 0.16); }
+    .btn-green { background: #15803d; }
+    .btn-green:hover { background: #166534; }
 
-    /* Modal Form */
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 100; }
-    .modal-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 24px; width: 500px; max-width: 90%; }
-    .modal h2 { margin-bottom: 16px; color: var(--text-bright); font-size: 18px; }
+    /* Camera Switcher Bar (Bottom Center) */
+    .camera-bar {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 10;
+      display: flex; gap: 8px; background: var(--glass); backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border); border-radius: 12px; padding: 6px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .cam-btn {
+      background: transparent; color: var(--text-muted); border: none; padding: 6px 12px; border-radius: 8px;
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: 0.2s;
+    }
+    .cam-btn:hover, .cam-btn.active { color: #fff; background: rgba(255,255,255,0.12); }
+
+    /* Left Drawer: Agent Directory & Inspector */
+    .side-panel {
+      position: absolute; top: 80px; left: 16px; bottom: 80px; width: 340px; z-index: 10;
+      background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--glass-border);
+      border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4); transition: transform 0.3s;
+    }
+    .panel-header { padding: 14px 16px; border-bottom: 1px solid var(--glass-border); font-size: 13px; font-weight: 700; color: #fff; display: flex; justify-content: space-between; }
+    .agent-list { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .agent-card {
+      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 8px; padding: 10px; cursor: pointer; transition: 0.2s;
+    }
+    .agent-card:hover, .agent-card.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .agent-row { display: flex; justify-content: space-between; align-items: center; }
+    .agent-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+    .badge-manager { background: rgba(251, 191, 36, 0.2); color: var(--accent-orange); }
+    .badge-lead { background: rgba(192, 132, 252, 0.2); color: var(--accent-purple); }
+    .badge-worker { background: rgba(74, 222, 128, 0.2); color: var(--accent-green); }
+
+    /* Right Drawer: Live Telemetry & Tasks */
+    .right-panel {
+      position: absolute; top: 80px; right: 16px; bottom: 80px; width: 380px; z-index: 10;
+      background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--glass-border);
+      border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    .feed-container { flex: 1; overflow-y: auto; padding: 12px; font-family: 'Consolas', monospace; font-size: 11px; display: flex; flex-direction: column; gap: 8px; }
+    .feed-msg { padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,0.3); border-left: 3px solid var(--accent); line-height: 1.4; }
+    .feed-time { color: var(--text-muted); font-size: 10px; margin-bottom: 2px; }
+
+    /* Modal */
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+      justify-content: center; align-items: center; z-index: 100;
+    }
+    .modal-box {
+      background: #0f172a; border: 1px solid var(--glass-border); border-radius: 12px; padding: 24px;
+      width: 480px; max-width: 90%; box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+    }
+    .modal-box h2 { font-size: 18px; margin-bottom: 16px; color: #fff; }
     .form-group { margin-bottom: 14px; }
-    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #8b949e; }
-    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; background: #0d1117; border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright); font-size: 13px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%; padding: 10px; background: #020617; border: 1px solid var(--glass-border);
+      border-radius: 8px; color: #fff; font-size: 13px;
+    }
     .form-group textarea { height: 80px; resize: vertical; }
+
+    /* Speech Bubble over 3D World */
+    #speech-bubble {
+      position: absolute; z-index: 20; display: none; background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px;
+      font-size: 12px; max-width: 260px; color: #fff; pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5); transform: translate(-50%, -120%);
+    }
+    #speech-bubble::after {
+      content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+      border-width: 8px 8px 0; border-style: solid; border-color: var(--accent) transparent;
+    }
+
+    /* Ocean Audio Toggle button */
+    .sound-toggle { cursor: pointer; opacity: 0.8; transition: 0.2s; }
+    .sound-toggle:hover { opacity: 1; }
   </style>
 </head>
 <body>
 
-  <div class="header">
-    <div>
-      <h1>🏢 Agent Office: Autonomous HQ</h1>
-      <p style="color: #8b949e; font-size: 13px; margin-top: 4px;">Multi-Tiered Open-Source Agent Ecosystem (Manager ➔ Leads ➔ Specialists)</p>
+  <!-- 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Speech bubble in 3D space -->
+  <div id="speech-bubble">
+    <div id="bubble-author" style="font-weight: 700; color: var(--accent); font-size: 11px;">Agent</div>
+    <div id="bubble-text">Working on project...</div>
+  </div>
+
+  <!-- Top Navigation -->
+  <div class="top-nav">
+    <div class="brand">
+      <h1>🏖️ Agent Office on the Beach</h1>
+      <span>3D Autonomous HQ</span>
+      <span id="sound-btn" class="sound-toggle" onclick="toggleOceanSound()" title="Toggle Ocean Waves Ambient Audio">🔊 Ocean Audio: Off</span>
     </div>
-    <div style="display: flex; gap: 12px; align-items: center;">
-      <span class="badge badge-online" id="connection-status">● Live WebSocket</span>
-      <div class="btn-group">
-        <button class="btn btn-secondary" onclick="runStandup()">☕ Call Standup</button>
-        <button class="btn" onclick="openNewTaskModal()">🚀 Dispatch Initiative</button>
+    <div class="nav-controls">
+      <button class="btn btn-glass" onclick="toggleTimeOfDay()">🌅 Toggle Golden Hour</button>
+      <button class="btn btn-glass" onclick="callMorningStandup()">☕ Convene Beach Standup</button>
+      <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch Initiative</button>
+    </div>
+  </div>
+
+  <!-- Left Drawer: Agent Directory -->
+  <div class="side-panel">
+    <div class="panel-header">
+      <span>🌴 BEACH PERSONNEL (9)</span>
+      <span style="font-size: 11px; color: var(--accent-green);">● All Online</span>
+    </div>
+    <div class="agent-list" id="agent-list">
+      <!-- Populated via API -->
+    </div>
+  </div>
+
+  <!-- Right Drawer: Live Telemetry & Tasks -->
+  <div class="right-panel">
+    <div class="panel-header">
+      <span>⚡ LIVE TELEMETRY STREAM</span>
+      <span id="ws-indicator" style="font-size: 11px; color: var(--accent-green);">● Live WS</span>
+    </div>
+    <div class="feed-container" id="feed-container">
+      <div class="feed-msg">
+        <div class="feed-time">[System]</div>
+        <div>Initializing 3D Beach Office Environment & WebSocket Stream...</div>
       </div>
     </div>
   </div>
 
-  <div class="grid">
-    <!-- Org Hierarchy -->
-    <div class="card">
-      <div class="card-title">
-        <span>🏢 Organizational Hierarchy & Personnel</span>
-        <span id="agent-count" style="font-size: 12px; color: #8b949e;">Loading...</span>
-      </div>
-      <div id="org-list"></div>
-    </div>
-
-    <!-- Live Telemetry Stream -->
-    <div class="card">
-      <div class="card-title">
-        <span>⚡ Live Office Telemetry Stream</span>
-        <button class="btn btn-secondary" style="font-size: 11px; padding: 3px 8px;" onclick="clearLogs()">Clear</button>
-      </div>
-      <div class="feed" id="log-feed">
-        <div class="log-item">
-          <span class="log-time">[System]</span>
-          <span class="log-msg">Connecting to telemetry websocket...</span>
-        </div>
-      </div>
-    </div>
+  <!-- Bottom Camera Preset Switcher -->
+  <div class="camera-bar">
+    <button class="cam-btn active" onclick="setCameraView('overview', this)">🌴 Full Island View</button>
+    <button class="cam-btn" onclick="setCameraView('manager', this)">👔 Manager Pavilion</button>
+    <button class="cam-btn" onclick="setCameraView('engineering', this)">💻 Engineering Bay</button>
+    <button class="cam-btn" onclick="setCameraView('research', this)">🔬 Research Lounge</button>
+    <button class="cam-btn" onclick="setCameraView('qa', this)">🛡️ QA Cabana</button>
+    <button class="cam-btn" onclick="setCameraView('standup', this)">🌊 Standup Circle</button>
   </div>
 
-  <!-- Task Board -->
-  <div class="card">
-    <div class="card-title">
-      <span>📋 Office Task Board & Initiatives</span>
-      <span style="font-size: 12px; color: #8b949e;">Autonomous Pipelines Executed</span>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Initiative Title</th>
-          <th>Department</th>
-          <th>Priority</th>
-          <th>Status</th>
-          <th>Delegation Chain</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody id="task-table-body">
-        <tr><td colspan="7" style="text-align: center; color: #8b949e;">No tasks yet. Click "Dispatch Initiative" to launch one!</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- New Task Modal -->
-  <div class="modal" id="task-modal">
+  <!-- Dispatch Initiative Modal -->
+  <div class="modal" id="dispatch-modal">
     <div class="modal-box">
-      <h2>🚀 Dispatch New Initiative</h2>
+      <h2>🚀 Dispatch Initiative to Beach Office</h2>
       <div class="form-group">
         <label>Initiative Title</label>
-        <input type="text" id="task-title" placeholder="e.g. Implement Distributed Vector Cache" value="Implement Distributed Vector Cache">
+        <input type="text" id="task-title" value="Architect Real-Time Agent Memory Stream">
       </div>
       <div class="form-group">
-        <label>Scope & Description</label>
-        <textarea id="task-desc" placeholder="Specify instructions and requirements...">Architect and benchmark a persistent vector caching layer with sub-10ms query times.</textarea>
+        <label>Scope & Requirements</label>
+        <textarea id="task-desc">Design and implement sub-millisecond memory cache layer with automated lead review and test validation.</textarea>
       </div>
       <div class="form-group">
         <label>Target Department</label>
@@ -160,48 +210,541 @@
       <div class="form-group">
         <label>Priority</label>
         <select id="task-priority">
-          <option value="high">High</option>
+          <option value="high" selected>High</option>
           <option value="urgent">Urgent</option>
-          <option value="medium" selected>Medium</option>
-          <option value="low">Low</option>
+          <option value="medium">Medium</option>
         </select>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
-        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button class="btn" onclick="submitNewTask()">Launch Autonomous Pipeline</button>
+        <button class="btn btn-glass" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitInitiative()">Launch Pipeline</button>
       </div>
     </div>
   </div>
 
   <script>
+    /* ==========================================================================
+       THREE.JS 3D BEACH OFFICE ENVIRONMENT
+       ========================================================================== */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x72c4ec);
+    scene.fog = new THREE.FogExp2(0x8bd0ee, 0.007);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+    camera.position.set(40, 28, 48);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2.05; // Don't go below sand
+    controls.minDistance = 10;
+    controls.maxDistance = 120;
+    controls.target.set(0, 4, 0);
+
+    // Dynamic Lighting
+    const hemiLight = new THREE.HemisphereLight(0xb1e1ff, 0xdfcc9f, 0.7);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7d6, 1.3);
+    sunLight.position.set(50, 60, 40);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 150;
+    sunLight.shadow.camera.left = -50;
+    sunLight.shadow.camera.right = 50;
+    sunLight.shadow.camera.top = 50;
+    sunLight.shadow.camera.bottom = -50;
+    scene.add(sunLight);
+
+    /* 1. Golden Sand Beach Island */
+    const sandGeo = new THREE.CylinderGeometry(45, 55, 6, 64);
+    const sandMat = new THREE.MeshStandardMaterial({
+      color: 0xf3d69b,
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const sandMesh = new THREE.Mesh(sandGeo, sandMat);
+    sandMesh.position.y = -1;
+    sandMesh.receiveShadow = true;
+    scene.add(sandMesh);
+
+    /* 2. Animated Turquoise Ocean */
+    const waterGeo = new THREE.PlaneGeometry(500, 500, 64, 64);
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x008cb0,
+      roughness: 0.1,
+      metalness: 0.3,
+      transparent: true,
+      opacity: 0.85
+    });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.y = 0.2;
+    waterMesh.receiveShadow = true;
+    scene.add(waterMesh);
+
+    /* 3. Modern Teak Beach Office Pavilion (Open-Air Boardwalk) */
+    const deckGeo = new THREE.BoxGeometry(32, 0.8, 24);
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x824b27, roughness: 0.7 });
+    const deck = new THREE.Mesh(deckGeo, deckMat);
+    deck.position.set(0, 2.4, 0);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    scene.add(deck);
+
+    // Stilts under deck
+    for (let x of [-14, 0, 14]) {
+      for (let z of [-10, 0, 10]) {
+        const stiltGeo = new THREE.CylinderGeometry(0.3, 0.3, 3, 8);
+        const stiltMat = new THREE.MeshStandardMaterial({ color: 0x4a2c16 });
+        const stilt = new THREE.Mesh(stiltGeo, stiltMat);
+        stilt.position.set(x, 1.2, z);
+        stilt.castShadow = true;
+        scene.add(stilt);
+      }
+    }
+
+    // Modern Glass Pavilion Roof Canopy
+    const roofPillarGeo = new THREE.CylinderGeometry(0.2, 0.2, 5, 8);
+    const roofPillarMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8 });
+    [[-14, -10], [14, -10], [-14, 10], [14, 10]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(roofPillarGeo, roofPillarMat);
+      p.position.set(px, 5.3, pz);
+      scene.add(p);
+    });
+
+    const roofGeo = new THREE.BoxGeometry(34, 0.4, 26);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.position.set(0, 7.8, 0);
+    roof.castShadow = true;
+    scene.add(roof);
+
+    // Glass Railings around the deck
+    const glassRailingGeo = new THREE.BoxGeometry(32, 1.4, 0.1);
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.1,
+      transmission: 0.9,
+      thickness: 0.2
+    });
+    const glassBack = new THREE.Mesh(glassRailingGeo, glassMat);
+    glassBack.position.set(0, 3.5, -11.9);
+    scene.add(glassBack);
+
+    /* 4. Beachfront Meeting Circle (Standup Circle on water pier) */
+    const pierGeo = new THREE.CylinderGeometry(6, 6, 0.6, 32);
+    const pier = new THREE.Mesh(pierGeo, deckMat);
+    pier.position.set(0, 2.2, 18);
+    pier.castShadow = true;
+    pier.receiveShadow = true;
+    scene.add(pier);
+
+    // Wooden walkway to pier
+    const walkwayGeo = new THREE.BoxGeometry(4, 0.6, 8);
+    const walkway = new THREE.Mesh(walkwayGeo, deckMat);
+    walkway.position.set(0, 2.2, 13);
+    walkway.castShadow = true;
+    walkway.receiveShadow = true;
+    scene.add(walkway);
+
+    // Round Meeting Table in Standup Circle
+    const meetingTableGeo = new THREE.CylinderGeometry(2.5, 2.5, 0.8, 32);
+    const meetingTableMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+    const meetingTable = new THREE.Mesh(meetingTableGeo, meetingTableMat);
+    meetingTable.position.set(0, 3.2, 18);
+    meetingTable.castShadow = true;
+    scene.add(meetingTable);
+
+    /* 5. Procedural Palm Trees along the Beach */
+    function createPalmTree(x, z, scale = 1) {
+      const group = new THREE.Group();
+      group.position.set(x, 2, z);
+      group.scale.set(scale, scale, scale);
+
+      // Curved Trunk
+      const trunkPoints = [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0.4, 3, 0.3),
+        new THREE.Vector3(0.9, 6, 0.7),
+        new THREE.Vector3(1.2, 8, 1.0)
+      ];
+      const curve = new THREE.CatmullRomCurve3(trunkPoints);
+      const trunkGeo = new THREE.TubeGeometry(curve, 20, 0.35, 8, false);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6e4726, roughness: 0.8 });
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.castShadow = true;
+      group.add(trunk);
+
+      // Fronds (Leaves)
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.6, side: THREE.DoubleSide });
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const leafGeo = new THREE.ConeGeometry(1.2, 4.5, 5);
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.position.set(1.2, 8, 1.0);
+        leaf.rotation.z = Math.PI / 2.6;
+        leaf.rotation.y = angle;
+        leaf.castShadow = true;
+        group.add(leaf);
+      }
+
+      scene.add(group);
+    }
+
+    createPalmTree(-22, -12, 1.2);
+    createPalmTree(-25, 8, 1.1);
+    createPalmTree(24, -10, 1.3);
+    createPalmTree(22, 10, 1.0);
+    createPalmTree(14, 25, 0.9);
+    createPalmTree(-14, 24, 1.0);
+
+    /* 6. Agent 3D Avatars & Workstations */
+    const agentMeshes = new Map(); // id -> { group, avatar, halo, data }
+
+    function createWorkstation(x, z, rotY = 0) {
+      const g = new THREE.Group();
+      g.position.set(x, 2.8, z);
+      g.rotation.y = rotY;
+
+      // Modern Desk
+      const deskGeo = new THREE.BoxGeometry(3.6, 0.15, 1.8);
+      const deskMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+      const desk = new THREE.Mesh(deskGeo, deskMat);
+      desk.position.y = 1.0;
+      desk.castShadow = true;
+      g.add(desk);
+
+      // Desk Legs
+      for (let dx of [-1.6, 1.6]) {
+        for (let dz of [-0.7, 0.7]) {
+          const legGeo = new THREE.CylinderGeometry(0.05, 0.05, 1, 8);
+          const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+          const leg = new THREE.Mesh(legGeo, legMat);
+          leg.position.set(dx, 0.5, dz);
+          g.add(leg);
+        }
+      }
+
+      // Computer Monitor with Glowing Screen
+      const standGeo = new THREE.CylinderGeometry(0.08, 0.15, 0.5, 8);
+      const stand = new THREE.Mesh(standGeo, new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      stand.position.set(0, 1.3, -0.4);
+      g.add(stand);
+
+      const screenGeo = new THREE.BoxGeometry(1.6, 0.9, 0.08);
+      const screenMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.6,
+        roughness: 0.2
+      });
+      const screen = new THREE.Mesh(screenGeo, screenMat);
+      screen.position.set(0, 1.8, -0.4);
+      g.add(screen);
+
+      // Keyboard & Mug
+      const kbGeo = new THREE.BoxGeometry(1.0, 0.04, 0.4);
+      const kb = new THREE.Mesh(kbGeo, new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      kb.position.set(0, 1.1, 0.2);
+      g.add(kb);
+
+      const mugGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.25, 12);
+      const mug = new THREE.Mesh(mugGeo, new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+      mug.position.set(1.2, 1.2, 0.1);
+      g.add(mug);
+
+      scene.add(g);
+      return g;
+    }
+
+    function createAgentAvatar(agent, x, z, deskRot = 0) {
+      const station = createWorkstation(x, z, deskRot);
+
+      const agentGroup = new THREE.Group();
+      agentGroup.position.set(x, 2.8, z + 0.8 * Math.cos(deskRot));
+      agentGroup.rotation.y = deskRot;
+
+      // Stylized 3D Avatar Figure
+      // Body (Shirt color corresponds to Department / Role)
+      let bodyColor = 0x38bdf8;
+      if (agent.level === 'MANAGER') bodyColor = 0xfbbf24;
+      else if (agent.level === 'TEAM_LEAD') bodyColor = 0xc084fc;
+      else if (agent.department === 'Quality & Testing') bodyColor = 0x4ade80;
+
+      const bodyGeo = new THREE.CylinderGeometry(0.4, 0.35, 1.1, 16);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 1.0;
+      body.castShadow = true;
+      agentGroup.add(body);
+
+      // Head
+      const headGeo = new THREE.SphereGeometry(0.32, 20, 20);
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.6 });
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.y = 1.8;
+      head.castShadow = true;
+      agentGroup.add(head);
+
+      // Glowing Overhead Status Halo
+      const haloGeo = new THREE.TorusGeometry(0.45, 0.05, 8, 24);
+      const haloMat = new THREE.MeshStandardMaterial({
+        color: 0x4ade80,
+        emissive: 0x4ade80,
+        emissiveIntensity: 0.8
+      });
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 2.4;
+      agentGroup.add(halo);
+
+      agentGroup.userData = { agentId: agent.id, agentData: agent };
+      scene.add(agentGroup);
+
+      agentMeshes.set(agent.id, {
+        group: agentGroup,
+        halo,
+        haloMat,
+        agent,
+        targetPos: new THREE.Vector3(x, 2.8, z)
+      });
+    }
+
+    // Default Positions for the 9 Office Agents
+    const agentLayout = [
+      // Manager - Ava Stone (Center Executive Suite)
+      { id: 'mgr-ava', x: 0, z: -6, rot: 0 },
+      // Engineering Lead & Specialists (West Wing)
+      { id: 'lead-alex', x: -10, z: -6, rot: 0.3 },
+      { id: 'dev-devon', x: -10, z: 0, rot: 0.1 },
+      { id: 'ops-mira', x: -10, z: 6, rot: -0.2 },
+      // Research Lead & Specialists (East Wing)
+      { id: 'lead-elena', x: 10, z: -6, rot: -0.3 },
+      { id: 'res-leo', x: 10, z: 0, rot: -0.1 },
+      { id: 'res-zara', x: 10, z: 6, rot: 0.2 },
+      // QA Lead & Specialists (South Central Deck)
+      { id: 'lead-marcus', x: -4, z: 4, rot: Math.PI },
+      { id: 'qa-chloe', x: 4, z: 4, rot: Math.PI }
+    ];
+
+    /* Fetch Office Agents and populate 3D space */
+    async function initAgents() {
+      try {
+        const res = await fetch('/api/agents');
+        const data = await res.json();
+        if (data.success) {
+          renderAgentList(data.agents);
+          data.agents.forEach(agent => {
+            const layout = agentLayout.find(l => l.id === agent.id) || { x: 0, z: 0, rot: 0 };
+            createAgentAvatar(agent, layout.x, layout.z, layout.rot);
+          });
+        }
+      } catch (err) {
+        console.error('Failed to load agents', err);
+      }
+    }
+
+    function renderAgentList(agents) {
+      const list = document.getElementById('agent-list');
+      list.innerHTML = agents.map(a => `
+        <div class="agent-card" onclick="focusAgent('${a.id}')">
+          <div class="agent-row">
+            <span style="font-weight: 600; color: #fff;">${a.avatar} ${a.name}</span>
+            <span class="agent-badge badge-${a.level.toLowerCase().replace('_', '')}">${a.level}</span>
+          </div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${a.title}</div>
+          <div style="font-size: 10px; color: var(--accent); margin-top: 2px;">${a.department} • <span id="status-${a.id}">● ${a.status.toUpperCase()}</span></div>
+        </div>
+      `).join('');
+    }
+
+    function focusAgent(id) {
+      const entry = agentMeshes.get(id);
+      if (!entry) return;
+      showSpeechBubble(entry.agent.name, `${entry.agent.title} (${entry.agent.department})`, entry.group.position);
+      controls.target.copy(entry.group.position);
+      camera.position.set(entry.group.position.x + 6, entry.group.position.y + 5, entry.group.position.z + 8);
+    }
+
+    function showSpeechBubble(author, text, worldPos) {
+      const bubble = document.getElementById('speech-bubble');
+      document.getElementById('bubble-author').textContent = author;
+      document.getElementById('bubble-text').textContent = text;
+      bubble.style.display = 'block';
+
+      // Project 3D pos to 2D screen
+      const tempV = worldPos.clone().add(new THREE.Vector3(0, 3.2, 0));
+      tempV.project(camera);
+
+      const x = (tempV.x * .5 + .5) * window.innerWidth;
+      const y = (-(tempV.y * .5) + .5) * window.innerHeight;
+      bubble.style.left = `${x}px`;
+      bubble.style.top = `${y}px`;
+
+      setTimeout(() => { bubble.style.display = 'none'; }, 6000);
+    }
+
+    /* Camera Preset Controls */
+    function setCameraView(preset, btn) {
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+
+      switch (preset) {
+        case 'overview':
+          controls.target.set(0, 4, 0);
+          camera.position.set(40, 28, 48);
+          break;
+        case 'manager':
+          controls.target.set(0, 4, -6);
+          camera.position.set(0, 6, 4);
+          break;
+        case 'engineering':
+          controls.target.set(-10, 4, 0);
+          camera.position.set(-3, 8, 12);
+          break;
+        case 'research':
+          controls.target.set(10, 4, 0);
+          camera.position.set(3, 8, 12);
+          break;
+        case 'qa':
+          controls.target.set(0, 4, 4);
+          camera.position.set(0, 7, 14);
+          break;
+        case 'standup':
+          controls.target.set(0, 3.5, 18);
+          camera.position.set(0, 8, 30);
+          break;
+      }
+    }
+
+    /* Lighting Day / Golden Hour Toggle */
+    let isSunset = false;
+    function toggleTimeOfDay() {
+      isSunset = !isSunset;
+      if (isSunset) {
+        scene.background.set(0xfb923c);
+        scene.fog.color.set(0xfdba74);
+        hemiLight.color.set(0xfbbf24);
+        hemiLight.groundColor.set(0x78350f);
+        sunLight.color.set(0xffedd5);
+        sunLight.intensity = 1.6;
+        waterMat.color.set(0x0284c7);
+      } else {
+        scene.background.set(0x72c4ec);
+        scene.fog.color.set(0x8bd0ee);
+        hemiLight.color.set(0xb1e1ff);
+        hemiLight.groundColor.set(0xdfcc9f);
+        sunLight.color.set(0xfff7d6);
+        sunLight.intensity = 1.3;
+        waterMat.color.set(0x008cb0);
+      }
+    }
+
+    /* Web Audio API - Synthesized Ocean Waves Sound */
+    let audioCtx = null;
+    let oceanNode = null;
+    let isSoundOn = false;
+
+    function toggleOceanSound() {
+      const btn = document.getElementById('sound-btn');
+      if (!isSoundOn) {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        audioCtx.resume();
+
+        // Pink noise buffer for soothing ocean surf
+        const bufferSize = audioCtx.sampleRate * 2;
+        const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          output[i] = (b0 + b1 + b2) * 0.11;
+        }
+
+        const whiteNoise = audioCtx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+        whiteNoise.loop = true;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(350, audioCtx.currentTime);
+
+        // LFO for wave swelling
+        const lfo = audioCtx.createOscillator();
+        lfo.frequency.setValueAtTime(0.12, audioCtx.currentTime); // ~8 second swells
+        const lfoGain = audioCtx.createGain();
+        lfoGain.gain.setValueAtTime(250, audioCtx.currentTime);
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        lfo.start();
+
+        const masterGain = audioCtx.createGain();
+        masterGain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+
+        whiteNoise.connect(filter);
+        filter.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+        whiteNoise.start();
+
+        oceanNode = { whiteNoise, lfo, masterGain };
+        isSoundOn = true;
+        btn.textContent = '🔊 Ocean Audio: On';
+        btn.style.color = '#4ade80';
+      } else {
+        if (oceanNode) {
+          oceanNode.masterGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
+          setTimeout(() => {
+            oceanNode.whiteNoise.stop();
+            oceanNode.lfo.stop();
+          }, 500);
+        }
+        isSoundOn = false;
+        btn.textContent = '🔇 Ocean Audio: Off';
+        btn.style.color = '#fff';
+      }
+    }
+
+    /* WebSocket Live Stream Connection */
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws`;
     let ws;
 
-    function appendLog(time, msg, type = '') {
-      const feed = document.getElementById('log-feed');
-      const item = document.createElement('div');
-      item.className = 'log-item';
-      let cls = 'log-msg';
-      if (type.includes('approved') || type.includes('completed')) cls += ' log-approved';
-      else if (type.includes('task') || type.includes('delegated')) cls += ' log-task';
-      else if (type.includes('meeting')) cls += ' log-meeting';
-
-      item.innerHTML = `<span class="log-time">[${time}]</span><span class="${cls}">${msg}</span>`;
-      feed.appendChild(item);
+    function appendFeed(time, msg, highlight = false) {
+      const feed = document.getElementById('feed-container');
+      const div = document.createElement('div');
+      div.className = 'feed-msg';
+      if (highlight) div.style.borderLeftColor = '#4ade80';
+      div.innerHTML = `<div class="feed-time">[${time}]</div><div>${msg}</div>`;
+      feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
-    }
-
-    function clearLogs() {
-      document.getElementById('log-feed').innerHTML = '';
     }
 
     function connectWs() {
       ws = new WebSocket(wsUrl);
       ws.onopen = () => {
-        document.getElementById('connection-status').textContent = '● Live WebSocket';
-        document.getElementById('connection-status').className = 'badge badge-online';
-        appendLog(new Date().toLocaleTimeString(), 'Connected to Office Engine stream.');
+        document.getElementById('ws-indicator').textContent = '● Live WS';
+        document.getElementById('ws-indicator').style.color = '#4ade80';
+        appendFeed(new Date().toLocaleTimeString(), 'Connected to Autonomous Beach HQ.');
       };
       ws.onmessage = (e) => {
         try {
@@ -209,118 +752,53 @@
           if (data.type === 'office_event') {
             const ev = data.payload;
             const time = new Date(ev.timestamp).toLocaleTimeString();
-            appendLog(time, ev.message, ev.type);
-            fetchTasks();
-            fetchAgents();
+            appendFeed(time, ev.message, ev.type.includes('approved') || ev.type.includes('completed'));
+
+            // Agent 3D Reaction
+            if (ev.agentId && agentMeshes.has(ev.agentId)) {
+              const entry = agentMeshes.get(ev.agentId);
+              showSpeechBubble(ev.agentName || entry.agent.name, ev.message, entry.group.position);
+              // Pulse halo
+              entry.haloMat.color.set(0x38bdf8);
+              entry.haloMat.emissive.set(0x38bdf8);
+              setTimeout(() => {
+                entry.haloMat.color.set(0x4ade80);
+                entry.haloMat.emissive.set(0x4ade80);
+              }, 2500);
+            }
           }
-        } catch(err) {}
+        } catch (err) {}
       };
       ws.onclose = () => {
-        document.getElementById('connection-status').textContent = '○ Reconnecting...';
-        document.getElementById('connection-status').className = 'badge';
+        document.getElementById('ws-indicator').textContent = '○ Reconnecting...';
+        document.getElementById('ws-indicator').style.color = '#fbbf24';
         setTimeout(connectWs, 3000);
       };
     }
 
-    async function fetchAgents() {
-      try {
-        const res = await fetch('/api/agents');
-        const data = await res.json();
-        if (data.success) {
-          document.getElementById('agent-count').textContent = `${data.count} Agents Active`;
-          renderOrg(data.agents);
-        }
-      } catch(err) {}
-    }
-
-    function renderOrg(agents) {
-      const container = document.getElementById('org-list');
-      container.innerHTML = '';
-
-      const manager = agents.find(a => a.level === 'MANAGER');
-      const leads = agents.filter(a => a.level === 'TEAM_LEAD');
-      const workers = agents.filter(a => a.level === 'WORKER');
-
-      if (manager) {
-        container.appendChild(createOrgNode(manager, 'org-manager', 'MANAGER'));
-      }
-
-      leads.forEach(lead => {
-        container.appendChild(createOrgNode(lead, 'org-lead', 'TEAM LEAD'));
-        const deptWorkers = workers.filter(w => w.reportsTo === lead.id);
-        deptWorkers.forEach(w => {
-          container.appendChild(createOrgNode(w, 'org-worker', 'SPECIALIST'));
-        });
+    /* Actions */
+    async function callMorningStandup() {
+      setCameraView('standup');
+      appendFeed(new Date().toLocaleTimeString(), 'Convening Beach Standup on the pier...');
+      await fetch('/api/meetings/standup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agenda: 'Daily Beach Alignment & Sprint Sync' })
       });
     }
 
-    function createOrgNode(agent, cssClass, roleBadge) {
-      const div = document.createElement('div');
-      div.className = `org-node ${cssClass}`;
-      div.innerHTML = `
-        <div class="agent-info">
-          <span class="agent-avatar">${agent.avatar}</span>
-          <div>
-            <div class="agent-name">${agent.name} <span style="font-size: 11px; opacity: 0.7;">[${roleBadge}]</span></div>
-            <div class="agent-title">${agent.title} • ${agent.department}</div>
-          </div>
-        </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <span class="agent-status">${agent.status.toUpperCase()}</span>
-          <span style="font-size: 11px; color: #8b949e;">${agent.provider}</span>
-        </div>
-      `;
-      return div;
-    }
+    function openDispatchModal() { document.getElementById('dispatch-modal').style.display = 'flex'; }
+    function closeModal() { document.getElementById('dispatch-modal').style.display = 'none'; }
 
-    async function fetchTasks() {
-      try {
-        const res = await fetch('/api/tasks');
-        const data = await res.json();
-        if (data.success) {
-          renderTasks(data.tasks);
-        }
-      } catch(err) {}
-    }
-
-    function renderTasks(tasks) {
-      const tbody = document.getElementById('task-table-body');
-      if (tasks.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #8b949e;">No tasks yet. Click "Dispatch Initiative" to launch one!</td></tr>';
-        return;
-      }
-      tbody.innerHTML = tasks.map(t => `
-        <tr>
-          <td><code>${t.id}</code></td>
-          <td style="font-weight: 600; color: #f0f6fc;">${t.title}</td>
-          <td>${t.department}</td>
-          <td><span style="color: ${t.priority === 'urgent' ? '#f85149' : (t.priority === 'high' ? '#d29922' : '#8b949e')}">${t.priority.toUpperCase()}</span></td>
-          <td><span class="task-status status-${t.status}">${t.status.toUpperCase()}</span></td>
-          <td style="font-size: 11px; color: #8b949e;">${t.delegationPath && t.delegationPath.length ? t.delegationPath.join(' ➔ ') : 'Pending'}</td>
-          <td>
-            ${t.status !== 'completed' ? `<button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="executeTask('${t.id}')">Execute</button>` : `<span style="color: #3fb950; font-size: 12px;">✔ Approved</span>`}
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    async function executeTask(id) {
-      appendLog(new Date().toLocaleTimeString(), `Triggering autonomous pipeline for task ${id}...`);
-      await fetch(`/api/tasks/${id}/execute`, { method: 'POST' });
-      fetchTasks();
-    }
-
-    function openNewTaskModal() { document.getElementById('task-modal').style.display = 'flex'; }
-    function closeModal() { document.getElementById('task-modal').style.display = 'none'; }
-
-    async function submitNewTask() {
+    async function submitInitiative() {
       const title = document.getElementById('task-title').value;
       const description = document.getElementById('task-desc').value;
       const department = document.getElementById('task-dept').value;
       const priority = document.getElementById('task-priority').value;
 
       closeModal();
-      appendLog(new Date().toLocaleTimeString(), `Logging initiative: "${title}"...`);
+      setCameraView('manager');
+      appendFeed(new Date().toLocaleTimeString(), `Dispatching initiative: "${title}"...`);
 
       const res = await fetch('/api/tasks', {
         method: 'POST',
@@ -329,23 +807,47 @@
       });
       const data = await res.json();
       if (data.success) {
-        // Trigger execution automatically
-        executeTask(data.task.id);
+        await fetch(`/api/tasks/${data.task.id}/execute`, { method: 'POST' });
       }
     }
 
-    async function runStandup() {
-      appendLog(new Date().toLocaleTimeString(), 'Convening company morning standup...', 'meeting');
-      await fetch('/api/meetings/standup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agenda: 'Daily Office Alignment' })
+    /* Animation Loop */
+    let clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const time = clock.getElapsedTime();
+
+      // Gentle Ocean Wave displacement animation
+      const pos = waterGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i);
+        const v = pos.getY(i);
+        const z = Math.sin(u * 0.05 + time * 1.2) * 0.35 + Math.cos(v * 0.05 + time * 0.8) * 0.35;
+        pos.setZ(i, z);
+      }
+      waterGeo.computeVertexNormals();
+      pos.needsUpdate = true;
+
+      // Animate Halos over agents
+      agentMeshes.forEach(entry => {
+        entry.halo.rotation.z += 0.02;
+        entry.halo.position.y = 2.4 + Math.sin(time * 3 + entry.group.position.x) * 0.08;
       });
+
+      controls.update();
+      renderer.render(scene, camera);
     }
 
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Start
+    initAgents();
     connectWs();
-    fetchAgents();
-    fetchTasks();
+    animate();
   </script>
 </body>
 </html>
