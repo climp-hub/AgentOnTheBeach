@@ -58,6 +58,29 @@ export class MockProvider implements ILlmProvider {
         });
       }
 
+      if (q.includes('decision') || q.includes('decide') || (q.includes('what') && q.includes('meeting'))) {
+        return JSON.stringify({
+          speech: "In our recent executive session, the ratified decision was: Implement Async Tiered Invalidation Queue and ratify security token spec. The action items were committed to the Task Board.",
+          action: null,
+          reasoning: "Answered executive meeting decisions inquiry."
+        });
+      }
+
+      if (q.includes('war room') || (q.includes('security') && q.includes('incident'))) {
+        return JSON.stringify({
+          speech: "Boss, I am sounding the alarm immediately. I have convened the Security War Room in the west cabana. Security and Engineering are assembling now.",
+          action: {
+            type: "call_war_room",
+            parameters: {
+              title: "Critical Security Incident",
+              incidentDescription: "Immediate tactical mitigation required.",
+              severity: "critical"
+            }
+          },
+          reasoning: "Convened Security War Room by executive directive."
+        });
+      }
+
       if (q.includes('task') && (q.includes('create') || q.includes('assign') || q.includes('audit'))) {
         return JSON.stringify({
           speech: "Understood, Boss. I am immediately creating the task and routing it to the Engineering team. Our specialist agents are picking up execution right away.",

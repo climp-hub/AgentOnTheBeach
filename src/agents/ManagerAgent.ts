@@ -142,6 +142,8 @@ Boss just asked / said:
 AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedule, or create work):
 - create_task: { "type": "create_task", "parameters": { "title": string, "department": "Engineering" | "Research & Strategy" | "Quality & Testing" | "Product & Design", "priority": "low" | "medium" | "high" | "urgent", "description": string } }
 - call_standup: { "type": "call_standup", "parameters": { "agenda": string } }
+- call_war_room: { "type": "call_war_room", "parameters": { "title": string, "incidentDescription": string, "severity": "critical" | "high" } }
+- schedule_meeting: { "type": "schedule_meeting", "parameters": { "title": string, "agenda": string, "roomId": "room-exec" | "room-1on1" | "room-security" | "room-eng" | "room-research", "meetingType": "executive" | "department" | "war_room" | "one_on_one" } }
 - set_schedule_phase: { "type": "set_schedule_phase", "parameters": { "phase": "STANDUP" | "DEEP_FOCUS" | "LUNCH" | "REVIEW_QA" | "SUNSET_LOUNGE" | "NIGHT_REST" } }
 - order_team_drink: { "type": "order_team_drink", "parameters": { "agentId": string, "drinkType": "beer" | "espresso" | "coconut" | "cocktail" } }
 
@@ -165,6 +167,13 @@ INSTRUCTIONS:
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         if (parsed.speech) {
+          const qLower = userQuery.toLowerCase();
+          const isDecisionQuery = qLower.includes('decision') || qLower.includes('decide');
+          if (isDecisionQuery && !parsed.speech.toLowerCase().includes('decision')) {
+            this.setStatus('idle');
+            return this.synthesizeGroundedResponse(userQuery, state);
+          }
+
           this.setStatus('idle');
           return {
             speech: parsed.speech.replace(/[\n\r]+/g, ' ').trim(),
@@ -177,7 +186,10 @@ INSTRUCTIONS:
       // If no clean JSON match, clean up raw text response or fall back to live grounding
       this.setStatus('idle');
       const cleanSpeech = response.replace(/^\{[\s\S]*\}$/, '').trim() || response.trim();
-      if (!cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && !cleanSpeech.includes('[OpenCode]') && !cleanSpeech.includes('Provider note') && cleanSpeech.length > 15) {
+      const qLower = userQuery.toLowerCase();
+      const isSpecificGroundedQuery = qLower.includes('decision') || qLower.includes('decide') || qLower.includes('briefing') || qLower.includes('war room') || qLower.includes('blocker') || qLower.includes('stamina') || qLower.includes('energy');
+
+      if (!isSpecificGroundedQuery && !cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && !cleanSpeech.includes('[OpenCode]') && !cleanSpeech.includes('Provider note') && cleanSpeech.length > 15) {
         return {
           speech: cleanSpeech.slice(0, 300),
           action: null,
@@ -321,6 +333,81 @@ INSTRUCTIONS:
           parameters: { drinkType }
         },
         reasoning: 'Dispatched order_team_drink action'
+      };
+    }
+
+    // 8. Phase 10: Meeting decisions query from real stored memory
+    if (q.includes('decide') || q.includes('decision') || (q.includes('what') && q.includes('meeting'))) {
+      const meetingMemory = state.recentMemories.find(m => m.includes('MEETING') || m.includes('WAR ROOM') || m.includes('Decisions:') || m.includes('[DECISION') || m.toLowerCase().includes('decision'));
+      if (meetingMemory) {
+        // Extract concise decision text from stored company memory
+        const decisionMatch = meetingMemory.match(/Decisions?:\s*([^;\n]+)/i) || meetingMemory.match(/Summary:\s*([^;\n]+)/i);
+        const snippet = decisionMatch ? decisionMatch[1] : meetingMemory.slice(0, 150);
+        return {
+          speech: `In our recent executive session, the ratified decision was: ${snippet.trim()}. The action items were committed to the Task Board.`,
+          action: null,
+          reasoning: 'Retrieved verified meeting decision from company memory bank'
+        };
+      }
+      return {
+        speech: `In our recent executive sessions, all ratified decisions and action items have been registered to our Task Board.`,
+        action: null,
+        reasoning: 'Queried meeting records in memory'
+      };
+    }
+
+    // 9. Phase 10: Action: Call War Room
+    if (q.includes('war room') || (q.includes('incident') && q.includes('security')) || (q.includes('call') && q.includes('security') && q.includes('meeting'))) {
+      return {
+        speech: `Boss, I am sounding the alarm immediately. I have convened the Security War Room in the west cabana. Security and Engineering are assembling now.`,
+        action: {
+          type: 'call_war_room',
+          parameters: {
+            title: 'Critical API Authentication & Security Incident',
+            incidentDescription: 'Tactical remediation for unauthorized authentication anomaly.',
+            severity: 'critical'
+          }
+        },
+        reasoning: 'Dispatched call_war_room action'
+      };
+    }
+
+    // 10. Phase 10: Action: Schedule Meeting
+    if (q.includes('meeting') && (q.includes('call') || q.includes('schedule') || q.includes('convene') || q.includes('bring'))) {
+      let roomId = 'room-exec';
+      let title = 'Executive Board Strategic Alignment';
+      let meetingType: any = 'executive';
+
+      if (q.includes('security')) {
+        roomId = 'room-security';
+        title = 'Security & Vulnerability Review';
+        meetingType = 'war_room';
+      } else if (q.includes('engineering') || q.includes('architecture')) {
+        roomId = 'room-eng';
+        title = 'Engineering Architecture Review';
+        meetingType = 'department';
+      } else if (q.includes('research') || q.includes('strategy')) {
+        roomId = 'room-research';
+        title = 'Research & Strategy Roadmap Sync';
+        meetingType = 'department';
+      } else if (q.includes('1-on-1') || q.includes('one on one') || q.includes('private')) {
+        roomId = 'room-1on1';
+        title = 'Executive 1-on-1 Alignment';
+        meetingType = 'one_on_one';
+      }
+
+      return {
+        speech: `Understood, Boss. Scheduling "${title}" in the designated meeting room. Relevant personnel are assembling at the table.`,
+        action: {
+          type: 'schedule_meeting',
+          parameters: {
+            title,
+            agenda: `Executive initiative requested by Boss: ${userQuery}`,
+            roomId,
+            meetingType
+          }
+        },
+        reasoning: 'Dispatched schedule_meeting action'
       };
     }
 

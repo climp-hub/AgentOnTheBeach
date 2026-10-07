@@ -123,7 +123,7 @@ export class CompanyStateService {
     // 5. Recent Milestones & Memories
     const completedTasks = tasks.filter(t => t.status === 'completed').slice(-3);
     const recentMilestones = completedTasks.map(t => `Completed "${t.title}" [${t.department}]`);
-    const recentMemories = this.memoryManager.getMemories({ limit: 3 }).map(m => `[${m.agentName}]: ${m.content.slice(0, 90)}...`);
+    const recentMemories = this.memoryManager.getMemories({ limit: 10 }).map(m => `[${m.agentName}]: ${m.content.slice(0, 260)}`);
 
     return {
       timestamp: new Date().toISOString(),

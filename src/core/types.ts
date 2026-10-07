@@ -72,6 +72,7 @@ export type RoutineDestination =
   | 'workstation' 
   | 'pier_standup' 
   | 'collab_table' 
+  | 'meeting_room'
   | 'tiki_bar' 
   | 'campfire' 
   | 'volleyball' 
@@ -144,27 +145,102 @@ export interface Task {
   updatedAt: string;
 }
 
+// Phase 10: Executive Meetings & Physical Meeting Rooms
+export type MeetingStatus = 
+  | 'SCHEDULED' 
+  | 'INVITING' 
+  | 'ASSEMBLING' 
+  | 'IN_PROGRESS' 
+  | 'ENDING' 
+  | 'COMPLETED' 
+  | 'CANCELLED'
+  | 'scheduled'
+  | 'in_progress'
+  | 'concluded';
+
+export type MeetingType = 
+  | 'executive' 
+  | 'department' 
+  | 'cross_department' 
+  | 'war_room' 
+  | 'one_on_one';
+
+export type MeetingPriority = 'critical' | 'urgent' | 'normal' | 'low';
+
+export interface MeetingSeat {
+  seatIndex: number;
+  label: string;
+  x: number;
+  y: number;
+  z: number;
+  facingAngle: number;
+  occupantId?: string | null;
+  roleType?: 'manager' | 'lead' | 'worker' | 'boss' | 'guest';
+}
+
+export interface MeetingRoomDef {
+  id: string; // 'room-exec', 'room-1on1', 'room-security', 'room-eng', 'room-research'
+  name: string;
+  type: MeetingType;
+  department?: Department | 'All Hands';
+  center: { x: number; y: number; z: number };
+  tableCenter: { x: number; y: number; z: number };
+  screenPos: { x: number; y: number; z: number };
+  capacity: number;
+  colorTheme: string;
+  seats: MeetingSeat[];
+  currentMeetingId?: string | null;
+  bossPresent?: boolean;
+}
+
+export interface MeetingDecision {
+  id: string;
+  meetingId: string;
+  title: string;
+  decision: string;
+  ownerDepartment: Department | string;
+  ownerAgentId?: string;
+  reviewerDepartment?: Department | string;
+  validationDepartment?: Department | string;
+  priority: TaskPriority;
+  status: 'proposed' | 'approved' | 'rejected' | 'implemented';
+  createdTaskId?: string;
+  createdAt: string;
+}
+
 export interface MeetingTranscriptEntry {
   speakerId: string;
   speakerName: string;
   speakerTitle: string;
-  role: RoleLevel;
+  role: RoleLevel | 'BOSS';
   content: string;
   timestamp: string;
+  isBoss?: boolean;
 }
 
 export interface Meeting {
   id: string;
   title: string;
   agenda: string;
+  roomId?: string;
+  meetingType?: MeetingType;
+  priority?: MeetingPriority;
+  organizerId?: string;
+  organizerName?: string;
   department?: Department | 'All Hands';
   participants: string[];
-  status: 'scheduled' | 'in_progress' | 'concluded';
+  status: MeetingStatus;
   transcript: MeetingTranscriptEntry[];
-  summary?: string;
+  decisions?: MeetingDecision[];
   actionItems?: string[];
+  relatedTaskIds?: string[];
+  relatedIncidentIds?: string[];
+  summary?: string;
+  bossPresent?: boolean;
+  scheduledTime?: string;
   startedAt?: string;
   concludedAt?: string;
+  createdAt?: string;
 }
 
 export type OfficeEventType = 
@@ -182,8 +258,15 @@ export type OfficeEventType =
   | 'task:approved'
   | 'task:rejected'
   | 'task:completed'
+  | 'meeting:created'
+  | 'meeting:invited'
+  | 'meeting:participant_heading'
+  | 'meeting:participant_arrived'
   | 'meeting:started'
+  | 'meeting:speaker_changed'
   | 'meeting:speech'
+  | 'meeting:decision'
+  | 'meeting:action_created'
   | 'meeting:concluded'
   | 'schedule:phase_change'
   | 'schedule:tick'
@@ -377,7 +460,18 @@ export interface CompanyExecutiveState {
 }
 
 export interface ManagerActionCommand {
-  type: 'create_task' | 'call_standup' | 'set_schedule_phase' | 'order_team_drink' | 'inspect_agent' | 'assign_task' | 'collaborate_agents';
+  type: 
+    | 'create_task' 
+    | 'call_standup' 
+    | 'set_schedule_phase' 
+    | 'order_team_drink' 
+    | 'inspect_agent' 
+    | 'assign_task' 
+    | 'collaborate_agents'
+    | 'schedule_meeting'
+    | 'call_war_room'
+    | 'make_meeting_decision'
+    | 'conclude_meeting';
   parameters: Record<string, any>;
 }
 

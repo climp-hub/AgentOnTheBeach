@@ -51,8 +51,8 @@ export class OfficeEngine {
     this.org = new OrgChart(this.bus, DEFAULT_OFFICE_AGENTS);
     this.taskBoard = new TaskBoard(this.bus);
     this.taskBoard.seedInitialTasks();
-    this.meetingRoom = new MeetingRoom(this.bus, this.org);
     this.memoryManager = new MemoryManager(this.bus);
+    this.meetingRoom = new MeetingRoom(this.bus, this.org, this.taskBoard, this.memoryManager);
     this.workdayScheduler = new WorkdayScheduler(this.bus, this.org, this.taskBoard);
     this.chatManager = new ChatManager(this.bus, this.org, this.memoryManager);
     this.companyStateService = new CompanyStateService(this.org, this.taskBoard, this.workdayScheduler, this.memoryManager);
@@ -453,6 +453,63 @@ export class OfficeEngine {
           channel
         );
         return `Initiated cross-agent collaboration between ${collab.requesterName} and ${collab.targetName} at the beach cabana table on topic "${collab.reason}".`;
+      }
+
+      case 'call_war_room': {
+        const title = params.title || 'Critical API Authentication & Security Incident';
+        const description = params.incidentDescription || params.description || 'Immediate tactical mitigation required for critical security vulnerability.';
+        const meeting = await this.meetingRoom.callWarRoom(title, description, params.severity || 'critical');
+        return `Convened Security War Room in room-security for "${meeting.title}". ${meeting.participants.length} agents attended and decision recorded.`;
+      }
+
+      case 'schedule_meeting': {
+        const { title, agenda, roomId, meetingType, priority, participants, department } = params;
+        if (meetingType === 'war_room' || roomId === 'room-security') {
+          const m = await this.meetingRoom.callWarRoom(title, agenda, priority || 'critical');
+          return `Called War Room "${m.title}". Status: ${m.status}.`;
+        } else if (department) {
+          const m = await this.meetingRoom.scheduleDepartmentMeeting(department, agenda || title || 'Department Sync');
+          return `Convened ${department} meeting in ${m.roomId}. Decisions logged.`;
+        } else if (roomId === 'room-exec' || meetingType === 'executive') {
+          const m = await this.meetingRoom.scheduleExecutiveBoardMeeting(agenda || title);
+          return `Convened Executive Board meeting. Action items logged.`;
+        } else if (roomId === 'room-1on1' || meetingType === 'one_on_one') {
+          const target = (participants && participants[0] !== 'mgr-ava') ? participants[0] : (participants?.[1] || 'lead-alex');
+          const m = await this.meetingRoom.scheduleOneOnOne(target, agenda || title);
+          return `Convened 1-on-1 meeting in Manager cabana.`;
+        } else {
+          const m = await this.meetingRoom.createMeeting({
+            title: title || 'Executive Alignment Sync',
+            agenda: agenda || 'General operational alignment',
+            roomId: roomId || 'room-exec',
+            meetingType: meetingType || 'executive',
+            priority: priority || 'normal',
+            participants: participants || ['mgr-ava', 'lead-alex', 'lead-elena']
+          });
+          await this.meetingRoom.conductAutomatedMeeting(m.id);
+          return `Conducted meeting "${m.title}" in ${m.roomId}.`;
+        }
+      }
+
+      case 'make_meeting_decision': {
+        const { meetingId, title, decision, ownerDepartment, priority } = params;
+        if (!meetingId || !title || !decision) {
+          return 'meetingId, title, and decision are required.';
+        }
+        const dec = await this.meetingRoom.createDecision(meetingId, {
+          title,
+          decision,
+          ownerDepartment: ownerDepartment || 'Engineering',
+          priority: priority || 'high'
+        });
+        return `Recorded meeting decision "${dec.title}" -> Task created: ${dec.createdTaskId}.`;
+      }
+
+      case 'conclude_meeting': {
+        const { meetingId, summary, actionItems } = params;
+        if (!meetingId) return 'meetingId is required.';
+        const m = await this.meetingRoom.concludeMeeting(meetingId, summary, actionItems);
+        return `Meeting "${m.title}" concluded and committed to memory.`;
       }
 
       default:

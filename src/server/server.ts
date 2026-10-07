@@ -214,10 +214,175 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
-  // Meetings
+  // Phase 10: Executive Meetings & Physical Meeting Rooms
+  app.get('/api/meeting-rooms', (req: Request, res: Response) => {
+    const rooms = engine.meetingRoom.getRooms();
+    res.json({ success: true, count: rooms.length, rooms });
+  });
+
+  app.get('/api/meeting-rooms/:id', (req: Request, res: Response) => {
+    const room = engine.meetingRoom.getRoom(String(req.params.id));
+    if (!room) {
+      return res.status(404).json({ success: false, error: 'Meeting room not found' });
+    }
+    const activeMeeting = room.currentMeetingId ? engine.meetingRoom.getMeeting(room.currentMeetingId) : null;
+    res.json({ success: true, room, activeMeeting });
+  });
+
+  app.post('/api/meeting-rooms/:id/boss-present', (req: Request, res: Response) => {
+    const roomId = String(req.params.id);
+    const { isPresent } = req.body;
+    engine.meetingRoom.setBossPresent(roomId, Boolean(isPresent));
+    res.json({ success: true, roomId, bossPresent: Boolean(isPresent) });
+  });
+
   app.get('/api/meetings', (req: Request, res: Response) => {
-    const meetings = engine.meetingRoom.getAllMeetings();
+    const { roomId, status, type, limit } = req.query;
+    let meetings = engine.meetingRoom.getAllMeetings();
+    if (roomId) meetings = meetings.filter(m => m.roomId === roomId);
+    if (status) meetings = meetings.filter(m => m.status.toLowerCase() === (status as string).toLowerCase());
+    if (type) meetings = meetings.filter(m => m.meetingType === type);
+    if (limit) meetings = meetings.slice(0, parseInt(limit as string, 10));
     res.json({ success: true, count: meetings.length, meetings });
+  });
+
+  app.get('/api/meetings/:id', (req: Request, res: Response) => {
+    const meeting = engine.meetingRoom.getMeeting(String(req.params.id));
+    if (!meeting) {
+      return res.status(404).json({ success: false, error: 'Meeting not found' });
+    }
+    const room = meeting.roomId ? engine.meetingRoom.getRoom(meeting.roomId) : null;
+    res.json({ success: true, meeting, room });
+  });
+
+  app.get('/api/meetings/:id/transcript', (req: Request, res: Response) => {
+    const meeting = engine.meetingRoom.getMeeting(String(req.params.id));
+    if (!meeting) {
+      return res.status(404).json({ success: false, error: 'Meeting not found' });
+    }
+    res.json({ success: true, meetingId: meeting.id, transcript: meeting.transcript });
+  });
+
+  app.get('/api/meetings/:id/decisions', (req: Request, res: Response) => {
+    const meeting = engine.meetingRoom.getMeeting(String(req.params.id));
+    if (!meeting) {
+      return res.status(404).json({ success: false, error: 'Meeting not found' });
+    }
+    res.json({ success: true, meetingId: meeting.id, decisions: meeting.decisions || [] });
+  });
+
+  app.get('/api/meeting-decisions', (req: Request, res: Response) => {
+    const decisions = engine.meetingRoom.getRecentDecisions();
+    res.json({ success: true, count: decisions.length, decisions });
+  });
+
+  app.post('/api/meetings', async (req: Request, res: Response) => {
+    const { title, agenda, roomId, meetingType, priority, organizerId, participants, autoStart } = req.body;
+    if (!title || !agenda || !roomId) {
+      return res.status(400).json({ success: false, error: 'title, agenda, and roomId are required' });
+    }
+
+    try {
+      const meeting = await engine.meetingRoom.createMeeting({
+        title,
+        agenda,
+        roomId,
+        meetingType,
+        priority,
+        organizerId,
+        participants: participants || ['mgr-ava', 'lead-alex']
+      });
+
+      if (autoStart) {
+        await engine.meetingRoom.conductAutomatedMeeting(meeting.id);
+      }
+
+      res.status(201).json({ success: true, meeting });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/meetings/:id/start', async (req: Request, res: Response) => {
+    try {
+      const meeting = await engine.meetingRoom.startMeeting(String(req.params.id));
+      res.json({ success: true, meeting });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/meetings/:id/speech', async (req: Request, res: Response) => {
+    const { speakerId, speakerName, speakerTitle, role, content, isBoss } = req.body;
+    if (!content) {
+      return res.status(400).json({ success: false, error: 'content is required' });
+    }
+
+    try {
+      if (isBoss || speakerId === 'boss-user') {
+        const entry = await engine.meetingRoom.bossSpeak(String(req.params.id), content);
+        return res.json({ success: true, entry });
+      }
+
+      const entry = engine.meetingRoom.addTranscriptEntry(String(req.params.id), {
+        speakerId: speakerId || 'agent-speech',
+        speakerName: speakerName || 'Agent',
+        speakerTitle: speakerTitle || 'Specialist',
+        role: role || 'WORKER',
+        content,
+        isBoss: Boolean(isBoss)
+      });
+      res.json({ success: true, entry });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/meetings/:id/decision', async (req: Request, res: Response) => {
+    const { title, decision, ownerDepartment, ownerAgentId, reviewerDepartment, validationDepartment, priority, relatedTaskId } = req.body;
+    if (!title || !decision) {
+      return res.status(400).json({ success: false, error: 'title and decision are required' });
+    }
+
+    try {
+      const dec = await engine.meetingRoom.createDecision(String(req.params.id), {
+        title,
+        decision,
+        ownerDepartment: ownerDepartment || 'Engineering',
+        ownerAgentId,
+        reviewerDepartment,
+        validationDepartment,
+        priority,
+        relatedTaskId
+      });
+      res.json({ success: true, decision: dec });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/meetings/:id/conclude', async (req: Request, res: Response) => {
+    const { summary, actionItems } = req.body;
+    try {
+      const meeting = await engine.meetingRoom.concludeMeeting(String(req.params.id), summary, actionItems);
+      res.json({ success: true, meeting });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/meetings/war-room', async (req: Request, res: Response) => {
+    const { title, incidentDescription, severity } = req.body;
+    try {
+      const meeting = await engine.meetingRoom.callWarRoom(
+        title || 'Critical Security Vulnerability Remediation',
+        incidentDescription || 'Immediate tactical mitigation required for API authentication flaw.',
+        severity || 'critical'
+      );
+      res.json({ success: true, meeting });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
   });
 
   app.post('/api/meetings/standup', async (req: Request, res: Response) => {

@@ -583,7 +583,115 @@
     .priority-badge-urgent { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
     .priority-badge-high { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
     .priority-badge-medium { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .priority-badge-low { background: rgba(148, 163, 184, 0.2); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.4); }
+    /* Phase 10: Physical Meeting Rooms & Executive Inspector */
+    .meeting-room-hint {
+      bottom: calc(var(--safe-area-bottom) + 120px);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6), 0 0 24px rgba(245, 158, 11, 0.35);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: none;
+    }
+    .meeting-room-hint:hover {
+      border-color: #f59e0b;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), 0 0 32px rgba(245, 158, 11, 0.6);
+    }
+    .meeting-room-hint.war-room {
+      border-color: rgba(239, 68, 68, 0.6);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6), 0 0 24px rgba(239, 68, 68, 0.4);
+    }
+
+    #meeting-inspector-modal .meeting-inspector-box {
+      width: min(1120px, 96vw);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 2vh, 20px);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(10, 15, 26, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: clamp(12px, 1.5vw, 16px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 32px rgba(56, 189, 248, 0.15);
+      overflow: hidden;
+    }
+    .meeting-inspector-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 400px) 1fr;
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+      margin-top: 12px;
+      overflow: hidden;
+    }
+    @media (max-width: 860px) {
+      .meeting-inspector-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(220px, 280px) 1fr;
+      }
+    }
+    .meeting-sidebar-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+    .meeting-transcript-pane {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      min-height: 220px;
+    }
+    .meeting-speech-bubble {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .meeting-speech-bubble.boss {
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.4);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.15);
+    }
+    .meeting-speech-bubble.manager {
+      background: rgba(245, 158, 11, 0.08);
+      border-color: rgba(245, 158, 11, 0.25);
+    }
+    .meeting-decision-card {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(74, 222, 128, 0.3);
+      border-left: 4px solid #4ade80;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .meeting-decision-card.urgent {
+      border-color: rgba(239, 68, 68, 0.4);
+      border-left-color: #ef4444;
+    }
+    .seat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+    }
+    .seat-badge.occupied {
+      border-color: rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.1);
+      color: #38bdf8;
+    }
 
     .manager-voice-modal {
       display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
@@ -886,6 +994,12 @@
     <span><b>Mission Control Task Board</b> — Press <b>[T]</b> or click to inspect tasks</span>
   </div>
 
+  <!-- Phase 10: Meeting Room Proximity Hint -->
+  <div id="meeting-proximity-hint" class="proximity-hint meeting-room-hint" onclick="handleMeetingHintClick()">
+    <span id="meeting-hint-icon" style="font-size: 16px;">🏛️</span>
+    <span id="meeting-hint-text"><b>Executive Boardroom</b> — Press <b>[E]</b> or click to enter meeting</span>
+  </div>
+
   <!-- Top Navigation -->
   <div class="top-nav">
     <div class="brand">
@@ -980,6 +1094,11 @@
     <button class="cam-btn" onclick="setCameraView('standup', this)">🌊 Standup Circle</button>
     <button class="cam-btn" onclick="setCameraView('cafeteria', this)">🍹 Beach Cafeteria & Lounge</button>
     <button class="cam-btn" onclick="setCameraView('volleyball', this)">🏐 Volleyball Court</button>
+    <button class="cam-btn" onclick="setCameraView('boardroom', this)">🏛️ Boardroom</button>
+    <button class="cam-btn" onclick="setCameraView('war_room', this)">🛡️ War Room</button>
+    <button class="cam-btn" onclick="setCameraView('one_on_one', this)">👔 1-on-1</button>
+    <button class="cam-btn" onclick="setCameraView('eng_room', this)">💻 Eng Room</button>
+    <button class="cam-btn" onclick="setCameraView('research_room', this)">🧪 Research</button>
   </div>
 
   <!-- Dispatch Initiative Modal -->
@@ -1225,6 +1344,90 @@
         </div>
         <div class="task-detail-pane" id="inspector-task-detail">
           <!-- Dynamically populated with selected task -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 10: Physical Meeting Room & Live Session Inspector Modal -->
+  <div class="modal" id="meeting-inspector-modal">
+    <div class="modal-box meeting-inspector-box">
+      <!-- Modal Header -->
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span id="meeting-modal-icon" style="font-size: 26px;">🏛️</span>
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <h2 id="meeting-modal-title" style="margin: 0; font-size: 18px; color: #fff;">Executive Boardroom</h2>
+              <span id="meeting-modal-status-badge" class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); font-size: 11px;">STANDBY</span>
+              <span id="meeting-boss-present-badge" class="badge" style="background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); font-size: 11px; display: none;">👑 Boss Present</span>
+            </div>
+            <div id="meeting-modal-desc" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">Room Capacity: 7 Seats | Physical 3D Meeting Space</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="toggleBossPresenceInActiveRoom()" id="meeting-boss-toggle-btn" style="font-size: 11px; padding: 5px 10px;">👑 Join as Boss</button>
+          <button class="btn btn-glass" onclick="closeMeetingModal()" style="padding: 4px 10px; font-size: 14px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Room Action / Control Strip -->
+      <div id="meeting-modal-control-bar" style="display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 8px 12px; margin-top: 10px; border: 1px solid rgba(255,255,255,0.06);">
+        <div id="meeting-modal-agenda-text" style="font-size: 12px; color: #cbd5e1; flex: 1;">
+          <b style="color: var(--accent);">Topic:</b> <span id="meeting-active-agenda">No active meeting in session. Ready for convening.</span>
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn btn-glass" onclick="openStartMeetingPrompt()" id="meeting-start-btn" style="font-size: 11px; padding: 4px 10px; color: #38bdf8;">⚡ Schedule Meeting</button>
+          <button class="btn btn-glass" onclick="quickCallWarRoomFromModal()" id="meeting-war-room-btn" style="font-size: 11px; padding: 4px 10px; color: #ef4444;">🛡️ Call War Room</button>
+          <button class="btn btn-glass" onclick="concludeActiveMeetingFromModal()" id="meeting-conclude-btn" style="font-size: 11px; padding: 4px 10px; color: #4ade80; display: none;">✅ Conclude Session</button>
+        </div>
+      </div>
+
+      <!-- Main Split Layout -->
+      <div class="meeting-inspector-layout">
+        <!-- Left: Seating & Decisions -->
+        <div class="meeting-sidebar-pane">
+          <!-- Room Seating Chart -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">🪑 Room Seats & Attendees</span>
+              <span id="meeting-attendee-count" style="font-size: 11px; color: #38bdf8;">0 Seated</span>
+            </div>
+            <div id="meeting-seats-list" style="display: flex; flex-direction: column; gap: 6px;">
+              <!-- Dynamically populated seats -->
+            </div>
+          </div>
+
+          <!-- Structured Decisions -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; flex: 1; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 12px; font-weight: 700; color: #4ade80; text-transform: uppercase;">⚖️ Structured Decisions</span>
+              <button class="btn btn-glass" onclick="openMakeDecisionPrompt()" id="meeting-add-decision-btn" style="font-size: 10px; padding: 2px 8px; display: none;">+ Issue Decision</button>
+            </div>
+            <div id="meeting-decisions-list" style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="font-size: 11px; color: var(--text-muted); font-style: italic;">No decisions recorded yet for this session.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Meeting Transcript & Boss Participation -->
+        <div style="display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0;">
+          <div class="meeting-transcript-pane" id="meeting-transcript-log">
+            <!-- Transcript entries dynamically populated -->
+          </div>
+
+          <!-- Boss Participation Console -->
+          <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid var(--glass-border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 11px; font-weight: 700; color: #fbbf24;">👑 Boss Executive Input</span>
+              <span style="font-size: 10px; color: var(--text-muted);">Voice & Text Directives to Room</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button class="btn btn-glass" id="meeting-mic-btn" onclick="toggleBossMeetingVoice()" title="Speak to Meeting Room via Microphone" style="padding: 6px 12px; font-size: 14px; border-color: rgba(251, 191, 36, 0.4);">🎙️</button>
+              <input type="text" id="meeting-boss-input" placeholder="Speak or type: 'What is the risk?' or 'Patch immediately and have QA validate'..." onkeydown="if(event.key==='Enter') sendBossMeetingSpeech()" style="flex: 1; background: #090d16; color: #fff; border: 1px solid var(--glass-border); border-radius: 6px; padding: 8px 12px; font-size: 12px; outline: none;">
+              <button class="btn btn-glass" onclick="sendBossMeetingSpeech()" style="background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.5); color: #fbbf24; font-size: 11px; padding: 8px 14px;">Speak</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1680,7 +1883,306 @@
     taskBoardLight.position.set(0, 0.2, 0.8);
     taskBoardGroup.add(taskBoardLight);
 
-    scene.add(taskBoardGroup);
+    /* ==========================================================================
+       PHASE 10: PHYSICAL 3D MEETING ROOMS, SEATING, DISPLAYS & AMBIANCE LIGHTS
+       ========================================================================== */
+    const meetingRoomMeshes = new Map();
+    const meetingTableInteractables = [];
+    let cachedMeetingRooms = [];
+    let activeInspectorRoomId = 'room-exec';
+    let nearestMeetingRoomId = null;
+    let isBossPresentInActiveMeeting = false;
+
+    // Predefined Physical Room Geometries
+    const meetingRoomGeometryDefs = [
+      {
+        id: 'room-exec',
+        name: '🏛️ Executive Boardroom',
+        type: 'executive',
+        center: { x: 18, y: 2.8, z: -12 },
+        deckSize: { w: 10, h: 0.6, d: 8 },
+        tableType: 'box',
+        tableSize: { w: 3.6, h: 0.75, d: 1.6 },
+        tableColor: 0x3e1f0e, // Executive mahogany
+        tableBorder: 0xf59e0b, // Gold rim glow
+        screenPos: { x: 18, y: 4.8, z: -15.4 },
+        screenRotY: 0,
+        screenWidth: 3.2,
+        screenHeight: 1.6,
+        colorTheme: 0xf59e0b,
+        lightColor: 0xf59e0b,
+        seats: [
+          { seatIndex: 0, label: '👑 Boss Chair', x: 18, y: 2.8, z: -14.2, facingAngle: 0, roleType: 'boss' },
+          { seatIndex: 1, label: '👔 Manager Ava', x: 18, y: 2.8, z: -9.8, facingAngle: Math.PI, roleType: 'manager' },
+          { seatIndex: 2, label: '💻 Alex Chen (CTO)', x: 16.2, y: 2.8, z: -12.8, facingAngle: Math.PI / 2, roleType: 'lead' },
+          { seatIndex: 3, label: '🧪 Dr. Elena Rostova', x: 19.8, y: 2.8, z: -12.8, facingAngle: -Math.PI / 2, roleType: 'lead' },
+          { seatIndex: 4, label: '🛡️ Marcus Vance', x: 16.2, y: 2.8, z: -11.2, facingAngle: Math.PI / 2, roleType: 'lead' },
+          { seatIndex: 5, label: '⚙️ Mira Patel', x: 19.8, y: 2.8, z: -11.2, facingAngle: -Math.PI / 2, roleType: 'worker' },
+          { seatIndex: 6, label: '💻 Devon Vance', x: 18, y: 2.8, z: -10.5, facingAngle: Math.PI, roleType: 'worker' }
+        ]
+      },
+      {
+        id: 'room-1on1',
+        name: '👔 Manager 1-on-1 Room',
+        type: 'one_on_one',
+        center: { x: -6, y: 2.8, z: -11 },
+        deckSize: { w: 6, h: 0.6, d: 6 },
+        tableType: 'cylinder',
+        tableSize: { radius: 0.9, h: 0.75 },
+        tableColor: 0x0f172a, // Intimate frosted glass/carbon
+        tableBorder: 0x38bdf8,
+        screenPos: { x: -6, y: 4.4, z: -13.2 },
+        screenRotY: 0,
+        screenWidth: 1.8,
+        screenHeight: 1.0,
+        colorTheme: 0x38bdf8,
+        lightColor: 0x38bdf8,
+        seats: [
+          { seatIndex: 0, label: '👔 Manager Ava', x: -6, y: 2.8, z: -10.2, facingAngle: Math.PI, roleType: 'manager' },
+          { seatIndex: 1, label: '👑 Direct Report / Boss', x: -6, y: 2.8, z: -11.8, facingAngle: 0, roleType: 'boss' }
+        ]
+      },
+      {
+        id: 'room-security',
+        name: '🛡️ Security War Room',
+        type: 'war_room',
+        center: { x: -20, y: 2.8, z: -4 },
+        deckSize: { w: 8, h: 0.6, d: 8 },
+        tableType: 'box',
+        tableSize: { w: 1.6, h: 0.75, d: 3.2 },
+        tableColor: 0x18181b, // Dark tactical matte
+        tableBorder: 0xef4444, // Red pulsing rim
+        screenPos: { x: -23.2, y: 4.8, z: -4 },
+        screenRotY: Math.PI / 2,
+        screenWidth: 3.0,
+        screenHeight: 1.5,
+        colorTheme: 0xef4444,
+        lightColor: 0xef4444,
+        seats: [
+          { seatIndex: 0, label: '👑 Boss Chair', x: -20, y: 2.8, z: -2.4, facingAngle: Math.PI, roleType: 'boss' },
+          { seatIndex: 1, label: '👔 Manager Ava', x: -20, y: 2.8, z: -5.6, facingAngle: 0, roleType: 'manager' },
+          { seatIndex: 2, label: '🛡️ Alex Chen', x: -21.6, y: 2.8, z: -4, facingAngle: Math.PI / 2, roleType: 'lead' },
+          { seatIndex: 3, label: '💻 Devon Vance', x: -18.4, y: 2.8, z: -4, facingAngle: -Math.PI / 2, roleType: 'worker' },
+          { seatIndex: 4, label: '🔍 Chloe Bennett', x: -18.4, y: 2.8, z: -5.2, facingAngle: -Math.PI / 2, roleType: 'worker' }
+        ]
+      },
+      {
+        id: 'room-eng',
+        name: '💻 Engineering Meeting Room',
+        type: 'department',
+        center: { x: -20, y: 2.8, z: -12 },
+        deckSize: { w: 8, h: 0.6, d: 8 },
+        tableType: 'box',
+        tableSize: { w: 3.4, h: 0.75, d: 1.6 },
+        tableColor: 0x1e293b,
+        tableBorder: 0x06b6d4,
+        screenPos: { x: -20, y: 4.8, z: -15.4 },
+        screenRotY: 0,
+        screenWidth: 3.0,
+        screenHeight: 1.5,
+        colorTheme: 0x06b6d4,
+        lightColor: 0x06b6d4,
+        seats: [
+          { seatIndex: 0, label: '👑 Boss Chair', x: -20, y: 2.8, z: -14.2, facingAngle: 0, roleType: 'boss' },
+          { seatIndex: 1, label: '💻 Alex Chen', x: -20, y: 2.8, z: -9.8, facingAngle: Math.PI, roleType: 'lead' },
+          { seatIndex: 2, label: '⚙️ Devon Vance', x: -21.6, y: 2.8, z: -12.8, facingAngle: Math.PI / 2, roleType: 'worker' },
+          { seatIndex: 3, label: '🌐 Mira Patel', x: -18.4, y: 2.8, z: -12.8, facingAngle: -Math.PI / 2, roleType: 'worker' },
+          { seatIndex: 4, label: '🔍 Marcus Vance', x: -18.4, y: 2.8, z: -11.2, facingAngle: -Math.PI / 2, roleType: 'guest' }
+        ]
+      },
+      {
+        id: 'room-research',
+        name: '🧪 Research & Strategy Lab',
+        type: 'department',
+        center: { x: 20, y: 2.8, z: -4 },
+        deckSize: { w: 8, h: 0.6, d: 8 },
+        tableType: 'cylinder',
+        tableSize: { radius: 1.4, h: 0.75 },
+        tableColor: 0x2e1065, // Neural purple
+        tableBorder: 0xa855f7,
+        screenPos: { x: 23.2, y: 4.8, z: -4 },
+        screenRotY: -Math.PI / 2,
+        screenWidth: 3.0,
+        screenHeight: 1.5,
+        colorTheme: 0xa855f7,
+        lightColor: 0xa855f7,
+        seats: [
+          { seatIndex: 0, label: '👑 Boss Chair', x: 20, y: 2.8, z: -2.4, facingAngle: Math.PI, roleType: 'boss' },
+          { seatIndex: 1, label: '🧪 Dr. Elena Rostova', x: 20, y: 2.8, z: -5.6, facingAngle: 0, roleType: 'lead' },
+          { seatIndex: 2, label: '📊 Leo Sterling', x: 18.4, y: 2.8, z: -4, facingAngle: Math.PI / 2, roleType: 'worker' },
+          { seatIndex: 3, label: '💡 Zara Bloom', x: 21.6, y: 2.8, z: -4, facingAngle: -Math.PI / 2, roleType: 'worker' },
+          { seatIndex: 4, label: '👔 Manager Ava', x: 18.4, y: 2.8, z: -5.2, facingAngle: Math.PI / 2, roleType: 'manager' }
+        ]
+      }
+    ];
+
+    function buildPhysicalMeetingRooms() {
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 });
+      const glassRailMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.1,
+        transmission: 0.92
+      });
+
+      for (const rDef of meetingRoomGeometryDefs) {
+        const roomGroup = new THREE.Group();
+        roomGroup.position.set(rDef.center.x, 0, rDef.center.z);
+
+        // 1. Terrace Wooden Deck
+        const deckMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(rDef.deckSize.w, rDef.deckSize.h, rDef.deckSize.d),
+          new THREE.MeshStandardMaterial({ color: 0x784421, roughness: 0.7 })
+        );
+        deckMesh.position.set(0, 2.5, 0);
+        deckMesh.receiveShadow = true;
+        deckMesh.castShadow = true;
+        roomGroup.add(deckMesh);
+
+        // Stilts
+        const hw = rDef.deckSize.w / 2 - 0.4;
+        const hd = rDef.deckSize.d / 2 - 0.4;
+        [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([sx, sz]) => {
+          const stilt = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.12, 0.14, 2.4, 8),
+            new THREE.MeshStandardMaterial({ color: 0x3d2110 })
+          );
+          stilt.position.set(sx, 1.2, sz);
+          stilt.castShadow = true;
+          roomGroup.add(stilt);
+        });
+
+        // 2. Perimeter Glass Railing
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(rDef.deckSize.w, 1.2, 0.08), glassRailMat);
+        rail.position.set(0, 3.4, -hd);
+        roomGroup.add(rail);
+
+        // 3. Conference Table
+        let tableMesh;
+        if (rDef.tableType === 'cylinder') {
+          tableMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(rDef.tableSize.radius, rDef.tableSize.radius * 0.9, rDef.tableSize.h, 24),
+            new THREE.MeshStandardMaterial({ color: rDef.tableColor, roughness: 0.35, metalness: 0.2 })
+          );
+          tableMesh.position.set(0, 2.8 + rDef.tableSize.h / 2, 0);
+        } else {
+          tableMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.tableSize.w, rDef.tableSize.h, rDef.tableSize.d),
+            new THREE.MeshStandardMaterial({ color: rDef.tableColor, roughness: 0.35, metalness: 0.2 })
+          );
+          tableMesh.position.set(0, 2.8 + rDef.tableSize.h / 2, 0);
+        }
+        tableMesh.castShadow = true;
+        tableMesh.receiveShadow = true;
+        tableMesh.userData = { isMeetingTable: true, roomId: rDef.id, roomName: rDef.name };
+        roomGroup.add(tableMesh);
+        meetingTableInteractables.push(tableMesh);
+
+        // Glowing Table Edge Rim
+        let edgeMesh;
+        if (rDef.tableType === 'cylinder') {
+          const edgeGeo = new THREE.TorusGeometry(rDef.tableSize.radius, 0.03, 8, 32);
+          const edgeMat = new THREE.MeshBasicMaterial({ color: rDef.tableBorder });
+          edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
+          edgeMesh.rotation.x = Math.PI / 2;
+          edgeMesh.position.y = 2.8 + rDef.tableSize.h;
+        } else {
+          const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(rDef.tableSize.w, 0.04, rDef.tableSize.d));
+          const edgeMat = new THREE.LineBasicMaterial({ color: rDef.tableBorder, linewidth: 2 });
+          edgeMesh = new THREE.LineSegments(edgeGeo, edgeMat);
+          edgeMesh.position.y = 2.8 + rDef.tableSize.h;
+        }
+        roomGroup.add(edgeMesh);
+
+        // Table Pedestal Pillar
+        const centerPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, rDef.tableSize.h, 12), legMat);
+        centerPillar.position.set(0, 2.8 + rDef.tableSize.h / 2, 0);
+        roomGroup.add(centerPillar);
+
+        // 4. Chairs at Every Seat Position
+        rDef.seats.forEach(seat => {
+          const chairGroup = new THREE.Group();
+          chairGroup.position.set(seat.x - rDef.center.x, 2.8, seat.z - rDef.center.z);
+          chairGroup.rotation.y = seat.facingAngle;
+
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.16, 0.45, 8), legMat);
+          base.position.y = 0.22;
+          chairGroup.add(base);
+
+          const isBossChair = seat.label.includes('Boss');
+          const cushionMat = new THREE.MeshStandardMaterial({
+            color: isBossChair ? 0xb45309 : 0x1e293b,
+            roughness: 0.4
+          });
+          const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.48), cushionMat);
+          cushion.position.y = 0.48;
+          cushion.castShadow = true;
+          chairGroup.add(cushion);
+
+          const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 0.06), cushionMat);
+          backrest.position.set(0, 0.74, -0.21);
+          backrest.castShadow = true;
+          chairGroup.add(backrest);
+
+          roomGroup.add(chairGroup);
+        });
+
+        // 5. Dynamic Canvas Holographic Screen Display (1024x512)
+        const screenCanvas = document.createElement('canvas');
+        screenCanvas.width = 1024;
+        screenCanvas.height = 512;
+        const screenCtx = screenCanvas.getContext('2d');
+        const screenTex = new THREE.CanvasTexture(screenCanvas);
+        screenTex.generateMipmaps = true;
+
+        const screenGeo = new THREE.PlaneGeometry(rDef.screenWidth, rDef.screenHeight);
+        const screenMat = new THREE.MeshBasicMaterial({ map: screenTex, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+        const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+        screenMesh.position.set(rDef.screenPos.x - rDef.center.x, rDef.screenPos.y, rDef.screenPos.z - rDef.center.z);
+        screenMesh.rotation.y = rDef.screenRotY;
+        screenMesh.userData = { isMeetingScreen: true, roomId: rDef.id, roomName: rDef.name };
+        roomGroup.add(screenMesh);
+        meetingTableInteractables.push(screenMesh);
+
+        // Screen Carbon Backing & Glow Frame
+        const backMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(rDef.screenWidth + 0.14, rDef.screenHeight + 0.14, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0x070d19, metalness: 0.7, roughness: 0.2 })
+        );
+        backMesh.position.copy(screenMesh.position);
+        backMesh.rotation.y = screenMesh.rotation.y;
+        backMesh.position.z -= 0.025 * Math.cos(rDef.screenRotY);
+        backMesh.position.x -= 0.025 * Math.sin(rDef.screenRotY);
+        roomGroup.add(backMesh);
+
+        const screenRimGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(rDef.screenWidth + 0.15, rDef.screenHeight + 0.15, 0.05));
+        const screenRim = new THREE.LineSegments(screenRimGeo, new THREE.LineBasicMaterial({ color: rDef.colorTheme, linewidth: 2 }));
+        screenRim.position.copy(screenMesh.position);
+        screenRim.rotation.y = screenMesh.rotation.y;
+        roomGroup.add(screenRim);
+
+        // 6. Overhead Ceiling / Ambiance Meeting Spotlight
+        const roomLight = new THREE.PointLight(rDef.lightColor, 0.35, 14);
+        roomLight.position.set(0, 5.4, 0);
+        roomGroup.add(roomLight);
+
+        scene.add(roomGroup);
+
+        meetingRoomMeshes.set(rDef.id, {
+          def: rDef,
+          group: roomGroup,
+          tableMesh,
+          screenMesh,
+          screenCanvas,
+          screenCtx,
+          screenTex,
+          roomLight
+        });
+      }
+    }
+
+    buildPhysicalMeetingRooms();
 
     /* 4. Beachfront Meeting Circle (Standup Circle on water pier) */
     const pierGeo = new THREE.CylinderGeometry(6, 6, 0.6, 32);
@@ -2613,6 +3115,23 @@
         return new THREE.Vector3(firePos.x + Math.sin(angle) * 3.5, 2.2, firePos.z + Math.cos(angle) * 3.5);
       },
       volleyball: (entry) => new THREE.Vector3(22 + (Math.random() - 0.5) * 2, 2.0, 22 + (Math.random() - 0.5) * 2),
+      meeting_room: (entry) => {
+        if (cachedMeetingRooms && cachedMeetingRooms.length > 0) {
+          for (const room of cachedMeetingRooms) {
+            if (room.seats) {
+              const seat = room.seats.find(s => s.occupantId === entry.agent.id);
+              if (seat) return new THREE.Vector3(seat.x, seat.y, seat.z);
+            }
+          }
+        }
+        if (typeof meetingRoomGeometryDefs !== 'undefined') {
+          for (const def of meetingRoomGeometryDefs) {
+            const seat = def.seats.find(s => s.occupantId === entry.agent.id);
+            if (seat) return new THREE.Vector3(seat.x, seat.y, seat.z);
+          }
+        }
+        return entry.deskPos;
+      },
       pier_edge: (entry) => new THREE.Vector3(0, 3.2, 28),
       beach_exit: (entry) => new THREE.Vector3(0, 1.5, 36)
     };
@@ -2676,6 +3195,26 @@
         case 'volleyball':
           controls.target.set(-24, 2.0, 22);
           camera.position.set(-24, 8, 38);
+          break;
+        case 'boardroom':
+          controls.target.set(18, 3.2, -12);
+          camera.position.set(18, 7.5, -5.5);
+          break;
+        case 'war_room':
+          controls.target.set(-20, 3.2, -4);
+          camera.position.set(-14, 7.5, -4);
+          break;
+        case 'one_on_one':
+          controls.target.set(-6, 3.2, -11);
+          camera.position.set(-6, 6.5, -6.5);
+          break;
+        case 'eng_room':
+          controls.target.set(-20, 3.2, -12);
+          camera.position.set(-14, 7.5, -12);
+          break;
+        case 'research_room':
+          controls.target.set(20, 3.2, -4);
+          camera.position.set(14, 7.5, -4);
           break;
       }
     }
@@ -3086,6 +3625,73 @@
                   entry.targetPos.copy(entry.deskPos);
                   if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
                   showSpeechBubble(entry.agent.name, `Energy restored! Resuming workstation sprint.`, entry.group.position);
+                }
+            // Phase 10: Executive Meetings & Physical Meeting Rooms Events
+            if (ev.type && ev.type.startsWith('meeting:')) {
+              if (typeof fetchAndRefreshMeetingRooms === 'function') {
+                fetchAndRefreshMeetingRooms();
+              }
+
+              if (ev.type === 'meeting:created' || ev.type === 'meeting:invited' || ev.type === 'meeting:participant_heading') {
+                const seat = ev.data?.seat;
+                const agentEntry = ev.agentId ? agentMeshes.get(ev.agentId) : null;
+                if (agentEntry && seat) {
+                  agentEntry.targetPos.set(seat.x, seat.y, seat.z);
+                  agentEntry.agent.status = 'in_meeting';
+                  if (agentEntry.handDrinkGroup) agentEntry.handDrinkGroup.visible = false;
+                  showSpeechBubble(agentEntry.agent.name, `Attending session: "${ev.message}"`, agentEntry.group.position);
+                }
+              }
+
+              if (ev.type === 'meeting:started') {
+                appendFeed(new Date().toLocaleTimeString(), `🔔 ${ev.message}`, true);
+                if (typeof fetchAndRefreshMeetingRooms === 'function') {
+                  fetchAndRefreshMeetingRooms();
+                }
+              }
+
+              if (ev.type === 'meeting:speech') {
+                const entry = ev.data?.transcriptEntry;
+                if (entry) {
+                  const speakerEntry = agentMeshes.get(entry.speakerId);
+                  if (speakerEntry) {
+                    showSpeechBubble(entry.speakerName, entry.content, speakerEntry.group.position);
+                    speakerEntry.group.position.y += 0.2;
+                    setTimeout(() => { speakerEntry.group.position.y -= 0.2; }, 300);
+                  }
+                  if (typeof appendMeetingSpeechToModal === 'function') {
+                    appendMeetingSpeechToModal(entry);
+                  }
+                  if (!isTtsMuted && typeof VoiceService !== 'undefined' && !entry.isBoss) {
+                    VoiceService.speak(entry.content);
+                  }
+                }
+              }
+
+              if (ev.type === 'meeting:decision') {
+                appendFeed(new Date().toLocaleTimeString(), `⚖️ ${ev.message}`, true);
+                if (typeof fetchAndRefreshTaskBoard === 'function') {
+                  fetchAndRefreshTaskBoard();
+                }
+                if (typeof fetchAndRefreshMeetingRooms === 'function') {
+                  fetchAndRefreshMeetingRooms();
+                }
+              }
+
+              if (ev.type === 'meeting:concluded') {
+                appendFeed(new Date().toLocaleTimeString(), `✅ ${ev.message}`, true);
+                // Return attending agents back to their routine or workstation
+                agentMeshes.forEach(entry => {
+                  if (entry.agent.status === 'in_meeting') {
+                    entry.agent.status = 'idle';
+                    entry.targetPos.copy(entry.deskPos);
+                  }
+                });
+                if (typeof fetchAndRefreshMeetingRooms === 'function') {
+                  fetchAndRefreshMeetingRooms();
+                }
+                if (typeof fetchAndRefreshTaskBoard === 'function') {
+                  fetchAndRefreshTaskBoard();
                 }
               }
             }
@@ -5063,6 +5669,693 @@
       }
     }
 
+    /* Phase 10: Executive Meetings & Physical Meeting Rooms Controller */
+    let cachedMeetingRooms = [];
+    let currentActiveMeetingModalRoomId = null;
+    let cachedActiveMeeting = null;
+    let isBossMeetingVoiceListening = false;
+    let meetingSpeechRec = null;
+    let nearestMeetingRoomId = null;
+
+    function renderRoomScreenCanvas(roomId, activeMeeting) {
+      const roomMeshEntry = meetingRoomMeshes.get(roomId);
+      if (!roomMeshEntry) return;
+      const ctx = roomMeshEntry.screenCtx;
+      if (!ctx) return;
+      const W = 1024;
+      const H = 512;
+      const rDef = roomMeshEntry.def;
+
+      // 1. Futuristic Dark Background with Room Theme Tint & Scanlines
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#040b18');
+      bgGrad.addColorStop(0.5, '#07152d');
+      bgGrad.addColorStop(1, '#020610');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Faint scanlines
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.03)';
+      for (let y = 0; y < H; y += 4) {
+        ctx.fillRect(0, y, W, 1);
+      }
+
+      // Border glow
+      drawCanvasRoundRect(ctx, 4, 4, W - 8, H - 8, 12, null, rDef.colorTheme || '#38bdf8', 2);
+
+      // 2. Header Bar
+      const headGrad = ctx.createLinearGradient(0, 8, 0, 76);
+      headGrad.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
+      headGrad.addColorStop(1, 'rgba(12, 74, 110, 0.35)');
+      drawCanvasRoundRect(ctx, 12, 10, W - 24, 66, 8, headGrad, 'rgba(255, 255, 255, 0.12)', 1);
+
+      // Room Icon & Name
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`${rDef.icon} ${rDef.name.toUpperCase()}`, 28, 44);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`PHYSICAL 3D MEETING ROOM • CAPACITY: ${rDef.capacity} SEATS • ${rDef.type.toUpperCase()}`, 28, 64);
+
+      // Status Pill (Right Header)
+      const isLive = activeMeeting && (activeMeeting.status === 'in_progress' || activeMeeting.status === 'scheduled');
+      const statusText = activeMeeting ? (activeMeeting.status === 'in_progress' ? '🔴 LIVE IN SESSION' : (activeMeeting.status === 'concluded' ? '🟢 CONCLUDED' : '🟡 SCHEDULED')) : '⚪ STANDBY / READY';
+      const statusBg = isLive ? 'rgba(239, 68, 68, 0.3)' : (activeMeeting?.status === 'concluded' ? 'rgba(34, 197, 94, 0.25)' : 'rgba(56, 189, 248, 0.15)');
+      const statusColor = isLive ? '#fca5a5' : (activeMeeting?.status === 'concluded' ? '#86efac' : '#38bdf8');
+
+      drawCanvasRoundRect(ctx, W - 250, 20, 226, 44, 6, statusBg, statusColor, 1);
+      ctx.fillStyle = statusColor;
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(statusText, W - 137, 47);
+      ctx.textAlign = 'left';
+
+      // 3. Main Split Content Area
+      // Left Pane: Agenda / Topic & Live Discussion (0 to 630px)
+      drawCanvasRoundRect(ctx, 16, 88, 610, 360, 8, 'rgba(15, 23, 42, 0.65)', 'rgba(255, 255, 255, 0.08)', 1);
+
+      // Topic Header
+      drawCanvasRoundRect(ctx, 24, 96, 594, 52, 6, 'rgba(2, 132, 199, 0.15)', 'rgba(56, 189, 248, 0.3)', 1);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('AGENDA / DISCUSSION FOCUS', 36, 114);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const agendaStr = activeMeeting ? (activeMeeting.topic || activeMeeting.title || activeMeeting.agenda) : 'No active meeting in session. Room is open for convening.';
+      ctx.fillText(agendaStr.length > 52 ? agendaStr.substring(0, 50) + '…' : agendaStr, 36, 136);
+
+      // Discussion Stream / Latest Transcript in Left Pane
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('LIVE DISCUSSION FEED', 36, 172);
+
+      if (activeMeeting && activeMeeting.transcript && activeMeeting.transcript.length > 0) {
+        const recentEntries = activeMeeting.transcript.slice(-3);
+        let startY = 184;
+        recentEntries.forEach(t => {
+          const isBoss = Boolean(t.isBoss);
+          const isMgr = t.role === 'Manager' || t.speakerId === 'mgr-ava';
+          const cardBg = isBoss ? 'rgba(251, 191, 36, 0.12)' : (isMgr ? 'rgba(245, 158, 11, 0.08)' : 'rgba(30, 41, 59, 0.7)');
+          const cardBorder = isBoss ? 'rgba(251, 191, 36, 0.4)' : (isMgr ? 'rgba(245, 158, 11, 0.3)' : 'rgba(255, 255, 255, 0.08)');
+          drawCanvasRoundRect(ctx, 28, startY, 586, 76, 6, cardBg, cardBorder, 1);
+
+          ctx.fillStyle = isBoss ? '#fbbf24' : (isMgr ? '#f59e0b' : '#38bdf8');
+          ctx.font = 'bold 12px sans-serif';
+          ctx.fillText(`${isBoss ? '👑 ' : (isMgr ? '👔 ' : '👤 ')}${t.speakerName} (${t.role})`, 40, startY + 22);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '12px sans-serif';
+          const txt = t.content || t.text || '';
+          const cleanText = txt.length > 72 ? txt.substring(0, 70) + '…' : txt;
+          ctx.fillText(`“${cleanText}”`, 40, startY + 46);
+          startY += 82;
+        });
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'italic 13px sans-serif';
+        ctx.fillText(activeMeeting ? 'Discussion convening... Agents taking seats.' : 'Room in standby. Use [E] or modal to call a session.', 36, 210);
+      }
+
+      // Right Pane: Attendees & Decisions Summary (638px to W-16px)
+      drawCanvasRoundRect(ctx, 638, 88, 370, 360, 8, 'rgba(15, 23, 42, 0.65)', 'rgba(255, 255, 255, 0.08)', 1);
+
+      // Boss Presence Banner in Right Pane
+      const bossPres = Boolean(rDef.bossPresent);
+      drawCanvasRoundRect(ctx, 648, 98, 350, 44, 6, bossPres ? 'rgba(251, 191, 36, 0.2)' : 'rgba(30, 41, 59, 0.5)', bossPres ? '#fbbf24' : 'rgba(255, 255, 255, 0.1)', 1);
+      ctx.fillStyle = bossPres ? '#fbbf24' : '#94a3b8';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(bossPres ? '👑 BOSS PRESENT (PRESIDING AT HEAD)' : '⚪ BOSS REMOTE / ABSENT', 662, 125);
+
+      // Seated Attendees Count & Pills
+      const occupiedSeats = rDef.seats.filter(s => s.occupantId);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`SEATING OCCUPANCY: ${occupiedSeats.length} / ${rDef.capacity}`, 652, 164);
+
+      let seatY = 176;
+      rDef.seats.slice(0, 4).forEach(s => {
+        const isOcc = Boolean(s.occupantId);
+        const occAgent = s.occupantId && agentMeshes.has(s.occupantId) ? agentMeshes.get(s.occupantId).agent : null;
+        const occTitle = occAgent ? `${occAgent.avatar || '👤'} ${occAgent.name}` : (s.occupantId ? `👤 ${s.occupantId}` : 'Empty Seat');
+
+        drawCanvasRoundRect(ctx, 648, seatY, 350, 32, 4, isOcc ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 23, 42, 0.4)', isOcc ? 'rgba(56, 189, 248, 0.3)' : 'rgba(255, 255, 255, 0.05)', 1);
+        ctx.fillStyle = isOcc ? '#ffffff' : '#64748b';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(occTitle, 660, seatY + 20);
+
+        ctx.fillStyle = isOcc ? '#38bdf8' : '#475569';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(s.label, 986, seatY + 20);
+        ctx.textAlign = 'left';
+        seatY += 38;
+      });
+
+      // Decisions summary
+      const decCount = activeMeeting?.decisions?.length || 0;
+      drawCanvasRoundRect(ctx, 648, 334, 350, 104, 6, 'rgba(16, 185, 129, 0.12)', 'rgba(74, 222, 128, 0.35)', 1);
+      ctx.fillStyle = '#4ade80';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`⚖️ STRUCTURED DECISIONS (${decCount})`, 660, 354);
+
+      if (activeMeeting && activeMeeting.decisions && activeMeeting.decisions.length > 0) {
+        const lastDec = activeMeeting.decisions[activeMeeting.decisions.length - 1];
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px sans-serif';
+        const dTitle = lastDec.title.length > 36 ? lastDec.title.substring(0, 34) + '…' : lastDec.title;
+        ctx.fillText(dTitle, 660, 376);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px sans-serif';
+        const decBody = lastDec.decision || lastDec.description || '';
+        const dDesc = decBody.length > 46 ? decBody.substring(0, 44) + '…' : decBody;
+        ctx.fillText(dDesc, 660, 396);
+
+        if (lastDec.createdTaskId) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '10px monospace';
+          ctx.fillText(`→ Task on Board: ${lastDec.createdTaskId}`, 660, 416);
+        }
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'italic 11px sans-serif';
+        ctx.fillText('No formal decisions issued yet.', 660, 380);
+      }
+
+      // 4. Footer Bar
+      drawCanvasRoundRect(ctx, 16, H - 52, W - 32, 40, 6, 'rgba(2, 6, 23, 0.95)', 'rgba(56, 189, 248, 0.25)', 1);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '12px monospace';
+      ctx.fillText('⌨️ [E] / CLICK ROOM: Enter Session • Boss Voice & Directives Active • Authoritative Multi-Turn Discussion', 32, H - 27);
+
+      // Signal Three.js texture update
+      roomMeshEntry.screenTex.needsUpdate = true;
+
+      // Adjust Dynamic Spotlights
+      if (roomMeshEntry.roomLight) {
+        if (isLive) {
+          roomMeshEntry.roomLight.intensity = 1.35;
+          roomMeshEntry.roomLight.color.set(rDef.lightColor);
+        } else {
+          roomMeshEntry.roomLight.intensity = 0.3;
+        }
+      }
+    }
+
+    // Fetch Authoritative Meeting Rooms & Update 3D Displays
+    async function fetchAndRefreshMeetingRooms() {
+      try {
+        const res = await fetch('/api/meeting-rooms');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.rooms)) {
+          cachedMeetingRooms = data.rooms;
+
+          for (const r of cachedMeetingRooms) {
+            const meshEntry = meetingRoomMeshes.get(r.id);
+            if (meshEntry) {
+              meshEntry.def.bossPresent = Boolean(r.bossPresent);
+              if (r.seats) meshEntry.def.seats = r.seats;
+            }
+
+            let meeting = null;
+            if (r.currentMeetingId) {
+              try {
+                const mRes = await fetch(`/api/meetings/${r.currentMeetingId}`);
+                const mData = await mRes.json();
+                if (mData.success && mData.meeting) meeting = mData.meeting;
+              } catch (e) {
+                console.warn('Could not fetch meeting for room screen', e);
+              }
+            }
+            renderRoomScreenCanvas(r.id, meeting);
+          }
+
+          if (currentActiveMeetingModalRoomId) {
+            const modal = document.getElementById('meeting-inspector-modal');
+            if (modal && modal.style.display === 'flex') {
+              refreshMeetingModalData();
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to fetch meeting rooms:', err);
+      }
+    }
+
+    async function openMeetingModal(roomId) {
+      const modal = document.getElementById('meeting-inspector-modal');
+      if (!modal) return;
+      currentActiveMeetingModalRoomId = roomId;
+      modal.style.display = 'flex';
+
+      const room = cachedMeetingRooms.find(r => r.id === roomId) || (typeof meetingRoomGeometryDefs !== 'undefined' ? meetingRoomGeometryDefs.find(r => r.id === roomId) : null);
+      if (room) {
+        const iconEl = document.getElementById('meeting-modal-icon');
+        const titleEl = document.getElementById('meeting-modal-title');
+        const descEl = document.getElementById('meeting-modal-desc');
+        const bossBtn = document.getElementById('meeting-boss-toggle-btn');
+        const bossBadge = document.getElementById('meeting-boss-present-badge');
+
+        if (iconEl) iconEl.textContent = room.icon || '🏛️';
+        if (titleEl) titleEl.textContent = room.name || 'Meeting Room';
+        if (descEl) descEl.textContent = `Room Capacity: ${room.capacity || 6} Seats | ${room.type?.toUpperCase() || 'EXECUTIVE'} Space`;
+
+        if (bossBadge) bossBadge.style.display = room.bossPresent ? 'inline-flex' : 'none';
+        if (bossBtn) {
+          bossBtn.textContent = room.bossPresent ? '👑 Leave as Boss' : '👑 Join as Boss';
+          bossBtn.style.color = room.bossPresent ? '#ef4444' : '#fbbf24';
+        }
+      }
+
+      await refreshMeetingModalData();
+    }
+
+    function closeMeetingModal() {
+      const modal = document.getElementById('meeting-inspector-modal');
+      if (modal) modal.style.display = 'none';
+      currentActiveMeetingModalRoomId = null;
+      cachedActiveMeeting = null;
+      if (meetingSpeechRec && isBossMeetingVoiceListening) {
+        try { meetingSpeechRec.stop(); } catch(e){}
+        isBossMeetingVoiceListening = false;
+      }
+    }
+
+    async function refreshMeetingModalData() {
+      if (!currentActiveMeetingModalRoomId) return;
+      try {
+        const res = await fetch(`/api/meeting-rooms/${currentActiveMeetingModalRoomId}`);
+        const data = await res.json();
+        if (!data.success || !data.room) return;
+        const room = data.room;
+
+        // Update Header badges & presence
+        const statusBadge = document.getElementById('meeting-modal-status-badge');
+        const bossBadge = document.getElementById('meeting-boss-present-badge');
+        const bossBtn = document.getElementById('meeting-boss-toggle-btn');
+        const startBtn = document.getElementById('meeting-start-btn');
+        const concludeBtn = document.getElementById('meeting-conclude-btn');
+        const addDecisionBtn = document.getElementById('meeting-add-decision-btn');
+        const agendaText = document.getElementById('meeting-active-agenda');
+        const attendeeCount = document.getElementById('meeting-attendee-count');
+
+        if (bossBadge) bossBadge.style.display = room.bossPresent ? 'inline-flex' : 'none';
+        if (bossBtn) {
+          bossBtn.textContent = room.bossPresent ? '👑 Leave as Boss' : '👑 Join as Boss';
+          bossBtn.style.color = room.bossPresent ? '#ef4444' : '#fbbf24';
+        }
+
+        // Populate seats & attendees list
+        const seatsList = document.getElementById('meeting-seats-list');
+        if (seatsList && room.seats) {
+          const occupiedSeats = room.seats.filter(s => s.occupantId);
+          if (attendeeCount) attendeeCount.textContent = `${occupiedSeats.length} / ${room.capacity} Seated`;
+
+          seatsList.innerHTML = room.seats.map(s => {
+            const isOccupied = Boolean(s.occupantId);
+            const occupantAgent = s.occupantId && agentMeshes.has(s.occupantId) ? agentMeshes.get(s.occupantId).agent : null;
+            const occName = occupantAgent ? `${occupantAgent.avatar || '👤'} ${occupantAgent.name}` : (s.occupantId ? `👤 ${s.occupantId}` : 'Empty Seat');
+            const roleText = occupantAgent ? occupantAgent.title : (s.roleType || s.label);
+            return `
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 6px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 14px;">${s.roleType === 'boss' ? '👑' : (isOccupied ? '🟢' : '⚪')}</span>
+                  <div>
+                    <div style="font-size: 12px; font-weight: 600; color: ${isOccupied ? '#fff' : '#94a3b8'};">${occName}</div>
+                    <div style="font-size: 10px; color: #64748b;">${s.label} • ${roleText}</div>
+                  </div>
+                </div>
+                <span class="seat-badge ${isOccupied ? 'occupied' : ''}">${isOccupied ? 'Present' : 'Available'}</span>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Active Meeting details
+        if (room.currentMeetingId) {
+          const mRes = await fetch(`/api/meetings/${room.currentMeetingId}`);
+          const mData = await mRes.json();
+          if (mData.success && mData.meeting) {
+            cachedActiveMeeting = mData.meeting;
+            if (statusBadge) {
+              statusBadge.textContent = cachedActiveMeeting.status.toUpperCase();
+              statusBadge.style.background = (cachedActiveMeeting.status === 'in_progress' || cachedActiveMeeting.status === 'IN_PROGRESS') ? 'rgba(239, 68, 68, 0.2)' : 'rgba(74, 222, 128, 0.2)';
+              statusBadge.style.color = (cachedActiveMeeting.status === 'in_progress' || cachedActiveMeeting.status === 'IN_PROGRESS') ? '#ef4444' : '#4ade80';
+              statusBadge.style.borderColor = (cachedActiveMeeting.status === 'in_progress' || cachedActiveMeeting.status === 'IN_PROGRESS') ? 'rgba(239, 68, 68, 0.4)' : 'rgba(74, 222, 128, 0.4)';
+            }
+            if (agendaText) {
+              const topicStr = cachedActiveMeeting.topic || cachedActiveMeeting.title || cachedActiveMeeting.agenda;
+              agendaText.innerHTML = `<b>Topic:</b> ${topicStr} <span style="font-size: 10px; color: #fbbf24; margin-left: 8px;">[${(cachedActiveMeeting.priority || 'HIGH').toUpperCase()}]</span>`;
+            }
+            if (startBtn) startBtn.style.display = 'none';
+            if (concludeBtn) concludeBtn.style.display = 'inline-block';
+            if (addDecisionBtn) addDecisionBtn.style.display = 'inline-block';
+
+            // Decisions
+            const decList = document.getElementById('meeting-decisions-list');
+            if (decList) {
+              if (!cachedActiveMeeting.decisions || cachedActiveMeeting.decisions.length === 0) {
+                decList.innerHTML = '<div style="font-size: 11px; color: var(--text-muted); font-style: italic;">No decisions recorded yet. Boss or Lead can issue directives.</div>';
+              } else {
+                decList.innerHTML = cachedActiveMeeting.decisions.map(d => `
+                  <div class="meeting-decision-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                      <span style="font-weight: 700; color: #4ade80; font-size: 12px;">⚖️ ${d.title}</span>
+                      <span style="font-size: 10px; color: #94a3b8; font-family: monospace;">${d.priority?.toUpperCase() || 'HIGH'}</span>
+                    </div>
+                    <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 4px;">${d.decision || d.description}</div>
+                    ${d.createdTaskId ? `
+                      <div style="font-size: 10px; color: #38bdf8; background: rgba(56, 189, 248, 0.1); padding: 3px 6px; border-radius: 4px; display: inline-flex; gap: 4px;">
+                        <span>📋 Task created on board: ${d.createdTaskId}</span>
+                        <span>→ Dept: ${d.ownerDepartment || 'Engineering'}</span>
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('');
+              }
+            }
+
+            // Transcripts
+            const transLog = document.getElementById('meeting-transcript-log');
+            if (transLog) {
+              if (!cachedActiveMeeting.transcript || cachedActiveMeeting.transcript.length === 0) {
+                transLog.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); font-style: italic; text-align: center; padding: 20px;">Meeting convened. Discussion will stream live here...</div>';
+              } else {
+                transLog.innerHTML = cachedActiveMeeting.transcript.map(t => {
+                  const isBoss = Boolean(t.isBoss);
+                  const isMgr = t.role === 'Manager' || t.speakerId === 'mgr-ava';
+                  const timeStr = t.timestamp ? new Date(t.timestamp).toLocaleTimeString() : '';
+                  const bubbleClass = isBoss ? 'boss' : (isMgr ? 'manager' : '');
+                  const avatar = isBoss ? '👑' : (isMgr ? '👔' : '👤');
+                  return `
+                    <div class="meeting-speech-bubble ${bubbleClass}">
+                      <span style="font-size: 18px;">${avatar}</span>
+                      <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+                          <span style="font-size: 11px; font-weight: 700; color: ${isBoss ? '#fbbf24' : (isMgr ? '#f59e0b' : '#38bdf8')}">${t.speakerName} <span style="font-size: 10px; color: #64748b;">(${t.role})</span></span>
+                          <span style="font-size: 9px; color: #64748b;">${timeStr}</span>
+                        </div>
+                        <div style="font-size: 12px; color: #f1f5f9; line-height: 1.4;">${t.content || t.text}</div>
+                      </div>
+                    </div>
+                  `;
+                }).join('');
+                transLog.scrollTop = transLog.scrollHeight;
+              }
+            }
+          }
+        } else {
+          cachedActiveMeeting = null;
+          if (statusBadge) {
+            statusBadge.textContent = 'STANDBY';
+            statusBadge.style.background = 'rgba(74, 222, 128, 0.2)';
+            statusBadge.style.color = '#4ade80';
+            statusBadge.style.borderColor = 'rgba(74, 222, 128, 0.4)';
+          }
+          if (agendaText) {
+            agendaText.innerHTML = '<b>Topic:</b> No active meeting in session. Ready for convening.';
+          }
+          if (startBtn) startBtn.style.display = 'inline-block';
+          if (concludeBtn) concludeBtn.style.display = 'none';
+          if (addDecisionBtn) addDecisionBtn.style.display = 'none';
+
+          const decList = document.getElementById('meeting-decisions-list');
+          if (decList) decList.innerHTML = '<div style="font-size: 11px; color: var(--text-muted); font-style: italic;">No active session.</div>';
+
+          const transLog = document.getElementById('meeting-transcript-log');
+          if (transLog) transLog.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); font-style: italic; text-align: center; padding: 24px;">The room is ready. Schedule a meeting or click "Call War Room" to convene attendees.</div>';
+        }
+      } catch (err) {
+        console.warn('Failed to refresh meeting modal data:', err);
+      }
+    }
+
+    function appendMeetingSpeechToModal(entry) {
+      if (!entry) return;
+      const transLog = document.getElementById('meeting-transcript-log');
+      if (transLog) {
+        const isBoss = Boolean(entry.isBoss);
+        const isMgr = entry.role === 'Manager' || entry.speakerId === 'mgr-ava';
+        const timeStr = entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+        const bubbleClass = isBoss ? 'boss' : (isMgr ? 'manager' : '');
+        const avatar = isBoss ? '👑' : (isMgr ? '👔' : '👤');
+
+        const div = document.createElement('div');
+        div.className = `meeting-speech-bubble ${bubbleClass}`;
+        div.innerHTML = `
+          <span style="font-size: 18px;">${avatar}</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+              <span style="font-size: 11px; font-weight: 700; color: ${isBoss ? '#fbbf24' : (isMgr ? '#f59e0b' : '#38bdf8')}">${entry.speakerName} <span style="font-size: 10px; color: #64748b;">(${entry.role})</span></span>
+              <span style="font-size: 9px; color: #64748b;">${timeStr}</span>
+            </div>
+            <div style="font-size: 12px; color: #f1f5f9; line-height: 1.4;">${entry.content || entry.text}</div>
+          </div>
+        `;
+        transLog.appendChild(div);
+        transLog.scrollTop = transLog.scrollHeight;
+      }
+
+      if (cachedActiveMeeting) {
+        if (!cachedActiveMeeting.transcript) cachedActiveMeeting.transcript = [];
+        cachedActiveMeeting.transcript.push(entry);
+        if (currentActiveMeetingModalRoomId) {
+          renderRoomScreenCanvas(currentActiveMeetingModalRoomId, cachedActiveMeeting);
+        }
+      }
+    }
+
+    async function toggleBossPresenceInActiveRoom() {
+      if (!currentActiveMeetingModalRoomId) return;
+      const room = cachedMeetingRooms.find(r => r.id === currentActiveMeetingModalRoomId);
+      const newPresence = !(room && room.bossPresent);
+      try {
+        const res = await fetch(`/api/meeting-rooms/${currentActiveMeetingModalRoomId}/boss-present`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isPresent: newPresence })
+        });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `👑 Boss ${newPresence ? 'entered and presided in' : 'stepped out of'} ${room?.name || 'meeting room'}.`, true);
+          await fetchAndRefreshMeetingRooms();
+        }
+      } catch (err) {
+        alert('Failed to update Boss presence: ' + err.message);
+      }
+    }
+
+    async function sendBossMeetingSpeech(overrideText = null) {
+      if (!cachedActiveMeeting) {
+        alert('No active meeting in session to speak to.');
+        return;
+      }
+      const inputEl = document.getElementById('meeting-boss-input');
+      const text = overrideText || (inputEl ? inputEl.value.trim() : '');
+      if (!text) return;
+
+      if (inputEl) inputEl.value = '';
+
+      try {
+        const res = await fetch(`/api/meetings/${cachedActiveMeeting.id}/speech`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: text, isBoss: true })
+        });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `👑 Boss in meeting: "${text}"`, true);
+          await refreshMeetingModalData();
+        }
+      } catch (err) {
+        alert('Failed to send speech: ' + err.message);
+      }
+    }
+
+    function toggleBossMeetingVoice() {
+      const btn = document.getElementById('meeting-mic-btn');
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert('Speech recognition is not supported in this browser. Please use the text input below.');
+        return;
+      }
+
+      if (isBossMeetingVoiceListening && meetingSpeechRec) {
+        try { meetingSpeechRec.stop(); } catch(e){}
+        isBossMeetingVoiceListening = false;
+        if (btn) { btn.style.background = ''; btn.style.color = ''; }
+        return;
+      }
+
+      try {
+        meetingSpeechRec = new SpeechRec();
+        meetingSpeechRec.continuous = false;
+        meetingSpeechRec.interimResults = false;
+        meetingSpeechRec.lang = 'en-US';
+
+        meetingSpeechRec.onstart = () => {
+          isBossMeetingVoiceListening = true;
+          if (btn) {
+            btn.style.background = 'rgba(239, 68, 68, 0.3)';
+            btn.style.color = '#ef4444';
+            btn.style.borderColor = '#ef4444';
+          }
+        };
+
+        meetingSpeechRec.onresult = (e) => {
+          const transcript = e.results[0][0].transcript;
+          if (transcript) {
+            const inp = document.getElementById('meeting-boss-input');
+            if (inp) inp.value = transcript;
+            sendBossMeetingSpeech(transcript);
+          }
+        };
+
+        meetingSpeechRec.onerror = () => {
+          isBossMeetingVoiceListening = false;
+          if (btn) { btn.style.background = ''; btn.style.color = ''; }
+        };
+
+        meetingSpeechRec.onend = () => {
+          isBossMeetingVoiceListening = false;
+          if (btn) { btn.style.background = ''; btn.style.color = ''; }
+        };
+
+        meetingSpeechRec.start();
+      } catch(err) {
+        console.warn('SpeechRec start error:', err);
+      }
+    }
+
+    async function openStartMeetingPrompt() {
+      if (!currentActiveMeetingModalRoomId) return;
+      const room = cachedMeetingRooms.find(r => r.id === currentActiveMeetingModalRoomId);
+      const defaultTopic = room?.id === 'room-security' ? 'Investigate API rate limiting and token vulnerability'
+        : (room?.id === 'room-eng' ? 'Sprint architecture review and pipeline deployment'
+        : (room?.id === 'room-1on1' ? 'Quarterly alignment and performance 1-on-1'
+        : 'Executive quarterly strategy & company initiative roadmap'));
+
+      const topic = prompt(`Convene new session in ${room?.name || 'Meeting Room'}:\nEnter Meeting Agenda / Topic:`, defaultTopic);
+      if (!topic) return;
+
+      const type = room?.id === 'room-security' ? 'war_room'
+        : (room?.id === 'room-1on1' ? 'one_on_one'
+        : (room?.id === 'room-exec' ? 'executive'
+        : 'department'));
+
+      try {
+        const res = await fetch('/api/meetings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: topic,
+            agenda: topic,
+            roomId: currentActiveMeetingModalRoomId,
+            meetingType: type,
+            priority: type === 'war_room' ? 'critical' : 'normal',
+            autoStart: true
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.meeting) {
+          appendFeed(new Date().toLocaleTimeString(), `⚡ Meeting scheduled: "${topic}" in ${room?.name}`, true);
+          await fetchAndRefreshMeetingRooms();
+        } else {
+          alert('Could not schedule meeting: ' + (data.error || 'Unknown error'));
+        }
+      } catch (err) {
+        alert('Failed to schedule meeting: ' + err.message);
+      }
+    }
+
+    async function quickCallWarRoomFromModal() {
+      const reason = prompt('Call Emergency Security War Room:\nEnter incident or reason:', 'Critical API token anomaly and unhandled edge case in backend pipeline');
+      if (!reason) return;
+
+      try {
+        const res = await fetch('/api/meetings/war-room', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: 'Security War Room: ' + reason,
+            incidentDescription: reason,
+            severity: 'critical'
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `🛡️ EMERGENCY WAR ROOM CALLED: "${reason}"!`, true);
+          await fetchAndRefreshMeetingRooms();
+          openMeetingModal('room-security');
+          setCameraView('war_room');
+        }
+      } catch (err) {
+        alert('Failed to call War Room: ' + err.message);
+      }
+    }
+
+    async function openMakeDecisionPrompt() {
+      if (!cachedActiveMeeting) return;
+      const title = prompt('Issue Structured Decision:\nEnter Decision Title:', 'Deploy hotfix patch to staging and run automated tests');
+      if (!title) return;
+      const desc = prompt('Enter Decision Details & Rationale:', 'Patch vulnerability immediately, re-run test harness, and report status.');
+      if (!desc) return;
+
+      try {
+        const res = await fetch(`/api/meetings/${cachedActiveMeeting.id}/decision`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            decision: desc,
+            ownerDepartment: 'Engineering',
+            priority: 'critical'
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `⚖️ DECISION RECORDED: "${title}" (Task added to board)`, true);
+          await refreshMeetingModalData();
+          await fetchAndRefreshTaskBoard();
+        }
+      } catch (err) {
+        alert('Failed to record decision: ' + err.message);
+      }
+    }
+
+    async function concludeActiveMeetingFromModal() {
+      if (!cachedActiveMeeting) return;
+      const topicStr = cachedActiveMeeting.topic || cachedActiveMeeting.title || cachedActiveMeeting.agenda;
+      if (!confirm(`Conclude meeting session "${topicStr}"?\nAll structured decisions will be saved to persistent memory and agents will return to their stations.`)) return;
+
+      try {
+        const res = await fetch(`/api/meetings/${cachedActiveMeeting.id}/conclude`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            summary: `Session "${topicStr}" concluded. Decisions ratified.`,
+            actionItems: []
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `✅ Meeting concluded: "${topicStr}". Record committed to Memory Bank.`, true);
+          await fetchAndRefreshMeetingRooms();
+          await fetchAndRefreshTaskBoard();
+        }
+      } catch (err) {
+        alert('Failed to conclude meeting: ' + err.message);
+      }
+    }
+
+    function handleMeetingHintClick() {
+      if (nearestMeetingRoomId) {
+        openMeetingModal(nearestMeetingRoomId);
+      }
+    }
+
     /* Animation Loop */
     let clock = new THREE.Clock();
     function animate() {
@@ -5178,6 +6471,40 @@
           boardHint.style.display = 'flex';
         } else {
           boardHint.style.display = 'none';
+        }
+      }
+
+      // Phase 10: Meeting Rooms Proximity Hint Check
+      let nearestRoomDist = Infinity;
+      let nearestRoomDef = null;
+      if (typeof meetingRoomGeometryDefs !== 'undefined') {
+        for (const def of meetingRoomGeometryDefs) {
+          const roomCenterVec = new THREE.Vector3(def.center.x, def.center.y, def.center.z);
+          const dist = camera.position.distanceTo(roomCenterVec);
+          if (dist < 18 && dist < nearestRoomDist) {
+            nearestRoomDist = dist;
+            nearestRoomDef = def;
+          }
+        }
+      }
+      const meetingHint = document.getElementById('meeting-proximity-hint');
+      const isMeetingModalOpen = document.getElementById('meeting-inspector-modal')?.style.display === 'flex';
+      if (meetingHint) {
+        if (nearestRoomDef && !isMeetingModalOpen) {
+          nearestMeetingRoomId = nearestRoomDef.id;
+          meetingHint.style.display = 'flex';
+          if (nearestRoomDef.id === 'room-security') {
+            meetingHint.classList.add('war-room');
+          } else {
+            meetingHint.classList.remove('war-room');
+          }
+          const hintIcon = document.getElementById('meeting-hint-icon');
+          const hintText = document.getElementById('meeting-hint-text');
+          if (hintIcon) hintIcon.textContent = nearestRoomDef.icon;
+          if (hintText) hintText.innerHTML = `<b>${nearestRoomDef.name}</b> — Press <b>[E]</b> or click to enter meeting`;
+        } else {
+          meetingHint.style.display = 'none';
+          if (!nearestRoomDef) nearestMeetingRoomId = null;
         }
       }
 
@@ -5342,10 +6669,18 @@
       }
     }
 
-    // Hotkeys: [E] talk to Ava Stone, [T] inspect Task Board
+    // Hotkeys: [E] talk to Ava Stone / Enter Meeting Room, [T] inspect Task Board
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.key === 'e' || e.key === 'E') {
+        const mModal = document.getElementById('meeting-inspector-modal');
+        const isMeetingOpen = mModal && mModal.style.display === 'flex';
+        if (nearestMeetingRoomId || isMeetingOpen) {
+          if (isMeetingOpen) closeMeetingModal();
+          else openMeetingModal(nearestMeetingRoomId);
+          return;
+        }
+
         const avaPos = new THREE.Vector3(0, 2.8, -6);
         const distToAva = camera.position.distanceTo(avaPos);
         if (distToAva < 18 || isManagerVoiceOpen) {
@@ -5363,7 +6698,7 @@
       }
     });
 
-    // 3D Raycasting - Click Ava or Task Board to interact directly
+    // 3D Raycasting - Click Ava, Meeting Rooms, or Task Board to interact directly
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -5371,6 +6706,22 @@
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
+
+      // Check Meeting Room Tables & Screens click
+      if (typeof meetingTableInteractables !== 'undefined' && meetingTableInteractables.length > 0) {
+        const roomHits = raycaster.intersectObjects(meetingTableInteractables, true);
+        if (roomHits.length > 0) {
+          let target = roomHits[0].object;
+          while (target && !target.userData?.roomId && target.parent) {
+            target = target.parent;
+          }
+          const rId = target?.userData?.roomId || roomHits[0].object.userData?.roomId;
+          if (rId) {
+            openMeetingModal(rId);
+            return;
+          }
+        }
+      }
 
       // Check Task Board click
       if (typeof taskBoardScreen !== 'undefined') {
@@ -5396,6 +6747,7 @@
     initSchedule();
     initAgents();
     fetchAndRefreshTaskBoard();
+    fetchAndRefreshMeetingRooms();
     connectWs();
     animate();
   </script>

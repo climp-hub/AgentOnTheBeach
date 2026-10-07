@@ -51,17 +51,28 @@ export abstract class BaseAgent {
     return this.profile.routine!;
   }
 
-  public setRoutine(routine: Partial<AgentRoutineState>): void {
-    if (!this.profile.routine) return;
-    const prev = this.profile.routine.currentActivity;
-    Object.assign(this.profile.routine, routine);
-    if (routine.currentActivity && routine.currentActivity !== prev) {
-      this.profile.routine.activityStartedAt = new Date().toISOString();
-      this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${this.profile.routine.currentActivity.replace('_', ' ').toUpperCase()} -> ${this.profile.routine.destination} (${this.profile.routine.activityReason})`, {
-        routine: this.profile.routine,
-        action: 'routine_shift'
-      });
+  public setRoutine(routine: Partial<AgentRoutineState> | AgentRoutineState): void {
+    if (!this.profile.routine) {
+      this.profile.routine = routine as AgentRoutineState;
+    } else {
+      Object.assign(this.profile.routine, routine);
     }
+    const r = this.profile.routine;
+    this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${r.currentActivity.replace('_', ' ').toUpperCase()} -> ${r.destination.replace('_', ' ').toUpperCase()} (${r.activityReason})`, {
+      routine: r,
+      action: 'routine_shift',
+      destination: r.destination,
+      activity: r.currentActivity
+    });
+  }
+
+  public setActivity(activity: AgentActivityType, reason: string, destination: RoutineDestination): void {
+    this.setRoutine({
+      currentActivity: activity,
+      activityReason: reason,
+      destination,
+      activityStartedAt: new Date().toISOString()
+    });
   }
 
   public setStatus(status: AgentStatus): void {
@@ -353,15 +364,6 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
     return updatedRoutine;
   }
 
-  public setRoutine(routine: AgentRoutineState): void {
-    this.profile.routine = routine;
-    this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${routine.currentActivity.replace('_', ' ').toUpperCase()} -> ${routine.destination.replace('_', ' ').toUpperCase()} (${routine.activityReason})`, {
-      routine,
-      action: 'routine_shift',
-      destination: routine.destination,
-      activity: routine.currentActivity
-    });
-  }
 
   public async think(prompt: string): Promise<string> {
     this.emitEvent('agent:thought', `${this.profile.name} is thinking: "${prompt.slice(0, 100)}..."`);
