@@ -15,6 +15,27 @@ export class OfficeEngine {
   public meetingRoom: MeetingRoom;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
+  private socialInterval: NodeJS.Timeout | null = null;
+  private dialogueIndex = 0;
+
+  private socialDialogues: Array<{
+    speaker: string;
+    target: string;
+    drink: 'beer' | 'coffee' | 'cocktail';
+    message: string;
+  }> = [
+    { speaker: 'lead-alex', target: 'dev-devon', drink: 'beer', message: 'Hey Devon, crack open a cold beer! That distributed cache module you built is rock solid. Cheers! 🍻' },
+    { speaker: 'dev-devon', target: 'lead-alex', drink: 'beer', message: 'Thanks Alex! Clinking bottles with you. Sub-millisecond latency feels great on a sunny beach!' },
+    { speaker: 'lead-elena', target: 'res-zara', drink: 'coffee', message: 'Zara, I just brewed a fresh espresso at the Tiki bar. Want a cup before we analyze new benchmarks? ☕' },
+    { speaker: 'res-zara', target: 'lead-elena', drink: 'coffee', message: 'Yes please, Dr. Elena! Nothing beats an iced espresso under the palm trees.' },
+    { speaker: 'mgr-ava', target: 'lead-marcus', drink: 'cocktail', message: 'Marcus, try this coconut-lime cocktail! The QA reports look clean, great job keeping defect rates at zero. 🍹' },
+    { speaker: 'lead-marcus', target: 'mgr-ava', drink: 'cocktail', message: 'Cheers Ava! The automated test suite is running green. Even our edge cases are chilling today.' },
+    { speaker: 'ops-mira', target: 'res-leo', drink: 'beer', message: 'Leo, want a cold craft IPA? The deployment pipeline is on cruise control. Let us enjoy the waves.' },
+    { speaker: 'res-leo', target: 'ops-mira', drink: 'beer', message: 'Count me in Mira! 🍺 Best office perk ever: zero server alerts and an oceanfront view.' },
+    { speaker: 'qa-chloe', target: 'dev-devon', drink: 'coffee', message: 'Devon, grabbing another cappuccino! Your unit tests passed with 100% coverage, no revisions needed.' },
+    { speaker: 'mgr-ava', target: 'lead-alex', drink: 'beer', message: 'Alex, cheers to our sprint velocity! Have a cold beer on the office tab.' },
+    { speaker: 'dev-devon', target: 'qa-chloe', drink: 'cocktail', message: 'Chloe, this pineapple punch is amazing. Let us stay relaxed before the next big release!' }
+  ];
 
   constructor() {
     this.bus = new EventEmitter();
@@ -29,6 +50,60 @@ export class OfficeEngine {
         this.recentEvents.shift();
       }
     });
+
+    this.startAutonomousSocialLoop();
+  }
+
+  /**
+   * Autonomous social loop: When there is no active work, agents naturally
+   * transition to chilling mode, head to the beach cafeteria / bar, and chat
+   * with each other over cold beers, coffee, and tropical cocktails!
+   */
+  public startAutonomousSocialLoop(): void {
+    if (this.socialInterval) return;
+
+    this.socialInterval = setInterval(() => {
+      const activeTasks = this.taskBoard.getAllTasks().filter(t => t.status === 'in_progress' || t.status === 'assigned_to_lead');
+      const allAgents = this.org.getAllAgents();
+
+      // If no tasks are running, let idle agents autonomously take a break & chill
+      if (activeTasks.length === 0) {
+        for (const agent of allAgents) {
+          if (agent.profile.status === 'idle') {
+            agent.setStatus('chilling');
+          }
+        }
+
+        // Pick next social dialogue
+        const dialogue = this.socialDialogues[this.dialogueIndex % this.socialDialogues.length];
+        this.dialogueIndex++;
+
+        const speakerAgent = this.org.getAgent(dialogue.speaker);
+        const targetAgent = this.org.getAgent(dialogue.target);
+
+        if (speakerAgent && targetAgent) {
+          const drinkEmoji = dialogue.drink === 'beer' ? '🍺' : (dialogue.drink === 'coffee' ? '☕' : '🍹');
+          this.bus.emit('office_event', {
+            id: Math.random().toString(36).substring(2, 9),
+            type: 'agent:chatter',
+            timestamp: new Date().toISOString(),
+            agentId: speakerAgent.profile.id,
+            agentName: speakerAgent.profile.name,
+            targetAgentId: targetAgent.profile.id,
+            targetAgentName: targetAgent.profile.name,
+            drink: dialogue.drink,
+            message: `${speakerAgent.profile.name} to ${targetAgent.profile.name} (${drinkEmoji} ${dialogue.drink}): "${dialogue.message}"`
+          });
+        }
+      }
+    }, 14000);
+  }
+
+  public stopAutonomousSocialLoop(): void {
+    if (this.socialInterval) {
+      clearInterval(this.socialInterval);
+      this.socialInterval = null;
+    }
   }
 
   public getRecentEvents(): OfficeEvent[] {
@@ -182,3 +257,4 @@ export class OfficeEngine {
     return task;
   }
 }
+

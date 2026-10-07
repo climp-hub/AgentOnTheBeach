@@ -105,6 +105,7 @@ export type OfficeEventType =
   | 'agent:status_changed'
   | 'agent:message'
   | 'agent:thought'
+  | 'agent:chatter'
   | 'task:created'
   | 'task:delegated'
   | 'task:progress'
@@ -123,6 +124,9 @@ export interface OfficeEvent {
   timestamp: string;
   agentId?: string;
   agentName?: string;
+  targetAgentId?: string;
+  targetAgentName?: string;
+  drink?: 'beer' | 'coffee' | 'cocktail';
   taskId?: string;
   meetingId?: string;
   message: string;

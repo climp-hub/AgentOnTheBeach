@@ -487,6 +487,103 @@
       cafeGroup.add(straw);
     }
 
+    // 🍺 3D Beer Mugs with Foam
+    function createBeerMug(bx, by, bz) {
+      const mugGroup = new THREE.Group();
+      mugGroup.position.set(bx, by, bz);
+
+      // Glass Body with Golden Beer inside
+      const beerGeo = new THREE.CylinderGeometry(0.14, 0.13, 0.35, 12);
+      const beerMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.2, transparent: true, opacity: 0.9 });
+      const beer = new THREE.Mesh(beerGeo, beerMat);
+      mugGroup.add(beer);
+
+      // Foamy Head
+      const foamGeo = new THREE.CylinderGeometry(0.15, 0.14, 0.1, 12);
+      const foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+      const foam = new THREE.Mesh(foamGeo, foamMat);
+      foam.position.y = 0.2;
+      mugGroup.add(foam);
+
+      // Mug Handle
+      const handleGeo = new THREE.TorusGeometry(0.12, 0.03, 6, 12, Math.PI);
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 });
+      const handle = new THREE.Mesh(handleGeo, handleMat);
+      handle.position.set(0.14, 0.02, 0);
+      handle.rotation.z = -Math.PI / 2;
+      mugGroup.add(handle);
+
+      cafeGroup.add(mugGroup);
+    }
+
+    // 🍺 Green Beer Bottles
+    function createBeerBottle(bx, by, bz) {
+      const bGroup = new THREE.Group();
+      bGroup.position.set(bx, by, bz);
+
+      const bodyGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.36, 10);
+      const bottleMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.1, transparent: true, opacity: 0.85 });
+      const body = new THREE.Mesh(bodyGeo, bottleMat);
+      bGroup.add(body);
+
+      const neckGeo = new THREE.CylinderGeometry(0.03, 0.06, 0.18, 8);
+      const neck = new THREE.Mesh(neckGeo, bottleMat);
+      neck.position.y = 0.25;
+      bGroup.add(neck);
+
+      const capGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.03, 8);
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.9 });
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.y = 0.35;
+      bGroup.add(cap);
+
+      cafeGroup.add(bGroup);
+    }
+
+    // ☕ Steaming Ceramic Coffee Mugs
+    function createCoffeeMug(cx, cy, cz, color = 0xf8fafc) {
+      const cGroup = new THREE.Group();
+      cGroup.position.set(cx, cy, cz);
+
+      const mugGeo = new THREE.CylinderGeometry(0.12, 0.11, 0.26, 12);
+      const mugMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.3 });
+      const mug = new THREE.Mesh(mugGeo, mugMat);
+      cGroup.add(mug);
+
+      const coffeeGeo = new THREE.CylinderGeometry(0.10, 0.10, 0.04, 12);
+      const coffeeMat = new THREE.MeshStandardMaterial({ color: 0x3e2723 });
+      const coffee = new THREE.Mesh(coffeeGeo, coffeeMat);
+      coffee.position.y = 0.11;
+      cGroup.add(coffee);
+
+      const handleGeo = new THREE.TorusGeometry(0.09, 0.025, 6, 10, Math.PI);
+      const handle = new THREE.Mesh(handleGeo, mugMat);
+      handle.position.set(0.12, 0.0, 0);
+      handle.rotation.z = -Math.PI / 2;
+      cGroup.add(handle);
+
+      cafeGroup.add(cGroup);
+    }
+
+    // Scatter Beers, Bottles & Coffee on Tiki Bar Counter
+    createBeerMug(22.0, 3.85, 4.5);
+    createBeerMug(25.0, 3.85, 4.5);
+    createBeerBottle(25.6, 3.85, 4.2);
+    createBeerBottle(25.8, 3.85, 4.3);
+    createCoffeeMug(21.4, 3.85, 4.5, 0xffffff);
+    createCoffeeMug(21.8, 3.85, 4.3, 0xf97316);
+
+    // Beers & Coffee on Picnic Tables
+    createBeerMug(16.4, 3.75, 7.2);
+    createBeerBottle(16.8, 3.75, 7.0);
+    createCoffeeMug(15.8, 3.75, 11.2, 0x0284c7);
+    createBeerMug(16.5, 3.75, 10.8);
+
+    // Beers around Campfire Log Benches
+    createBeerBottle(19.5, 2.3, 11.5);
+    createBeerBottle(18.0, 2.3, 14.0);
+    createBeerMug(20.5, 2.3, 13.0);
+
     // 3. Beach Loungers & Daybeds directly on the Sand (with Striped Umbrellas)
     function createBeachLounger(lx, lz, rotY) {
       const lg = new THREE.Group();
@@ -1018,19 +1115,68 @@
           if (data.type === 'office_event') {
             const ev = data.payload;
             const time = new Date(ev.timestamp).toLocaleTimeString();
-            appendFeed(time, ev.message, ev.type.includes('approved') || ev.type.includes('completed'));
+            appendFeed(time, ev.message, ev.type.includes('approved') || ev.type.includes('completed') || ev.type === 'agent:chatter');
 
-            // Agent 3D Reaction
-            if (ev.agentId && agentMeshes.has(ev.agentId)) {
+            // Handle Autonomous Social Chatter between Agents
+            if (ev.type === 'agent:chatter') {
+              const speakerEntry = agentMeshes.get(ev.agentId);
+              const targetEntry = agentMeshes.get(ev.targetAgentId);
+
+              if (speakerEntry) {
+                const drinkEmoji = ev.drink === 'beer' ? '🍺' : (ev.drink === 'coffee' ? '☕' : '🍹');
+                showSpeechBubble(`${ev.agentName} ${drinkEmoji}`, ev.message, speakerEntry.group.position);
+                
+                // Cheers / Clink Toast Animation (brief upward bounce)
+                speakerEntry.group.position.y += 0.3;
+                setTimeout(() => { speakerEntry.group.position.y -= 0.3; }, 400);
+
+                // Speaker halo pulse to warm amber/cyan
+                speakerEntry.haloMat.color.set(0xf59e0b);
+                speakerEntry.haloMat.emissive.set(0xf59e0b);
+                setTimeout(() => {
+                  speakerEntry.haloMat.color.set(0x38bdf8);
+                  speakerEntry.haloMat.emissive.set(0x38bdf8);
+                }, 3000);
+              }
+
+              // Target agent turns to face speaker
+              if (speakerEntry && targetEntry) {
+                targetEntry.group.lookAt(speakerEntry.group.position.x, targetEntry.group.position.y, speakerEntry.group.position.z);
+              }
+            } else if (ev.agentId && agentMeshes.has(ev.agentId)) {
+              // Standard Agent 3D Reaction
               const entry = agentMeshes.get(ev.agentId);
               showSpeechBubble(ev.agentName || entry.agent.name, ev.message, entry.group.position);
-              // Pulse halo
               entry.haloMat.color.set(0x38bdf8);
               entry.haloMat.emissive.set(0x38bdf8);
               setTimeout(() => {
                 entry.haloMat.color.set(0x4ade80);
                 entry.haloMat.emissive.set(0x4ade80);
               }, 2500);
+            }
+
+            // If task is created or delegated, return agents to desks
+            if (ev.type === 'task:created' || ev.type === 'task:delegated') {
+              agentMeshes.forEach(entry => {
+                if (ev.data?.assignedWorkerId === entry.agent.id || ev.agentId === entry.agent.id) {
+                  entry.targetPos.copy(entry.deskPos);
+                  entry.agent.status = 'busy';
+                  const s = document.getElementById(`status-${entry.agent.id}`);
+                  if (s) s.textContent = '▲ BUSY';
+                }
+              });
+            }
+
+            // If task is completed, idle agents walk back to cafeteria lounge
+            if (ev.type === 'task:completed') {
+              setTimeout(() => {
+                agentMeshes.forEach(entry => {
+                  entry.targetPos.copy(entry.chillPos);
+                  entry.agent.status = 'chilling';
+                  const s = document.getElementById(`status-${entry.agent.id}`);
+                  if (s) s.textContent = '● CHILLING';
+                });
+              }, 2000);
             }
           }
         } catch (err) {}
