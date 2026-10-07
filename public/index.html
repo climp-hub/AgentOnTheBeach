@@ -146,7 +146,7 @@
       <span id="sound-btn" class="sound-toggle" onclick="toggleOceanSound()" title="Toggle Ocean Waves Ambient Audio">🔊 Ocean Audio: Off</span>
     </div>
     <div class="nav-controls">
-      <button class="btn btn-glass" onclick="toggleTimeOfDay()">🌅 Toggle Golden Hour</button>
+      <button class="btn btn-glass" id="light-toggle-btn" onclick="toggleTimeOfDay()">☀️ Switch to Noon Day</button>
       <button class="btn btn-glass" id="break-toggle-btn" onclick="toggleCoffeeBreak()">🍹 Break Time / Chill Out</button>
       <button class="btn btn-glass" onclick="callMorningStandup()">☕ Convene Beach Standup</button>
       <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch Initiative</button>
@@ -226,12 +226,12 @@
 
   <script>
     /* ==========================================================================
-       THREE.JS 3D BEACH OFFICE ENVIRONMENT
+       THREE.JS 3D BEACH OFFICE ENVIRONMENT (GOLDEN HOUR DEFAULT)
        ========================================================================== */
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x72c4ec);
-    scene.fog = new THREE.FogExp2(0x8bd0ee, 0.007);
+    scene.background = new THREE.Color(0xfb923c); // Warm Golden Hour default
+    scene.fog = new THREE.FogExp2(0xfdba74, 0.007);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
     camera.position.set(40, 28, 48);
@@ -253,11 +253,11 @@
     controls.maxDistance = 120;
     controls.target.set(0, 4, 0);
 
-    // Dynamic Lighting
-    const hemiLight = new THREE.HemisphereLight(0xb1e1ff, 0xdfcc9f, 0.7);
+    // Dynamic Lighting (Warm Golden Hour Sunset)
+    const hemiLight = new THREE.HemisphereLight(0xfbbf24, 0x78350f, 0.85);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff7d6, 1.3);
+    const sunLight = new THREE.DirectionalLight(0xffedd5, 1.6);
     sunLight.position.set(50, 60, 40);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
@@ -285,7 +285,7 @@
     /* 2. Animated Turquoise Ocean */
     const waterGeo = new THREE.PlaneGeometry(500, 500, 64, 64);
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x008cb0,
+      color: 0x0284c7, // Golden hour reflective twilight blue
       roughness: 0.1,
       metalness: 0.3,
       transparent: true,
@@ -318,21 +318,56 @@
       }
     }
 
-    // Modern Glass Pavilion Roof Canopy
-    const roofPillarGeo = new THREE.CylinderGeometry(0.2, 0.2, 5, 8);
-    const roofPillarMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8 });
+    // Modern Glass Pavilion Roof Canopy Support Pillars
+    const roofPillarGeo = new THREE.CylinderGeometry(0.18, 0.18, 5.4, 8);
+    const roofPillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 });
     [[-14, -10], [14, -10], [-14, 10], [14, 10]].forEach(([px, pz]) => {
       const p = new THREE.Mesh(roofPillarGeo, roofPillarMat);
       p.position.set(px, 5.3, pz);
       scene.add(p);
     });
 
-    const roofGeo = new THREE.BoxGeometry(34, 0.4, 26);
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.set(0, 7.8, 0);
-    roof.castShadow = true;
-    scene.add(roof);
+    // Modern Transparent Architectural Glass Pergola Canopy (Employees are 100% visible!)
+    const canopyGroup = new THREE.Group();
+
+    // Perimeter Framing Beams
+    const beamMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 });
+    [
+      { w: 34, h: 0.22, d: 0.3, x: 0, z: -10.2 },
+      { w: 34, h: 0.22, d: 0.3, x: 0, z: 10.2 },
+      { w: 0.3, h: 0.22, d: 20.6, x: -14.2, z: 0 },
+      { w: 0.3, h: 0.22, d: 20.6, x: 14.2, z: 0 }
+    ].forEach(b => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), beamMat);
+      m.position.set(b.x, 8.0, b.z);
+      m.castShadow = true;
+      canopyGroup.add(m);
+    });
+
+    // Slim Architectural Pergola Cross-Rafters (wide spacing for clear sightlines to every employee)
+    for (let rx = -12; rx <= 12; rx += 4.0) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 20.4), beamMat);
+      slat.position.set(rx, 8.05, 0);
+      slat.castShadow = true;
+      canopyGroup.add(slat);
+    }
+
+    // Ultra-Transparent Solar-Glass Canopy (0.12 opacity - completely see-through!)
+    const glassRoofGeo = new THREE.BoxGeometry(33.6, 0.04, 20.4);
+    const glassRoofMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.12,
+      roughness: 0.05,
+      transmission: 0.96,
+      thickness: 0.05,
+      reflectivity: 0.3
+    });
+    const glassRoof = new THREE.Mesh(glassRoofGeo, glassRoofMat);
+    glassRoof.position.set(0, 8.1, 0);
+    canopyGroup.add(glassRoof);
+
+    scene.add(canopyGroup);
 
     // Glass Railings around the deck
     const glassRailingGeo = new THREE.BoxGeometry(32, 1.4, 0.1);
@@ -996,10 +1031,11 @@
       }
     }
 
-    /* Lighting Day / Golden Hour Toggle */
-    let isSunset = false;
+    /* Lighting Day / Golden Hour Toggle (Golden Hour Default) */
+    let isSunset = true;
     function toggleTimeOfDay() {
       isSunset = !isSunset;
+      const btn = document.getElementById('light-toggle-btn');
       if (isSunset) {
         scene.background.set(0xfb923c);
         scene.fog.color.set(0xfdba74);
@@ -1008,6 +1044,7 @@
         sunLight.color.set(0xffedd5);
         sunLight.intensity = 1.6;
         waterMat.color.set(0x0284c7);
+        if (btn) btn.textContent = '☀️ Switch to Noon Day';
       } else {
         scene.background.set(0x72c4ec);
         scene.fog.color.set(0x8bd0ee);
@@ -1016,6 +1053,7 @@
         sunLight.color.set(0xfff7d6);
         sunLight.intensity = 1.3;
         waterMat.color.set(0x008cb0);
+        if (btn) btn.textContent = '🌅 Switch to Golden Hour';
       }
     }
 
