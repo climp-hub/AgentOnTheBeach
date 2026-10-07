@@ -853,6 +853,41 @@
       head.castShadow = true;
       agentGroup.add(head);
 
+      // Left Arm (pivot at shoulder)
+      const armGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.6, 8);
+      const armMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
+      
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.45, 1.4, 0);
+      const leftArm = new THREE.Mesh(armGeo, armMat);
+      leftArm.position.y = -0.28;
+      leftArmPivot.add(leftArm);
+      agentGroup.add(leftArmPivot);
+
+      // Right Arm (pivot at shoulder)
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.45, 1.4, 0);
+      const rightArm = new THREE.Mesh(armGeo, armMat);
+      rightArm.position.y = -0.28;
+      rightArmPivot.add(rightArm);
+
+      // Hand-held Drink (attached to right arm for sipping/toasting)
+      const handDrinkGroup = new THREE.Group();
+      handDrinkGroup.position.set(0, -0.6, 0.15);
+      const miniGlassGeo = new THREE.CylinderGeometry(0.08, 0.06, 0.18, 8);
+      const miniGlassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, transparent: true, opacity: 0.85 });
+      const miniGlass = new THREE.Mesh(miniGlassGeo, miniGlassMat);
+      handDrinkGroup.add(miniGlass);
+      const miniFoamGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.04, 8);
+      const miniFoamMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const miniFoam = new THREE.Mesh(miniFoamGeo, miniFoamMat);
+      miniFoam.position.y = 0.09;
+      handDrinkGroup.add(miniFoam);
+      rightArm.add(handDrinkGroup);
+
+      // Default hidden when working at desk
+      handDrinkGroup.visible = (agent.status === 'chilling');
+
       // Glowing Overhead Status Halo
       const haloGeo = new THREE.TorusGeometry(0.45, 0.05, 8, 24);
       const haloMat = new THREE.MeshStandardMaterial({
@@ -876,6 +911,9 @@
         group: agentGroup,
         halo,
         haloMat,
+        leftArmPivot,
+        rightArmPivot,
+        handDrinkGroup,
         agent,
         deskPos: deskVector,
         chillPos: chillVector,
@@ -1028,6 +1066,7 @@
             entry.targetPos.copy(entry.chillPos);
             entry.haloMat.color.set(0xfbbf24);
             entry.haloMat.emissive.set(0xfbbf24);
+            if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
             const statusEl = document.getElementById(`status-${entry.agent.id}`);
             if (statusEl) statusEl.textContent = '● CHILLING';
           }
@@ -1044,6 +1083,7 @@
           entry.targetPos.copy(entry.deskPos);
           entry.haloMat.color.set(0x4ade80);
           entry.haloMat.emissive.set(0x4ade80);
+          if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
           const statusEl = document.getElementById(`status-${entry.agent.id}`);
           if (statusEl) statusEl.textContent = '● IDLE';
         });
@@ -1220,6 +1260,7 @@
                 if (ev.data?.assignedWorkerId === entry.agent.id || ev.agentId === entry.agent.id) {
                   entry.targetPos.copy(entry.deskPos);
                   entry.agent.status = 'busy';
+                  if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
                   const s = document.getElementById(`status-${entry.agent.id}`);
                   if (s) s.textContent = '▲ BUSY';
                 }
@@ -1367,9 +1408,38 @@
         const dist = entry.group.position.distanceTo(entry.targetPos);
         entry.group.position.lerp(entry.targetPos, 0.05);
 
-        // Walking bobbing motion if moving
+        // Walking bobbing motion & arm swings if moving
         if (dist > 0.3) {
           entry.group.position.y = entry.targetPos.y + Math.abs(Math.sin(time * 8)) * 0.18;
+          if (entry.leftArmPivot && entry.rightArmPivot) {
+            entry.leftArmPivot.rotation.x = Math.sin(time * 8) * 0.45;
+            entry.rightArmPivot.rotation.x = -Math.sin(time * 8) * 0.45;
+          }
+        } else {
+          // Stationary behavior: Typing when working, Sipping/relaxing when chilling
+          if (entry.agent.status === 'busy' || entry.agent.status === 'working') {
+            // Typing motion: Arms bent forward toward keyboard
+            if (entry.leftArmPivot && entry.rightArmPivot) {
+              entry.leftArmPivot.rotation.x = -0.85 + Math.sin(time * 12 + entry.group.position.x) * 0.12;
+              entry.rightArmPivot.rotation.x = -0.85 + Math.cos(time * 12 + entry.group.position.z) * 0.12;
+            }
+          } else if (entry.agent.status === 'chilling') {
+            // Sipping / toasting beverage motion
+            if (entry.rightArmPivot) {
+              // Smooth gentle sipping gesture
+              const sip = Math.sin(time * 1.5 + entry.group.position.x);
+              entry.rightArmPivot.rotation.x = (sip > 0.5) ? -1.1 * (sip - 0.5) * 2 : 0;
+            }
+            if (entry.leftArmPivot) {
+              entry.leftArmPivot.rotation.x = 0.1;
+            }
+          } else {
+            // Idle breathing / relaxed posture
+            if (entry.leftArmPivot && entry.rightArmPivot) {
+              entry.leftArmPivot.rotation.x = Math.sin(time * 2) * 0.05;
+              entry.rightArmPivot.rotation.x = -Math.sin(time * 2) * 0.05;
+            }
+          }
         }
 
         entry.halo.rotation.z += 0.02;
