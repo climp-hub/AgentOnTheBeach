@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Office — Autonomous HQ</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text-bright: #f0f6fc;
+      --accent: #58a6ff;
+      --accent-green: #3fb950;
+      --accent-purple: #bc8cff;
+      --accent-orange: #d29922;
+      --accent-red: #f85149;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; min-height: 100vh; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
+    .header h1 { font-size: 22px; color: var(--text-bright); display: flex; align-items: center; gap: 10px; }
+    .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+    .badge-online { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); border: 1px solid var(--accent-green); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+    .card-title { font-size: 16px; font-weight: 600; color: var(--text-bright); margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+    .btn { background: #238636; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 13px; }
+    .btn:hover { background: #2ea043; }
+    .btn-secondary { background: #21262d; border: 1px solid var(--border); color: var(--text-bright); }
+    .btn-secondary:hover { background: #30363d; }
+    .btn-group { display: flex; gap: 8px; }
+
+    /* Org Tree */
+    .org-node { padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; background: rgba(255,255,255,0.02); display: flex; justify-content: space-between; align-items: center; }
+    .org-manager { border-left: 4px solid var(--accent-orange); }
+    .org-lead { border-left: 4px solid var(--accent-purple); margin-left: 18px; }
+    .org-worker { border-left: 4px solid var(--accent-green); margin-left: 36px; }
+    .agent-info { display: flex; align-items: center; gap: 10px; }
+    .agent-avatar { font-size: 20px; }
+    .agent-name { font-weight: 600; color: var(--text-bright); }
+    .agent-title { font-size: 12px; color: #8b949e; }
+    .agent-status { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #21262d; }
+
+    /* Telemetry Feed */
+    .feed { height: 350px; overflow-y: auto; background: #090d13; border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-family: 'Consolas', monospace; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .log-item { display: flex; gap: 8px; line-height: 1.4; border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 4px; }
+    .log-time { color: #8b949e; white-space: nowrap; }
+    .log-msg { color: #e6edf3; }
+    .log-task { color: var(--accent); }
+    .log-approved { color: var(--accent-green); }
+    .log-meeting { color: var(--accent-purple); }
+
+    /* Task Table */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th { padding: 10px; border-bottom: 1px solid var(--border); color: #8b949e; font-weight: 600; }
+    td { padding: 12px 10px; border-bottom: 1px solid var(--border); }
+    .task-status { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-block; }
+    .status-completed { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); }
+    .status-in_progress { background: rgba(210, 153, 34, 0.15); color: var(--accent-orange); }
+    .status-backlog { background: #21262d; color: #8b949e; }
+
+    /* Modal Form */
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 100; }
+    .modal-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 24px; width: 500px; max-width: 90%; }
+    .modal h2 { margin-bottom: 16px; color: var(--text-bright); font-size: 18px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #8b949e; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; background: #0d1117; border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright); font-size: 13px; }
+    .form-group textarea { height: 80px; resize: vertical; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1>🏢 Agent Office: Autonomous HQ</h1>
+      <p style="color: #8b949e; font-size: 13px; margin-top: 4px;">Multi-Tiered Open-Source Agent Ecosystem (Manager ➔ Leads ➔ Specialists)</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <span class="badge badge-online" id="connection-status">● Live WebSocket</span>
+      <div class="btn-group">
+        <button class="btn btn-secondary" onclick="runStandup()">☕ Call Standup</button>
+        <button class="btn" onclick="openNewTaskModal()">🚀 Dispatch Initiative</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Org Hierarchy -->
+    <div class="card">
+      <div class="card-title">
+        <span>🏢 Organizational Hierarchy & Personnel</span>
+        <span id="agent-count" style="font-size: 12px; color: #8b949e;">Loading...</span>
+      </div>
+      <div id="org-list"></div>
+    </div>
+
+    <!-- Live Telemetry Stream -->
+    <div class="card">
+      <div class="card-title">
+        <span>⚡ Live Office Telemetry Stream</span>
+        <button class="btn btn-secondary" style="font-size: 11px; padding: 3px 8px;" onclick="clearLogs()">Clear</button>
+      </div>
+      <div class="feed" id="log-feed">
+        <div class="log-item">
+          <span class="log-time">[System]</span>
+          <span class="log-msg">Connecting to telemetry websocket...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task Board -->
+  <div class="card">
+    <div class="card-title">
+      <span>📋 Office Task Board & Initiatives</span>
+      <span style="font-size: 12px; color: #8b949e;">Autonomous Pipelines Executed</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Initiative Title</th>
+          <th>Department</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Delegation Chain</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="task-table-body">
+        <tr><td colspan="7" style="text-align: center; color: #8b949e;">No tasks yet. Click "Dispatch Initiative" to launch one!</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- New Task Modal -->
+  <div class="modal" id="task-modal">
+    <div class="modal-box">
+      <h2>🚀 Dispatch New Initiative</h2>
+      <div class="form-group">
+        <label>Initiative Title</label>
+        <input type="text" id="task-title" placeholder="e.g. Implement Distributed Vector Cache" value="Implement Distributed Vector Cache">
+      </div>
+      <div class="form-group">
+        <label>Scope & Description</label>
+        <textarea id="task-desc" placeholder="Specify instructions and requirements...">Architect and benchmark a persistent vector caching layer with sub-10ms query times.</textarea>
+      </div>
+      <div class="form-group">
+        <label>Target Department</label>
+        <select id="task-dept">
+          <option value="Engineering">Engineering</option>
+          <option value="Research & Strategy">Research & Strategy</option>
+          <option value="Quality & Testing">Quality & Testing</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="task-priority">
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+          <option value="medium" selected>Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn" onclick="submitNewTask()">Launch Autonomous Pipeline</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    let ws;
+
+    function appendLog(time, msg, type = '') {
+      const feed = document.getElementById('log-feed');
+      const item = document.createElement('div');
+      item.className = 'log-item';
+      let cls = 'log-msg';
+      if (type.includes('approved') || type.includes('completed')) cls += ' log-approved';
+      else if (type.includes('task') || type.includes('delegated')) cls += ' log-task';
+      else if (type.includes('meeting')) cls += ' log-meeting';
+
+      item.innerHTML = `<span class="log-time">[${time}]</span><span class="${cls}">${msg}</span>`;
+      feed.appendChild(item);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function clearLogs() {
+      document.getElementById('log-feed').innerHTML = '';
+    }
+
+    function connectWs() {
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        document.getElementById('connection-status').textContent = '● Live WebSocket';
+        document.getElementById('connection-status').className = 'badge badge-online';
+        appendLog(new Date().toLocaleTimeString(), 'Connected to Office Engine stream.');
+      };
+      ws.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.type === 'office_event') {
+            const ev = data.payload;
+            const time = new Date(ev.timestamp).toLocaleTimeString();
+            appendLog(time, ev.message, ev.type);
+            fetchTasks();
+            fetchAgents();
+          }
+        } catch(err) {}
+      };
+      ws.onclose = () => {
+        document.getElementById('connection-status').textContent = '○ Reconnecting...';
+        document.getElementById('connection-status').className = 'badge';
+        setTimeout(connectWs, 3000);
+      };
+    }
+
+    async function fetchAgents() {
+      try {
+        const res = await fetch('/api/agents');
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById('agent-count').textContent = `${data.count} Agents Active`;
+          renderOrg(data.agents);
+        }
+      } catch(err) {}
+    }
+
+    function renderOrg(agents) {
+      const container = document.getElementById('org-list');
+      container.innerHTML = '';
+
+      const manager = agents.find(a => a.level === 'MANAGER');
+      const leads = agents.filter(a => a.level === 'TEAM_LEAD');
+      const workers = agents.filter(a => a.level === 'WORKER');
+
+      if (manager) {
+        container.appendChild(createOrgNode(manager, 'org-manager', 'MANAGER'));
+      }
+
+      leads.forEach(lead => {
+        container.appendChild(createOrgNode(lead, 'org-lead', 'TEAM LEAD'));
+        const deptWorkers = workers.filter(w => w.reportsTo === lead.id);
+        deptWorkers.forEach(w => {
+          container.appendChild(createOrgNode(w, 'org-worker', 'SPECIALIST'));
+        });
+      });
+    }
+
+    function createOrgNode(agent, cssClass, roleBadge) {
+      const div = document.createElement('div');
+      div.className = `org-node ${cssClass}`;
+      div.innerHTML = `
+        <div class="agent-info">
+          <span class="agent-avatar">${agent.avatar}</span>
+          <div>
+            <div class="agent-name">${agent.name} <span style="font-size: 11px; opacity: 0.7;">[${roleBadge}]</span></div>
+            <div class="agent-title">${agent.title} • ${agent.department}</div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <span class="agent-status">${agent.status.toUpperCase()}</span>
+          <span style="font-size: 11px; color: #8b949e;">${agent.provider}</span>
+        </div>
+      `;
+      return div;
+    }
+
+    async function fetchTasks() {
+      try {
+        const res = await fetch('/api/tasks');
+        const data = await res.json();
+        if (data.success) {
+          renderTasks(data.tasks);
+        }
+      } catch(err) {}
+    }
+
+    function renderTasks(tasks) {
+      const tbody = document.getElementById('task-table-body');
+      if (tasks.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #8b949e;">No tasks yet. Click "Dispatch Initiative" to launch one!</td></tr>';
+        return;
+      }
+      tbody.innerHTML = tasks.map(t => `
+        <tr>
+          <td><code>${t.id}</code></td>
+          <td style="font-weight: 600; color: #f0f6fc;">${t.title}</td>
+          <td>${t.department}</td>
+          <td><span style="color: ${t.priority === 'urgent' ? '#f85149' : (t.priority === 'high' ? '#d29922' : '#8b949e')}">${t.priority.toUpperCase()}</span></td>
+          <td><span class="task-status status-${t.status}">${t.status.toUpperCase()}</span></td>
+          <td style="font-size: 11px; color: #8b949e;">${t.delegationPath && t.delegationPath.length ? t.delegationPath.join(' ➔ ') : 'Pending'}</td>
+          <td>
+            ${t.status !== 'completed' ? `<button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="executeTask('${t.id}')">Execute</button>` : `<span style="color: #3fb950; font-size: 12px;">✔ Approved</span>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function executeTask(id) {
+      appendLog(new Date().toLocaleTimeString(), `Triggering autonomous pipeline for task ${id}...`);
+      await fetch(`/api/tasks/${id}/execute`, { method: 'POST' });
+      fetchTasks();
+    }
+
+    function openNewTaskModal() { document.getElementById('task-modal').style.display = 'flex'; }
+    function closeModal() { document.getElementById('task-modal').style.display = 'none'; }
+
+    async function submitNewTask() {
+      const title = document.getElementById('task-title').value;
+      const description = document.getElementById('task-desc').value;
+      const department = document.getElementById('task-dept').value;
+      const priority = document.getElementById('task-priority').value;
+
+      closeModal();
+      appendLog(new Date().toLocaleTimeString(), `Logging initiative: "${title}"...`);
+
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, description, department, priority })
+      });
+      const data = await res.json();
+      if (data.success) {
+        // Trigger execution automatically
+        executeTask(data.task.id);
+      }
+    }
+
+    async function runStandup() {
+      appendLog(new Date().toLocaleTimeString(), 'Convening company morning standup...', 'meeting');
+      await fetch('/api/meetings/standup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agenda: 'Daily Office Alignment' })
+      });
+    }
+
+    connectWs();
+    fetchAgents();
+    fetchTasks();
+  </script>
+</body>
+</html>

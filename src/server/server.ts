@@ -6,10 +6,13 @@ import { OfficeEngine } from '../core/OfficeEngine';
 import { OfficeWebSocketManager } from './ws';
 import { Department, TaskPriority } from '../core/types';
 
+import path from 'path';
+
 export function createServer(engine: OfficeEngine) {
   const app = express();
   app.use(cors());
   app.use(express.json());
+  app.use(express.static(path.join(process.cwd(), 'public')));
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
