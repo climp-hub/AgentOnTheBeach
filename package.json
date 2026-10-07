@@ -1,0 +1,40 @@
+{
+  "name": "agentonthebeach",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "cli": "tsx src/index.ts",
+    "server": "tsx src/index.ts server",
+    "org": "tsx src/index.ts org",
+    "standup": "tsx src/index.ts standup",
+    "build": "tsc",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "cli-table3": "^0.6.5",
+    "commander": "^13.1.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.6",
+    "express": "^5.2.1",
+    "inquirer": "^8.2.5",
+    "uuid": "^14.0.2",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/inquirer": "^9.0.10",
+    "@types/node": "^26.6.4",
+    "@types/uuid": "^10.0.0",
+    "@types/ws": "^8.18.2",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
