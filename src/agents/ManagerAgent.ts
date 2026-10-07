@@ -100,3 +100,4 @@ Deliver a concise closing message to the company (2-3 sentences), summarizing te
     });
   }
 }
+

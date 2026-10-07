@@ -110,3 +110,4 @@ export class TaskBoard {
     task.updatedAt = new Date().toISOString();
   }
 }
+

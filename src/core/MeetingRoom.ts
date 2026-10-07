@@ -141,3 +141,4 @@ export class MeetingRoom {
     return Array.from(this.meetings.values());
   }
 }
+

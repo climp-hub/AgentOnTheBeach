@@ -47,3 +47,4 @@ As a specialist ${this.profile.title}, carry out this task thoroughly and genera
     return deliverable;
   }
 }
+

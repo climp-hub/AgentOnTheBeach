@@ -126,3 +126,4 @@ OPENAI_MODEL=mistralai/Mistral-7B-Instruct-v0.3
 
 ### Option C: Built-in Mock Mode (Default)
 Runs instantly out of the box with zero external dependencies or API keys needed.
+
