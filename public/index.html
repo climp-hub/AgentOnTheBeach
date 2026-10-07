@@ -147,6 +147,7 @@
     </div>
     <div class="nav-controls">
       <button class="btn btn-glass" onclick="toggleTimeOfDay()">🌅 Toggle Golden Hour</button>
+      <button class="btn btn-glass" id="break-toggle-btn" onclick="toggleCoffeeBreak()">🍹 Break Time / Chill Out</button>
       <button class="btn btn-glass" onclick="callMorningStandup()">☕ Convene Beach Standup</button>
       <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch Initiative</button>
     </div>
@@ -185,6 +186,7 @@
     <button class="cam-btn" onclick="setCameraView('research', this)">🔬 Research Lounge</button>
     <button class="cam-btn" onclick="setCameraView('qa', this)">🛡️ QA Cabana</button>
     <button class="cam-btn" onclick="setCameraView('standup', this)">🌊 Standup Circle</button>
+    <button class="cam-btn" onclick="setCameraView('cafeteria', this)">🍹 Beach Cafeteria & Lounge</button>
   </div>
 
   <!-- Dispatch Initiative Modal -->
@@ -413,6 +415,204 @@
     createPalmTree(14, 25, 0.9);
     createPalmTree(-14, 24, 1.0);
 
+    /* 5b. Beachfront Cafeteria & Tropical Tiki Chill Lounge */
+    const cafeGroup = new THREE.Group();
+
+    // 1. Raised Wooden Terrace Deck for Cafeteria
+    const cafeDeckGeo = new THREE.BoxGeometry(16, 0.6, 14);
+    const cafeDeckMat = new THREE.MeshStandardMaterial({ color: 0x965a34, roughness: 0.6 });
+    const cafeDeck = new THREE.Mesh(cafeDeckGeo, cafeDeckMat);
+    cafeDeck.position.set(21, 2.2, 8);
+    cafeDeck.castShadow = true;
+    cafeDeck.receiveShadow = true;
+    cafeGroup.add(cafeDeck);
+
+    // 2. Thatched Bamboo Tiki Juice & Coffee Bar
+    const tikiCounterGeo = new THREE.BoxGeometry(6.5, 1.2, 1.8);
+    const bambooMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.5 });
+    const tikiCounter = new THREE.Mesh(tikiCounterGeo, bambooMat);
+    tikiCounter.position.set(23, 3.1, 4);
+    tikiCounter.castShadow = true;
+    cafeGroup.add(tikiCounter);
+
+    // Bamboo Posts for Thatched Tiki Roof
+    const bambooPostGeo = new THREE.CylinderGeometry(0.12, 0.12, 3.2, 8);
+    const bambooPostMat = new THREE.MeshStandardMaterial({ color: 0xa66f44 });
+    [[-3, -0.7], [3, -0.7], [-3, 0.7], [3, 0.7]].forEach(([dx, dz]) => {
+      const post = new THREE.Mesh(bambooPostGeo, bambooPostMat);
+      post.position.set(23 + dx, 4.4, 4 + dz);
+      post.castShadow = true;
+      cafeGroup.add(post);
+    });
+
+    // Thatched Tiki Pyramid Roof
+    const thatchGeo = new THREE.ConeGeometry(4.8, 1.8, 4);
+    const thatchMat = new THREE.MeshStandardMaterial({ color: 0xb48448, roughness: 0.9 });
+    const thatch = new THREE.Mesh(thatchGeo, thatchMat);
+    thatch.position.set(23, 6.4, 4);
+    thatch.rotation.y = Math.PI / 4;
+    thatch.castShadow = true;
+    cafeGroup.add(thatch);
+
+    // Tiki Bar Stools
+    for (let bx of [-2, 0, 2]) {
+      const stoolGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.8, 12);
+      const stoolMat = new THREE.MeshStandardMaterial({ color: 0x5a3825 });
+      const stool = new THREE.Mesh(stoolGeo, stoolMat);
+      stool.position.set(23 + bx, 2.9, 5.6);
+      stool.castShadow = true;
+      cafeGroup.add(stool);
+    }
+
+    // Espresso Machine on Counter
+    const espressoGeo = new THREE.BoxGeometry(0.8, 0.6, 0.5);
+    const espressoMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 });
+    const espresso = new THREE.Mesh(espressoGeo, espressoMat);
+    espresso.position.set(21, 3.9, 4);
+    cafeGroup.add(espresso);
+
+    // Coconuts with straws on counter
+    for (let cx of [22.5, 23.5, 24.5]) {
+      const cocoGeo = new THREE.SphereGeometry(0.16, 12, 12);
+      const cocoMat = new THREE.MeshStandardMaterial({ color: 0x543d2b, roughness: 0.8 });
+      const coco = new THREE.Mesh(cocoGeo, cocoMat);
+      coco.position.set(cx, 3.8, 4);
+      cafeGroup.add(coco);
+
+      const strawGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6);
+      const strawMat = new THREE.MeshStandardMaterial({ color: 0xec4899 });
+      const straw = new THREE.Mesh(strawGeo, strawMat);
+      straw.position.set(cx, 3.95, 4);
+      straw.rotation.z = 0.2;
+      cafeGroup.add(straw);
+    }
+
+    // 3. Beach Loungers & Daybeds directly on the Sand (with Striped Umbrellas)
+    function createBeachLounger(lx, lz, rotY) {
+      const lg = new THREE.Group();
+      lg.position.set(lx, 1.8, lz);
+      lg.rotation.y = rotY;
+
+      const frameGeo = new THREE.BoxGeometry(1.6, 0.3, 3.2);
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const frame = new THREE.Mesh(frameGeo, frameMat);
+      frame.castShadow = true;
+      lg.add(frame);
+
+      const cushionGeo = new THREE.BoxGeometry(1.4, 0.2, 3.0);
+      const cushionMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 });
+      const cushion = new THREE.Mesh(cushionGeo, cushionMat);
+      cushion.position.y = 0.2;
+      lg.add(cushion);
+
+      const pillowGeo = new THREE.BoxGeometry(1.2, 0.2, 0.7);
+      const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24 });
+      const pillow = new THREE.Mesh(pillowGeo, pillowMat);
+      pillow.position.set(0, 0.35, -1.0);
+      lg.add(pillow);
+
+      cafeGroup.add(lg);
+    }
+
+    createBeachLounger(28, 15, -0.4);
+    createBeachLounger(25, 18, -0.2);
+    createBeachLounger(22, 21, 0.1);
+
+    function createBeachUmbrella(ux, uz) {
+      const ug = new THREE.Group();
+      ug.position.set(ux, 1.8, uz);
+
+      const poleGeo = new THREE.CylinderGeometry(0.08, 0.08, 4.5, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 2.2;
+      pole.rotation.z = 0.15;
+      pole.castShadow = true;
+      ug.add(pole);
+
+      const canopyGeo = new THREE.ConeGeometry(2.4, 0.9, 16, 1, true);
+      const canopyMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.5, side: THREE.DoubleSide });
+      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+      canopy.position.set(0.3, 4.2, 0);
+      canopy.castShadow = true;
+      ug.add(canopy);
+
+      cafeGroup.add(ug);
+    }
+
+    createBeachUmbrella(29, 14);
+    createBeachUmbrella(23, 20);
+
+    // 4. Beach Campfire / Fire Pit on Sand
+    const firePitGroup = new THREE.Group();
+    firePitGroup.position.set(19, 1.8, 13);
+
+    const stoneRingGeo = new THREE.TorusGeometry(1.2, 0.25, 8, 16);
+    const stoneRingMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+    const stoneRing = new THREE.Mesh(stoneRingGeo, stoneRingMat);
+    stoneRing.rotation.x = Math.PI / 2;
+    firePitGroup.add(stoneRing);
+
+    const logGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.4, 6);
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x3f1f0a });
+    for (let i = 0; i < 4; i++) {
+      const log = new THREE.Mesh(logGeo, logMat);
+      log.rotation.z = Math.PI / 4;
+      log.rotation.y = (i / 4) * Math.PI;
+      log.position.y = 0.2;
+      firePitGroup.add(log);
+    }
+
+    const fireLight = new THREE.PointLight(0xff7700, 1.8, 12);
+    fireLight.position.set(0, 0.6, 0);
+    firePitGroup.add(fireLight);
+
+    for (let angle of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
+      const benchGeo = new THREE.CylinderGeometry(0.25, 0.25, 2.2, 8);
+      const benchMat = new THREE.MeshStandardMaterial({ color: 0x50301a, roughness: 0.8 });
+      const bench = new THREE.Mesh(benchGeo, benchMat);
+      bench.position.set(Math.cos(angle) * 2.5, 0.3, Math.sin(angle) * 2.5);
+      bench.rotation.y = angle + Math.PI / 2;
+      bench.rotation.z = Math.PI / 2;
+      bench.castShadow = true;
+      firePitGroup.add(bench);
+    }
+    cafeGroup.add(firePitGroup);
+
+    // 5. Cafeteria Dining Picnic Tables on the Deck
+    function createPicnicTable(tx, tz) {
+      const tg = new THREE.Group();
+      tg.position.set(tx, 2.6, tz);
+
+      const topGeo = new THREE.BoxGeometry(3.0, 0.12, 1.6);
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4722, roughness: 0.6 });
+      const top = new THREE.Mesh(topGeo, woodMat);
+      top.position.y = 1.0;
+      top.castShadow = true;
+      tg.add(top);
+
+      for (let dz of [-1.0, 1.0]) {
+        const bGeo = new THREE.BoxGeometry(3.0, 0.1, 0.5);
+        const b = new THREE.Mesh(bGeo, woodMat);
+        b.position.set(0, 0.5, dz);
+        b.castShadow = true;
+        tg.add(b);
+      }
+
+      const bowlGeo = new THREE.CylinderGeometry(0.3, 0.15, 0.2, 12);
+      const bowlMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const bowl = new THREE.Mesh(bowlGeo, bowlMat);
+      bowl.position.set(0, 1.15, 0);
+      tg.add(bowl);
+
+      cafeGroup.add(tg);
+    }
+
+    createPicnicTable(16, 7);
+    createPicnicTable(16, 11);
+
+    scene.add(cafeGroup);
+
     /* 6. Agent 3D Avatars & Workstations */
     const agentMeshes = new Map(); // id -> { group, avatar, halo, data }
 
@@ -516,31 +716,49 @@
       agentGroup.userData = { agentId: agent.id, agentData: agent };
       scene.add(agentGroup);
 
+      const layout = agentLayout.find(l => l.id === agent.id) || { x, z, rot: deskRot, chillX: x + 15, chillZ: z + 10, chillY: 2.2 };
+      const deskVector = new THREE.Vector3(x, 2.8, z);
+      const chillVector = new THREE.Vector3(layout.chillX, layout.chillY || 2.2, layout.chillZ);
+
       agentMeshes.set(agent.id, {
         group: agentGroup,
         halo,
         haloMat,
         agent,
-        targetPos: new THREE.Vector3(x, 2.8, z)
+        deskPos: deskVector,
+        chillPos: chillVector,
+        targetPos: (agent.status === 'chilling') ? chillVector.clone() : deskVector.clone()
       });
     }
 
-    // Default Positions for the 9 Office Agents
+    // Default Positions for the 9 Office Agents & Cafeteria Chill Locations
     const agentLayout = [
-      // Manager - Ava Stone (Center Executive Suite)
-      { id: 'mgr-ava', x: 0, z: -6, rot: 0 },
-      // Engineering Lead & Specialists (West Wing)
-      { id: 'lead-alex', x: -10, z: -6, rot: 0.3 },
-      { id: 'dev-devon', x: -10, z: 0, rot: 0.1 },
-      { id: 'ops-mira', x: -10, z: 6, rot: -0.2 },
-      // Research Lead & Specialists (East Wing)
-      { id: 'lead-elena', x: 10, z: -6, rot: -0.3 },
-      { id: 'res-leo', x: 10, z: 0, rot: -0.1 },
-      { id: 'res-zara', x: 10, z: 6, rot: 0.2 },
-      // QA Lead & Specialists (South Central Deck)
-      { id: 'lead-marcus', x: -4, z: 4, rot: Math.PI },
-      { id: 'qa-chloe', x: 4, z: 4, rot: Math.PI }
+      // Manager - Ava Stone (Center Suite -> VIP Sun Lounger)
+      { id: 'mgr-ava', x: 0, z: -6, rot: 0, chillX: 25, chillZ: 18, chillY: 2.2 },
+      // Engineering Lead & Specialists (West Wing -> Tiki Bar & Campfire)
+      { id: 'lead-alex', x: -10, z: -6, rot: 0.3, chillX: 21, chillZ: 5.6, chillY: 3.0 },
+      { id: 'dev-devon', x: -10, z: 0, rot: 0.1, chillX: 19, chillZ: 11.0, chillY: 2.1 },
+      { id: 'ops-mira', x: -10, z: 6, rot: -0.2, chillX: 16, chillZ: 6.0, chillY: 2.7 },
+      // Research Lead & Specialists (East Wing -> Tiki Bar & Sunbeds)
+      { id: 'lead-elena', x: 10, z: -6, rot: -0.3, chillX: 23, chillZ: 5.6, chillY: 3.0 },
+      { id: 'res-leo', x: 10, z: 0, rot: -0.1, chillX: 17.5, chillZ: 13.5, chillY: 2.1 },
+      { id: 'res-zara', x: 10, z: 6, rot: 0.2, chillX: 28, chillZ: 15, chillY: 2.2 },
+      // QA Lead & Specialists (South Central Deck -> Picnic Table & Sunbed)
+      { id: 'lead-marcus', x: -4, z: 4, rot: Math.PI, chillX: 16, chillZ: 12.0, chillY: 2.7 },
+      { id: 'qa-chloe', x: 4, z: 4, rot: Math.PI, chillX: 22, chillZ: 21, chillY: 2.2 }
     ];
+
+    const chillQuotes = {
+      'mgr-ava': "Sipping a chilled coconut mocktail. Strategic vision looks clear under the sun!",
+      'lead-alex': "Double espresso at the Tiki Bar. Reviewing pull requests with ocean breeze.",
+      'dev-devon': "Warm breeze by the campfire! Code compiled cleanly with zero warnings.",
+      'ops-mira': "Monitoring our cloud infrastructure from the beach picnic table.",
+      'lead-elena': "Debating neural scaling laws over fresh mango juice at the bar.",
+      'res-leo': "Watching the turquoise tide. Quantitative risk metrics look completely serene.",
+      'res-zara': "Catching rays on the daybed while reading open-source agent papers.",
+      'lead-marcus': "The tropical sunshine has passed all acceptance tests. Zero defects found!",
+      'qa-chloe': "Testing the temperature of the ocean water. Verdict: Absolutely perfect."
+    };
 
     /* Fetch Office Agents and populate 3D space */
     async function initAgents() {
@@ -576,7 +794,10 @@
     function focusAgent(id) {
       const entry = agentMeshes.get(id);
       if (!entry) return;
-      showSpeechBubble(entry.agent.name, `${entry.agent.title} (${entry.agent.department})`, entry.group.position);
+      const quote = (entry.agent.status === 'chilling') 
+        ? (chillQuotes[id] || "Enjoying the beach cafeteria breeze!")
+        : `${entry.agent.title} (${entry.agent.department})`;
+      showSpeechBubble(entry.agent.name, quote, entry.group.position);
       controls.target.copy(entry.group.position);
       camera.position.set(entry.group.position.x + 6, entry.group.position.y + 5, entry.group.position.z + 8);
     }
@@ -629,6 +850,51 @@
           controls.target.set(0, 3.5, 18);
           camera.position.set(0, 8, 30);
           break;
+        case 'cafeteria':
+          controls.target.set(21, 3.5, 10);
+          camera.position.set(21, 10, 28);
+          break;
+      }
+    }
+
+    /* Coffee Break / Chill Mode Toggle */
+    let isBreakActive = false;
+    async function toggleCoffeeBreak() {
+      const btn = document.getElementById('break-toggle-btn');
+      if (!isBreakActive) {
+        setCameraView('cafeteria');
+        appendFeed(new Date().toLocaleTimeString(), '🍹 Break time! Agents heading to Beach Cafeteria & Tiki Lounge.');
+        await fetch('/api/cafeteria/break', { method: 'POST' });
+        isBreakActive = true;
+        btn.textContent = '💼 Resume Work';
+        btn.className = 'btn btn-green';
+
+        agentMeshes.forEach(entry => {
+          if (entry.agent.status === 'idle' || entry.agent.status === 'chilling') {
+            entry.agent.status = 'chilling';
+            entry.targetPos.copy(entry.chillPos);
+            entry.haloMat.color.set(0xfbbf24);
+            entry.haloMat.emissive.set(0xfbbf24);
+            const statusEl = document.getElementById(`status-${entry.agent.id}`);
+            if (statusEl) statusEl.textContent = '● CHILLING';
+          }
+        });
+      } else {
+        appendFeed(new Date().toLocaleTimeString(), '🔔 Break concluded. Personnel returning to workstations.');
+        await fetch('/api/cafeteria/resume', { method: 'POST' });
+        isBreakActive = false;
+        btn.textContent = '🍹 Break Time / Chill Out';
+        btn.className = 'btn btn-glass';
+
+        agentMeshes.forEach(entry => {
+          entry.agent.status = 'idle';
+          entry.targetPos.copy(entry.deskPos);
+          entry.haloMat.color.set(0x4ade80);
+          entry.haloMat.emissive.set(0x4ade80);
+          const statusEl = document.getElementById(`status-${entry.agent.id}`);
+          if (statusEl) statusEl.textContent = '● IDLE';
+        });
+        setCameraView('overview');
       }
     }
 
@@ -807,6 +1073,10 @@
       });
       const data = await res.json();
       if (data.success) {
+        // Return agents from cafeteria to desks for execution
+        if (isBreakActive) {
+          toggleCoffeeBreak();
+        }
         await fetch(`/api/tasks/${data.task.id}/execute`, { method: 'POST' });
       }
     }
@@ -828,8 +1098,16 @@
       waterGeo.computeVertexNormals();
       pos.needsUpdate = true;
 
-      // Animate Halos over agents
+      // Animate Agents & Walking Movement
       agentMeshes.forEach(entry => {
+        const dist = entry.group.position.distanceTo(entry.targetPos);
+        entry.group.position.lerp(entry.targetPos, 0.05);
+
+        // Walking bobbing motion if moving
+        if (dist > 0.3) {
+          entry.group.position.y = entry.targetPos.y + Math.abs(Math.sin(time * 8)) * 0.18;
+        }
+
         entry.halo.rotation.z += 0.02;
         entry.halo.position.y = 2.4 + Math.sin(time * 3 + entry.group.position.x) * 0.08;
       });

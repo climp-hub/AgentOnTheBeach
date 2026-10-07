@@ -33,7 +33,10 @@ export function formatStatus(status: string): string {
       return chalk.magenta('💬 IN MEETING');
     case 'waiting_approval':
       return chalk.blue('⏳ WAITING');
+    case 'chilling':
+      return chalk.cyan('🍹 CHILLING');
     default:
       return chalk.gray(status);
   }
 }
+

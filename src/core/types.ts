@@ -7,7 +7,7 @@ export type Department =
   | 'Quality & Testing' 
   | 'Product & Design';
 
-export type AgentStatus = 'idle' | 'busy' | 'reviewing' | 'in_meeting' | 'waiting_approval' | 'offline';
+export type AgentStatus = 'idle' | 'busy' | 'reviewing' | 'in_meeting' | 'waiting_approval' | 'offline' | 'chilling';
 
 export type TaskStatus = 
   | 'backlog'
@@ -128,3 +128,4 @@ export interface OfficeEvent {
   message: string;
   data?: any;
 }
+

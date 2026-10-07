@@ -155,6 +155,43 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
+  // Cafeteria & Chill Zone
+  app.post('/api/cafeteria/break', (req: Request, res: Response) => {
+    const agents = engine.org.getAllAgents();
+    let chilledCount = 0;
+    for (const agent of agents) {
+      if (agent.profile.status === 'idle') {
+        agent.setStatus('chilling');
+        chilledCount++;
+      }
+    }
+    engine.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'agent:status_changed',
+      timestamp: new Date().toISOString(),
+      message: `🍹 Break time announced! ${chilledCount} agents are heading to the Beach Cafeteria & Tiki Lounge.`
+    });
+    res.json({ success: true, chilledCount });
+  });
+
+  app.post('/api/cafeteria/resume', (req: Request, res: Response) => {
+    const agents = engine.org.getAllAgents();
+    let resumedCount = 0;
+    for (const agent of agents) {
+      if (agent.profile.status === 'chilling') {
+        agent.setStatus('idle');
+        resumedCount++;
+      }
+    }
+    engine.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'agent:status_changed',
+      timestamp: new Date().toISOString(),
+      message: `🔔 Break over. Agents returning from cafeteria to workstations.`
+    });
+    res.json({ success: true, resumedCount });
+  });
+
   // Recent Event Logs
   app.get('/api/events', (req: Request, res: Response) => {
     res.json({ success: true, events: engine.getRecentEvents() });
