@@ -50,6 +50,7 @@ export class OfficeEngine {
     this.bus.setMaxListeners(50);
     this.org = new OrgChart(this.bus, DEFAULT_OFFICE_AGENTS);
     this.taskBoard = new TaskBoard(this.bus);
+    this.taskBoard.seedInitialTasks();
     this.meetingRoom = new MeetingRoom(this.bus, this.org);
     this.memoryManager = new MemoryManager(this.bus);
     this.workdayScheduler = new WorkdayScheduler(this.bus, this.org, this.taskBoard);

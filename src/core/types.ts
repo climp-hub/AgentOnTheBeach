@@ -20,7 +20,8 @@ export type TaskStatus =
   | 'review_by_manager'
   | 'manager_approved'
   | 'rejected'
-  | 'completed';
+  | 'completed'
+  | 'blocked';
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
@@ -138,6 +139,7 @@ export interface Task {
   subtasks: SubTask[];
   deliverable?: string;
   reviews: TaskReview[];
+  blockReason?: string;
   createdAt: string;
   updatedAt: string;
 }

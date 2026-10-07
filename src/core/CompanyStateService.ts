@@ -68,13 +68,13 @@ export class CompanyStateService {
         if (t.priority === 'urgent' || t.priority === 'high') {
           criticalTasksCount++;
         }
-        if (t.status === 'rejected') {
+        if (t.status === 'rejected' || t.status === 'blocked') {
           const lastReview = t.reviews.slice(-1)[0];
           blockers.push({
             taskId: t.id,
             title: t.title,
             department: t.department,
-            reason: lastReview ? lastReview.feedback.slice(0, 120) : 'Revisions requested by supervisory review'
+            reason: t.blockReason || (lastReview ? lastReview.feedback.slice(0, 120) : 'Dependencies or revisions blocking execution')
           });
         }
       }

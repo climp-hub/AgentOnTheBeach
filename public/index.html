@@ -512,6 +512,78 @@
       0%, 100% { box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 15px rgba(251, 191, 36, 0.2); }
       50% { box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 30px rgba(251, 191, 36, 0.5); }
     }
+    /* Phase 9: Holographic Mission Control Task Board Styles */
+    .task-board-hint {
+      bottom: clamp(100px, 14vh, 134px);
+      border-color: rgba(56, 189, 248, 0.7);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 189, 248, 0.35);
+    }
+    .task-board-hint:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 32px rgba(56, 189, 248, 0.55);
+    }
+
+    #task-inspector-modal .task-inspector-box {
+      width: min(1060px, 95vw);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 2vh, 20px);
+    }
+    .task-inspector-layout {
+      display: grid;
+      grid-template-columns: minmax(290px, 380px) 1fr;
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+      margin-top: 12px;
+      overflow: hidden;
+    }
+    @media (max-width: 800px) {
+      .task-inspector-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(180px, 240px) 1fr;
+      }
+    }
+    .task-list-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+    .inspector-task-card {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .inspector-task-card:hover {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(56, 189, 248, 0.4);
+      transform: translateY(-1px);
+    }
+    .inspector-task-card.active {
+      background: rgba(14, 165, 233, 0.15);
+      border-color: var(--accent);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+    }
+    .task-detail-pane {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .priority-badge-urgent { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .priority-badge-high { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .priority-badge-medium { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .priority-badge-low { background: rgba(148, 163, 184, 0.2); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.4); }
 
     .manager-voice-modal {
       display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
@@ -808,6 +880,12 @@
     <span><b>Ava Stone (Manager)</b> is nearby — Press <b>[E]</b> or click to talk</span>
   </div>
 
+  <!-- Phase 9: Holographic Mission Control Task Board Proximity Hint -->
+  <div id="board-proximity-hint" class="proximity-hint task-board-hint" onclick="openTaskInspectorModal()">
+    <span style="font-size: 16px;">📋</span>
+    <span><b>Mission Control Task Board</b> — Press <b>[T]</b> or click to inspect tasks</span>
+  </div>
+
   <!-- Top Navigation -->
   <div class="top-nav">
     <div class="brand">
@@ -894,6 +972,7 @@
   <!-- Bottom Camera Preset Switcher -->
   <div class="camera-bar">
     <button class="cam-btn active" onclick="setCameraView('overview', this)">🌴 Full Island View</button>
+    <button class="cam-btn" onclick="setCameraView('mission_control', this)">📋 Mission Control</button>
     <button class="cam-btn" onclick="setCameraView('manager', this)">👔 Manager Pavilion</button>
     <button class="cam-btn" onclick="setCameraView('engineering', this)">💻 Engineering Bay</button>
     <button class="cam-btn" onclick="setCameraView('research', this)">🔬 Research Lounge</button>
@@ -1080,6 +1159,73 @@
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
         <button class="btn btn-glass" onclick="closeCollabModal()">Cancel</button>
         <button class="btn btn-green" onclick="submitCollaboration()">Start Collaboration</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 9: Holographic Company Task Board Inspector Modal -->
+  <div class="modal" id="task-inspector-modal">
+    <div class="modal-box task-inspector-box">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 24px;">📋</span>
+          <div>
+            <h2 style="margin: 0; font-size: 17px; color: #fff;">Company Mission Control — Live Task Board</h2>
+            <div style="font-size: 11px; color: var(--accent); margin-top: 2px;">Authoritative Task Telemetry • Real Workplace State</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-green" onclick="openDispatchFromInspector()" style="padding: 4px 10px; font-size: 11px;">+ New Initiative</button>
+          <button class="btn btn-glass" onclick="closeTaskInspectorModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Filters Row -->
+      <div class="task-filter-row" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 8px 10px; background: rgba(0,0,0,0.25); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Dept:</span>
+          <select id="task-filter-dept" onchange="filterAndRenderTaskInspector()" class="phase-select" style="max-width: 140px; padding: 2px 6px;">
+            <option value="ALL">All Departments</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Quality & Testing">Quality & Testing</option>
+            <option value="Research & Strategy">Research & Strategy</option>
+            <option value="Product & Design">Product & Design</option>
+          </select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Priority:</span>
+          <select id="task-filter-priority" onchange="filterAndRenderTaskInspector()" class="phase-select" style="max-width: 120px; padding: 2px 6px;">
+            <option value="ALL">All Priorities</option>
+            <option value="urgent">🚨 Critical</option>
+            <option value="high">🔶 High</option>
+            <option value="medium">🟡 Medium</option>
+            <option value="low">🔹 Low</option>
+          </select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Status:</span>
+          <select id="task-filter-status" onchange="filterAndRenderTaskInspector()" class="phase-select" style="max-width: 130px; padding: 2px 6px;">
+            <option value="ALL">All Statuses</option>
+            <option value="backlog">Backlog</option>
+            <option value="in_progress">In Progress</option>
+            <option value="review">In Review</option>
+            <option value="completed">Completed</option>
+            <option value="blocked">Blocked</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 140px;">
+          <input type="text" id="task-filter-search" oninput="filterAndRenderTaskInspector()" placeholder="Search initiatives..." style="width: 100%; background: #090d16; color: #cbd5e1; border: 1px solid var(--glass-border); border-radius: 6px; font-size: 11px; padding: 3px 8px; outline: none;">
+        </div>
+      </div>
+
+      <!-- Main Layout: Cards List + Selected Task Details -->
+      <div class="task-inspector-layout">
+        <div class="task-list-pane" id="inspector-task-list">
+          <!-- Dynamically populated -->
+        </div>
+        <div class="task-detail-pane" id="inspector-task-detail">
+          <!-- Dynamically populated with selected task -->
+        </div>
       </div>
     </div>
   </div>
@@ -1459,6 +1605,82 @@
     const glassBack = new THREE.Mesh(glassRailingGeo, glassMat);
     glassBack.position.set(0, 3.5, -11.9);
     scene.add(glassBack);
+
+    /* Phase 9: Holographic Company Task Board (Central Management Area) */
+    const taskBoardGroup = new THREE.Group();
+    taskBoardGroup.position.set(0, 5.2, -10.4);
+
+    // Dynamic Canvas for 3D Hologram (1792 x 768 pixels, 2.33:1 aspect ratio)
+    const taskBoardCanvas = document.createElement('canvas');
+    taskBoardCanvas.width = 1792;
+    taskBoardCanvas.height = 768;
+    const taskBoardCtx = taskBoardCanvas.getContext('2d');
+    const taskBoardTex = new THREE.CanvasTexture(taskBoardCanvas);
+    taskBoardTex.generateMipmaps = true;
+    taskBoardTex.minFilter = THREE.LinearMipmapLinearFilter;
+
+    // Holographic Display Screen Plane
+    const boardWidth = 11.2;
+    const boardHeight = 4.8;
+    const taskBoardScreenGeo = new THREE.PlaneGeometry(boardWidth, boardHeight);
+    const taskBoardScreenMat = new THREE.MeshBasicMaterial({
+      map: taskBoardTex,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide
+    });
+    const taskBoardScreen = new THREE.Mesh(taskBoardScreenGeo, taskBoardScreenMat);
+    taskBoardScreen.userData = { isTaskBoard: true };
+    taskBoardGroup.add(taskBoardScreen);
+
+    // Dark Semi-Translucent Carbon Glass Backing Panel
+    const backPanelGeo = new THREE.BoxGeometry(boardWidth + 0.3, boardHeight + 0.3, 0.08);
+    const backPanelMat = new THREE.MeshPhysicalMaterial({
+      color: 0x050c18,
+      transparent: true,
+      opacity: 0.85,
+      roughness: 0.15,
+      metalness: 0.3
+    });
+    const backPanel = new THREE.Mesh(backPanelGeo, backPanelMat);
+    backPanel.position.z = -0.05;
+    taskBoardGroup.add(backPanel);
+
+    // Glowing Neon Cyan Rim Frame
+    const rimEdgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(boardWidth + 0.34, boardHeight + 0.34, 0.1));
+    const rimMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 });
+    const rimFrame = new THREE.LineSegments(rimEdgeGeo, rimMat);
+    rimFrame.position.z = 0.01;
+    taskBoardGroup.add(rimFrame);
+
+    // Upper and Lower Emitter Beams / Projector Rails
+    const railGeo = new THREE.BoxGeometry(boardWidth + 0.5, 0.12, 0.25);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.2 });
+    const topRail = new THREE.Mesh(railGeo, railMat);
+    topRail.position.set(0, boardHeight / 2 + 0.08, 0);
+    taskBoardGroup.add(topRail);
+
+    const bottomRail = new THREE.Mesh(railGeo, railMat);
+    bottomRail.position.set(0, -boardHeight / 2 - 0.08, 0);
+    taskBoardGroup.add(bottomRail);
+
+    // Twin Brushed-Titanium Pedestal Pillars from Deck floor (y=2.8) up to board
+    const pedestalGeo = new THREE.CylinderGeometry(0.12, 0.16, 2.4, 16);
+    const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 });
+    const leftPedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+    leftPedestal.position.set(-4.5, -boardHeight / 2 - 1.2, 0);
+    taskBoardGroup.add(leftPedestal);
+
+    const rightPedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+    rightPedestal.position.set(4.5, -boardHeight / 2 - 1.2, 0);
+    taskBoardGroup.add(rightPedestal);
+
+    // Subtle Neon Point Light projecting cool blue ambient onto deck & Manager Ava
+    const taskBoardLight = new THREE.PointLight(0x38bdf8, 1.2, 12);
+    taskBoardLight.position.set(0, 0.2, 0.8);
+    taskBoardGroup.add(taskBoardLight);
+
+    scene.add(taskBoardGroup);
 
     /* 4. Beachfront Meeting Circle (Standup Circle on water pier) */
     const pierGeo = new THREE.CylinderGeometry(6, 6, 0.6, 32);
@@ -2423,6 +2645,10 @@
           controls.target.set(0, 4, 0);
           camera.position.set(40, 28, 48);
           break;
+        case 'mission_control':
+          controls.target.set(0, 5.2, -10.4);
+          camera.position.set(0, 5.2, -3.2);
+          break;
         case 'manager':
           controls.target.set(0, 4, -6);
           camera.position.set(0, 6, 4);
@@ -2690,6 +2916,13 @@
                   if (s) s.textContent = '▲ BUSY';
                 }
               });
+            }
+
+            // Real-time Holographic Mission Control Task Board synchronization
+            if (ev.type.startsWith('task:') || ev.type === 'agent:task_assigned') {
+              if (typeof fetchAndRefreshTaskBoard === 'function') {
+                fetchAndRefreshTaskBoard();
+              }
             }
 
             // Real-time Holographic Code Monitor Updates
@@ -3100,6 +3333,10 @@
         if (typeof tikiLight !== 'undefined') {
           tikiLight.intensity = kA.tikiInt + (kB.tikiInt - kA.tikiInt) * alpha;
         }
+        if (typeof taskBoardLight !== 'undefined') {
+          const isDark = (t < 6.5 || t > 18.0);
+          taskBoardLight.intensity = isDark ? 1.5 : 0.85;
+        }
 
         // 3. Astronomical Trajectories
         const sunAngle = ((t - 6) / 12) * Math.PI;
@@ -3151,6 +3388,9 @@
 
         this.updateHUD();
         EnvironmentManager.update(this.timeDecimal);
+        if (typeof renderTaskBoardCanvas === 'function' && cachedTasks && cachedTasks.length > 0) {
+          renderTaskBoardCanvas(cachedTasks);
+        }
       },
 
       updateHUD() {
@@ -4264,6 +4504,558 @@
       }
     }
 
+    /* ==========================================================================
+       PHASE 9: HOLOGRAPHIC COMPANY TASK BOARD & INSPECTOR JAVASCRIPT
+       ========================================================================== */
+    let cachedTasks = [];
+    let selectedInspectorTaskId = null;
+
+    // Helper: Draw rounded rectangle on 2D canvas
+    function drawCanvasRoundRect(ctx, x, y, w, h, r, fillStyle, strokeStyle, lineWidth = 1) {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+      if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+    }
+
+    // Authoritative 3D Canvas Renderer for Holographic Mission Control Task Board
+    function renderTaskBoardCanvas(tasks) {
+      if (!taskBoardCtx) return;
+      const W = 1792;
+      const H = 768;
+
+      // 1. Futuristic Dark Backing & High-Tech Scanline Grid
+      const bgGrad = taskBoardCtx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#040b18');
+      bgGrad.addColorStop(0.5, '#061326');
+      bgGrad.addColorStop(1, '#020610');
+      taskBoardCtx.fillStyle = bgGrad;
+      taskBoardCtx.fillRect(0, 0, W, H);
+
+      // Faint horizontal scanlines
+      taskBoardCtx.fillStyle = 'rgba(56, 189, 248, 0.035)';
+      for (let y = 0; y < H; y += 4) {
+        taskBoardCtx.fillRect(0, y, W, 1);
+      }
+
+      // Outer boundary neon glow border
+      drawCanvasRoundRect(taskBoardCtx, 6, 6, W - 12, H - 12, 16, null, 'rgba(56, 189, 248, 0.45)', 2);
+
+      // 2. Mission Control Header Bar (0 to 86px)
+      const headGrad = taskBoardCtx.createLinearGradient(0, 8, 0, 84);
+      headGrad.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
+      headGrad.addColorStop(1, 'rgba(12, 74, 110, 0.4)');
+      drawCanvasRoundRect(taskBoardCtx, 16, 12, W - 32, 72, 10, headGrad, 'rgba(56, 189, 248, 0.3)', 1);
+
+      // Brand Title & Subtitle
+      taskBoardCtx.fillStyle = '#ffffff';
+      taskBoardCtx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      taskBoardCtx.fillText('🌐 COMPANY MISSION CONTROL', 36, 48);
+
+      taskBoardCtx.fillStyle = '#38bdf8';
+      taskBoardCtx.font = 'bold 12px monospace';
+      taskBoardCtx.fillText('AUTHORITATIVE BEACH HQ TASK STATE • 5-COLUMN WORKSTREAM', 36, 70);
+
+      // Synchronized Clock & Day Phase
+      const timeStr = (SimulationClock && SimulationClock.timeString) ? SimulationClock.timeString : '09:00 AM';
+      const phaseStr = (SimulationClock && SimulationClock.dayPhaseTitle) ? SimulationClock.dayPhaseTitle.toUpperCase() : 'MORNING';
+      drawCanvasRoundRect(taskBoardCtx, W / 2 - 170, 24, 340, 48, 8, 'rgba(2, 6, 23, 0.85)', 'rgba(251, 191, 36, 0.5)', 1);
+      taskBoardCtx.fillStyle = '#fbbf24';
+      taskBoardCtx.font = 'bold 16px monospace';
+      taskBoardCtx.textAlign = 'center';
+      taskBoardCtx.fillText(`⏰ ${timeStr} • ${phaseStr}`, W / 2, 54);
+      taskBoardCtx.textAlign = 'left';
+
+      // Telemetry Counts (Right Header)
+      const blockedCount = tasks.filter(t => t.status === 'blocked' || t.blockReason).length;
+      const inProgCount = tasks.filter(t => t.status === 'in_progress').length;
+      const doneCount = tasks.filter(t => t.status === 'completed' || t.status === 'done').length;
+
+      // Active / Total Pill
+      drawCanvasRoundRect(taskBoardCtx, W - 460, 28, 140, 40, 6, 'rgba(2, 132, 199, 0.25)', 'rgba(56, 189, 248, 0.5)', 1);
+      taskBoardCtx.fillStyle = '#38bdf8';
+      taskBoardCtx.font = 'bold 13px monospace';
+      taskBoardCtx.fillText(`⚡ ${inProgCount} ACTIVE`, W - 446, 53);
+
+      // Blocked / Blocker Status Pill
+      if (blockedCount > 0) {
+        drawCanvasRoundRect(taskBoardCtx, W - 304, 28, 150, 40, 6, 'rgba(239, 68, 68, 0.3)', 'rgba(239, 68, 68, 0.8)', 1.5);
+        taskBoardCtx.fillStyle = '#fca5a5';
+        taskBoardCtx.font = 'bold 13px monospace';
+        taskBoardCtx.fillText(`⚠️ ${blockedCount} BLOCKED`, W - 290, 53);
+      } else {
+        drawCanvasRoundRect(taskBoardCtx, W - 304, 28, 150, 40, 6, 'rgba(34, 197, 94, 0.2)', 'rgba(74, 222, 128, 0.5)', 1);
+        taskBoardCtx.fillStyle = '#86efac';
+        taskBoardCtx.font = 'bold 12px monospace';
+        taskBoardCtx.fillText('✓ NO BLOCKERS', W - 290, 53);
+      }
+
+      // Done Count Pill
+      drawCanvasRoundRect(taskBoardCtx, W - 142, 28, 116, 40, 6, 'rgba(16, 185, 129, 0.25)', 'rgba(52, 211, 153, 0.5)', 1);
+      taskBoardCtx.fillStyle = '#6ee7b7';
+      taskBoardCtx.font = 'bold 13px monospace';
+      taskBoardCtx.fillText(`🏁 ${doneCount} DONE`, W - 132, 53);
+
+      // 3. Define 5 Distinct Pipeline Columns
+      const columns = [
+        { id: 'backlog', title: 'BACKLOG', color: '#94a3b8', bg: '#1e293b', border: '#334155', filter: t => (t.status === 'backlog' || t.status === 'pending') && t.status !== 'blocked' },
+        { id: 'ready', title: 'READY', color: '#fbbf24', bg: '#451a03', border: '#78350f', filter: t => (t.status === 'ready' || t.status === 'assigned' || t.status === 'assigned_to_lead' || t.status === 'assigned_to_worker') && t.status !== 'blocked' },
+        { id: 'in_progress', title: 'IN PROGRESS', color: '#38bdf8', bg: '#082f49', border: '#0284c7', filter: t => (t.status === 'in_progress' || t.status === 'busy' || t.status === 'blocked') },
+        { id: 'review', title: 'REVIEW', color: '#c084fc', bg: '#3b0764', border: '#7e22ce', filter: t => (t.status === 'review' || t.status === 'review_by_lead' || t.status === 'review_by_manager' || t.status === 'testing') && t.status !== 'blocked' },
+        { id: 'done', title: 'DONE', color: '#4ade80', bg: '#064e3b', border: '#059669', filter: t => (t.status === 'completed' || t.status === 'done') }
+      ];
+
+      const padX = 20;
+      const gapX = 12;
+      const colW = Math.floor((W - (padX * 2) - ((columns.length - 1) * gapX)) / columns.length);
+      const topY = 96;
+      const colH = 612;
+
+      columns.forEach((col, idx) => {
+        const colX = padX + idx * (colW + gapX);
+        const colTasks = tasks.filter(col.filter);
+
+        // Column Lane Container
+        drawCanvasRoundRect(taskBoardCtx, colX, topY, colW, colH, 10, 'rgba(15, 23, 42, 0.45)', col.border, 1);
+
+        // Column Header Banner
+        drawCanvasRoundRect(taskBoardCtx, colX + 4, topY + 4, colW - 8, 38, 6, col.bg, col.border, 1);
+        taskBoardCtx.fillStyle = col.color;
+        taskBoardCtx.font = 'bold 14px monospace';
+        taskBoardCtx.fillText(col.title, colX + 16, topY + 28);
+
+        // Task count badge in header
+        drawCanvasRoundRect(taskBoardCtx, colX + colW - 46, topY + 10, 34, 24, 12, 'rgba(0, 0, 0, 0.5)', col.border, 1);
+        taskBoardCtx.fillStyle = '#ffffff';
+        taskBoardCtx.font = 'bold 12px monospace';
+        taskBoardCtx.textAlign = 'center';
+        taskBoardCtx.fillText(`${colTasks.length}`, colX + colW - 29, topY + 26);
+        taskBoardCtx.textAlign = 'left';
+
+        // Render Task Cards (Up to 4 visible cards per column)
+        const cardStartY = topY + 50;
+        const cardH = 118;
+        const cardGap = 8;
+        const maxCards = 4;
+        const visibleTasks = colTasks.slice(0, maxCards);
+
+        visibleTasks.forEach((t, tIdx) => {
+          const cardY = cardStartY + tIdx * (cardH + cardGap);
+          const isBlocked = (t.status === 'blocked' || Boolean(t.blockReason));
+
+          // Card Background & Border (Red highlight if blocked)
+          let cardBg = 'rgba(15, 23, 42, 0.88)';
+          let cardBorder = 'rgba(255, 255, 255, 0.1)';
+          if (isBlocked) {
+            cardBg = 'rgba(127, 29, 29, 0.35)';
+            cardBorder = '#ef4444';
+          } else if (t.priority === 'urgent') {
+            cardBorder = 'rgba(239, 68, 68, 0.7)';
+          } else if (t.priority === 'high') {
+            cardBorder = 'rgba(245, 158, 11, 0.6)';
+          } else if (t.priority === 'medium') {
+            cardBorder = 'rgba(56, 189, 248, 0.4)';
+          }
+
+          drawCanvasRoundRect(taskBoardCtx, colX + 8, cardY, colW - 16, cardH, 8, cardBg, cardBorder, isBlocked ? 2 : 1);
+
+          // Priority Badge in top right
+          let priBg = '#334155';
+          let priColor = '#94a3b8';
+          let priLabel = (t.priority || 'MED').toUpperCase();
+          if (t.priority === 'urgent') { priBg = '#7f1d1d'; priColor = '#fca5a5'; }
+          else if (t.priority === 'high') { priBg = '#78350f'; priColor = '#fde68a'; }
+          else if (t.priority === 'medium') { priBg = '#0369a1'; priColor = '#bae6fd'; }
+
+          drawCanvasRoundRect(taskBoardCtx, colX + colW - 74, cardY + 8, 56, 20, 4, priBg, priColor, 1);
+          taskBoardCtx.fillStyle = priColor;
+          taskBoardCtx.font = 'bold 10px monospace';
+          taskBoardCtx.textAlign = 'center';
+          taskBoardCtx.fillText(priLabel, colX + colW - 46, cardY + 22);
+          taskBoardCtx.textAlign = 'left';
+
+          // Department Tag
+          taskBoardCtx.fillStyle = '#38bdf8';
+          taskBoardCtx.font = 'bold 10px sans-serif';
+          const deptText = (t.department || 'GENERAL').toUpperCase();
+          taskBoardCtx.fillText(deptText.length > 20 ? deptText.substring(0, 18) + '..' : deptText, colX + 16, cardY + 22);
+
+          // Task Title (cleanly truncated)
+          taskBoardCtx.fillStyle = '#ffffff';
+          taskBoardCtx.font = 'bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          const titleStr = t.title || 'Untitled Initiative';
+          taskBoardCtx.fillText(titleStr.length > 28 ? titleStr.substring(0, 26) + '…' : titleStr, colX + 16, cardY + 44);
+
+          // Assigned Worker Info
+          const assignedWorker = t.assignedWorkerId && agentMeshes.has(t.assignedWorkerId) 
+            ? agentMeshes.get(t.assignedWorkerId).agent 
+            : null;
+          const workerName = assignedWorker ? `${assignedWorker.avatar || '👤'} ${assignedWorker.name}` : (t.assignedWorkerId ? `👤 ${t.assignedWorkerId}` : '⚪ Unassigned');
+          taskBoardCtx.fillStyle = assignedWorker ? '#cbd5e1' : '#64748b';
+          taskBoardCtx.font = '11px sans-serif';
+          taskBoardCtx.fillText(workerName, colX + 16, cardY + 68);
+
+          // Blocked Alert Strip or Subtask Status
+          if (isBlocked) {
+            drawCanvasRoundRect(taskBoardCtx, colX + 12, cardY + 82, colW - 24, 26, 4, 'rgba(239, 68, 68, 0.45)', '#ef4444', 1);
+            taskBoardCtx.fillStyle = '#fee2e2';
+            taskBoardCtx.font = 'bold 11px monospace';
+            const reason = (t.blockReason || 'Impediment reported').substring(0, 25);
+            taskBoardCtx.fillText(`⚠️ BLOCKED: ${reason}`, colX + 18, cardY + 99);
+          } else if (t.subtasks && t.subtasks.length > 0) {
+            const completedSubs = t.subtasks.filter(s => s.status === 'completed').length;
+            taskBoardCtx.fillStyle = '#94a3b8';
+            taskBoardCtx.font = '11px monospace';
+            taskBoardCtx.fillText(`Tasks: ${completedSubs}/${t.subtasks.length} completed`, colX + 16, cardY + 98);
+          } else {
+            taskBoardCtx.fillStyle = '#64748b';
+            taskBoardCtx.font = '11px monospace';
+            taskBoardCtx.fillText(`ID: ${t.id}`, colX + 16, cardY + 98);
+          }
+        });
+
+        // Overflow Card if more than 4 tasks
+        if (colTasks.length > maxCards) {
+          const overflowY = cardStartY + maxCards * (cardH + cardGap);
+          drawCanvasRoundRect(taskBoardCtx, colX + 8, overflowY, colW - 16, 36, 6, 'rgba(30, 41, 59, 0.7)', 'rgba(56, 189, 248, 0.3)', 1);
+          taskBoardCtx.fillStyle = '#38bdf8';
+          taskBoardCtx.font = 'bold 11px monospace';
+          taskBoardCtx.textAlign = 'center';
+          taskBoardCtx.fillText(`+ ${colTasks.length - maxCards} more initiatives in queue`, colX + colW / 2, overflowY + 22);
+          taskBoardCtx.textAlign = 'left';
+        }
+      });
+
+      // 4. Bottom High-Tech Legend & Hotkey Prompt Ticker
+      drawCanvasRoundRect(taskBoardCtx, 16, H - 46, W - 32, 34, 6, 'rgba(2, 6, 23, 0.95)', 'rgba(56, 189, 248, 0.25)', 1);
+      taskBoardCtx.fillStyle = '#94a3b8';
+      taskBoardCtx.font = '12px monospace';
+      taskBoardCtx.fillText('⌨️ [T] / CLICK BOARD: Inspect Tasks & 3D Agent Locator • [E]: Consult Ava • Authoritative Real-Time WebSocket Telemetry', 32, H - 24);
+
+      // Signal texture update to WebGL pipeline
+      taskBoardTex.needsUpdate = true;
+    }
+
+    // Fetch Authoritative Tasks from REST API & update Board Canvas
+    async function fetchAndRefreshTaskBoard() {
+      try {
+        const res = await fetch('/api/tasks');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.tasks)) {
+          cachedTasks = data.tasks;
+          renderTaskBoardCanvas(cachedTasks);
+
+          const modal = document.getElementById('task-inspector-modal');
+          if (modal && modal.style.display === 'flex') {
+            filterAndRenderTaskInspector();
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to refresh task board:', err);
+      }
+    }
+
+    // Task Inspector Modal Logic
+    function openTaskInspectorModal(taskId = null) {
+      const modal = document.getElementById('task-inspector-modal');
+      if (!modal) return;
+      modal.style.display = 'flex';
+      if (taskId) {
+        selectedInspectorTaskId = taskId;
+      }
+      fetchAndRefreshTaskBoard().then(() => {
+        filterAndRenderTaskInspector();
+      });
+    }
+
+    function closeTaskInspectorModal() {
+      const modal = document.getElementById('task-inspector-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function openDispatchFromInspector() {
+      closeTaskInspectorModal();
+      openDispatchModal();
+    }
+
+    // Filter & Render Task Cards in Modal
+    function filterAndRenderTaskInspector() {
+      const deptFilter = document.getElementById('task-filter-dept')?.value || 'ALL';
+      const priFilter = document.getElementById('task-filter-priority')?.value || 'ALL';
+      const statusFilter = document.getElementById('task-filter-status')?.value || 'ALL';
+      const search = (document.getElementById('task-filter-search')?.value || '').toLowerCase().trim();
+
+      const filtered = cachedTasks.filter(t => {
+        if (deptFilter !== 'ALL' && t.department !== deptFilter) return false;
+        if (priFilter !== 'ALL' && t.priority !== priFilter) return false;
+        if (statusFilter !== 'ALL') {
+          if (statusFilter === 'blocked') {
+            if (t.status !== 'blocked' && !t.blockReason) return false;
+          } else if (statusFilter === 'ready') {
+            if (t.status !== 'ready' && t.status !== 'assigned' && t.status !== 'assigned_to_lead' && t.status !== 'assigned_to_worker') return false;
+          } else if (statusFilter === 'review') {
+            if (t.status !== 'review' && t.status !== 'review_by_lead' && t.status !== 'review_by_manager' && t.status !== 'testing') return false;
+          } else {
+            if (t.status !== statusFilter) return false;
+          }
+        }
+        if (search) {
+          const matchTitle = (t.title || '').toLowerCase().includes(search);
+          const matchDesc = (t.description || '').toLowerCase().includes(search);
+          const matchWorker = (t.assignedWorkerId || '').toLowerCase().includes(search);
+          const matchDept = (t.department || '').toLowerCase().includes(search);
+          if (!matchTitle && !matchDesc && !matchWorker && !matchDept) return false;
+        }
+        return true;
+      });
+
+      const listContainer = document.getElementById('inspector-task-list');
+      if (!listContainer) return;
+
+      if (filtered.length === 0) {
+        listContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 16px; text-align: center;">No initiatives match selected filters.</div>';
+        const detailContainer = document.getElementById('inspector-task-detail');
+        if (detailContainer) detailContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 13px; text-align: center; margin-top: 40px;">Select an initiative from the list to view details.</div>';
+        return;
+      }
+
+      // Preserve selection if possible, otherwise pick first
+      if (!selectedInspectorTaskId || !filtered.some(t => t.id === selectedInspectorTaskId)) {
+        selectedInspectorTaskId = filtered[0].id;
+      }
+
+      listContainer.innerHTML = filtered.map(t => {
+        const isSelected = t.id === selectedInspectorTaskId;
+        const isBlocked = (t.status === 'blocked' || Boolean(t.blockReason));
+        const priClass = `priority-badge-${t.priority || 'medium'}`;
+
+        let statusBadge = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10px; background: rgba(56, 189, 248, 0.2); color: #38bdf8;">${t.status.toUpperCase()}</span>`;
+        if (isBlocked) {
+          statusBadge = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10px; background: rgba(239, 68, 68, 0.3); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.5);">⚠️ BLOCKED</span>`;
+        }
+
+        const assignedWorker = t.assignedWorkerId && agentMeshes.has(t.assignedWorkerId) 
+          ? agentMeshes.get(t.assignedWorkerId).agent 
+          : null;
+        const workerText = assignedWorker ? `${assignedWorker.avatar} ${assignedWorker.name}` : (t.assignedWorkerId ? `👤 ${t.assignedWorkerId}` : '⚪ Unassigned');
+
+        return `
+          <div class="inspector-task-card ${isSelected ? 'active' : ''}" onclick="selectInspectorTask('${t.id}')">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+              <span style="font-size: 10px; color: var(--accent); font-weight: 600;">${t.department || 'GENERAL'}</span>
+              <div style="display: flex; gap: 4px;">
+                <span class="agent-badge ${priClass}">${(t.priority || 'MED').toUpperCase()}</span>
+                ${statusBadge}
+              </div>
+            </div>
+            <div style="font-weight: 600; color: #fff; font-size: 13px; margin-bottom: 4px;">${t.title}</div>
+            <div style="font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+              <span>${workerText}</span>
+              <span style="font-family: monospace; font-size: 10px;">${t.id}</span>
+            </div>
+            ${isBlocked ? `<div style="margin-top: 6px; font-size: 11px; color: #fca5a5; background: rgba(239,68,68,0.15); padding: 3px 6px; border-radius: 4px;">⚠️ ${t.blockReason || 'Blocked'}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      renderInspectorTaskDetail(filtered.find(t => t.id === selectedInspectorTaskId));
+    }
+
+    function selectInspectorTask(taskId) {
+      selectedInspectorTaskId = taskId;
+      filterAndRenderTaskInspector();
+    }
+
+    function renderInspectorTaskDetail(task) {
+      const detailContainer = document.getElementById('inspector-task-detail');
+      if (!detailContainer) return;
+      if (!task) {
+        detailContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 13px; text-align: center; margin-top: 40px;">Select an initiative from the list.</div>';
+        return;
+      }
+
+      const isBlocked = (task.status === 'blocked' || Boolean(task.blockReason));
+      const assignedEntry = task.assignedWorkerId && agentMeshes.has(task.assignedWorkerId) 
+        ? agentMeshes.get(task.assignedWorkerId) 
+        : null;
+      const assignedAgent = assignedEntry ? assignedEntry.agent : null;
+
+      let subtasksHtml = '';
+      if (task.subtasks && task.subtasks.length > 0) {
+        subtasksHtml = `
+          <div style="margin-top: 10px;">
+            <div style="font-size: 11px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; text-transform: uppercase;">Pipeline Subtasks (${task.subtasks.filter(s => s.status === 'completed').length}/${task.subtasks.length})</div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              ${task.subtasks.map(s => `
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(15,23,42,0.6); border: 1px solid var(--glass-border); border-radius: 6px; font-size: 11px;">
+                  <span style="color: ${s.status === 'completed' ? '#4ade80' : '#e2e8f0'};">${s.status === 'completed' ? '✓' : '○'} ${s.title}</span>
+                  <span style="font-family: monospace; font-size: 10px; color: ${s.status === 'completed' ? '#4ade80' : '#38bdf8'};">[${s.status.toUpperCase()}]</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      detailContainer.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
+          <div>
+            <div style="font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">${task.department} • <span style="font-family: monospace;">${task.id}</span></div>
+            <h3 style="margin: 0; font-size: 17px; color: #fff;">${task.title}</h3>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <span class="agent-badge priority-badge-${task.priority || 'medium'}">${(task.priority || 'MED').toUpperCase()}</span>
+            <span style="padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: ${isBlocked ? 'rgba(239,68,68,0.25)' : 'rgba(56,189,248,0.2)'}; color: ${isBlocked ? '#f87171' : '#38bdf8'}; border: 1px solid ${isBlocked ? 'rgba(239,68,68,0.5)' : 'rgba(56,189,248,0.4)'};">
+              ${isBlocked ? '⚠️ BLOCKED' : task.status.toUpperCase()}
+            </span>
+          </div>
+        </div>
+
+        <div style="font-size: 12px; color: #cbd5e1; line-height: 1.5; background: rgba(15,23,42,0.4); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          ${task.description || 'No detailed scope description provided.'}
+        </div>
+
+        ${isBlocked ? `
+          <div style="background: rgba(127,29,29,0.3); border: 1px solid #ef4444; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-weight: 700; color: #fca5a5; font-size: 12px;">⚠️ Task Blocked</div>
+              <div style="font-size: 11px; color: #fecaca; margin-top: 2px;">Reason: <b>${task.blockReason || 'General blockage'}</b></div>
+            </div>
+            <button class="btn btn-green" onclick="toggleTaskBlockFromInspector('${task.id}', true)" style="padding: 4px 10px; font-size: 11px;">✅ Unblock Task</button>
+          </div>
+        ` : `
+          <div style="display: flex; justify-content: flex-end;">
+            <button class="btn btn-glass" onclick="toggleTaskBlockFromInspector('${task.id}', false)" style="padding: 3px 8px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3);">⚠️ Mark as Blocked</button>
+          </div>
+        `}
+
+        <div style="background: rgba(15,23,42,0.7); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px;">
+          <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Assigned Personnel</div>
+          ${assignedAgent ? `
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 24px;">${assignedAgent.avatar || '👤'}</span>
+                <div>
+                  <div style="font-weight: 700; color: #fff; font-size: 13px;">${assignedAgent.name}</div>
+                  <div style="font-size: 11px; color: var(--text-muted);">${assignedAgent.title} (${assignedAgent.department})</div>
+                </div>
+              </div>
+              <button class="btn btn-blue" onclick="locateAgentFromTask('${assignedAgent.id}', '${task.id}')" style="padding: 6px 12px; font-size: 11px; display: flex; align-items: center; gap: 6px;">
+                <span>📍</span> Locate Agent in 3D
+              </button>
+            </div>
+          ` : `
+            <div style="font-size: 12px; color: var(--text-muted);">
+              No agent currently assigned. Ava Stone or autonomous scheduler will assign upon pipeline trigger.
+            </div>
+          `}
+        </div>
+
+        ${subtasksHtml}
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--glass-border);">
+          <button class="btn btn-glass" onclick="closeTaskInspectorModal()">Close</button>
+          <button class="btn btn-green" onclick="executeTaskFromInspector('${task.id}')" style="display: flex; align-items: center; gap: 6px;">
+            <span>🚀</span> Execute / Progress Initiative
+          </button>
+        </div>
+      `;
+    }
+
+    // Locate Agent in 3D Beach Office & Pulse Halo
+    function locateAgentFromTask(agentId, taskId) {
+      closeTaskInspectorModal();
+      const entry = agentMeshes.get(agentId);
+      if (!entry) return;
+
+      controls.target.copy(entry.group.position);
+      camera.position.set(entry.group.position.x + 4.5, entry.group.position.y + 3.8, entry.group.position.z + 5.5);
+
+      // Pulse halo bright cyan
+      entry.haloMat.color.set(0x38bdf8);
+      entry.haloMat.emissive.set(0x38bdf8);
+      entry.haloMat.emissiveIntensity = 1.4;
+      setTimeout(() => {
+        if (entry.haloMat) entry.haloMat.emissiveIntensity = 0.8;
+      }, 3000);
+
+      // Speech bubble with current initiative
+      const task = cachedTasks.find(t => t.id === taskId);
+      const text = task ? `Active Initiative: "${task.title}"` : 'Working on sprint initiative';
+      showSpeechBubble(entry.agent.name, text, entry.group.position);
+      appendFeed(new Date().toLocaleTimeString(), `📍 Focused camera on ${entry.agent.name} working on "${task ? task.title : taskId}".`, true);
+    }
+
+    // Execute / Progress Task from Inspector
+    async function executeTaskFromInspector(taskId) {
+      appendFeed(new Date().toLocaleTimeString(), `Executing task "${taskId}"...`);
+      try {
+        const res = await fetch(`/api/tasks/${taskId}/execute`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `🚀 Task "${taskId}" execution dispatched!`, true);
+          await fetchAndRefreshTaskBoard();
+        } else {
+          appendFeed(new Date().toLocaleTimeString(), `Task execution failed: ${data.error}`);
+        }
+      } catch (err) {
+        appendFeed(new Date().toLocaleTimeString(), `Task execution error: ${err.message}`);
+      }
+    }
+
+    // Block / Unblock Task from Inspector
+    async function toggleTaskBlockFromInspector(taskId, isCurrentlyBlocked) {
+      if (isCurrentlyBlocked) {
+        try {
+          const res = await fetch(`/api/tasks/${taskId}/unblock`, { method: 'POST' });
+          const data = await res.json();
+          if (data.success) {
+            appendFeed(new Date().toLocaleTimeString(), `✅ Task "${taskId}" unblocked!`, true);
+            await fetchAndRefreshTaskBoard();
+          }
+        } catch (err) {
+          alert('Failed to unblock task: ' + err.message);
+        }
+      } else {
+        const reason = prompt('Enter impediment / blockage reason for this initiative:', 'Waiting on security PR review and token allocation');
+        if (!reason) return;
+        try {
+          const res = await fetch(`/api/tasks/${taskId}/block`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason })
+          });
+          const data = await res.json();
+          if (data.success) {
+            appendFeed(new Date().toLocaleTimeString(), `⚠️ Task "${taskId}" marked BLOCKED: ${reason}`, true);
+            await fetchAndRefreshTaskBoard();
+          }
+        } catch (err) {
+          alert('Failed to block task: ' + err.message);
+        }
+      }
+    }
+
     /* Animation Loop */
     let clock = new THREE.Clock();
     function animate() {
@@ -4365,6 +5157,20 @@
           hint.style.display = 'flex';
         } else {
           hint.style.display = 'none';
+        }
+      }
+
+      // Task Board Proximity Hint Check
+      const boardPos = new THREE.Vector3(0, 5.2, -10.4);
+      const distToBoard = camera.position.distanceTo(boardPos);
+      const boardHint = document.getElementById('board-proximity-hint');
+      const inspectorModal = document.getElementById('task-inspector-modal');
+      const isInspectorOpen = inspectorModal && inspectorModal.style.display === 'flex';
+      if (boardHint) {
+        if (distToBoard < 22 && !isInspectorOpen) {
+          boardHint.style.display = 'flex';
+        } else {
+          boardHint.style.display = 'none';
         }
       }
 
@@ -4529,19 +5335,28 @@
       }
     }
 
-    // Hotkey [E] to talk to Ava Stone
+    // Hotkeys: [E] talk to Ava Stone, [T] inspect Task Board
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.key === 'e' || e.key === 'E') {
         const avaPos = new THREE.Vector3(0, 2.8, -6);
         const distToAva = camera.position.distanceTo(avaPos);
         if (distToAva < 18 || isManagerVoiceOpen) {
           toggleManagerVoice();
         }
+      } else if (e.key === 't' || e.key === 'T') {
+        const boardPos = new THREE.Vector3(0, 5.2, -10.4);
+        const distToBoard = camera.position.distanceTo(boardPos);
+        const modal = document.getElementById('task-inspector-modal');
+        const isOpen = modal && modal.style.display === 'flex';
+        if (distToBoard < 25 || isOpen) {
+          if (isOpen) closeTaskInspectorModal();
+          else openTaskInspectorModal();
+        }
       }
     });
 
-    // 3D Raycasting - Click Ava to talk directly
+    // 3D Raycasting - Click Ava or Task Board to interact directly
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -4549,6 +5364,15 @@
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
+
+      // Check Task Board click
+      if (typeof taskBoardScreen !== 'undefined') {
+        const boardHits = raycaster.intersectObject(taskBoardScreen, true);
+        if (boardHits.length > 0) {
+          openTaskInspectorModal();
+          return;
+        }
+      }
 
       const avaEntry = agentMeshes.get('mgr-ava');
       if (avaEntry) {
@@ -4564,6 +5388,7 @@
     updateDrawerStates();
     initSchedule();
     initAgents();
+    fetchAndRefreshTaskBoard();
     connectWs();
     animate();
   </script>

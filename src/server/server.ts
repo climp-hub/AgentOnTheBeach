@@ -134,7 +134,7 @@ export function createServer(engine: OfficeEngine) {
   // Tasks
   app.get('/api/tasks', (req: Request, res: Response) => {
     const tasks = engine.taskBoard.getAllTasks();
-    const { status, department } = req.query;
+    const { status, department, priority } = req.query;
 
     let filtered = tasks;
     if (status) {
@@ -142,6 +142,9 @@ export function createServer(engine: OfficeEngine) {
     }
     if (department) {
       filtered = filtered.filter(t => t.department === department);
+    }
+    if (priority) {
+      filtered = filtered.filter(t => t.priority === priority);
     }
 
     res.json({ success: true, count: filtered.length, tasks: filtered });
@@ -157,7 +160,7 @@ export function createServer(engine: OfficeEngine) {
   });
 
   app.post('/api/tasks', (req: Request, res: Response) => {
-    const { title, description, department, priority } = req.body;
+    const { title, description, department, priority, createdBy } = req.body;
     if (!title || !description) {
       return res.status(400).json({ success: false, error: 'Title and description required' });
     }
@@ -165,11 +168,34 @@ export function createServer(engine: OfficeEngine) {
     const task = engine.taskBoard.createTask(
       title,
       description,
-      department as Department || 'Engineering',
-      priority as TaskPriority || 'medium'
+      (department as Department) || 'Engineering',
+      (priority as TaskPriority) || 'medium',
+      createdBy || 'Boss User'
     );
 
     res.status(201).json({ success: true, task });
+  });
+
+  app.post('/api/tasks/:id/block', (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const { reason } = req.body;
+    try {
+      const task = engine.taskBoard.blockTask(id, reason || 'Dependencies blocked');
+      res.json({ success: true, task });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/tasks/:id/unblock', (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const { resumeStatus } = req.body;
+    try {
+      const task = engine.taskBoard.unblockTask(id, resumeStatus);
+      res.json({ success: true, task });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
   });
 
   app.post('/api/tasks/:id/execute', async (req: Request, res: Response) => {
