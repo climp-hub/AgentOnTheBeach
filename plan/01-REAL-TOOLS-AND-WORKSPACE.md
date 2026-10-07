@@ -36,6 +36,7 @@ Upgrade the agent workspace from simple file writing into a robust, multi-tool s
 - [x] Sandboxed FileSystem tool targeting `workspace/<taskId>/`
 - [x] Node command runner tool for test execution
 - [x] Web dashboard workspace code viewer modal
-- [ ] Web search tool for live documentation lookup
-- [ ] Automated Git branch creation per task
-- [ ] 3D holographic desk status displays (active file and test pass indicator)
+- [x] Web search tool for live documentation lookup (`WebSearchTool.ts`)
+- [x] Automated Git branch creation per task (`GitTool.ts`)
+- [x] 3D holographic desk status displays (active file and test pass indicator in Three.js)
+

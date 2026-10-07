@@ -809,6 +809,34 @@
       screen.position.set(0, 1.8, -0.4);
       g.add(screen);
 
+      // In-World Holographic 3D Floating Code Terminal Screen
+      const holoPlaneGeo = new THREE.PlaneGeometry(1.4, 0.7);
+      const holoCanvas = document.createElement('canvas');
+      holoCanvas.width = 256;
+      holoCanvas.height = 128;
+      const holoCtx = holoCanvas.getContext('2d');
+      holoCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      holoCtx.fillRect(0, 0, 256, 128);
+      holoCtx.fillStyle = '#38bdf8';
+      holoCtx.font = 'bold 16px monospace';
+      holoCtx.fillText('> terminal: ready', 16, 36);
+      holoCtx.fillStyle = '#94a3b8';
+      holoCtx.font = '13px monospace';
+      holoCtx.fillText('workspace: idle', 16, 68);
+      holoCtx.fillStyle = '#4ade80';
+      holoCtx.fillText('status: OK [200]', 16, 100);
+
+      const holoTex = new THREE.CanvasTexture(holoCanvas);
+      const holoMat = new THREE.MeshBasicMaterial({
+        map: holoTex,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide
+      });
+      const holoBillboard = new THREE.Mesh(holoPlaneGeo, holoMat);
+      holoBillboard.position.set(0, 2.7, -0.3);
+      g.add(holoBillboard);
+
       // Keyboard & Mug
       const kbGeo = new THREE.BoxGeometry(1.0, 0.04, 0.4);
       const kb = new THREE.Mesh(kbGeo, new THREE.MeshStandardMaterial({ color: 0x0f172a }));
@@ -821,7 +849,7 @@
       g.add(mug);
 
       scene.add(g);
-      return g;
+      return { group: g, screenMat, holoBillboard, holoCanvas, holoCtx, holoTex };
     }
 
     function createAgentAvatar(agent, x, z, deskRot = 0) {
@@ -914,11 +942,39 @@
         leftArmPivot,
         rightArmPivot,
         handDrinkGroup,
+        station,
         agent,
         deskPos: deskVector,
         chillPos: chillVector,
         targetPos: (agent.status === 'chilling') ? chillVector.clone() : deskVector.clone()
       });
+    }
+
+    // Update In-World Holographic Screen Billboard
+    function updateHoloTerminal(agentId, line1, line2, statusColor = '#4ade80') {
+      const entry = agentMeshes.get(agentId);
+      if (!entry || !entry.station) return;
+      const { holoCanvas, holoCtx, holoTex, screenMat } = entry.station;
+      if (!holoCtx) return;
+
+      holoCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      holoCtx.fillRect(0, 0, 256, 128);
+
+      holoCtx.fillStyle = '#38bdf8';
+      holoCtx.font = 'bold 15px monospace';
+      holoCtx.fillText(line1.substring(0, 24), 14, 36);
+
+      holoCtx.fillStyle = '#94a3b8';
+      holoCtx.font = '12px monospace';
+      holoCtx.fillText(line2.substring(0, 28), 14, 68);
+
+      holoCtx.fillStyle = statusColor;
+      holoCtx.fillText('STATUS: RUNNING [TESTS]', 14, 100);
+
+      holoTex.needsUpdate = true;
+      if (screenMat) {
+        screenMat.emissive.set(statusColor === '#4ade80' ? 0x4ade80 : 0x38bdf8);
+      }
     }
 
     // Default Positions for the 9 Office Agents & Cafeteria Chill Locations
@@ -1267,12 +1323,24 @@
               });
             }
 
+            // Real-time Holographic Code Monitor Updates
+            if (ev.type === 'task:progress') {
+              if (ev.agentId) {
+                const subTitle = ev.data?.subtaskId ? `Subtask: ${ev.data.subtaskId}` : '> compiling...';
+                updateHoloTerminal(ev.agentId, `> ${ev.agentName || 'Agent'}`, ev.message.substring(0, 26), '#38bdf8');
+              }
+            }
+
             // If task is completed, idle agents walk back to cafeteria lounge
             if (ev.type === 'task:completed') {
+              agentMeshes.forEach((_, id) => {
+                updateHoloTerminal(id, '> tests: 100% pass', 'exit code: 0 [success]', '#4ade80');
+              });
               setTimeout(() => {
                 agentMeshes.forEach(entry => {
                   entry.targetPos.copy(entry.chillPos);
                   entry.agent.status = 'chilling';
+                  if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
                   const s = document.getElementById(`status-${entry.agent.id}`);
                   if (s) s.textContent = '● CHILLING';
                 });

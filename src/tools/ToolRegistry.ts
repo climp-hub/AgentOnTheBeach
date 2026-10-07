@@ -1,6 +1,8 @@
 import { ITool, ToolResult } from './ITool';
 import { FileSystemTool } from './FileSystemTool';
 import { CommandRunnerTool } from './CommandRunnerTool';
+import { WebSearchTool } from './WebSearchTool';
+import { GitTool } from './GitTool';
 
 export class ToolRegistry {
   private static tools: Map<string, ITool> = new Map();
@@ -8,6 +10,8 @@ export class ToolRegistry {
   static {
     this.register(new FileSystemTool());
     this.register(new CommandRunnerTool());
+    this.register(new WebSearchTool());
+    this.register(new GitTool());
   }
 
   static register(tool: ITool): void {

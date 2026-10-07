@@ -13,11 +13,24 @@ export class WorkerAgent extends BaseAgent {
     this.setStatus('busy');
     this.emitEvent('task:progress', `${this.profile.name} started working on subtask: "${subtask.title}"`, { subtaskId: subtask.id }, task.id);
 
+    let toolLogs: string[] = [];
+
+    // Research & Live Knowledge Search for Research/Engineering departments
+    let searchContext = '';
+    if (this.profile.department === 'Research & Strategy' || subtask.title.toLowerCase().includes('research') || subtask.title.toLowerCase().includes('architect')) {
+      const searchRes = await ToolRegistry.execute('web_search', { query: `${task.title} ${subtask.title}` });
+      if (searchRes.success && searchRes.output) {
+        searchContext = `\n\n[Live Research & Technical Docs Context]:\n${searchRes.output}`;
+        toolLogs.push(`🌐 [Tool: WebSearch] Consulted live web resources for "${subtask.title}".`);
+        this.emitEvent('task:progress', `🌐 ${this.profile.name} retrieved online technical documentation`, undefined, task.id);
+      }
+    }
+
     const prompt = `You are assigned a specific subtask within project: "${task.title}".
 Department: ${task.department}
 Subtask Title: ${subtask.title}
 Subtask Instructions: ${subtask.description}
-Parent Task Description: ${task.description}
+Parent Task Description: ${task.description}${searchContext}
 
 Provide your detailed, production-quality implementation, findings, or test results. Include runnable code blocks, structured data, or reports where relevant.`;
 
@@ -25,7 +38,11 @@ Provide your detailed, production-quality implementation, findings, or test resu
       systemPrompt: this.profile.systemPrompt
     });
 
-    let toolLogs: string[] = [];
+    // Git Branch Tracking
+    const gitRes = await ToolRegistry.execute('git_ops', { action: 'create_branch', taskId: task.id });
+    if (gitRes.success && gitRes.data?.branch) {
+      toolLogs.push(`🌿 [Tool: Git] Linked workspace changes to branch: ${gitRes.data.branch}`);
+    }
 
     // Real Tool Execution: Extract code and persist to disk in workspace/<taskId>/
     try {

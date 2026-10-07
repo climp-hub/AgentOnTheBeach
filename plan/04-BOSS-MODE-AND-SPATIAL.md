@@ -44,3 +44,4 @@ Enable the user to step directly into the beach world as the company founder/bos
 - [ ] 3D Positional Audio attached to ocean, fire pit, and agent avatars
 - [ ] Web Speech API / TTS integration for agent spoken dialogue
 - [ ] WebXR VR button and stereoscopic camera pipeline
+

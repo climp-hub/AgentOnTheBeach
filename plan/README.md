@@ -66,3 +66,4 @@ Detailed specifications for each phase are organized in this folder:
 
 - **Foundation**: Complete (Three.js 3D beach, hierarchy, OpenCode provider, transparent glass canopy, Golden Hour lighting, cafeteria, beer/coffee props, REST/WS server, arm kinematics).
 - **Active Focus**: Phased rollout starting with Phase 1 Tooling & Phase 2 Beach Physics.
+

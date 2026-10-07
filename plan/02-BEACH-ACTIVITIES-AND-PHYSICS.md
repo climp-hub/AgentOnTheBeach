@@ -51,3 +51,4 @@ Enhance the beach world with interactive leisure activities, physical mini-games
 - [ ] Campfire acoustic guitar prop and strumming animation
 - [ ] Tiki Bar drink order menu modal with agent personality perks
 - [ ] Midnight Tiki party lighting preset with neon glow and starry sky
+
