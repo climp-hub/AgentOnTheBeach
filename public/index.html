@@ -884,6 +884,7 @@
           </div>
           <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${a.title}</div>
           <div style="font-size: 10px; color: var(--accent); margin-top: 2px;">${a.department} • <span id="status-${a.id}">● ${a.status.toUpperCase()}</span></div>
+          <div style="font-size: 9px; color: #a78bfa; margin-top: 2px; font-family: monospace;">⚡ [${a.provider.toUpperCase()}: ${a.model}]</div>
         </div>
       `).join('');
     }

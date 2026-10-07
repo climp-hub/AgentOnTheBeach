@@ -2,11 +2,12 @@ import { ILlmProvider } from './ILlmProvider';
 import { MockProvider } from './MockProvider';
 import { OllamaProvider } from './OllamaProvider';
 import { OpenAiCompatibleProvider } from './OpenAiCompatible';
+import { OpenCodeProvider } from './OpenCodeProvider';
 
 export class ProviderFactory {
   private static instanceCache: Map<string, ILlmProvider> = new Map();
 
-  static getProvider(type: 'mock' | 'ollama' | 'openai', modelName?: string, baseUrl?: string): ILlmProvider {
+  static getProvider(type: 'mock' | 'ollama' | 'openai' | 'opencode', modelName?: string, baseUrl?: string): ILlmProvider {
     const key = `${type}:${modelName || 'default'}:${baseUrl || 'default'}`;
     if (this.instanceCache.has(key)) {
       return this.instanceCache.get(key)!;
@@ -15,6 +16,12 @@ export class ProviderFactory {
     let provider: ILlmProvider;
 
     switch (type) {
+      case 'opencode':
+        provider = new OpenCodeProvider(
+          modelName || process.env.OPENCODE_MODEL || 'muse-spark-1.3-contributor-free'
+        );
+        break;
+
       case 'ollama':
         provider = new OllamaProvider(
           modelName || process.env.OLLAMA_MODEL || 'llama3',

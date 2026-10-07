@@ -36,7 +36,7 @@ export interface AgentProfile {
   skills: string[];
   systemPrompt: string;
   status: AgentStatus;
-  provider: 'mock' | 'ollama' | 'openai';
+  provider: 'mock' | 'ollama' | 'openai' | 'opencode';
   model: string;
 }
 

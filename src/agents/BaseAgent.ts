@@ -23,7 +23,7 @@ export abstract class BaseAgent {
     });
   }
 
-  public setModel(providerType: 'mock' | 'ollama' | 'openai', modelName: string): void {
+  public setModel(providerType: 'mock' | 'ollama' | 'openai' | 'opencode', modelName: string): void {
     this.profile.provider = providerType;
     this.profile.model = modelName;
     this.provider = ProviderFactory.getProvider(providerType, modelName);

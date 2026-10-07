@@ -268,7 +268,7 @@ export class InteractiveCLI {
         name: 'action',
         message: 'Configuration Action:',
         choices: [
-          { name: '🔄 Switch LLM Provider & Model (Mock / Ollama / OpenAI)', value: 'change_model' },
+          { name: '🔄 Switch LLM Provider & Model (OpenCode / Ollama / OpenAI / Mock)', value: 'change_model' },
           { name: '↩ Return to Menu', value: 'back' }
         ]
       }
@@ -281,16 +281,22 @@ export class InteractiveCLI {
           name: 'provider',
           message: 'Choose Provider:',
           choices: [
-            { name: 'Mock Engine (Fast local simulation, zero keys required)', value: 'mock' },
+            { name: 'OpenCode (Local installed OpenCode - Free Models)', value: 'opencode' },
             { name: 'Ollama (Local Open-Source LLMs: llama3, mistral, deepseek, qwen)', value: 'ollama' },
-            { name: 'OpenAI / Compatible (GPT-4o, LM Studio, vLLM, Groq)', value: 'openai' }
+            { name: 'OpenAI / Compatible (GPT-4o, LM Studio, vLLM, Groq)', value: 'openai' },
+            { name: 'Mock Engine (Fast local simulation, zero keys required)', value: 'mock' }
           ]
         },
         {
           type: 'input',
           name: 'model',
           message: 'Model Name / Tag:',
-          default: (answers: any) => answers.provider === 'ollama' ? 'llama3' : (answers.provider === 'openai' ? 'gpt-4o-mini' : 'default')
+          default: (answers: any) => {
+            if (answers.provider === 'opencode') return 'muse-spark-1.3-contributor-free';
+            if (answers.provider === 'ollama') return 'llama3';
+            if (answers.provider === 'openai') return 'gpt-4o-mini';
+            return 'default';
+          }
         }
       ]);
 
