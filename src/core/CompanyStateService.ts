@@ -129,13 +129,20 @@ export class CompanyStateService {
       timestamp: new Date().toISOString(),
       schedule: {
         time: scheduleState.timeString,
+        timeStringShort: scheduleState.timeStringShort || scheduleState.timeString,
         phase: scheduleState.phase,
         phaseTitle: scheduleState.phaseTitle,
         dayPhase: scheduleState.dayPhase,
         dayPhaseTitle: scheduleState.dayPhaseTitle,
         workStatus: scheduleState.workStatus,
         timeDecimal: scheduleState.timeDecimal,
-        isPaused: scheduleState.isPaused
+        isPaused: scheduleState.isPaused,
+        mode: scheduleState.mode,
+        timezone: scheduleState.timezone,
+        timezoneLabel: scheduleState.timezoneLabel,
+        dateString: scheduleState.dateString,
+        isWorkHours: scheduleState.isWorkHours,
+        isAfterHours: scheduleState.isAfterHours
       },
       metrics: {
         totalAgents: agents.length,

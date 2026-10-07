@@ -513,6 +513,20 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, state: engine.workdayScheduler.getState() });
   });
 
+  app.post('/api/schedule/set-mode', (req: Request, res: Response) => {
+    const { mode } = req.body;
+    if (mode === 'REAL_TIME' || mode === 'SIMULATION') {
+      engine.workdayScheduler.setMode(mode);
+      return res.json({ success: true, state: engine.workdayScheduler.getState() });
+    }
+    return res.status(400).json({ success: false, error: 'mode must be REAL_TIME or SIMULATION' });
+  });
+
+  app.post('/api/schedule/sync-ist', (req: Request, res: Response) => {
+    engine.workdayScheduler.setRealTime(true);
+    res.json({ success: true, state: engine.workdayScheduler.getState() });
+  });
+
   // Persistent Vector Memories
   app.get('/api/memories', (req: Request, res: Response) => {
     const { agentId, department, query, type, limit } = req.query;

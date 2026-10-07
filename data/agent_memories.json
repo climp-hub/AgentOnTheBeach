@@ -1,5 +1,121 @@
 [
   {
+    "id": "mem-1791405099976-2mnoe",
+    "agentId": "lead-elena",
+    "agentName": "Dr. Elena Rostova",
+    "department": "Research & Strategy",
+    "timestamp": "2026-10-07T20:31:39.976Z",
+    "type": "chat",
+    "content": "Collaborated with Zara Bloom on \"Synthetic benchmark evaluation dataset alignment\". Aligned on resolution and action items.",
+    "tags": [
+      "collaboration",
+      "cross_agent",
+      "Research & Strategy",
+      "Research & Strategy"
+    ],
+    "importance": 6
+  },
+  {
+    "id": "mem-1791405099961-ocgcs",
+    "agentId": "qa-chloe",
+    "agentName": "Chloe Bennett",
+    "department": "Quality & Testing",
+    "timestamp": "2026-10-07T20:31:39.961Z",
+    "type": "chat",
+    "content": "Collaborated with Alex Chen on \"Token expiration race condition audit\". Aligned on resolution and action items.",
+    "tags": [
+      "collaboration",
+      "cross_agent",
+      "Quality & Testing",
+      "Engineering"
+    ],
+    "importance": 6
+  },
+  {
+    "id": "mem-1791405099945-qy60b",
+    "agentId": "lead-alex",
+    "agentName": "Alex Chen",
+    "department": "Engineering",
+    "timestamp": "2026-10-07T20:31:39.945Z",
+    "type": "chat",
+    "content": "Collaborated with Devon Vance on \"Distributed Redis lock PR #42 lease review\". Aligned on resolution and action items.",
+    "tags": [
+      "collaboration",
+      "cross_agent",
+      "Engineering",
+      "Engineering"
+    ],
+    "importance": 8
+  },
+  {
+    "id": "mem-1791405088875-mangx",
+    "agentId": "mgr-ava",
+    "agentName": "Ava Stone",
+    "department": "Executive",
+    "timestamp": "2026-10-07T20:31:28.875Z",
+    "type": "achievement",
+    "content": "[MEETING SUMMARY: 🛡️ WAR ROOM: Database Deadlock in Payment Pipeline]\nRoom: 🛡️ Security War Room | Priority: critical\nSummary: Meeting concluded with 6 speech turns and 1 approved decisions.\nDecisions: Emergency Patch & Remediation (Engineering): Patch vulnerability immediately in Engineering, deploy staging hotfix, and have QA run automated penetration suites before production release.\nAction Items: [Engineering] Emergency Patch & Remediation: Patch vulnerability immediately in Engineering, deploy staging hotfix, and have QA run automated penetration suites before production release.",
+    "tags": [
+      "meeting",
+      "decision",
+      "room-security",
+      "war_room",
+      "engineering"
+    ],
+    "importance": 10
+  },
+  {
+    "id": "mem-1791405088839-ryj1k",
+    "agentId": "mgr-ava",
+    "agentName": "Ava Stone",
+    "department": "Executive",
+    "timestamp": "2026-10-07T20:31:28.839Z",
+    "type": "achievement",
+    "content": "[MEETING SUMMARY: 🛡️ WAR ROOM: Critical Zero-Day Infiltration in Auth Gateway]\nRoom: 🛡️ Security War Room | Priority: critical\nSummary: Meeting concluded with 12 speech turns and 2 approved decisions.\nDecisions: Emergency Patch & Remediation (Engineering): Patch vulnerability immediately in Engineering, deploy staging hotfix, and have QA run automated penetration suites before production release.; Emergency Patch & Remediation (Engineering): Patch vulnerability immediately in Engineering, deploy staging hotfix, and have QA run automated penetration suites before production release.\nAction Items: [Engineering] Emergency Patch & Remediation: Patch vulnerability immediately in Engineering, deploy staging hotfix, and have QA run automated penetration suites before production release.",
+    "tags": [
+      "meeting",
+      "decision",
+      "room-security",
+      "war_room",
+      "engineering"
+    ],
+    "importance": 10
+  },
+  {
+    "id": "mem-1791405088807-x0vqi",
+    "agentId": "mgr-ava",
+    "agentName": "Ava Stone",
+    "department": "Executive",
+    "timestamp": "2026-10-07T20:31:28.807Z",
+    "type": "achievement",
+    "content": "[MEETING SUMMARY: 🛡️ WAR ROOM: Critical Zero-Day Infiltration in Auth Gateway]\nRoom: 🛡️ Security War Room | Priority: critical\nSummary: Meeting concluded with 6 speech turns and 1 approved decisions.\nDecisions: Emergency Patch & Remediation (Engineering): Patch vulnerability immediately in Engineering, deploy staging hotfix, and have QA run automated penetration suites before production release.\nAction Items: [Engineering] Emergency Patch & Remediation: Patch vulnerability immediately in Engineering, deploy staging hotfix, and have QA run automated penetration suites before production release.",
+    "tags": [
+      "meeting",
+      "decision",
+      "room-security",
+      "war_room",
+      "engineering"
+    ],
+    "importance": 10
+  },
+  {
+    "id": "mem-1791405088769-o8tzd",
+    "agentId": "lead-alex",
+    "agentName": "Ava Stone",
+    "department": "Executive",
+    "timestamp": "2026-10-07T20:31:28.769Z",
+    "type": "achievement",
+    "content": "[MEETING SUMMARY: Q3 Distributed Architecture Sync]\nRoom: 💻 Engineering Meeting Room | Priority: high\nSummary: Consensus reached on tiered queue and security spec unblocked.\nDecisions: Implement Async Tiered Invalidation Queue (Engineering): Replace eager cache flush with async queue and introduce rollback circuit breakers.; Ratify Security Token Spec and Unblock Initiative (Engineering): Security token standard approved. Unblocking task.\nAction Items: [Engineering] Implement Async Tiered Invalidation Queue: Replace eager cache flush with async queue and introduce rollback circuit breakers.; [Engineering] Ratify Security Token Spec and Unblock Initiative: Security token standard approved. Unblocking task.",
+    "tags": [
+      "meeting",
+      "decision",
+      "room-eng",
+      "department",
+      "engineering"
+    ],
+    "importance": 8
+  },
+  {
     "id": "mem-1791403930646-8ykct",
     "agentId": "lead-elena",
     "agentName": "Dr. Elena Rostova",

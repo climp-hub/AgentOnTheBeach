@@ -307,16 +307,30 @@ export type DayPhase =
   | 'LATE_NIGHT';   // 00:00 - 05:00
 
 export type WorkStatus = 'WORKDAY ACTIVE' | 'AFTER HOURS';
+export type TimeMode = 'REAL_TIME' | 'SIMULATION';
 
 export interface ScheduleState {
+  mode?: TimeMode;
+  timestamp?: number; // epoch ms
+  timezone?: string; // 'Asia/Kolkata'
+  timezoneLabel?: string; // 'IST'
+  year?: number;
+  month?: string;
+  day?: number;
+  dayOfWeek?: number;
+  weekdayName?: string;
+  dateString?: string; // e.g. 'THU • 08 OCT 2026'
   hour: number;
   minute: number;
   second?: number;
   timeDecimal: number; // e.g. 17.5 for 17:30:00, continuous float for sun/sky interpolation
   timeString: string;
+  timeStringShort?: string;
   dayPhase: DayPhase;
   dayPhaseTitle: string;
   workStatus: WorkStatus;
+  isWorkHours?: boolean;
+  isAfterHours?: boolean;
   phase: WorkdayPhase;
   phaseTitle: string;
   phaseDescription: string;
@@ -420,6 +434,13 @@ export interface CompanyExecutiveState {
     workStatus?: WorkStatus;
     timeDecimal?: number;
     isPaused: boolean;
+    mode?: TimeMode;
+    timezone?: string;
+    timezoneLabel?: string;
+    dateString?: string;
+    timeStringShort?: string;
+    isWorkHours?: boolean;
+    isAfterHours?: boolean;
   };
   metrics: {
     totalAgents: number;

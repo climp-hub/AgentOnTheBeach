@@ -14,6 +14,7 @@ import {
 import { OrgChart } from './OrgChart';
 import { TaskBoard } from './TaskBoard';
 import { MemoryManager } from './MemoryManager';
+import { WorkdayScheduler } from './WorkdayScheduler';
 
 export class MeetingRoom {
   private meetings: Map<string, Meeting> = new Map();
@@ -22,12 +23,14 @@ export class MeetingRoom {
   private org: OrgChart;
   private taskBoard?: TaskBoard;
   private memoryManager?: MemoryManager;
+  private scheduler?: WorkdayScheduler;
 
-  constructor(bus: EventEmitter, org: OrgChart, taskBoard?: TaskBoard, memoryManager?: MemoryManager) {
+  constructor(bus: EventEmitter, org: OrgChart, taskBoard?: TaskBoard, memoryManager?: MemoryManager, scheduler?: WorkdayScheduler) {
     this.bus = bus;
     this.org = org;
     this.taskBoard = taskBoard;
     this.memoryManager = memoryManager;
+    this.scheduler = scheduler;
 
     this.initializeRooms();
   }
@@ -38,6 +41,10 @@ export class MeetingRoom {
 
   public setMemoryManager(memoryManager: MemoryManager): void {
     this.memoryManager = memoryManager;
+  }
+
+  public setScheduler(scheduler: WorkdayScheduler): void {
+    this.scheduler = scheduler;
   }
 
   /**

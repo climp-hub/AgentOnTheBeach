@@ -735,6 +735,18 @@
       gap: 6px;
       flex-wrap: nowrap;
     }
+    .clock-date-text {
+      font-size: 11px;
+      font-family: monospace;
+      font-weight: 700;
+      color: #94a3b8;
+      letter-spacing: 0.5px;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+    }
     .day-phase-pill {
       font-size: var(--font-xs);
       font-weight: 700;
@@ -1011,6 +1023,7 @@
     <!-- Central SimulationClock & Workday Schedule HUD -->
     <div class="schedule-widget" id="schedule-widget">
       <div class="clock-display-group">
+        <span class="clock-date-text" id="clock-date-display">THU • 08 OCT 2026</span>
         <span class="clock-text" id="clock-display">⏰ 09:00 AM</span>
         <span class="day-phase-pill" id="day-phase-pill">☀️ Morning</span>
         <span class="work-status-pill" id="work-status-pill">WORKDAY ACTIVE</span>
@@ -1018,22 +1031,20 @@
       <div class="time-controls-cluster">
         <div class="speed-btn-group">
           <button class="speed-btn active" id="spd-1" onclick="setScheduleSpeed(1, this)" title="1x Speed (1 min/s)">1x</button>
-          <button class="speed-btn" id="spd-5" onclick="setScheduleSpeed(5, this)" title="5x Speed">5x</button>
-          <button class="speed-btn" id="spd-20" onclick="setScheduleSpeed(20, this)" title="20x Fast Forward">20x</button>
+          <button class="speed-btn" id="spd-2" onclick="setScheduleSpeed(2, this)" title="2x Speed (2 min/s)">2x</button>
+          <button class="speed-btn" id="spd-10" onclick="setScheduleSpeed(10, this)" title="10x Fast Forward">10x</button>
           <button class="speed-btn" id="spd-60" onclick="setScheduleSpeed(60, this)" title="60x Full Day in 24s">60x</button>
           <button class="speed-btn" id="spd-pause" onclick="toggleSchedulePause()" title="Pause / Resume Clock">⏸️</button>
-          <button class="speed-btn" id="spd-realtime" onclick="toggleRealTimeSync()" title="Sync with Real Local Mac Time">⏱️ Real</button>
+          <button class="speed-btn" id="spd-realtime" onclick="toggleRealTimeSync()" title="Synchronize with Real India IST Time">⏱️ Real IST</button>
         </div>
         <select class="phase-select" id="time-preset-selector" onchange="jumpToTimePreset(this.value)">
           <option value="06:00">🌅 Dawn (06:00 AM)</option>
           <option value="09:00" selected>☕ Standup (09:00 AM)</option>
-          <option value="11:00">💻 Focus Sprint (11:00 AM)</option>
-          <option value="13:00">🌴 Beach Lunch (01:00 PM)</option>
+          <option value="12:00">🌴 Midday (12:00 PM)</option>
           <option value="15:00">🔍 Review & QA (03:00 PM)</option>
-          <option value="17:30">🌇 Golden Hour (05:30 PM)</option>
-          <option value="19:30">🔥 Sunset & Campfire (07:30 PM)</option>
-          <option value="22:00">🌌 Night & Tiki (10:00 PM)</option>
-          <option value="02:00">🌙 Late Night Camp (02:00 AM)</option>
+          <option value="18:00">🌇 Sunset & Golden Hour (06:00 PM)</option>
+          <option value="21:00">🌌 Night & Campfire (09:00 PM)</option>
+          <option value="00:00">🌙 Late Night / Midnight (12:00 AM)</option>
         </select>
       </div>
     </div>
@@ -3502,6 +3513,13 @@
               }
             }
 
+            if (ev.type === 'schedule:midnight_rollover') {
+              if (ev.data && ev.data.state) {
+                SimulationClock.updateFromState(ev.data.state);
+              }
+              appendFeed(new Date().toLocaleTimeString(), ev.message || '🌙 Midnight rollover in India (IST): A new calendar day begins.', true);
+            }
+
             // Phase 3: Dynamic HR Agent Hired
             if (ev.type === 'agent:hired') {
               if (ev.data) {
@@ -3962,14 +3980,24 @@
     };
 
     const SimulationClock = {
+      mode: 'SIMULATION',
+      timezone: 'Asia/Kolkata',
+      timezoneLabel: 'IST',
+      dateString: '',
+      year: 2026,
+      month: 'Oct',
+      day: 8,
       hour: 9,
       minute: 0,
       second: 0,
       timeDecimal: 9.0,
       timeString: '09:00 AM',
+      timeStringShort: '09:00 AM',
       dayPhase: 'MORNING',
       dayPhaseTitle: 'Morning',
       workStatus: 'WORKDAY ACTIVE',
+      isWorkHours: true,
+      isAfterHours: false,
       phase: 'STANDUP',
       phaseTitle: 'Morning Standup on the Pier',
       speedMultiplier: 1,
@@ -3978,14 +4006,24 @@
 
       updateFromState(state) {
         if (!state) return;
+        this.mode = state.mode || (state.isRealTime ? 'REAL_TIME' : 'SIMULATION');
+        this.timezone = state.timezone || 'Asia/Kolkata';
+        this.timezoneLabel = state.timezoneLabel || 'IST';
+        this.dateString = state.dateString || '';
+        this.year = state.year;
+        this.month = state.month;
+        this.day = state.day;
         this.hour = state.hour;
         this.minute = state.minute;
         this.second = state.second || 0;
         this.timeDecimal = state.timeDecimal !== undefined ? state.timeDecimal : (this.hour + this.minute / 60);
         this.timeString = state.timeString;
+        this.timeStringShort = state.timeStringShort || state.timeString;
         this.dayPhase = state.dayPhase || 'MORNING';
         this.dayPhaseTitle = state.dayPhaseTitle || 'Morning';
         this.workStatus = state.workStatus || 'WORKDAY ACTIVE';
+        this.isWorkHours = state.isWorkHours !== undefined ? state.isWorkHours : (this.hour >= 9 && this.hour < 18);
+        this.isAfterHours = state.isAfterHours !== undefined ? state.isAfterHours : !this.isWorkHours;
         this.phase = state.phase;
         this.phaseTitle = state.phaseTitle;
         this.speedMultiplier = state.speedMultiplier;
@@ -4000,6 +4038,11 @@
       },
 
       updateHUD() {
+        const dateEl = document.getElementById('clock-date-display');
+        if (dateEl && this.dateString) {
+          dateEl.textContent = this.dateString;
+        }
+
         const clk = document.getElementById('clock-display');
         if (clk) clk.textContent = '⏰ ' + this.timeString;
 
@@ -4009,7 +4052,9 @@
             DAWN: '🌅', MORNING: '☀️', MIDDAY: '🌴', GOLDEN_HOUR: '🌇',
             SUNSET_DUSK: '🌆', NIGHT: '🌌', LATE_NIGHT: '🌙'
           };
-          dayPill.textContent = `${emojiMap[this.dayPhase] || '☀️'} ${this.dayPhaseTitle}`;
+          const em = emojiMap[this.dayPhase] || '☀️';
+          const tz = this.timezoneLabel || 'IST';
+          dayPill.textContent = `${em} ${tz} • ${this.dayPhaseTitle.toUpperCase()}`;
         }
 
         const workPill = document.getElementById('work-status-pill');
@@ -4039,14 +4084,23 @@
             realBtn.classList.add('active');
             realBtn.style.background = 'var(--accent)';
             realBtn.style.color = '#fff';
+            realBtn.textContent = '⏱️ Real IST (Live)';
           } else {
             realBtn.classList.remove('active');
             realBtn.style.background = '';
             realBtn.style.color = '';
+            realBtn.textContent = '⏱️ Real IST';
           }
         }
       }
     };
+
+    /* Background tab recovery: Immediately resync clock on tab focus */
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        initSchedule();
+      }
+    });
 
     /* Simulation Clock Controls */
     async function initSchedule() {
@@ -4100,7 +4154,7 @@
       const data = await res.json();
       if (data.success && data.state) {
         SimulationClock.updateFromState(data.state);
-        appendFeed(new Date().toLocaleTimeString(), target ? '⏱️ Clock synchronized with real local Mac system time.' : '⏱️ Clock returned to autonomous simulation time.', true);
+        appendFeed(new Date().toLocaleTimeString(), target ? '⏱️ Clock synchronized with real India (IST) time.' : '⏱️ Clock returned to autonomous simulation time.', true);
       }
     }
 
@@ -5189,14 +5243,21 @@
       taskBoardCtx.font = 'bold 12px monospace';
       taskBoardCtx.fillText('AUTHORITATIVE BEACH HQ TASK STATE • 5-COLUMN WORKSTREAM', 36, 70);
 
-      // Synchronized Clock & Day Phase
+      // Synchronized Clock & Day Phase (IST Authoritative)
       const timeStr = (SimulationClock && SimulationClock.timeString) ? SimulationClock.timeString : '09:00 AM';
+      const tzStr = (SimulationClock && SimulationClock.timezoneLabel) ? SimulationClock.timezoneLabel : 'IST';
       const phaseStr = (SimulationClock && SimulationClock.dayPhaseTitle) ? SimulationClock.dayPhaseTitle.toUpperCase() : 'MORNING';
-      drawCanvasRoundRect(taskBoardCtx, W / 2 - 170, 24, 340, 48, 8, 'rgba(2, 6, 23, 0.85)', 'rgba(251, 191, 36, 0.5)', 1);
+      const dateStr = (SimulationClock && SimulationClock.dateString) ? SimulationClock.dateString : '';
+      drawCanvasRoundRect(taskBoardCtx, W / 2 - 210, 20, 420, 56, 8, 'rgba(2, 6, 23, 0.85)', 'rgba(251, 191, 36, 0.5)', 1);
       taskBoardCtx.fillStyle = '#fbbf24';
-      taskBoardCtx.font = 'bold 16px monospace';
+      taskBoardCtx.font = 'bold 15px monospace';
       taskBoardCtx.textAlign = 'center';
-      taskBoardCtx.fillText(`⏰ ${timeStr} • ${phaseStr}`, W / 2, 54);
+      taskBoardCtx.fillText(`⏰ ${timeStr} ${tzStr} • ${phaseStr}`, W / 2, 42);
+      if (dateStr) {
+        taskBoardCtx.fillStyle = '#94a3b8';
+        taskBoardCtx.font = 'bold 11px monospace';
+        taskBoardCtx.fillText(dateStr, W / 2, 62);
+      }
       taskBoardCtx.textAlign = 'left';
 
       // Telemetry Counts (Right Header)
@@ -5717,6 +5778,16 @@
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 11px monospace';
       ctx.fillText(`PHYSICAL 3D MEETING ROOM • CAPACITY: ${rDef.capacity} SEATS • ${rDef.type.toUpperCase()}`, 28, 64);
+
+      // Synchronized IST World Clock in Header Center
+      const meetTimeStr = (SimulationClock && SimulationClock.timeString) ? SimulationClock.timeString : '09:00 AM';
+      const meetTzStr = (SimulationClock && SimulationClock.timezoneLabel) ? SimulationClock.timezoneLabel : 'IST';
+      drawCanvasRoundRect(ctx, W / 2 - 120, 20, 240, 44, 6, 'rgba(2, 6, 23, 0.75)', 'rgba(251, 191, 36, 0.4)', 1);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`⏰ ${meetTimeStr} ${meetTzStr}`, W / 2, 47);
+      ctx.textAlign = 'left';
 
       // Status Pill (Right Header)
       const isLive = activeMeeting && (activeMeeting.status === 'in_progress' || activeMeeting.status === 'scheduled');

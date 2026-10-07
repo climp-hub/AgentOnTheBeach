@@ -54,6 +54,7 @@ export class OfficeEngine {
     this.memoryManager = new MemoryManager(this.bus);
     this.meetingRoom = new MeetingRoom(this.bus, this.org, this.taskBoard, this.memoryManager);
     this.workdayScheduler = new WorkdayScheduler(this.bus, this.org, this.taskBoard);
+    this.meetingRoom.setScheduler(this.workdayScheduler);
     this.chatManager = new ChatManager(this.bus, this.org, this.memoryManager);
     this.companyStateService = new CompanyStateService(this.org, this.taskBoard, this.workdayScheduler, this.memoryManager);
 

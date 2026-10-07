@@ -122,7 +122,8 @@ Deliver a concise closing message to the company (2-3 sentences), summarizing te
     const prompt = `You are Ava Stone, General Manager of this Autonomous Beach AI Office. You are currently speaking face-to-face with the Boss.
 
 ${historyPrompt}CURRENT REAL COMPANY TELEMETRY STATE:
-- Time: ${state.schedule.time} [Phase: ${state.schedule.phaseTitle}] (Paused: ${state.schedule.isPaused})
+- Authoritative World Clock: ${state.schedule.time} ${state.schedule.timezoneLabel || 'IST'} (${state.schedule.dateString || 'Today'}) [${state.schedule.dayPhaseTitle || 'Active'} • ${state.schedule.workStatus || 'WORKDAY ACTIVE'} • Phase: ${state.schedule.phaseTitle}] (Paused: ${state.schedule.isPaused})
+- Office Work Schedule: ${state.schedule.isAfterHours ? 'AFTER HOURS / LATE NIGHT — Official workday hours are closed. Employees are resting or chilling around the campfire unless urgent initiatives are dispatched.' : 'WORKDAY ACTIVE — Standard operating hours in progress.'}
 - Total Personnel: ${state.metrics.totalAgents} employees (${state.metrics.working} working, ${state.metrics.idle} idle, ${state.metrics.reviewing} reviewing, ${state.metrics.inMeeting} in meeting, ${state.metrics.chilling} chilling/break)
 - Team Vitals & Stamina: Average Energy is ${state.metrics.avgEnergy}%, Average Stress is ${state.metrics.avgStress}%, ${state.metrics.exhaustedCount} agents currently at fatigue threshold.
 - Tasks: ${state.metrics.activeTasks} in progress, ${state.metrics.criticalTasks} high/urgent priority, ${state.metrics.completedTasks} completed, ${state.metrics.blockedTasks} blockers
@@ -169,7 +170,12 @@ INSTRUCTIONS:
         if (parsed.speech) {
           const qLower = userQuery.toLowerCase();
           const isDecisionQuery = qLower.includes('decision') || qLower.includes('decide');
+          const isTimeQuery = qLower.includes('time') || qLower.includes('clock') || qLower.includes('after hours') || qLower.includes('hour');
           if (isDecisionQuery && !parsed.speech.toLowerCase().includes('decision')) {
+            this.setStatus('idle');
+            return this.synthesizeGroundedResponse(userQuery, state);
+          }
+          if (isTimeQuery && !parsed.speech.includes(state.schedule.time) && !parsed.speech.toLowerCase().includes('ist')) {
             this.setStatus('idle');
             return this.synthesizeGroundedResponse(userQuery, state);
           }
@@ -187,7 +193,7 @@ INSTRUCTIONS:
       this.setStatus('idle');
       const cleanSpeech = response.replace(/^\{[\s\S]*\}$/, '').trim() || response.trim();
       const qLower = userQuery.toLowerCase();
-      const isSpecificGroundedQuery = qLower.includes('decision') || qLower.includes('decide') || qLower.includes('briefing') || qLower.includes('war room') || qLower.includes('blocker') || qLower.includes('stamina') || qLower.includes('energy');
+      const isSpecificGroundedQuery = qLower.includes('decision') || qLower.includes('decide') || qLower.includes('briefing') || qLower.includes('war room') || qLower.includes('blocker') || qLower.includes('stamina') || qLower.includes('energy') || qLower.includes('time') || qLower.includes('clock') || qLower.includes('after hours') || qLower.includes('hour') || qLower.includes('schedule');
 
       if (!isSpecificGroundedQuery && !cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && !cleanSpeech.includes('[OpenCode]') && !cleanSpeech.includes('Provider note') && cleanSpeech.length > 15) {
         return {
@@ -209,6 +215,19 @@ INSTRUCTIONS:
     errorDetail?: string
   ): { speech: string; action: ManagerActionCommand | null; reasoning?: string } {
     const q = userQuery.toLowerCase();
+
+    // 0. Time / World Clock / After Hours queries
+    if (q.includes('time') || q.includes('clock') || q.includes('after hours') || q.includes('night') || q.includes('schedule') || q.includes('what hour')) {
+      const tz = state.schedule.timezoneLabel || 'IST';
+      const dateStr = state.schedule.dateString || 'Today';
+      let speech = `The authoritative beach office time is currently ${state.schedule.time} ${tz} (${dateStr}). We are currently in ${state.schedule.dayPhaseTitle || 'Active'} [${state.schedule.phaseTitle}].`;
+      if (state.schedule.isAfterHours) {
+        speech += ` We are outside standard workday hours (${state.schedule.workStatus || 'AFTER HOURS'}). Staff are resting or chilling around the campfire unless urgent work is dispatched.`;
+      } else {
+        speech += ` The team is active and on schedule (${state.schedule.workStatus || 'WORKDAY ACTIVE'}).`;
+      }
+      return { speech, action: null, reasoning: 'Authoritative IST world clock telemetry' };
+    }
 
     // 1. Briefing request
     if (q.includes('briefing')) {

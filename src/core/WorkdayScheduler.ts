@@ -1,19 +1,42 @@
 import { EventEmitter } from 'events';
 import { OrgChart } from './OrgChart';
 import { TaskBoard } from './TaskBoard';
-import { ScheduleState, WorkdayPhase, DayPhase, WorkStatus } from './types';
+import { ScheduleState, WorkdayPhase, DayPhase, WorkStatus, TimeMode } from './types';
+
+export interface ZonedTimeComponents {
+  timestamp: number;
+  timeZone: string;
+  timeZoneLabel: string;
+  year: number;
+  month: string;
+  day: number;
+  dayString: string;
+  weekdayShort: string;
+  weekdayFull: string;
+  dateString: string;
+  hour: number;
+  minute: number;
+  second: number;
+  timeDecimal: number;
+  timeString: string;
+  timeStringShort: string;
+}
 
 export class WorkdayScheduler {
   private bus: EventEmitter;
   private org: OrgChart;
   private taskBoard?: TaskBoard;
 
-  private simulatedHour = 9; // Start at 9:00 AM (Standup)
+  private timezone: string = 'Asia/Kolkata';
+  private timezoneLabel: string = 'IST';
+  private isRealTime: boolean = false;
+  private simulatedHour = 9; // Default 9:00 AM for simulation mode (Standup)
   private simulatedMinute = 0;
   private simulatedSecond = 0;
+  private simulatedDate: Date = new Date();
+  private lastRolloverDateString: string = '';
   private speedMultiplier = 1; // 1x = 1 simulated minute per second by default in simulation mode
   private isPaused = false;
-  private isRealTime = false;
   private currentPhase: WorkdayPhase = 'STANDUP';
   private currentDayPhase: DayPhase = 'MORNING';
   private timer: NodeJS.Timeout | null = null;
@@ -68,12 +91,91 @@ export class WorkdayScheduler {
     LATE_NIGHT: 'Late Night'
   };
 
-  constructor(bus: EventEmitter, org: OrgChart, taskBoard?: TaskBoard) {
+  constructor(bus: EventEmitter, org: OrgChart, taskBoard?: TaskBoard, initialRealTime: boolean = false) {
     this.bus = bus;
     this.org = org;
     this.taskBoard = taskBoard;
+    this.isRealTime = initialRealTime;
+
+    if (this.isRealTime) {
+      const now = new Date();
+      const zoned = WorkdayScheduler.getZonedTimeComponents(now, this.timezone);
+      this.simulatedHour = zoned.hour;
+      this.simulatedMinute = zoned.minute;
+      this.simulatedSecond = zoned.second;
+      this.simulatedDate = now;
+      this.lastRolloverDateString = zoned.dateString;
+    } else {
+      const zoned = WorkdayScheduler.getZonedTimeComponents(this.simulatedDate, this.timezone);
+      this.lastRolloverDateString = zoned.dateString;
+    }
+
     this.currentPhase = this.calculatePhase(this.simulatedHour, this.simulatedMinute);
     this.currentDayPhase = this.calculateDayPhase(this.simulatedHour, this.simulatedMinute);
+  }
+
+  /**
+   * Authoritative timezone extractor using Intl.DateTimeFormat (no timer drift)
+   */
+  public static getZonedTimeComponents(date: Date = new Date(), timeZone: string = 'Asia/Kolkata'): ZonedTimeComponents {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+    const parts = formatter.formatToParts(date);
+    const partMap: Record<string, string> = {};
+    for (const p of parts) {
+      partMap[p.type] = p.value;
+    }
+
+    const year = parseInt(partMap.year, 10);
+    const month = partMap.month || 'Oct';
+    const day = parseInt(partMap.day, 10);
+    const weekdayShort = (partMap.weekday || '').toUpperCase();
+    const hour = parseInt(partMap.hour, 10);
+    const minute = parseInt(partMap.minute, 10);
+    const second = parseInt(partMap.second, 10);
+
+    const fullWeekdayFormatter = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' });
+    const weekdayFull = fullWeekdayFormatter.format(date);
+
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    const dayString = pad(day);
+    const dateString = `${weekdayShort} • ${dayString} ${month.toUpperCase()} ${year}`;
+
+    const period = hour >= 12 ? 'PM' : 'AM';
+    let displayHour = hour % 12;
+    if (displayHour === 0) displayHour = 12;
+    const hourPadded = pad(displayHour);
+    const timeStringShort = `${hourPadded}:${pad(minute)} ${period}`;
+    const timeString = `${hourPadded}:${pad(minute)}:${pad(second)} ${period}`;
+    const timeDecimal = Number((hour + minute / 60 + second / 3600).toFixed(4));
+
+    return {
+      timestamp: date.getTime(),
+      timeZone,
+      timeZoneLabel: 'IST',
+      year,
+      month,
+      day,
+      dayString,
+      weekdayShort,
+      weekdayFull,
+      dateString,
+      hour,
+      minute,
+      second,
+      timeDecimal,
+      timeString,
+      timeStringShort
+    };
   }
 
   public setTaskBoard(taskBoard: TaskBoard): void {
@@ -101,23 +203,41 @@ export class WorkdayScheduler {
   }
 
   private advanceTime(): void {
+    let currentDateString = '';
+
     if (this.isRealTime) {
+      // Wall-clock derivation via Intl.DateTimeFormat (Asia/Kolkata): Zero timer drift
       const now = new Date();
-      this.simulatedHour = now.getHours();
-      this.simulatedMinute = now.getMinutes();
-      this.simulatedSecond = now.getSeconds();
+      const zoned = WorkdayScheduler.getZonedTimeComponents(now, this.timezone);
+      this.simulatedHour = zoned.hour;
+      this.simulatedMinute = zoned.minute;
+      this.simulatedSecond = zoned.second;
+      this.simulatedDate = now;
+      currentDateString = zoned.dateString;
     } else {
-      // Simulation mode: advance by speedMultiplier simulated minutes per second (or fractional seconds)
-      // If speedMultiplier is 1, each real second advances 1 simulated minute
+      // Simulation mode: advance by speedMultiplier simulated minutes per second
       const minutesToAdd = Math.max(1, Math.floor(this.speedMultiplier));
       this.simulatedMinute += minutesToAdd;
       if (this.simulatedMinute >= 60) {
         const addedHours = Math.floor(this.simulatedMinute / 60);
         this.simulatedMinute %= 60;
+        const prevHour = this.simulatedHour;
         this.simulatedHour = (this.simulatedHour + addedHours) % 24;
+        if (prevHour + addedHours >= 24) {
+          const addedDays = Math.floor((prevHour + addedHours) / 24);
+          this.simulatedDate.setDate(this.simulatedDate.getDate() + addedDays);
+        }
       }
       this.simulatedSecond = (this.simulatedSecond + 15) % 60;
+      const zoned = WorkdayScheduler.getZonedTimeComponents(this.simulatedDate, this.timezone);
+      currentDateString = zoned.dateString;
     }
+
+    // Idempotent Midnight Rollover Check (fires exactly once on calendar day transition)
+    if (this.lastRolloverDateString && this.lastRolloverDateString !== currentDateString) {
+      this.handleMidnightRollover(currentDateString);
+    }
+    this.lastRolloverDateString = currentDateString;
 
     const newPhase = this.calculatePhase(this.simulatedHour, this.simulatedMinute);
     const newDayPhase = this.calculateDayPhase(this.simulatedHour, this.simulatedMinute);
@@ -129,7 +249,7 @@ export class WorkdayScheduler {
       this.handlePhaseTransition(prevPhase, newPhase);
     }
 
-    // Phase 6: Evolve internal Agent Vitals (Energy, Focus, Stress, Mood, Productivity)
+    // Phase 6: Evolve internal Agent Vitals
     const elapsedMinutes = this.isRealTime ? 0.05 : Math.max(1, Math.floor(this.speedMultiplier));
     const allAgents = this.org.getAllAgents();
     for (const agent of allAgents) {
@@ -153,9 +273,34 @@ export class WorkdayScheduler {
       id: Math.random().toString(36).substring(2, 9),
       type: 'schedule:tick',
       timestamp: new Date().toISOString(),
-      message: `⏰ Workday Clock: ${this.formatTimeString()} [${this.dayPhaseTitles[this.currentDayPhase]}]`,
+      message: `⏰ Workday Clock: ${this.formatTimeString()} [${this.timezoneLabel} • ${this.dayPhaseTitles[this.currentDayPhase].toUpperCase()}]`,
       data: this.getState()
     });
+  }
+
+  private handleMidnightRollover(newDateString: string): void {
+    this.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'schedule:midnight_rollover',
+      timestamp: new Date().toISOString(),
+      message: `🌙 Midnight Rollover (${this.timezoneLabel}): A new calendar day begins — ${newDateString}. Resetting routine cycles.`,
+      data: {
+        dateString: newDateString,
+        state: this.getState()
+      }
+    });
+
+    const allAgents = this.org.getAllAgents();
+    const activeTasks = this.taskBoard ? this.taskBoard.getAllTasks().filter(t => t.status !== 'completed') : [];
+    const schedState = {
+      hour: this.simulatedHour,
+      minute: this.simulatedMinute,
+      phase: this.currentPhase,
+      dayPhase: this.currentDayPhase
+    };
+    for (const agent of allAgents) {
+      agent.evaluateDailyRoutine(schedState, activeTasks as any);
+    }
   }
 
   public calculatePhase(hour: number, minute: number): WorkdayPhase {
@@ -206,7 +351,6 @@ export class WorkdayScheduler {
     // Coordinate Agent physical/work statuses
     const allAgents = this.org.getAllAgents();
     for (const agent of allAgents) {
-      // Don't interrupt actively busy agents executing high priority tasks unless moving to lunch or sunset
       if (agent.profile.status === 'busy' && (next === 'DEEP_FOCUS' || next === 'REVIEW_QA')) {
         continue;
       }
@@ -275,11 +419,42 @@ export class WorkdayScheduler {
     this.isRealTime = enabled;
     if (enabled) {
       const now = new Date();
-      this.simulatedHour = now.getHours();
-      this.simulatedMinute = now.getMinutes();
-      this.simulatedSecond = now.getSeconds();
+      const zoned = WorkdayScheduler.getZonedTimeComponents(now, this.timezone);
+      this.simulatedHour = zoned.hour;
+      this.simulatedMinute = zoned.minute;
+      this.simulatedSecond = zoned.second;
+      this.simulatedDate = now;
+      this.lastRolloverDateString = zoned.dateString;
+      const prev = this.currentPhase;
       this.currentPhase = this.calculatePhase(this.simulatedHour, this.simulatedMinute);
       this.currentDayPhase = this.calculateDayPhase(this.simulatedHour, this.simulatedMinute);
+      if (prev !== this.currentPhase) {
+        this.handlePhaseTransition(prev, this.currentPhase);
+      }
+    }
+  }
+
+  public setMode(mode: TimeMode): void {
+    this.setRealTime(mode === 'REAL_TIME');
+  }
+
+  public getMode(): TimeMode {
+    return this.isRealTime ? 'REAL_TIME' : 'SIMULATION';
+  }
+
+  public getTimezone(): string {
+    return this.timezone;
+  }
+
+  public getTimezoneLabel(): string {
+    return this.timezoneLabel;
+  }
+
+  public setTimezone(tz: string, label: string = 'IST'): void {
+    this.timezone = tz;
+    this.timezoneLabel = label;
+    if (this.isRealTime) {
+      this.setRealTime(true);
     }
   }
 
@@ -301,6 +476,10 @@ export class WorkdayScheduler {
     return this.simulatedMinute;
   }
 
+  public getCurrentSecond(): number {
+    return this.simulatedSecond;
+  }
+
   public getDayPhase(): DayPhase {
     return this.currentDayPhase;
   }
@@ -313,26 +492,59 @@ export class WorkdayScheduler {
     return !this.isWorkHours();
   }
 
-  public formatTimeString(): string {
+  public getDateString(): string {
+    if (this.isRealTime) {
+      return WorkdayScheduler.getZonedTimeComponents(new Date(), this.timezone).dateString;
+    }
+    return WorkdayScheduler.getZonedTimeComponents(this.simulatedDate, this.timezone).dateString;
+  }
+
+  public formatTimeString(withSeconds: boolean = false): string {
     const period = this.simulatedHour >= 12 ? 'PM' : 'AM';
     let displayHour = this.simulatedHour % 12;
     if (displayHour === 0) displayHour = 12;
-    const displayMin = this.simulatedMinute < 10 ? `0${this.simulatedMinute}` : `${this.simulatedMinute}`;
-    return `${displayHour}:${displayMin} ${period}`;
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    const hourStr = pad(displayHour);
+    const minStr = pad(this.simulatedMinute);
+    if (withSeconds) {
+      const secStr = pad(this.simulatedSecond);
+      return `${hourStr}:${minStr}:${secStr} ${period}`;
+    }
+    return `${hourStr}:${minStr} ${period}`;
   }
 
   public getState(): ScheduleState {
     const info = this.phaseDetails[this.currentPhase];
     const timeDecimal = Number((this.simulatedHour + this.simulatedMinute / 60 + this.simulatedSecond / 3600).toFixed(4));
+    const isWorkHours = this.simulatedHour >= 9 && this.simulatedHour < 18;
+    const isAfterHours = !isWorkHours;
+
+    const dateComponents = this.isRealTime 
+      ? WorkdayScheduler.getZonedTimeComponents(new Date(), this.timezone)
+      : WorkdayScheduler.getZonedTimeComponents(this.simulatedDate, this.timezone);
+
     return {
+      mode: this.isRealTime ? 'REAL_TIME' : 'SIMULATION',
+      timestamp: this.isRealTime ? dateComponents.timestamp : Date.now(),
+      timezone: this.timezone,
+      timezoneLabel: this.timezoneLabel,
+      year: dateComponents.year,
+      month: dateComponents.month,
+      day: dateComponents.day,
+      dayOfWeek: new Date(dateComponents.timestamp).getDay(),
+      weekdayName: dateComponents.weekdayFull,
+      dateString: dateComponents.dateString,
       hour: this.simulatedHour,
       minute: this.simulatedMinute,
       second: this.simulatedSecond,
       timeDecimal,
       timeString: this.formatTimeString(),
+      timeStringShort: this.formatTimeString(false),
       dayPhase: this.currentDayPhase,
       dayPhaseTitle: this.dayPhaseTitles[this.currentDayPhase],
       workStatus: this.calculateWorkStatus(this.simulatedHour),
+      isWorkHours,
+      isAfterHours,
       phase: this.currentPhase,
       phaseTitle: info.title,
       phaseDescription: info.desc,
@@ -342,3 +554,4 @@ export class WorkdayScheduler {
     };
   }
 }
+
