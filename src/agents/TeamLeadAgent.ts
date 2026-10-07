@@ -33,7 +33,7 @@ Do not include any extra markdown formatting or prose, just the JSON array.`;
 
     try {
       const response = await this.provider.generate(prompt, {
-        systemPrompt: this.profile.systemPrompt
+        systemPrompt: this.getEffectiveSystemPrompt()
       });
 
       // Attempt to parse JSON from response
@@ -84,7 +84,7 @@ Verdict: [APPROVED or CHANGES_REQUESTED]
 Feedback: [Your actionable feedback and recommendations]`;
 
     const response = await this.provider.generate(prompt, {
-      systemPrompt: this.profile.systemPrompt
+      systemPrompt: this.getEffectiveSystemPrompt()
     });
 
     const isApproved = !response.toLowerCase().includes('changes_requested') && !response.toLowerCase().includes('verdict: rejected');

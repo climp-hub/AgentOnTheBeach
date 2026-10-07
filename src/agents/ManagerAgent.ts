@@ -29,7 +29,7 @@ Do not include extra markdown.`;
 
     try {
       const response = await this.provider.generate(prompt, {
-        systemPrompt: this.profile.systemPrompt
+        systemPrompt: this.getEffectiveSystemPrompt()
       });
       const jsonMatch = response.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
@@ -69,7 +69,7 @@ Verdict: [APPROVED or REJECTED]
 Executive Notes: [High-level synthesis and business value impact]`;
 
     const response = await this.provider.generate(prompt, {
-      systemPrompt: this.profile.systemPrompt
+      systemPrompt: this.getEffectiveSystemPrompt()
     });
 
     const isApproved = !response.toLowerCase().includes('verdict: rejected');
@@ -157,7 +157,7 @@ INSTRUCTIONS:
 
     try {
       const response = await this.provider.generate(prompt, {
-        systemPrompt: this.profile.systemPrompt
+        systemPrompt: this.getEffectiveSystemPrompt()
       });
 
       const jsonMatch = response.match(/\{[\s\S]*\}/);

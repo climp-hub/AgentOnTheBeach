@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { AgentProfile, Department, RoleLevel, HireAgentRequest } from './types';
+import { AgentProfile, Department, RoleLevel, HireAgentRequest, AgentPersonality } from './types';
 import { BaseAgent } from '../agents/BaseAgent';
 import { ManagerAgent } from '../agents/ManagerAgent';
 import { TeamLeadAgent } from '../agents/TeamLeadAgent';
@@ -56,6 +56,16 @@ export class OrgChart {
       }
     }
 
+    const defaultPersonality = this.generateDefaultPersonality(req.department, req.level || 'WORKER', req.name);
+    const personality = {
+      ...defaultPersonality,
+      ...(req.personality || {}),
+      traits: {
+        ...defaultPersonality.traits,
+        ...((req.personality && req.personality.traits) || {})
+      }
+    };
+
     const profile: AgentProfile = {
       id,
       name: req.name,
@@ -69,7 +79,8 @@ export class OrgChart {
       systemPrompt: req.systemPrompt || `You are ${req.name}, ${req.title} in the ${req.department} department. Execute tasks with precision, maintain high code quality, and enjoy the beachfront work culture.`,
       status: 'idle',
       provider: req.provider || 'opencode',
-      model: req.model || 'muse-spark-1.3-contributor-free'
+      model: req.model || 'muse-spark-1.3-contributor-free',
+      personality
     };
 
     if (reportsTo) {
@@ -168,6 +179,67 @@ export class OrgChart {
         }))
       }
     };
+  }
+
+  public generateDefaultPersonality(dept: Department, level: RoleLevel, name: string): AgentPersonality {
+    switch (dept) {
+      case 'Executive':
+        return {
+          archetype: 'The Decisive Commander',
+          summary: 'High-level strategic vision with an eye for execution speed and organizational clarity.',
+          traits: { curiosity: 7, sociability: 8, riskTolerance: 6, discipline: 9, creativity: 8, patience: 7 },
+          preferredHangout: 'pier',
+          favoriteDrink: 'espresso',
+          quirk: 'Reviews pull requests while gazing out at the open sea'
+        };
+      case 'Engineering':
+        return {
+          archetype: level === 'TEAM_LEAD' ? 'The Pragmatic Architect' : 'The Code Craftsman',
+          summary: level === 'TEAM_LEAD' 
+            ? 'Resilient systems builder who values clean contracts and modular architectures.'
+            : 'Passionate builder who solves complex logic bugs with elegant, concise implementations.',
+          traits: { curiosity: 9, sociability: 5, riskTolerance: 6, discipline: 8, creativity: 7, patience: 8 },
+          preferredHangout: 'deck',
+          favoriteDrink: 'coconut',
+          quirk: 'Refactors code while humming synthesizer rhythms'
+        };
+      case 'Research & Strategy':
+        return {
+          archetype: 'The Deep Thinker',
+          summary: 'Inquisitive data analyst who connects subtle dots and synthesizes strategic foresight.',
+          traits: { curiosity: 10, sociability: 4, riskTolerance: 7, discipline: 8, creativity: 9, patience: 9 },
+          preferredHangout: 'pier',
+          favoriteDrink: 'coconut',
+          quirk: 'Quotes maritime philosophy during sprint retrospectives'
+        };
+      case 'Quality & Testing':
+        return {
+          archetype: 'The Vigilant Sentinel',
+          summary: 'Tenacious gatekeeper who relentlessly tracks edge cases and guarantees regression zero-tolerance.',
+          traits: { curiosity: 8, sociability: 6, riskTolerance: 2, discipline: 10, creativity: 5, patience: 9 },
+          preferredHangout: 'tiki_bar',
+          favoriteDrink: 'beer',
+          quirk: 'Celebrates catching race conditions with a cold brew'
+        };
+      case 'Product & Design':
+        return {
+          archetype: 'The Visionary Stylist',
+          summary: 'Aesthetic purist obsessed with micro-interactions, ergonomics, and seamless user joy.',
+          traits: { curiosity: 9, sociability: 9, riskTolerance: 7, discipline: 6, creativity: 10, patience: 6 },
+          preferredHangout: 'campfire',
+          favoriteDrink: 'cocktail',
+          quirk: 'Sketching UI wireframes in the wet sand with a driftwood stick'
+        };
+      default:
+        return {
+          archetype: 'The Beach Polymath',
+          summary: 'Versatile agent balancing coastal relaxation with high productivity.',
+          traits: { curiosity: 7, sociability: 7, riskTolerance: 5, discipline: 7, creativity: 7, patience: 7 },
+          preferredHangout: 'deck',
+          favoriteDrink: 'coconut',
+          quirk: 'Works with laptop propped on a surfboard'
+        };
+    }
   }
 }
 

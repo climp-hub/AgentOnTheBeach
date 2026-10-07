@@ -35,7 +35,7 @@ Parent Task Description: ${task.description}${searchContext}
 Provide your detailed, production-quality implementation, findings, or test results. Include runnable code blocks, structured data, or reports where relevant.`;
 
     const result = await this.provider.generate(prompt, {
-      systemPrompt: this.profile.systemPrompt
+      systemPrompt: this.getEffectiveSystemPrompt()
     });
 
     // Git Branch Tracking
@@ -139,7 +139,7 @@ Description: ${task.description}
 As a specialist ${this.profile.title}, carry out this task thoroughly and generate the complete deliverable.`;
 
     const deliverable = await this.provider.generate(prompt, {
-      systemPrompt: this.profile.systemPrompt
+      systemPrompt: this.getEffectiveSystemPrompt()
     });
 
     this.setStatus('idle');

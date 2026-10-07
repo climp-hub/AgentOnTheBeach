@@ -168,6 +168,72 @@
     .badge-lead { background: rgba(192, 132, 252, 0.2); color: var(--accent-purple); }
     .badge-worker { background: rgba(74, 222, 128, 0.2); color: var(--accent-green); }
 
+    /* Phase 5: Agent Personality Styles */
+    .personality-archetype {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin-top: 4px;
+    }
+    .personality-quirk {
+      font-size: 10px;
+      color: #cbd5e1;
+      font-style: italic;
+      margin-top: 4px;
+      line-height: 1.3;
+    }
+    .personality-traits-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.1);
+    }
+    .trait-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .trait-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+    .trait-meter {
+      height: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .trait-meter-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+    .fill-curiosity { background: #38bdf8; }
+    .fill-sociability { background: #ec4899; }
+    .fill-risk { background: #f97316; }
+    .fill-discipline { background: #10b981; }
+    .fill-creativity { background: #a855f7; }
+    .fill-patience { background: #eab308; }
+    .personality-hangout-tag {
+      font-size: 9px;
+      color: #94a3b8;
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     /* Right Drawer: Live Telemetry & Tasks */
     .right-panel {
       position: absolute;
@@ -2004,7 +2070,9 @@
 
     function renderAgentList(agents) {
       const list = document.getElementById('agent-list');
-      list.innerHTML = agents.map(a => `
+      list.innerHTML = agents.map(a => {
+        const p = a.personality;
+        return `
         <div class="agent-card" onclick="focusAgent('${a.id}')">
           <div class="agent-row">
             <span style="font-weight: 600; color: #fff;">${a.avatar} ${a.name}</span>
@@ -2012,17 +2080,54 @@
           </div>
           <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${a.title}</div>
           <div style="font-size: 10px; color: var(--accent); margin-top: 2px;">${a.department} • <span id="status-${a.id}">● ${a.status.toUpperCase()}</span></div>
-          <div style="font-size: 9px; color: #a78bfa; margin-top: 2px; font-family: monospace;">⚡ [${a.provider.toUpperCase()}: ${a.model}]</div>
+          ${p ? `
+            <div class="personality-archetype">🎭 ${p.archetype}</div>
+            <div class="personality-quirk">“${p.quirk}”</div>
+            <div class="personality-traits-grid">
+              <div class="trait-item">
+                <div class="trait-label-row"><span>Curiosity</span><span>${p.traits.curiosity}/10</span></div>
+                <div class="trait-meter"><div class="trait-meter-fill fill-curiosity" style="width: ${p.traits.curiosity * 10}%;"></div></div>
+              </div>
+              <div class="trait-item">
+                <div class="trait-label-row"><span>Social</span><span>${p.traits.sociability}/10</span></div>
+                <div class="trait-meter"><div class="trait-meter-fill fill-sociability" style="width: ${p.traits.sociability * 10}%;"></div></div>
+              </div>
+              <div class="trait-item">
+                <div class="trait-label-row"><span>Risk</span><span>${p.traits.riskTolerance}/10</span></div>
+                <div class="trait-meter"><div class="trait-meter-fill fill-risk" style="width: ${p.traits.riskTolerance * 10}%;"></div></div>
+              </div>
+              <div class="trait-item">
+                <div class="trait-label-row"><span>Discipline</span><span>${p.traits.discipline}/10</span></div>
+                <div class="trait-meter"><div class="trait-meter-fill fill-discipline" style="width: ${p.traits.discipline * 10}%;"></div></div>
+              </div>
+              <div class="trait-item">
+                <div class="trait-label-row"><span>Creativity</span><span>${p.traits.creativity}/10</span></div>
+                <div class="trait-meter"><div class="trait-meter-fill fill-creativity" style="width: ${p.traits.creativity * 10}%;"></div></div>
+              </div>
+              <div class="trait-item">
+                <div class="trait-label-row"><span>Patience</span><span>${p.traits.patience}/10</span></div>
+                <div class="trait-meter"><div class="trait-meter-fill fill-patience" style="width: ${p.traits.patience * 10}%;"></div></div>
+              </div>
+            </div>
+            <div class="personality-hangout-tag">
+              <span>🏖️ Spot: <strong>${p.preferredHangout.replace('_', ' ').toUpperCase()}</strong></span>
+              <span>•</span>
+              <span>🍹 <strong>${p.favoriteDrink.toUpperCase()}</strong></span>
+            </div>
+          ` : ''}
+          <div style="font-size: 9px; color: #a78bfa; margin-top: 5px; font-family: monospace;">⚡ [${a.provider.toUpperCase()}: ${a.model}]</div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function focusAgent(id) {
       const entry = agentMeshes.get(id);
       if (!entry) return;
+      const p = entry.agent.personality;
       const quote = (entry.agent.status === 'chilling') 
-        ? (chillQuotes[id] || "Enjoying the beach cafeteria breeze!")
-        : `${entry.agent.title} (${entry.agent.department})`;
+        ? (p ? `Chilling at the ${p.preferredHangout.replace('_', ' ')} with a ${p.favoriteDrink}! Quirk: ${p.quirk}` : (chillQuotes[id] || "Enjoying the beach cafeteria breeze!"))
+        : (p ? `[${p.archetype}] "${p.quirk}"` : `${entry.agent.title} (${entry.agent.department})`);
       showSpeechBubble(entry.agent.name, quote, entry.group.position);
       controls.target.copy(entry.group.position);
       camera.position.set(entry.group.position.x + 6, entry.group.position.y + 5, entry.group.position.z + 8);

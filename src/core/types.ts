@@ -24,6 +24,24 @@ export type TaskStatus =
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
+export interface AgentPersonalityTraits {
+  curiosity: number;     // 1-10: Research drive & exploration of unknowns
+  sociability: number;   // 1-10: Social hub preference & watercooler initiative
+  riskTolerance: number; // 1-10: Experimental boldness vs defensive caution
+  discipline: number;    // 1-10: Adherence to specs, syntax perfection, QA rigor
+  creativity: number;    // 1-10: Alternative architectural patterns, humor, ideation
+  patience: number;      // 1-10: Thoroughness in deep review, tolerance for long build cycles
+}
+
+export interface AgentPersonality {
+  archetype: string;
+  summary: string;
+  traits: AgentPersonalityTraits;
+  preferredHangout: 'tiki_bar' | 'campfire' | 'volleyball' | 'pier' | 'deck';
+  favoriteDrink: 'beer' | 'espresso' | 'coconut' | 'cocktail';
+  quirk: string;
+}
+
 export interface AgentProfile {
   id: string;
   name: string;
@@ -38,6 +56,7 @@ export interface AgentProfile {
   status: AgentStatus;
   provider: 'mock' | 'ollama' | 'openai' | 'opencode';
   model: string;
+  personality?: AgentPersonality;
 }
 
 export interface TaskReview {
@@ -216,6 +235,7 @@ export interface HireAgentRequest {
   provider?: 'mock' | 'ollama' | 'openai' | 'opencode';
   model?: string;
   reportsTo?: string;
+  personality?: Partial<AgentPersonality>;
 }
 
 // Manager Voice Interaction & Executive State Types
