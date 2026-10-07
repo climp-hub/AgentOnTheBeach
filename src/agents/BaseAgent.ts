@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { AgentProfile, AgentStatus, OfficeEvent, AgentVitals } from '../core/types';
+import { AgentProfile, AgentStatus, OfficeEvent, AgentVitals, AgentRoutineState, AgentActivityType, RoutineDestination } from '../core/types';
 import { ILlmProvider } from '../providers/ILlmProvider';
 import { ProviderFactory } from '../providers/ProviderFactory';
 
@@ -26,6 +26,15 @@ export abstract class BaseAgent {
       lastBreakActivity: 'Morning arrival at Beach HQ',
       ...(profile.vitals || {})
     };
+
+    // Phase 7: Initialize Autonomous Daily Routine
+    this.profile.routine = {
+      currentActivity: 'working_at_desk',
+      activityReason: 'Standard morning workstation shift',
+      destination: 'workstation',
+      activityStartedAt: new Date().toISOString(),
+      ...(profile.routine || {})
+    };
   }
 
   public getVitals(): AgentVitals {
@@ -36,6 +45,23 @@ export abstract class BaseAgent {
     if (!this.profile.vitals) return;
     Object.assign(this.profile.vitals, vitals);
     this.recalculateMoodAndProductivity();
+  }
+
+  public getRoutine(): AgentRoutineState {
+    return this.profile.routine!;
+  }
+
+  public setRoutine(routine: Partial<AgentRoutineState>): void {
+    if (!this.profile.routine) return;
+    const prev = this.profile.routine.currentActivity;
+    Object.assign(this.profile.routine, routine);
+    if (routine.currentActivity && routine.currentActivity !== prev) {
+      this.profile.routine.activityStartedAt = new Date().toISOString();
+      this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${this.profile.routine.currentActivity.replace('_', ' ').toUpperCase()} -> ${this.profile.routine.destination} (${this.profile.routine.activityReason})`, {
+        routine: this.profile.routine,
+        action: 'routine_shift'
+      });
+    }
   }
 
   public setStatus(status: AgentStatus): void {
@@ -201,6 +227,130 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
 
     const rawProductivity = (energyWeight + focusWeight + (0.3 - stressPenalty)) * disciplineFactor;
     v.productivity = Math.max(0.2, Math.min(1.8, Math.round(rawProductivity * 100) / 100));
+  }
+
+  public evaluateDailyRoutine(
+    scheduleState: { hour: number; minute: number; phase: string; dayPhase: string },
+    activeTasks: Array<{ id: string; title: string; department: string; status: string; priority: string; assignedWorkerId?: string; assignedLeadId?: string }> = []
+  ): AgentRoutineState {
+    const v = this.profile.vitals!;
+    const p = this.profile.personality;
+    const dept = this.profile.department;
+    const isLead = this.profile.level === 'TEAM_LEAD';
+    const isManager = this.profile.level === 'MANAGER' || this.profile.level === 'EXECUTIVE';
+
+    // Check personal active task assignment
+    const myActiveTask = activeTasks.find(t => 
+      t.status !== 'completed' && (
+        t.assignedWorkerId === this.profile.id || 
+        t.assignedLeadId === this.profile.id ||
+        (isManager && t.status === 'review_by_manager') ||
+        (isLead && t.department === dept)
+      )
+    );
+
+    const hasUrgentTask = myActiveTask && (myActiveTask.priority === 'urgent' || myActiveTask.priority === 'high');
+
+    let nextActivity: AgentActivityType = 'working_at_desk';
+    let destination: RoutineDestination = 'workstation';
+    let reason = 'Executing workstation responsibilities';
+
+    // 1. Time / Schedule Phase Priority
+    const totalMinutes = scheduleState.hour * 60 + scheduleState.minute;
+
+    if (scheduleState.phase === 'STANDUP') {
+      nextActivity = 'collaborating';
+      destination = 'pier_standup';
+      reason = 'Attending morning all-hands standup on ocean pier circle';
+    } else if (scheduleState.phase === 'LUNCH') {
+      nextActivity = 'eating_lunch';
+      destination = 'tiki_bar';
+      reason = 'Lunch hour break at the beachfront Tiki Bar & picnic tables';
+    } else if (scheduleState.phase === 'SUNSET_LOUNGE') {
+      if (hasUrgentTask && v.energy > 35) {
+        nextActivity = 'working_at_desk';
+        destination = 'workstation';
+        reason = `Overtime sprint on priority initiative "${myActiveTask!.title}" before dusk`;
+      } else {
+        nextActivity = 'socializing';
+        destination = 'campfire';
+        reason = `Golden hour sunset lounge at the campfire with ${p?.favoriteDrink || 'cold drinks'}`;
+      }
+    } else if (scheduleState.phase === 'NIGHT_REST') {
+      if (hasUrgentTask && v.energy > 40) {
+        nextActivity = 'working_at_desk';
+        destination = 'workstation';
+        reason = `Late-night emergency hotfix on "${myActiveTask!.title}"`;
+      } else if (totalMinutes >= 5 * 60 && totalMinutes < 9 * 60) {
+        nextActivity = 'arriving';
+        destination = 'workstation';
+        reason = 'Arrived at Beach HQ via morning ocean shuttle, setting up workstation';
+      } else {
+        nextActivity = 'resting_night';
+        destination = 'campfire';
+        reason = 'Office closed for night rest. Stargazing by the quiet campfire';
+      }
+    } else if (totalMinutes < 9 * 60) {
+      // Dawn arrival (before 9 AM)
+      nextActivity = 'arriving';
+      destination = 'workstation';
+      reason = 'Arrived at Beach HQ via morning ocean shuttle, setting up workstation';
+    } else if (scheduleState.phase === 'REVIEW_QA') {
+      if (dept === 'Quality & Testing' || isLead) {
+        nextActivity = 'reviewing_deliverable';
+        destination = 'collab_table';
+        reason = 'Supervisory review and automated test audit session at the cabana table';
+      } else if (myActiveTask) {
+        nextActivity = 'working_at_desk';
+        destination = 'workstation';
+        reason = `Refining implementation specs for "${myActiveTask.title}"`;
+      } else {
+        nextActivity = 'collaborating';
+        destination = 'collab_table';
+        reason = 'Cross-department architectural pairing and code review';
+      }
+    } else {
+      // DEEP FOCUS Workday Sprint (9:30 - 13:00, 14:00 - 17:00)
+      if (this.profile.status === 'chilling' || v.energy <= 20 || v.stress >= 85) {
+        nextActivity = 'taking_break';
+        destination = (p?.preferredHangout === 'volleyball' ? 'volleyball' : (p?.preferredHangout === 'campfire' ? 'campfire' : (p?.preferredHangout === 'pier' ? 'pier_edge' : 'tiki_bar')));
+        reason = `Fatigue recharge (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%). Resting at ${destination.replace('_', ' ')}`;
+      } else if (myActiveTask) {
+        nextActivity = 'working_at_desk';
+        destination = 'workstation';
+        reason = `Deep focus sprint on initiative "${myActiveTask.title}"`;
+      } else if (p && p.traits.sociability >= 8 && v.energy > 60) {
+        // High sociability agents initiate brief check-ins at collab table
+        nextActivity = 'collaborating';
+        destination = 'collab_table';
+        reason = 'Syncing cross-department dependencies at the central deck table';
+      } else {
+        nextActivity = 'working_at_desk';
+        destination = 'workstation';
+        reason = 'Researching architecture documentation and clean code patterns';
+      }
+    }
+
+    const updatedRoutine: AgentRoutineState = {
+      currentActivity: nextActivity,
+      activityReason: reason,
+      destination,
+      activityStartedAt: this.profile.routine?.currentActivity === nextActivity ? this.profile.routine.activityStartedAt : new Date().toISOString()
+    };
+
+    if (this.profile.routine?.currentActivity !== nextActivity || this.profile.routine?.destination !== destination) {
+      this.profile.routine = updatedRoutine;
+      this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${nextActivity.replace('_', ' ').toUpperCase()} -> ${destination.replace('_', ' ').toUpperCase()} (${reason})`, {
+        routine: updatedRoutine,
+        action: 'routine_shift',
+        destination,
+        activity: nextActivity
+      });
+    } else {
+      this.profile.routine = updatedRoutine;
+    }
+
+    return updatedRoutine;
   }
 
   public async think(prompt: string): Promise<string> {

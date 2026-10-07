@@ -1,10 +1,12 @@
 import { EventEmitter } from 'events';
 import { OrgChart } from './OrgChart';
+import { TaskBoard } from './TaskBoard';
 import { ScheduleState, WorkdayPhase, DayPhase, WorkStatus } from './types';
 
 export class WorkdayScheduler {
   private bus: EventEmitter;
   private org: OrgChart;
+  private taskBoard?: TaskBoard;
 
   private simulatedHour = 9; // Start at 9:00 AM (Standup)
   private simulatedMinute = 0;
@@ -66,11 +68,16 @@ export class WorkdayScheduler {
     LATE_NIGHT: 'Late Night'
   };
 
-  constructor(bus: EventEmitter, org: OrgChart) {
+  constructor(bus: EventEmitter, org: OrgChart, taskBoard?: TaskBoard) {
     this.bus = bus;
     this.org = org;
+    this.taskBoard = taskBoard;
     this.currentPhase = this.calculatePhase(this.simulatedHour, this.simulatedMinute);
     this.currentDayPhase = this.calculateDayPhase(this.simulatedHour, this.simulatedMinute);
+  }
+
+  public setTaskBoard(taskBoard: TaskBoard): void {
+    this.taskBoard = taskBoard;
   }
 
   public start(): void {
@@ -127,6 +134,18 @@ export class WorkdayScheduler {
     const allAgents = this.org.getAllAgents();
     for (const agent of allAgents) {
       agent.tickVitals(elapsedMinutes, this.currentPhase);
+    }
+
+    // Phase 7: Evaluate Autonomous Daily Routines based on Schedule, Priority, Energy & Tasks
+    const activeTasks = this.taskBoard ? this.taskBoard.getAllTasks().filter(t => t.status !== 'completed') : [];
+    const schedState = {
+      hour: this.simulatedHour,
+      minute: this.simulatedMinute,
+      phase: this.currentPhase,
+      dayPhase: this.currentDayPhase
+    };
+    for (const agent of allAgents) {
+      agent.evaluateDailyRoutine(schedState, activeTasks as any);
     }
 
     // Emit clock tick on every second so frontend clock display updates reliably

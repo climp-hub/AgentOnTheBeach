@@ -299,6 +299,30 @@
     .fill-focus { background: linear-gradient(90deg, #3b82f6, #06b6d4); }
     .fill-stress { background: linear-gradient(90deg, #10b981, #ef4444); }
 
+    /* Phase 7: Autonomous Daily Routine Styles */
+    .routine-banner {
+      margin-top: 6px;
+      padding: 5px 8px;
+      background: rgba(14, 165, 233, 0.08);
+      border-left: 2px solid #38bdf8;
+      border-radius: 4px;
+    }
+    .routine-activity-tag {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 0.3px;
+    }
+    .routine-reason-text {
+      font-size: 9px;
+      color: #94a3b8;
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
     /* Right Drawer: Live Telemetry & Tasks */
     .right-panel {
       position: absolute;
@@ -2140,6 +2164,10 @@
                   if (entry) {
                     entry.agent.vitals = a.vitals;
                     entry.agent.status = a.status;
+                    if (a.routine) {
+                      entry.agent.routine = a.routine;
+                      handleRoutineShift(a.id, a.routine);
+                    }
                   }
                 });
               }
@@ -2156,6 +2184,7 @@
       list.innerHTML = agents.map(a => {
         const p = a.personality;
         const v = a.vitals;
+        const r = a.routine;
         return `
         <div class="agent-card" onclick="focusAgent('${a.id}')">
           <div class="agent-row">
@@ -2187,6 +2216,16 @@
                   <div class="vital-gauge"><div class="vital-gauge-fill fill-stress" style="width: ${Math.round(v.stress)}%;"></div></div>
                 </div>
               </div>
+            </div>
+          ` : ''}
+
+          ${r ? `
+            <div class="routine-banner">
+              <div class="routine-activity-tag">
+                <span>🧭 ${r.currentActivity.replace(/_/g, ' ').toUpperCase()}</span>
+                <span style="opacity: 0.8; font-size: 8px;">📍 ${r.destination.replace(/_/g, ' ').toUpperCase()}</span>
+              </div>
+              <div class="routine-reason-text">${r.activityReason}</div>
             </div>
           ` : ''}
 
@@ -2236,10 +2275,12 @@
       if (!entry) return;
       const p = entry.agent.personality;
       const v = entry.agent.vitals;
+      const r = entry.agent.routine;
+      const routineText = r ? ` [🧭 ${r.currentActivity.replace(/_/g, ' ').toUpperCase()}: ${r.activityReason}]` : '';
       const vitalsText = v ? ` [⚡${Math.round(v.energy)}% • 🧘${Math.round(v.stress)}% • ${v.mood.toUpperCase()}]` : '';
       const quote = (entry.agent.status === 'chilling') 
-        ? (p ? `Chilling at the ${p.preferredHangout.replace('_', ' ')} with a ${p.favoriteDrink}! Quirk: ${p.quirk}${vitalsText}` : (chillQuotes[id] || `Enjoying the beach cafeteria breeze!${vitalsText}`))
-        : (p ? `[${p.archetype}] "${p.quirk}"${vitalsText}` : `${entry.agent.title} (${entry.agent.department})${vitalsText}`);
+        ? (p ? `Chilling at the ${p.preferredHangout.replace('_', ' ')} with a ${p.favoriteDrink}! Quirk: ${p.quirk}${vitalsText}${routineText}` : (chillQuotes[id] || `Enjoying the beach cafeteria breeze!${vitalsText}${routineText}`))
+        : (p ? `[${p.archetype}] "${p.quirk}"${vitalsText}${routineText}` : `${entry.agent.title} (${entry.agent.department})${vitalsText}${routineText}`);
       showSpeechBubble(entry.agent.name, quote, entry.group.position);
       controls.target.copy(entry.group.position);
       camera.position.set(entry.group.position.x + 6, entry.group.position.y + 5, entry.group.position.z + 8);
@@ -2263,6 +2304,50 @@
       bubble.style.top = `${clampedY}px`;
 
       setTimeout(() => { bubble.style.display = 'none'; }, 6000);
+    }
+
+    // Phase 7: Purposeful Routine Destinations & Autonomous Navigation
+    const routineDestinations = {
+      workstation: (entry) => entry.deskPos,
+      pier_standup: (entry) => {
+        if (entry.agent.id === 'mgr-ava') return new THREE.Vector3(0, 3.2, 14.8);
+        const pierCenter = new THREE.Vector3(0, 3.2, 18);
+        const idx = Array.from(agentMeshes.keys()).indexOf(entry.agent.id);
+        const angle = (idx / 8) * Math.PI * 2;
+        return new THREE.Vector3(pierCenter.x + Math.sin(angle) * 3.6, 3.2, pierCenter.z + Math.cos(angle) * 3.6);
+      },
+      collab_table: (entry) => {
+        const offset = (entry.agent.department === 'Engineering') ? -1.8 : (entry.agent.department === 'Quality & Testing' ? 1.8 : (entry.agent.department === 'Research & Strategy' ? -0.9 : 0.9));
+        return new THREE.Vector3(offset, 2.8, 3.8);
+      },
+      tiki_bar: (entry) => entry.chillPos,
+      campfire: (entry) => {
+        const firePos = new THREE.Vector3(20, 2.2, 12);
+        const idx = Array.from(agentMeshes.keys()).indexOf(entry.agent.id);
+        const angle = (idx / 9) * Math.PI * 2;
+        return new THREE.Vector3(firePos.x + Math.sin(angle) * 3.5, 2.2, firePos.z + Math.cos(angle) * 3.5);
+      },
+      volleyball: (entry) => new THREE.Vector3(22 + (Math.random() - 0.5) * 2, 2.0, 22 + (Math.random() - 0.5) * 2),
+      pier_edge: (entry) => new THREE.Vector3(0, 3.2, 28),
+      beach_exit: (entry) => new THREE.Vector3(0, 1.5, 36)
+    };
+
+    function handleRoutineShift(agentId, routine) {
+      const entry = agentMeshes.get(agentId);
+      if (!entry || !routine) return;
+      entry.agent.routine = routine;
+
+      const destFn = routineDestinations[routine.destination];
+      if (destFn) {
+        const destPos = destFn(entry);
+        if (destPos && !entry.targetPos.equals(destPos)) {
+          entry.targetPos.copy(destPos);
+        }
+      }
+
+      // Kinematics: toggle hand drink if eating or relaxing
+      const hasDrink = routine.currentActivity === 'eating_lunch' || routine.currentActivity === 'socializing' || routine.currentActivity === 'taking_break' || routine.currentActivity === 'resting_night';
+      if (entry.handDrinkGroup) entry.handDrinkGroup.visible = hasDrink;
     }
 
     /* Camera Preset Controls */

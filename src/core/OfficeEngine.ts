@@ -52,7 +52,7 @@ export class OfficeEngine {
     this.taskBoard = new TaskBoard(this.bus);
     this.meetingRoom = new MeetingRoom(this.bus, this.org);
     this.memoryManager = new MemoryManager(this.bus);
-    this.workdayScheduler = new WorkdayScheduler(this.bus, this.org);
+    this.workdayScheduler = new WorkdayScheduler(this.bus, this.org, this.taskBoard);
     this.chatManager = new ChatManager(this.bus, this.org, this.memoryManager);
     this.companyStateService = new CompanyStateService(this.org, this.taskBoard, this.workdayScheduler, this.memoryManager);
 

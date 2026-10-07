@@ -92,6 +92,12 @@ export class OrgChart {
         totalBreakMinutesToday: 0,
         lastBreakActivity: 'First day onboarding welcome',
         ...(req.vitals || {})
+      },
+      routine: {
+        currentActivity: 'arriving',
+        activityReason: 'New team member joining the Beach HQ roster',
+        destination: 'workstation',
+        activityStartedAt: new Date().toISOString()
       }
     };
 

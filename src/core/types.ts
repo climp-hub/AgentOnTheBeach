@@ -56,6 +56,35 @@ export interface AgentVitals {
   lastBreakActivity?: string;
 }
 
+export type AgentActivityType =
+  | 'arriving'
+  | 'working_at_desk'
+  | 'collaborating'
+  | 'taking_break'
+  | 'eating_lunch'
+  | 'socializing'
+  | 'reviewing_deliverable'
+  | 'leaving'
+  | 'resting_night';
+
+export type RoutineDestination = 
+  | 'workstation' 
+  | 'pier_standup' 
+  | 'collab_table' 
+  | 'tiki_bar' 
+  | 'campfire' 
+  | 'volleyball' 
+  | 'pier_edge' 
+  | 'beach_exit';
+
+export interface AgentRoutineState {
+  currentActivity: AgentActivityType;
+  activityReason: string;
+  destination: RoutineDestination;
+  activityStartedAt: string;
+  targetPartnerId?: string;
+}
+
 export interface AgentProfile {
   id: string;
   name: string;
@@ -72,6 +101,7 @@ export interface AgentProfile {
   model: string;
   personality?: AgentPersonality;
   vitals?: AgentVitals;
+  routine?: AgentRoutineState;
 }
 
 export interface TaskReview {
