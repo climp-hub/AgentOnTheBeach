@@ -27,6 +27,7 @@ export function setupCommands(engine: OfficeEngine): Command {
     .action(() => {
       const cli = new InteractiveCLI(engine);
       cli.displayOrgChart();
+      process.exit(0);
     });
 
   // Direct standup command
@@ -36,6 +37,7 @@ export function setupCommands(engine: OfficeEngine): Command {
     .action(async () => {
       const cli = new InteractiveCLI(engine);
       await cli.handleStandup();
+      process.exit(0);
     });
 
   // Direct task dispatch command
@@ -59,6 +61,7 @@ export function setupCommands(engine: OfficeEngine): Command {
 
       console.log(chalk.bold.green(`\n✔ Task Completed with status: ${completed.status.toUpperCase()}`));
       console.log(chalk.cyan(`Deliverable summary:\n${completed.deliverable?.slice(0, 500)}...`));
+      process.exit(0);
     });
 
   // Direct server start command

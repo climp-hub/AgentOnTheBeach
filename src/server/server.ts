@@ -82,6 +82,55 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, agent: agent.profile });
   });
 
+  // Dynamic HR Agent Hiring
+  app.post('/api/agents/hire', (req: Request, res: Response) => {
+    const { name, title, department, level, avatar, skills, persona, systemPrompt, provider, model, reportsTo } = req.body;
+    if (!name || !title || !department) {
+      return res.status(400).json({ success: false, error: 'Name, title, and department are required' });
+    }
+
+    try {
+      const newAgent = engine.org.hireAgent({
+        name,
+        title,
+        department,
+        level: level || 'WORKER',
+        avatar: avatar || '🌴',
+        skills: Array.isArray(skills) ? skills : [skills || 'Autonomous Execution'],
+        persona,
+        systemPrompt,
+        provider: provider || 'opencode',
+        model: model || 'muse-spark-1.3-contributor-free',
+        reportsTo
+      });
+
+      // Record welcome memory
+      engine.memoryManager.addMemory({
+        agentId: newAgent.profile.id,
+        agentName: newAgent.profile.name,
+        department: newAgent.profile.department,
+        type: 'achievement',
+        content: `Officially joined Agent Office on the Beach as ${newAgent.profile.title}! Ready to collaborate on island initiatives.`,
+        tags: ['hr', 'onboarding', 'new-hire'],
+        importance: 7
+      });
+
+      // Post welcome message in #all-beach-office
+      engine.chatManager.postMessage('#all-beach-office', {
+        authorId: newAgent.profile.id,
+        authorName: newAgent.profile.name,
+        authorAvatar: newAgent.profile.avatar,
+        authorDepartment: newAgent.profile.department,
+        authorRole: newAgent.profile.level,
+        content: `🌴 Excited to join the team as ${newAgent.profile.title} in ${newAgent.profile.department}! Hello everyone!`
+      }).catch(() => {});
+
+      res.status(201).json({ success: true, agent: newAgent.profile });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
   // Tasks
   app.get('/api/tasks', (req: Request, res: Response) => {
     const tasks = engine.taskBoard.getAllTasks();
@@ -227,6 +276,134 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, events: engine.getRecentEvents() });
   });
 
+  // Circadian Workday Schedule
+  app.get('/api/schedule', (req: Request, res: Response) => {
+    res.json({ success: true, state: engine.workdayScheduler.getState() });
+  });
+
+  app.post('/api/schedule/set-phase', (req: Request, res: Response) => {
+    const { phase } = req.body;
+    if (!phase) {
+      return res.status(400).json({ success: false, error: 'phase is required' });
+    }
+    engine.workdayScheduler.setPhase(phase);
+    res.json({ success: true, state: engine.workdayScheduler.getState() });
+  });
+
+  app.post('/api/schedule/speed', (req: Request, res: Response) => {
+    const { speed } = req.body;
+    const num = parseFloat(speed);
+    if (isNaN(num)) {
+      return res.status(400).json({ success: false, error: 'speed must be a number' });
+    }
+    engine.workdayScheduler.setSpeed(num);
+    res.json({ success: true, state: engine.workdayScheduler.getState() });
+  });
+
+  app.post('/api/schedule/toggle-pause', (req: Request, res: Response) => {
+    const isPaused = engine.workdayScheduler.togglePause();
+    res.json({ success: true, isPaused, state: engine.workdayScheduler.getState() });
+  });
+
+  app.post('/api/schedule/set-time', (req: Request, res: Response) => {
+    const { hour, minute } = req.body;
+    const h = parseInt(hour, 10);
+    const m = parseInt(minute ?? '0', 10);
+    if (isNaN(h)) {
+      return res.status(400).json({ success: false, error: 'hour must be a valid number' });
+    }
+    engine.workdayScheduler.setTime(h, isNaN(m) ? 0 : m);
+    res.json({ success: true, state: engine.workdayScheduler.getState() });
+  });
+
+  app.post('/api/schedule/set-realtime', (req: Request, res: Response) => {
+    const { enabled } = req.body;
+    engine.workdayScheduler.setRealTime(Boolean(enabled));
+    res.json({ success: true, state: engine.workdayScheduler.getState() });
+  });
+
+  // Persistent Vector Memories
+  app.get('/api/memories', (req: Request, res: Response) => {
+    const { agentId, department, query, type, limit } = req.query;
+    const lim = limit ? parseInt(limit as string, 10) : undefined;
+
+    if (query) {
+      const results = engine.memoryManager.searchMemories(query as string, {
+        agentId: agentId as string,
+        department: department as string,
+        limit: lim
+      });
+      return res.json({ success: true, count: results.length, memories: results });
+    }
+
+    const memories = engine.memoryManager.getMemories({
+      agentId: agentId as string,
+      department: department as string,
+      type: type as string,
+      limit: lim
+    });
+    res.json({ success: true, count: memories.length, memories });
+  });
+
+  app.post('/api/memories', (req: Request, res: Response) => {
+    const { agentId, agentName, department, type, content, tags, importance } = req.body;
+    if (!agentId || !content) {
+      return res.status(400).json({ success: false, error: 'agentId and content required' });
+    }
+
+    const memory = engine.memoryManager.addMemory({
+      agentId,
+      agentName: agentName || 'Beach Agent',
+      department: department || 'General',
+      type: type || 'social',
+      content,
+      tags: tags || [],
+      importance: importance || 5
+    });
+
+    res.status(201).json({ success: true, memory });
+  });
+
+  app.delete('/api/memories/:id', (req: Request, res: Response) => {
+    const deleted = engine.memoryManager.deleteMemory(String(req.params.id));
+    res.json({ success: deleted });
+  });
+
+  // Departmental Slack-Style Chat
+  app.get('/api/chat/channels', (req: Request, res: Response) => {
+    const channels = engine.chatManager.getChannels();
+    res.json({ success: true, channels });
+  });
+
+  app.get('/api/chat/messages', (req: Request, res: Response) => {
+    const channel = (req.query.channel as string) || '#all-beach-office';
+    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
+    const messages = engine.chatManager.getMessages(channel, limit);
+    res.json({ success: true, channel, count: messages.length, messages });
+  });
+
+  app.post('/api/chat/messages', async (req: Request, res: Response) => {
+    const { channel, authorId, authorName, authorAvatar, authorDepartment, authorRole, content } = req.body;
+    if (!channel || !content) {
+      return res.status(400).json({ success: false, error: 'channel and content required' });
+    }
+
+    try {
+      const msg = await engine.chatManager.postMessage(channel, {
+        authorId: authorId || 'boss-user',
+        authorName: authorName || 'Ava Stone (Boss Mode)',
+        authorAvatar: authorAvatar || '👑',
+        authorDepartment: authorDepartment || 'Executive',
+        authorRole: authorRole || 'MANAGER',
+        content
+      });
+
+      res.status(201).json({ success: true, message: msg });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
   // Workspace Files API
   app.get('/api/workspace', async (req: Request, res: Response) => {
     const fs = await import('fs');
@@ -280,6 +457,65 @@ export function createServer(engine: OfficeEngine) {
     try {
       const content = fs.readFileSync(target, 'utf-8');
       res.json({ success: true, taskId: safeTask, fileName: safeFile, content });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // Voice & Executive Manager Interaction
+  app.get('/api/manager/state', (req: Request, res: Response) => {
+    try {
+      const state = engine.companyStateService.getLiveState();
+      res.json({ success: true, state });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/manager/interact', async (req: Request, res: Response) => {
+    const { prompt, history } = req.body;
+    if (!prompt || typeof prompt !== 'string') {
+      return res.status(400).json({ success: false, error: 'prompt string is required' });
+    }
+
+    const manager = engine.org.getManager();
+    if (!manager) {
+      return res.status(500).json({ success: false, error: 'No Manager agent found in organization' });
+    }
+
+    try {
+      const liveState = engine.companyStateService.getLiveState();
+      const interactionResponse = await manager.interactWithBoss(prompt, liveState, history);
+
+      let actionExecution: string | undefined = undefined;
+      if (interactionResponse.action) {
+        actionExecution = await engine.executeManagerAction(interactionResponse.action);
+      }
+
+      engine.bus.emit('office_event', {
+        id: Math.random().toString(36).substring(2, 9),
+        type: 'agent:manager_voice',
+        timestamp: new Date().toISOString(),
+        agentId: manager.profile.id,
+        agentName: manager.profile.name,
+        message: `👑 Ava Stone: "${interactionResponse.speech}"`,
+        data: {
+          prompt,
+          speech: interactionResponse.speech,
+          action: interactionResponse.action,
+          actionExecution,
+          reasoning: interactionResponse.reasoning
+        }
+      });
+
+      res.json({
+        success: true,
+        speech: interactionResponse.speech,
+        action: interactionResponse.action,
+        actionExecution,
+        reasoning: interactionResponse.reasoning,
+        state: liveState
+      });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
     }

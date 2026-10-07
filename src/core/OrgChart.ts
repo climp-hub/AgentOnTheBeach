@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { AgentProfile, Department, RoleLevel } from './types';
+import { AgentProfile, Department, RoleLevel, HireAgentRequest } from './types';
 import { BaseAgent } from '../agents/BaseAgent';
 import { ManagerAgent } from '../agents/ManagerAgent';
 import { TeamLeadAgent } from '../agents/TeamLeadAgent';
@@ -33,6 +33,64 @@ export class OrgChart {
     }
 
     this.agents.set(profile.id, agent);
+    return agent;
+  }
+
+  public hireAgent(req: HireAgentRequest): BaseAgent {
+    const id = `agent-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+
+    // Determine reporting line
+    let reportsTo = req.reportsTo;
+    if (!reportsTo) {
+      if (req.level === 'TEAM_LEAD') {
+        const mgr = this.getManager();
+        if (mgr) reportsTo = mgr.profile.id;
+      } else {
+        const deptLead = this.getDepartmentLead(req.department);
+        if (deptLead) {
+          reportsTo = deptLead.profile.id;
+        } else {
+          const mgr = this.getManager();
+          if (mgr) reportsTo = mgr.profile.id;
+        }
+      }
+    }
+
+    const profile: AgentProfile = {
+      id,
+      name: req.name,
+      title: req.title,
+      department: req.department,
+      level: req.level || 'WORKER',
+      avatar: req.avatar || '🌴',
+      reportsTo,
+      directReports: [],
+      skills: req.skills || ['Autonomous Execution', 'Problem Solving'],
+      systemPrompt: req.systemPrompt || `You are ${req.name}, ${req.title} in the ${req.department} department. Execute tasks with precision, maintain high code quality, and enjoy the beachfront work culture.`,
+      status: 'idle',
+      provider: req.provider || 'opencode',
+      model: req.model || 'muse-spark-1.3-contributor-free'
+    };
+
+    if (reportsTo) {
+      const supervisor = this.getAgent(reportsTo);
+      if (supervisor && !supervisor.profile.directReports.includes(id)) {
+        supervisor.profile.directReports.push(id);
+      }
+    }
+
+    const agent = this.registerAgent(profile);
+
+    this.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'agent:hired',
+      timestamp: new Date().toISOString(),
+      agentId: profile.id,
+      agentName: profile.name,
+      message: `🎉 Welcome to Beach HQ! New agent hired: ${profile.name} — ${profile.title} [${profile.department}]`,
+      data: profile
+    });
+
     return agent;
   }
 

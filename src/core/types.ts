@@ -106,6 +106,8 @@ export type OfficeEventType =
   | 'agent:message'
   | 'agent:thought'
   | 'agent:chatter'
+  | 'agent:hired'
+  | 'agent:drink_served'
   | 'task:created'
   | 'task:delegated'
   | 'task:progress'
@@ -116,7 +118,11 @@ export type OfficeEventType =
   | 'task:completed'
   | 'meeting:started'
   | 'meeting:speech'
-  | 'meeting:concluded';
+  | 'meeting:concluded'
+  | 'schedule:phase_change'
+  | 'schedule:tick'
+  | 'chat:message'
+  | 'memory:added';
 
 export interface OfficeEvent {
   id: string;
@@ -132,4 +138,163 @@ export interface OfficeEvent {
   message: string;
   data?: any;
 }
+
+// Phase 3: Circadian Workday Schedule & Dynamic World Clock Types
+export type WorkdayPhase = 
+  | 'STANDUP'
+  | 'DEEP_FOCUS'
+  | 'LUNCH'
+  | 'REVIEW_QA'
+  | 'SUNSET_LOUNGE'
+  | 'NIGHT_REST';
+
+export type DayPhase =
+  | 'DAWN'          // 05:00 - 07:00
+  | 'MORNING'       // 07:00 - 10:00
+  | 'MIDDAY'        // 10:00 - 16:00
+  | 'GOLDEN_HOUR'   // 16:00 - 18:30
+  | 'SUNSET_DUSK'   // 18:30 - 20:00
+  | 'NIGHT'         // 20:00 - 00:00
+  | 'LATE_NIGHT';   // 00:00 - 05:00
+
+export type WorkStatus = 'WORKDAY ACTIVE' | 'AFTER HOURS';
+
+export interface ScheduleState {
+  hour: number;
+  minute: number;
+  second?: number;
+  timeDecimal: number; // e.g. 17.5 for 17:30:00, continuous float for sun/sky interpolation
+  timeString: string;
+  dayPhase: DayPhase;
+  dayPhaseTitle: string;
+  workStatus: WorkStatus;
+  phase: WorkdayPhase;
+  phaseTitle: string;
+  phaseDescription: string;
+  speedMultiplier: number;
+  isPaused: boolean;
+  isRealTime: boolean;
+}
+
+// Phase 3: Persistent Vector Memory Types
+export interface AgentMemory {
+  id: string;
+  agentId: string;
+  agentName: string;
+  department: Department | string;
+  timestamp: string;
+  type: 'task' | 'review' | 'chat' | 'social' | 'inside_joke' | 'achievement';
+  content: string;
+  tags: string[];
+  importance: number; // 1-10
+}
+
+// Phase 3: Departmental Slack-Style Chat Types
+export interface ChatMessage {
+  id: string;
+  channel: string; // e.g. '#all-beach-office', '#engineering', '#research-lab', '#watercooler-tiki'
+  authorId: string;
+  authorName: string;
+  authorAvatar: string;
+  authorDepartment?: string;
+  authorRole?: RoleLevel | string;
+  content: string;
+  timestamp: string;
+  reactions?: Record<string, number>;
+}
+
+// Phase 3: Dynamic HR Agent Hiring Request
+export interface HireAgentRequest {
+  name: string;
+  title: string;
+  department: Department;
+  level: RoleLevel;
+  avatar?: string;
+  skills?: string[];
+  persona?: string;
+  systemPrompt?: string;
+  provider?: 'mock' | 'ollama' | 'openai' | 'opencode';
+  model?: string;
+  reportsTo?: string;
+}
+
+// Manager Voice Interaction & Executive State Types
+export interface DepartmentSummary {
+  name: Department;
+  leadName: string;
+  leadStatus: AgentStatus;
+  workerCount: number;
+  activeTaskCount: number;
+  health: 'healthy' | 'busy' | 'blocked';
+  currentFocus: string;
+}
+
+export interface CompanyExecutiveState {
+  timestamp: string;
+  schedule: {
+    time: string;
+    phase: WorkdayPhase;
+    phaseTitle: string;
+    dayPhase?: DayPhase;
+    dayPhaseTitle?: string;
+    workStatus?: WorkStatus;
+    timeDecimal?: number;
+    isPaused: boolean;
+  };
+  metrics: {
+    totalAgents: number;
+    working: number;
+    idle: number;
+    reviewing: number;
+    inMeeting: number;
+    chilling: number;
+    activeTasks: number;
+    criticalTasks: number;
+    completedTasks: number;
+    blockedTasks: number;
+  };
+  departments: DepartmentSummary[];
+  activeTasks: Array<{
+    id: string;
+    title: string;
+    department: Department;
+    priority: TaskPriority;
+    status: TaskStatus;
+    assignedLeadName?: string;
+    assignedWorkerName?: string;
+    subtaskCount: number;
+    completedSubtasks: number;
+  }>;
+  blockers: Array<{
+    taskId: string;
+    title: string;
+    department: Department;
+    reason: string;
+  }>;
+  recentMilestones: string[];
+  recentMemories: string[];
+  recommendedFocus: string;
+}
+
+export interface ManagerActionCommand {
+  type: 'create_task' | 'call_standup' | 'set_schedule_phase' | 'order_team_drink' | 'inspect_agent' | 'assign_task';
+  parameters: Record<string, any>;
+}
+
+export interface ManagerInteractionRequest {
+  query: string;
+  history?: Array<{ role: 'boss' | 'manager'; content: string }>;
+}
+
+export interface ManagerInteractionResponse {
+  success: boolean;
+  speech: string;
+  actionExecuted?: {
+    action: ManagerActionCommand;
+    result: string;
+  } | null;
+  reasoning?: string;
+  state: CompanyExecutiveState;
+}
+
 

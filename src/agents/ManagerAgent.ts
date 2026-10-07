@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 import { BaseAgent } from './BaseAgent';
-import { AgentProfile, Department, Task, TaskReview } from '../core/types';
+import { AgentProfile, Department, Task, TaskReview, CompanyExecutiveState, ManagerActionCommand, DepartmentSummary } from '../core/types';
 import { TeamLeadAgent } from './TeamLeadAgent';
 
 export class ManagerAgent extends BaseAgent {
@@ -98,6 +98,225 @@ Deliver a concise closing message to the company (2-3 sentences), summarizing te
     return await this.provider.generate(prompt, {
       systemPrompt: this.profile.systemPrompt
     });
+  }
+
+  /**
+   * Direct Face-to-Face Executive Voice Interaction with the Boss
+   */
+  public async interactWithBoss(
+    userQuery: string,
+    state: CompanyExecutiveState,
+    history?: Array<{ role: 'boss' | 'manager'; content: string }>
+  ): Promise<{
+    speech: string;
+    action: ManagerActionCommand | null;
+    reasoning?: string;
+  }> {
+    this.setStatus('busy');
+    this.emitEvent('agent:thought', `${this.profile.name} (Manager) is formulating executive voice response to Boss query: "${userQuery.slice(0, 80)}"`);
+
+    const historyPrompt = history && history.length > 0
+      ? `Recent Conversation History:\n${history.map(h => `${h.role === 'boss' ? 'Boss' : 'Ava'}: "${h.content}"`).join('\n')}\n\n`
+      : '';
+
+    const prompt = `You are Ava Stone, General Manager of this Autonomous Beach AI Office. You are currently speaking face-to-face with the Boss.
+
+${historyPrompt}CURRENT REAL COMPANY TELEMETRY STATE:
+- Time: ${state.schedule.time} [Phase: ${state.schedule.phaseTitle}] (Paused: ${state.schedule.isPaused})
+- Total Personnel: ${state.metrics.totalAgents} employees (${state.metrics.working} working, ${state.metrics.idle} idle, ${state.metrics.reviewing} reviewing, ${state.metrics.inMeeting} in meeting, ${state.metrics.chilling} chilling/break)
+- Tasks: ${state.metrics.activeTasks} in progress, ${state.metrics.criticalTasks} high/urgent priority, ${state.metrics.completedTasks} completed, ${state.metrics.blockedTasks} blockers
+- Department Status:
+${state.departments.map((d: DepartmentSummary) => `  * ${d.name}: Lead ${d.leadName} (${d.leadStatus}), ${d.workerCount} specialists, ${d.activeTaskCount} active tasks, Health: ${d.health.toUpperCase()}, Focus: ${d.currentFocus}`).join('\n')}
+- Active Initiatives:
+${state.activeTasks.length > 0 ? state.activeTasks.map((t: any) => `  * [${t.priority.toUpperCase()}] "${t.title}" (${t.department}) - Status: ${t.status}`).join('\n') : '  * No active initiatives currently in pipeline.'}
+- Critical Blockers:
+${state.blockers.length > 0 ? state.blockers.map((b: any) => `  * Blocker in ${b.department}: "${b.title}" - ${b.reason}`).join('\n') : '  * None. No active blockers.'}
+- Recent Completed Work:
+${state.recentMilestones.length > 0 ? state.recentMilestones.map((m: string) => `  * ${m}`).join('\n') : '  * Fresh sprint started.'}
+- Recommended Priority: ${state.recommendedFocus}
+
+Boss just asked / said:
+"${userQuery}"
+
+AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedule, or create work):
+- create_task: { "type": "create_task", "parameters": { "title": string, "department": "Engineering" | "Research & Strategy" | "Quality & Testing" | "Product & Design", "priority": "low" | "medium" | "high" | "urgent", "description": string } }
+- call_standup: { "type": "call_standup", "parameters": { "agenda": string } }
+- set_schedule_phase: { "type": "set_schedule_phase", "parameters": { "phase": "STANDUP" | "DEEP_FOCUS" | "LUNCH" | "REVIEW_QA" | "SUNSET_LOUNGE" | "NIGHT_REST" } }
+- order_team_drink: { "type": "order_team_drink", "parameters": { "agentId": string, "drinkType": "beer" | "espresso" | "coconut" | "cocktail" } }
+
+INSTRUCTIONS:
+1. Base your answer STRICTLY on the real numbers and facts above. Do not hallucinate or invent non-existent tasks.
+2. Tone: Confident, articulate, authoritative, professional executive.
+3. Keep spoken answer to 2-4 sentences max so it sounds natural when spoken aloud via Text-to-Speech.
+4. Output STRICT JSON format only:
+{
+  "speech": "Your concise spoken answer for TTS (2-4 sentences)",
+  "action": <Action object from above if Boss requested an action, or null if query/question>,
+  "reasoning": "Brief executive rationale"
+}`;
+
+    try {
+      const response = await this.provider.generate(prompt, {
+        systemPrompt: this.profile.systemPrompt
+      });
+
+      const jsonMatch = response.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed.speech) {
+          this.setStatus('idle');
+          return {
+            speech: parsed.speech.replace(/[\n\r]+/g, ' ').trim(),
+            action: parsed.action || null,
+            reasoning: parsed.reasoning
+          };
+        }
+      }
+
+      // If no clean JSON match, clean up raw text response or fall back to live grounding
+      this.setStatus('idle');
+      const cleanSpeech = response.replace(/^\{[\s\S]*\}$/, '').trim() || response.trim();
+      if (!cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && cleanSpeech.length > 15) {
+        return {
+          speech: cleanSpeech.slice(0, 300),
+          action: null,
+          reasoning: 'Extracted response from LLM output'
+        };
+      }
+      return this.synthesizeGroundedResponse(userQuery, state);
+    } catch (err: any) {
+      this.setStatus('idle');
+      return this.synthesizeGroundedResponse(userQuery, state, err.message);
+    }
+  }
+
+  private synthesizeGroundedResponse(
+    userQuery: string,
+    state: CompanyExecutiveState,
+    errorDetail?: string
+  ): { speech: string; action: ManagerActionCommand | null; reasoning?: string } {
+    const q = userQuery.toLowerCase();
+
+    // 1. Briefing request
+    if (q.includes('briefing')) {
+      let speech = `Good day, Boss. Here is today's executive briefing: We currently have ${state.metrics.totalAgents} personnel active on the island.`;
+      if (state.metrics.activeTasks > 0) {
+        speech += ` There are ${state.metrics.activeTasks} initiatives in progress, with ${state.metrics.criticalTasks} critical tasks.`;
+      } else {
+        speech += ` Our delivery pipelines are clear and all teams are operating under the ${state.schedule.phaseTitle} schedule.`;
+      }
+      if (state.blockers.length > 0) {
+        speech += ` Critical notice: ${state.blockers[0].department} reports a blocker on "${state.blockers[0].title}".`;
+      } else {
+        speech += ` Zero critical blockers reported across all departments.`;
+      }
+      speech += ` Recommended focus: ${state.recommendedFocus}`;
+      return { speech, action: null, reasoning: 'Synthesized live executive briefing from company state' };
+    }
+
+    // 2. What's happening / status / how many agents
+    if (q.includes('what\'s happening') || q.includes('happening today') || q.includes('how many') || q.includes('status')) {
+      const working = state.metrics.working;
+      let speech = `We currently have ${state.metrics.totalAgents} agents on the roster`;
+      speech += working > 0 ? `, with ${working} actively working.` : ` in the ${state.schedule.phaseTitle} phase.`;
+      if (state.activeTasks.length > 0) {
+        speech += ` Key focus is "${state.activeTasks[0].title}" in ${state.activeTasks[0].department}.`;
+      }
+      if (state.blockers.length > 0) {
+        speech += ` Warning: ${state.blockers[0].department} is blocked on "${state.blockers[0].title}".`;
+      } else {
+        speech += ` There are no blockers impeding progress.`;
+      }
+      return { speech, action: null, reasoning: 'Live telemetry status report' };
+    }
+
+    // 3. Blockers / Critical issues
+    if (q.includes('block') || q.includes('critical') || q.includes('issues')) {
+      if (state.blockers.length > 0) {
+        const b = state.blockers[0];
+        return {
+          speech: `Yes Boss, we have ${state.blockers.length} active blocker in ${b.department} on "${b.title}": ${b.reason}. I recommend addressing this first.`,
+          action: null,
+          reasoning: 'Grounded blocker telemetry'
+        };
+      }
+      return {
+        speech: `No critical issues or blocked tasks at this moment, Boss. All departments report healthy status.`,
+        action: null,
+        reasoning: 'Zero blockers reported'
+      };
+    }
+
+    // 4. Completed work
+    if (q.includes('complete') || q.includes('finished') || q.includes('done') || q.includes('deliverable')) {
+      if (state.recentMilestones.length > 0) {
+        return {
+          speech: `The team has successfully completed ${state.metrics.completedTasks} initiatives. Highlights include: ${state.recentMilestones.slice(0, 2).join(' and ')}. Artifacts are archived in the workspace.`,
+          action: null,
+          reasoning: 'Reported recent milestones'
+        };
+      }
+      return {
+        speech: `We have completed ${state.metrics.completedTasks} initiatives so far. Specialist agents are ready for new assignments.`,
+        action: null,
+        reasoning: 'Roster status'
+      };
+    }
+
+    // 5. Actions: Create task
+    if (q.includes('task') && (q.includes('create') || q.includes('assign') || q.includes('audit'))) {
+      let dept: Department = 'Engineering';
+      if (q.includes('research')) dept = 'Research & Strategy';
+      else if (q.includes('qa') || q.includes('quality') || q.includes('test')) dept = 'Quality & Testing';
+      else if (q.includes('design') || q.includes('product')) dept = 'Product & Design';
+
+      const title = userQuery.replace(/create\s+(a\s+)?(new\s+)?(high\s+priority\s+)?(task|initiative)(\s+for\s+[a-z\s&]+)?(:|\s+to)?/i, '').trim() || 'Executive Strategic Initiative';
+      return {
+        speech: `Understood, Boss. Creating initiative "${title}" for ${dept} with high priority. The pipeline is running.`,
+        action: {
+          type: 'create_task',
+          parameters: {
+            title,
+            department: dept,
+            priority: 'high',
+            description: `Executive order: ${title}`
+          }
+        },
+        reasoning: 'Dispatched create_task action'
+      };
+    }
+
+    // 6. Action: Call standup
+    if (q.includes('standup') && (q.includes('convene') || q.includes('call') || q.includes('start') || q.includes('pier'))) {
+      return {
+        speech: `Right away, Boss. All-hands standup is convened on the pier. Schedule shifted to morning standup.`,
+        action: {
+          type: 'call_standup',
+          parameters: { agenda: 'Executive Alignment' }
+        },
+        reasoning: 'Dispatched call_standup action'
+      };
+    }
+
+    // 7. Action: Order drink
+    if (q.includes('drink') || q.includes('cocktail') || q.includes('beer') || q.includes('coffee') || q.includes('round')) {
+      const drinkType = q.includes('beer') ? 'beer' : (q.includes('espresso') || q.includes('coffee') ? 'espresso' : 'cocktail');
+      return {
+        speech: `A round of ${drinkType}s is on the company tab at the beachfront Tiki Bar! Cheers to the team.`,
+        action: {
+          type: 'order_team_drink',
+          parameters: { drinkType }
+        },
+        reasoning: 'Dispatched order_team_drink action'
+      };
+    }
+
+    // Default grounded answer
+    return {
+      speech: `Good day, Boss. All ${state.metrics.totalAgents} agents are stationed across our beachfront office under the ${state.schedule.phaseTitle} schedule. Operations are running smoothly.`,
+      action: null,
+      reasoning: errorDetail ? `State fallback (${errorDetail})` : 'Live state synthesized executive response'
+    };
   }
 }
 

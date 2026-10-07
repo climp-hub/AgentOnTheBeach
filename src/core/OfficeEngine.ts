@@ -2,8 +2,12 @@ import { EventEmitter } from 'events';
 import { OrgChart } from './OrgChart';
 import { TaskBoard } from './TaskBoard';
 import { MeetingRoom } from './MeetingRoom';
+import { MemoryManager } from './MemoryManager';
+import { WorkdayScheduler } from './WorkdayScheduler';
+import { ChatManager } from './ChatManager';
+import { CompanyStateService } from './CompanyStateService';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
-import { Department, OfficeEvent, Task, TaskPriority } from './types';
+import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
 import { TeamLeadAgent } from '../agents/TeamLeadAgent';
 import { WorkerAgent } from '../agents/WorkerAgent';
@@ -13,6 +17,10 @@ export class OfficeEngine {
   public org: OrgChart;
   public taskBoard: TaskBoard;
   public meetingRoom: MeetingRoom;
+  public memoryManager: MemoryManager;
+  public workdayScheduler: WorkdayScheduler;
+  public chatManager: ChatManager;
+  public companyStateService: CompanyStateService;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
   private socialInterval: NodeJS.Timeout | null = null;
@@ -43,6 +51,10 @@ export class OfficeEngine {
     this.org = new OrgChart(this.bus, DEFAULT_OFFICE_AGENTS);
     this.taskBoard = new TaskBoard(this.bus);
     this.meetingRoom = new MeetingRoom(this.bus, this.org);
+    this.memoryManager = new MemoryManager(this.bus);
+    this.workdayScheduler = new WorkdayScheduler(this.bus, this.org);
+    this.chatManager = new ChatManager(this.bus, this.org, this.memoryManager);
+    this.companyStateService = new CompanyStateService(this.org, this.taskBoard, this.workdayScheduler, this.memoryManager);
 
     this.bus.on('office_event', (event: OfficeEvent) => {
       this.recentEvents.push(event);
@@ -52,6 +64,7 @@ export class OfficeEngine {
     });
 
     this.startAutonomousSocialLoop();
+    this.workdayScheduler.start();
   }
 
   /**
@@ -97,6 +110,7 @@ export class OfficeEngine {
         }
       }
     }, 14000);
+    this.socialInterval.unref();
   }
 
   public stopAutonomousSocialLoop(): void {
@@ -241,6 +255,27 @@ export class OfficeEngine {
         taskId: task.id,
         message: `🎉 Initiative "${task.title}" completed and approved by Executive Manager!`
       });
+
+      // Record in persistent vector memory
+      this.memoryManager.addMemory({
+        agentId: manager.profile.id,
+        agentName: manager.profile.name,
+        department: task.department,
+        type: 'achievement',
+        content: `Completed and signed off initiative: "${task.title}". Full deliverable archived to workspace.`,
+        tags: [task.department.toLowerCase(), 'initiative-completed', 'executive-signoff'],
+        importance: 8
+      });
+
+      // Announce in company-wide chat channel
+      this.chatManager.postMessage('#all-beach-office', {
+        authorId: manager.profile.id,
+        authorName: manager.profile.name,
+        authorAvatar: manager.profile.avatar,
+        authorDepartment: manager.profile.department,
+        authorRole: manager.profile.level,
+        content: `🎉 Initiative "${task.title}" has successfully passed final review and is certified complete!`
+      }).catch(() => {});
     } else {
       this.taskBoard.updateStatus(task.id, 'rejected', `Office Manager requested revisions.`);
       this.bus.emit('office_event', {
@@ -255,6 +290,158 @@ export class OfficeEngine {
     }
 
     return task;
+  }
+
+  /**
+   * Execute validated actions decided by Office Manager during Boss interactions
+   */
+  public async executeManagerAction(action: ManagerActionCommand): Promise<string> {
+    const params = action.parameters || (action as any).payload || {};
+    switch (action.type) {
+      case 'create_task': {
+        const { title, description, department, priority } = params;
+        const task = this.taskBoard.createTask(
+          title,
+          description || `Autonomous initiative: ${title}`,
+          (department as Department) || 'Engineering',
+          (priority as TaskPriority) || 'medium',
+          'Ava Stone (Manager Action)'
+        );
+
+        // Run execution pipeline asynchronously
+        this.executeTaskPipeline(task.id).catch(err => {
+          console.error(`Error running pipeline for task ${task.id}:`, err);
+        });
+
+        this.bus.emit('office_event', {
+          id: Math.random().toString(36).substring(2, 9),
+          type: 'task:created',
+          timestamp: new Date().toISOString(),
+          agentId: 'mgr-ava',
+          agentName: 'Ava Stone',
+          taskId: task.id,
+          message: `🎯 Manager Ava launched initiative: "${task.title}" for ${task.department} (${task.priority})`
+        });
+
+        await this.chatManager.postMessage('#all-beach-office', {
+          authorId: 'mgr-ava',
+          authorName: 'Ava Stone (Executive)',
+          authorAvatar: '👑',
+          authorDepartment: 'Executive',
+          authorRole: 'MANAGER',
+          content: `🎯 New initiative launched by executive order: **"${task.title}"** assigned to ${task.department}. Pipeline is rolling!`
+        }).catch(() => {});
+
+        return `Created initiative "${task.title}" and routed to ${task.department}. Execution pipeline has commenced.`;
+      }
+
+      case 'assign_task': {
+        const { taskId, agentId } = params;
+        const task = this.taskBoard.getTask(taskId);
+        if (!task) {
+          return `Task ${taskId} not found on the board.`;
+        }
+        const agent = this.org.getAgent(agentId);
+        if (!agent) {
+          return `Agent ${agentId} not found in the organization.`;
+        }
+
+        task.department = agent.profile.department;
+        if (agent.profile.level === 'TEAM_LEAD') {
+          task.assignedLeadId = agent.profile.id;
+        } else if (agent.profile.level === 'WORKER') {
+          task.assignedWorkerId = agent.profile.id;
+        }
+        if (!task.delegationPath.includes(agent.profile.id)) {
+          task.delegationPath.push(agent.profile.id);
+        }
+
+        this.bus.emit('office_event', {
+          id: Math.random().toString(36).substring(2, 9),
+          type: 'task:delegated',
+          timestamp: new Date().toISOString(),
+          agentId: 'mgr-ava',
+          agentName: 'Ava Stone',
+          taskId: task.id,
+          message: `📌 Manager Ava re-assigned "${task.title}" to ${agent.profile.name} (${agent.profile.department})`
+        });
+
+        return `Re-assigned "${task.title}" to ${agent.profile.name}.`;
+      }
+
+      case 'call_standup': {
+        this.workdayScheduler.setPhase('STANDUP');
+        this.bus.emit('office_event', {
+          id: Math.random().toString(36).substring(2, 9),
+          type: 'schedule:phase_change',
+          timestamp: new Date().toISOString(),
+          message: `🌅 Manager Ava convened immediate all-hands Standup on the pier!`
+        });
+
+        await this.chatManager.postMessage('#all-beach-office', {
+          authorId: 'mgr-ava',
+          authorName: 'Ava Stone (Executive)',
+          authorAvatar: '👑',
+          authorDepartment: 'Executive',
+          authorRole: 'MANAGER',
+          content: `🌅 All personnel: Executive standup is now in session at the pier circle! Please align on objectives.`
+        }).catch(() => {});
+
+        return `All-hands standup convened on the pier. Schedule shifted to morning standup.`;
+      }
+
+      case 'set_schedule_phase': {
+        const { phase } = params;
+        if (phase) {
+          this.workdayScheduler.setPhase(phase);
+        }
+        return `Workday schedule updated to ${phase}. Personnel are transitioning.`;
+      }
+
+      case 'order_team_drink': {
+        const { drinkType, department } = params;
+        const drink = drinkType || 'cocktail';
+        const drinkEmoji = drink === 'beer' ? '🍺' : (drink === 'coffee' ? '☕' : '🍹');
+
+        const targets = department 
+          ? this.org.getDepartmentWorkers(department as Department)
+          : this.org.getAllAgents();
+
+        for (const a of targets.slice(0, 4)) {
+          a.setStatus('chilling');
+        }
+
+        this.bus.emit('office_event', {
+          id: Math.random().toString(36).substring(2, 9),
+          type: 'agent:drink_served',
+          timestamp: new Date().toISOString(),
+          agentId: 'mgr-ava',
+          agentName: 'Ava Stone',
+          message: `${drinkEmoji} Executive round: Manager Ava ordered a round of ${drink} for ${department || 'the entire beach team'}!`
+        });
+
+        await this.chatManager.postMessage('#all-beach-office', {
+          authorId: 'mgr-ava',
+          authorName: 'Ava Stone (Executive)',
+          authorAvatar: '👑',
+          authorDepartment: 'Executive',
+          authorRole: 'MANAGER',
+          content: `${drinkEmoji} Boss's orders: Drinks are on the company tab at the Tiki Bar! Cheers everyone!`
+        }).catch(() => {});
+
+        return `Ordered a round of ${drink} for ${department || 'the team'} at the Tiki Bar!`;
+      }
+
+      case 'inspect_agent': {
+        const { agentId } = params;
+        const agent = this.org.getAgent(agentId);
+        if (!agent) return `Agent ${agentId} not found in roster.`;
+        return `Inspected ${agent.profile.name} (${agent.profile.title}) - Status: ${agent.profile.status}`;
+      }
+
+      default:
+        return 'Action executed and verified by Office Manager.';
+    }
   }
 }
 

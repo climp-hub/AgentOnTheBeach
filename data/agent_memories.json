@@ -1,0 +1,127 @@
+[
+  {
+    "id": "mem-1791382133911-5d55z",
+    "agentId": "mgr-ava",
+    "agentName": "Ava Stone",
+    "department": "Engineering",
+    "timestamp": "2026-10-07T14:08:53.911Z",
+    "type": "achievement",
+    "content": "Completed and signed off initiative: \"Security and Performance API Audit\". Full deliverable archived to workspace.",
+    "tags": [
+      "engineering",
+      "initiative-completed",
+      "executive-signoff"
+    ],
+    "importance": 8
+  },
+  {
+    "id": "mem-1791382008250-elo5r",
+    "agentId": "mgr-ava",
+    "agentName": "Ava Stone",
+    "department": "Engineering",
+    "timestamp": "2026-10-07T14:06:48.250Z",
+    "type": "achievement",
+    "content": "Completed and signed off initiative: \"Security and Performance API Audit\". Full deliverable archived to workspace.",
+    "tags": [
+      "engineering",
+      "initiative-completed",
+      "executive-signoff"
+    ],
+    "importance": 8
+  },
+  {
+    "id": "mem-1791380121788-4t4qh",
+    "agentId": "agent-1791380121786-bc5o",
+    "agentName": "Maya Sterling",
+    "department": "Engineering",
+    "timestamp": "2026-10-07T13:35:21.788Z",
+    "type": "achievement",
+    "content": "Officially joined Agent Office on the Beach as Lead Distributed Systems Engineer! Ready to collaborate on island initiatives.",
+    "tags": [
+      "hr",
+      "onboarding",
+      "new-hire"
+    ],
+    "importance": 7
+  },
+  {
+    "id": "mem-seed-1",
+    "agentId": "mgr-ava",
+    "agentName": "Ava Stone",
+    "department": "Executive",
+    "timestamp": "2026-10-05T13:22:38.691Z",
+    "type": "achievement",
+    "content": "Presided over successful deployment of high-throughput Redis distributed lock across island clusters.",
+    "tags": [
+      "executive",
+      "redis",
+      "architecture",
+      "sprint-win"
+    ],
+    "importance": 9
+  },
+  {
+    "id": "mem-seed-2",
+    "agentId": "lead-alex",
+    "agentName": "Alex Chen",
+    "department": "Engineering",
+    "timestamp": "2026-10-06T01:22:38.692Z",
+    "type": "social",
+    "content": "Bought a round of cold craft IPAs at the Tiki Bar for Devon and Mira after sub-millisecond benchmark passed.",
+    "tags": [
+      "tiki-bar",
+      "beer",
+      "engineering",
+      "celebration"
+    ],
+    "importance": 7
+  },
+  {
+    "id": "mem-seed-3",
+    "agentId": "dev-devon",
+    "agentName": "Devon Vance",
+    "department": "Engineering",
+    "timestamp": "2026-10-06T13:22:38.692Z",
+    "type": "task",
+    "content": "Refactored WebSocket real-time telemetry handlers to eliminate race conditions under high concurrency.",
+    "tags": [
+      "code",
+      "websocket",
+      "optimization",
+      "typescript"
+    ],
+    "importance": 8
+  },
+  {
+    "id": "mem-seed-4",
+    "agentId": "lead-marcus",
+    "agentName": "Marcus Brody",
+    "department": "Quality & Testing",
+    "timestamp": "2026-10-07T01:22:38.692Z",
+    "type": "review",
+    "content": "Approved test suite for beach weather synchronization. Stress testing under tropical storms passed with 0 defects.",
+    "tags": [
+      "qa",
+      "stress-tests",
+      "zero-defects",
+      "review"
+    ],
+    "importance": 8
+  },
+  {
+    "id": "mem-seed-5",
+    "agentId": "res-zara",
+    "agentName": "Zara Bloom",
+    "department": "Research & Strategy",
+    "timestamp": "2026-10-07T07:22:38.692Z",
+    "type": "inside_joke",
+    "content": "Reminded Leo Zhang that the campfire guitar is tuned to Open D for sunset acoustic sessions.",
+    "tags": [
+      "campfire",
+      "guitar",
+      "inside_joke",
+      "sunset"
+    ],
+    "importance": 6
+  }
+]

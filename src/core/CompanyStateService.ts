@@ -1,0 +1,158 @@
+import { OrgChart } from './OrgChart';
+import { TaskBoard } from './TaskBoard';
+import { WorkdayScheduler } from './WorkdayScheduler';
+import { MemoryManager } from './MemoryManager';
+import { CompanyExecutiveState, Department, DepartmentSummary, Task } from './types';
+
+export class CompanyStateService {
+  private org: OrgChart;
+  private taskBoard: TaskBoard;
+  private scheduler: WorkdayScheduler;
+  private memoryManager: MemoryManager;
+
+  constructor(org: OrgChart, taskBoard: TaskBoard, scheduler: WorkdayScheduler, memoryManager: MemoryManager) {
+    this.org = org;
+    this.taskBoard = taskBoard;
+    this.scheduler = scheduler;
+    this.memoryManager = memoryManager;
+  }
+
+  public getLiveState(): CompanyExecutiveState {
+    const agents = this.org.getAllProfiles();
+    const tasks = this.taskBoard.getAllTasks();
+    const scheduleState = this.scheduler.getState();
+
+    // 1. Calculate Agent Status Metrics
+    let workingCount = 0;
+    let idleCount = 0;
+    let reviewingCount = 0;
+    let inMeetingCount = 0;
+    let chillingCount = 0;
+
+    for (const a of agents) {
+      if (a.status === 'busy') workingCount++;
+      else if (a.status === 'reviewing') reviewingCount++;
+      else if (a.status === 'in_meeting') inMeetingCount++;
+      else if (a.status === 'chilling') chillingCount++;
+      else idleCount++;
+    }
+
+    // 2. Calculate Task Metrics & Blockers
+    const activeTasksList: Task[] = [];
+    let criticalTasksCount = 0;
+    let completedTasksCount = 0;
+    const blockers: Array<{ taskId: string; title: string; department: Department; reason: string }> = [];
+
+    for (const t of tasks) {
+      if (t.status === 'completed') {
+        completedTasksCount++;
+      } else {
+        activeTasksList.push(t);
+        if (t.priority === 'urgent' || t.priority === 'high') {
+          criticalTasksCount++;
+        }
+        if (t.status === 'rejected') {
+          const lastReview = t.reviews.slice(-1)[0];
+          blockers.push({
+            taskId: t.id,
+            title: t.title,
+            department: t.department,
+            reason: lastReview ? lastReview.feedback.slice(0, 120) : 'Revisions requested by supervisory review'
+          });
+        }
+      }
+    }
+
+    // 3. Department Breakdown
+    const departmentNames: Department[] = ['Engineering', 'Research & Strategy', 'Quality & Testing', 'Product & Design'];
+    const departments: DepartmentSummary[] = departmentNames.map(dept => {
+      const lead = this.org.getDepartmentLead(dept);
+      const workers = this.org.getDepartmentWorkers(dept);
+      const deptTasks = activeTasksList.filter(t => t.department === dept);
+      const deptBlockers = blockers.filter(b => b.department === dept);
+
+      let health: 'healthy' | 'busy' | 'blocked' = 'healthy';
+      if (deptBlockers.length > 0) {
+        health = 'blocked';
+      } else if (deptTasks.length > 2 || (lead && lead.profile.status === 'busy')) {
+        health = 'busy';
+      }
+
+      const activeTaskTitle = deptTasks[0] ? `Initiative "${deptTasks[0].title}"` : 'Standby / Architecture research';
+
+      return {
+        name: dept,
+        leadName: lead ? lead.profile.name : 'Unassigned',
+        leadStatus: lead ? lead.profile.status : 'idle',
+        workerCount: workers.length,
+        activeTaskCount: deptTasks.length,
+        health,
+        currentFocus: activeTaskTitle
+      };
+    });
+
+    // 4. Formulate Recommended Focus
+    let recommendedFocus = 'Maintain current sprint velocity and monitor beachfront team alignment.';
+    if (blockers.length > 0) {
+      recommendedFocus = `Attention needed on blocker in ${blockers[0].department}: "${blockers[0].title}".`;
+    } else if (criticalTasksCount > 0) {
+      recommendedFocus = `Oversee high-priority delivery: "${activeTasksList[0]?.title}".`;
+    } else if (scheduleState.phase === 'STANDUP') {
+      recommendedFocus = 'Convene standup on the pier to align department sprint goals.';
+    } else if (scheduleState.phase === 'LUNCH' || scheduleState.phase === 'SUNSET_LOUNGE') {
+      recommendedFocus = 'Team is currently taking a beach break. Excellent time to review backlog or order drinks at the Tiki Bar.';
+    }
+
+    // 5. Recent Milestones & Memories
+    const completedTasks = tasks.filter(t => t.status === 'completed').slice(-3);
+    const recentMilestones = completedTasks.map(t => `Completed "${t.title}" [${t.department}]`);
+    const recentMemories = this.memoryManager.getMemories({ limit: 3 }).map(m => `[${m.agentName}]: ${m.content.slice(0, 90)}...`);
+
+    return {
+      timestamp: new Date().toISOString(),
+      schedule: {
+        time: scheduleState.timeString,
+        phase: scheduleState.phase,
+        phaseTitle: scheduleState.phaseTitle,
+        dayPhase: scheduleState.dayPhase,
+        dayPhaseTitle: scheduleState.dayPhaseTitle,
+        workStatus: scheduleState.workStatus,
+        timeDecimal: scheduleState.timeDecimal,
+        isPaused: scheduleState.isPaused
+      },
+      metrics: {
+        totalAgents: agents.length,
+        working: workingCount,
+        idle: idleCount,
+        reviewing: reviewingCount,
+        inMeeting: inMeetingCount,
+        chilling: chillingCount,
+        activeTasks: activeTasksList.length,
+        criticalTasks: criticalTasksCount,
+        completedTasks: completedTasksCount,
+        blockedTasks: blockers.length
+      },
+      departments,
+      activeTasks: activeTasksList.map(t => {
+        const lead = t.assignedLeadId ? this.org.getAgent(t.assignedLeadId) : undefined;
+        const worker = t.assignedWorkerId ? this.org.getAgent(t.assignedWorkerId) : undefined;
+        return {
+          id: t.id,
+          title: t.title,
+          department: t.department,
+          priority: t.priority,
+          status: t.status,
+          assignedLeadName: lead ? lead.profile.name : undefined,
+          assignedWorkerName: worker ? worker.profile.name : undefined,
+          subtaskCount: t.subtasks.length,
+          completedSubtasks: t.subtasks.filter(s => s.status === 'completed').length
+        };
+      }),
+      blockers,
+      recentMilestones,
+      recentMemories,
+      recommendedFocus
+    };
+  }
+}
+

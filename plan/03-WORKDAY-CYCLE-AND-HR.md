@@ -40,8 +40,8 @@ Give the AI beach office an organic circadian rhythm, persistent memories across
 ## 2. Deliverables Checklist
 - [x] Hierarchical task pipeline (Manager -> Leads -> Workers -> Leads -> Manager)
 - [x] Autonomous cafeteria break broadcast with WebSocket events
-- [ ] Circadian workday scheduler (Standup -> Sprint -> Lunch -> Review -> Sunset Chill)
-- [ ] "Hire New Agent" wizard with procedural 3D desk spawning
-- [ ] Persistent memory database for cross-initiative recall
-- [ ] Glassmorphism departmental chat overlay drawer (#engineering, #watercooler)
+- [x] Circadian workday scheduler (Standup -> Sprint -> Lunch -> Review -> Sunset Chill)
+- [x] "Hire New Agent" wizard with procedural 3D desk spawning
+- [x] Persistent memory database for cross-initiative recall
+- [x] Glassmorphism departmental chat overlay drawer (#engineering, #watercooler)
 

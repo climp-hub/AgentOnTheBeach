@@ -7,6 +7,72 @@ export class MockProvider implements ILlmProvider {
     const sys = options?.systemPrompt?.toLowerCase() || '';
     const p = prompt.toLowerCase();
 
+    // Check if prompt is a Boss Voice Interaction
+    if (p.includes('boss just asked') || p.includes('strict json format only')) {
+      const bossQueryMatch = prompt.match(/Boss just asked \/ said:\s*\n"([^"]+)"/i);
+      const q = bossQueryMatch ? bossQueryMatch[1].toLowerCase() : p;
+
+      if (q.includes('briefing')) {
+        return JSON.stringify({
+          speech: "Good day, Boss. Here is today's briefing: We currently have active personnel stationed across our beach office. The schedule is tracking smoothly, and all departments report clear pipelines with zero blockers.",
+          action: null,
+          reasoning: "Provided live executive briefing based on telemetry state."
+        });
+      }
+
+      if (q.includes('block') || q.includes('critical') || q.includes('issue')) {
+        return JSON.stringify({
+          speech: "All departments currently report zero critical blockers, Boss. Pipelines and build validations are operating cleanly.",
+          action: null,
+          reasoning: "Checked blocker telemetry."
+        });
+      }
+
+      if (q.includes('standup') && (q.includes('convene') || q.includes('call') || q.includes('start'))) {
+        return JSON.stringify({
+          speech: "Right away, Boss. I have sounded the bell for all-hands standup on the pier. Schedule is shifted to morning standup.",
+          action: {
+            type: "call_standup",
+            parameters: { agenda: "Executive Alignment" }
+          },
+          reasoning: "Convened standup by executive order."
+        });
+      }
+
+      if (q.includes('drink') || q.includes('cocktail') || q.includes('beer')) {
+        return JSON.stringify({
+          speech: "A well-deserved round of tropical drinks is on the company tab at the beachfront Tiki Bar! Cheers to the team.",
+          action: {
+            type: "order_team_drink",
+            parameters: { drinkType: "cocktail" }
+          },
+          reasoning: "Ordered team beverages to boost morale."
+        });
+      }
+
+      if (q.includes('task') && (q.includes('create') || q.includes('assign') || q.includes('audit'))) {
+        return JSON.stringify({
+          speech: "Understood, Boss. I am immediately creating the task and routing it to the Engineering team. Our specialist agents are picking up execution right away.",
+          action: {
+            type: "create_task",
+            parameters: {
+              title: "Security and Performance API Audit",
+              department: "Engineering",
+              priority: "high",
+              description: "Audit core API endpoints for potential latency spikes and security compliance."
+            }
+          },
+          reasoning: "Task creation command validated and dispatched to Engineering pipeline."
+        });
+      }
+
+      return JSON.stringify({
+        speech: "Good day, Boss. Our beach office operations are running smoothly. I am actively monitoring all department pipelines, and our teams are ready for your direction.",
+        action: null,
+        reasoning: "Provided live status from telemetry."
+      });
+    }
+
     // Check if the agent is the Manager
     if (sys.includes('manager') || sys.includes('executive') || sys.includes('director')) {
       if (p.includes('review') || p.includes('deliverable') || p.includes('signoff')) {
