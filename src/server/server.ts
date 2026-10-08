@@ -5,6 +5,8 @@ import { WebSocketServer } from 'ws';
 import { OfficeEngine } from '../core/OfficeEngine';
 import { OfficeWebSocketManager } from './ws';
 import { Department, TaskPriority } from '../core/types';
+import { MODEL_CATALOG, getModelConfig, getAvailableModels } from '../core/models';
+import { ProviderFactory } from '../providers/ProviderFactory';
 
 import path from 'path';
 
@@ -68,10 +70,18 @@ export function createServer(engine: OfficeEngine) {
       return res.status(404).json({ success: false, error: 'Agent not found' });
     }
 
-    const { provider, model, systemPrompt, status } = req.body;
-    if (provider && model) {
+    const { provider, model, modelId, modelConfigId, systemPrompt, status } = req.body;
+    const requestedModel = modelId || modelConfigId;
+    if (requestedModel) {
+      const config = getModelConfig(requestedModel);
+      agent.setModel(config.provider, config.model);
+    } else if (provider && model) {
       agent.setModel(provider, model);
+    } else if (model) {
+      const config = getModelConfig(model);
+      agent.setModel(config.provider, config.model);
     }
+
     if (systemPrompt) {
       agent.profile.systemPrompt = systemPrompt;
     }
@@ -79,7 +89,77 @@ export function createServer(engine: OfficeEngine) {
       agent.setStatus(status);
     }
 
-    res.json({ success: true, agent: agent.profile });
+    res.json({ success: true, agent: agent.profile, modelConfig: agent.getModelConfig() });
+  });
+
+  app.post('/api/agents/:id/model', (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const agent = engine.org.getAgent(id);
+    if (!agent) {
+      return res.status(404).json({ success: false, error: 'Agent not found' });
+    }
+
+    const { modelId, modelConfigId, model, provider } = req.body;
+    const identifier = modelId || modelConfigId || model;
+    if (!identifier && !provider) {
+      return res.status(400).json({ success: false, error: 'modelId or provider/model required' });
+    }
+
+    try {
+      const config = identifier ? getModelConfig(identifier) : getModelConfig(model || provider);
+      agent.setModel(config.provider, config.model);
+      res.json({
+        success: true,
+        agent: agent.profile,
+        modelConfig: agent.getModelConfig()
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // Multi-Model Catalog & Telemetry APIs
+  app.get('/api/models', async (req: Request, res: Response) => {
+    try {
+      const catalog = getAvailableModels();
+      const agents = engine.org.getAllAgents();
+      
+      const distribution: Record<string, number> = {};
+      catalog.forEach(m => { distribution[m.id] = 0; });
+
+      agents.forEach(a => {
+        const cfg = a.getModelConfig();
+        distribution[cfg.id] = (distribution[cfg.id] || 0) + 1;
+      });
+
+      const modelsWithHealth = await Promise.all(
+        catalog.map(async m => {
+          const health = await ProviderFactory.getHealth(m.id);
+          return {
+            ...m,
+            health,
+            activeAgents: distribution[m.id] || 0
+          };
+        })
+      );
+
+      res.json({
+        success: true,
+        count: modelsWithHealth.length,
+        models: modelsWithHealth,
+        distribution,
+        telemetry: ProviderFactory.getTelemetry()
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/models/telemetry', (req: Request, res: Response) => {
+    res.json({
+      success: true,
+      telemetry: ProviderFactory.getTelemetry()
+    });
   });
 
   // Dynamic HR Agent Hiring

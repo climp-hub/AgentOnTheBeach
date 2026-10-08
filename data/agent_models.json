@@ -1,0 +1,56 @@
+{
+  "mgr-ava": {
+    "agentId": "mgr-ava",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "lead-alex": {
+    "agentId": "lead-alex",
+    "provider": "anthropic",
+    "model": "claude-3-opus-20240229",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "qa-chloe": {
+    "agentId": "qa-chloe",
+    "provider": "anthropic",
+    "model": "claude-3-opus-20240229",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "lead-elena": {
+    "agentId": "lead-elena",
+    "provider": "anthropic",
+    "model": "claude-3-opus-20240229",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "res-zara": {
+    "agentId": "res-zara",
+    "provider": "anthropic",
+    "model": "claude-3-opus-20240229",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "dev-devon": {
+    "agentId": "dev-devon",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "ops-mira": {
+    "agentId": "ops-mira",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "res-leo": {
+    "agentId": "res-leo",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  },
+  "lead-marcus": {
+    "agentId": "lead-marcus",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "updatedAt": "2026-10-08T00:00:00.000Z"
+  }
+}

@@ -4,6 +4,7 @@ import { BaseAgent } from '../agents/BaseAgent';
 import { ManagerAgent } from '../agents/ManagerAgent';
 import { TeamLeadAgent } from '../agents/TeamLeadAgent';
 import { WorkerAgent } from '../agents/WorkerAgent';
+import { getDefaultModelForRole } from './models';
 
 export class OrgChart {
   private agents: Map<string, BaseAgent> = new Map();
@@ -66,6 +67,8 @@ export class OrgChart {
       }
     };
 
+    const defaultModel = getDefaultModelForRole(req.level || 'WORKER', req.department, req.skills || []);
+
     const profile: AgentProfile = {
       id,
       name: req.name,
@@ -78,8 +81,8 @@ export class OrgChart {
       skills: req.skills || ['Autonomous Execution', 'Problem Solving'],
       systemPrompt: req.systemPrompt || `You are ${req.name}, ${req.title} in the ${req.department} department. Execute tasks with precision, maintain high code quality, and enjoy the beachfront work culture.`,
       status: 'idle',
-      provider: req.provider || 'opencode',
-      model: req.model || 'muse-spark-1.3-contributor-free',
+      provider: req.provider || defaultModel.provider,
+      model: req.model || defaultModel.model,
       personality,
       vitals: {
         energy: 100,

@@ -7,7 +7,7 @@ const execAsync = promisify(exec);
 
 export class OpenCodeProvider implements ILlmProvider {
   public name = 'opencode';
-  private model: string;
+  public model: string;
   private fallbackProvider: MockProvider;
 
   constructor(model: string = 'muse-spark-1.3-contributor-free') {

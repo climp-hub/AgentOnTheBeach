@@ -2,8 +2,8 @@ import { ILlmProvider, GenerateOptions } from './ILlmProvider';
 
 export class OllamaProvider implements ILlmProvider {
   public name = 'ollama';
+  public model: string;
   private baseUrl: string;
-  private model: string;
 
   constructor(model: string = 'llama3', baseUrl: string = 'http://localhost:11434') {
     this.model = model;

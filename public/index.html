@@ -167,6 +167,10 @@
     .badge-manager { background: rgba(251, 191, 36, 0.2); color: var(--accent-orange); }
     .badge-lead { background: rgba(192, 132, 252, 0.2); color: var(--accent-purple); }
     .badge-worker { background: rgba(74, 222, 128, 0.2); color: var(--accent-green); }
+    .model-badge-gemini { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .model-badge-claude { background: rgba(192, 132, 252, 0.2); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.4); }
+    .model-badge-opencode { background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
+    .model-badge-mock { background: rgba(148, 163, 184, 0.2); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.4); }
 
     /* Phase 5: Agent Personality Styles */
     .personality-archetype {
@@ -1549,6 +1553,20 @@
         </div>
         <select id="mvo-voice-select" onchange="VoiceService.setVoice(this.value)" class="mvo-voice-select">
           <option value="auto">Auto (Apple/Mac System Voice)</option>
+        </select>
+      </div>
+
+      <!-- Model Reasoning Configuration Row -->
+      <div class="mvo-voice-config-row" style="margin-top: 4px;">
+        <div style="display: flex; align-items: center; gap: 6px; font-size: 11px;">
+          <span>🤖 Reasoning Model:</span>
+          <span id="mvo-active-model-desc" style="color: #38bdf8; font-weight: 600;">✨ Gemini 3.8 Flash</span>
+        </div>
+        <select id="mvo-model-select" onchange="changeManagerModel(this.value)" class="mvo-voice-select">
+          <option value="gemini-3.8-flash">✨ Gemini 3.8 Flash (Default)</option>
+          <option value="claude-opus">🧠 Claude Opus</option>
+          <option value="opencode-free">💻 OpenCode (Free)</option>
+          <option value="mock-test">⚡ Mock Fast</option>
         </select>
       </div>
 
@@ -2967,6 +2985,75 @@
       }
     }
 
+    function getModelDisplayName(model, provider) {
+      const m = (model || '').toLowerCase();
+      const p = (provider || '').toLowerCase();
+      if (m.includes('flash') || p === 'gemini') return '✨ Gemini 3.8 Flash';
+      if (m.includes('opus') || p === 'anthropic') return '🧠 Claude Opus';
+      if (m.includes('muse') || m.includes('opencode') || p === 'opencode') return '💻 OpenCode Free';
+      if (m.includes('mock') || p === 'mock') return '⚡ Mock Fast';
+      return model || provider || 'Default Model';
+    }
+
+    function getModelBadgeClass(model, provider) {
+      const m = (model || '').toLowerCase();
+      const p = (provider || '').toLowerCase();
+      if (m.includes('flash') || p === 'gemini') return 'gemini';
+      if (m.includes('opus') || p === 'anthropic') return 'claude';
+      if (m.includes('muse') || m.includes('opencode') || p === 'opencode') return 'opencode';
+      return 'mock';
+    }
+
+    function isCurrentModel(agent, modelKey) {
+      const m = (agent.model || '').toLowerCase();
+      const p = (agent.provider || '').toLowerCase();
+      if (modelKey === 'gemini-3.8-flash') return m.includes('flash') || p === 'gemini';
+      if (modelKey === 'claude-opus') return m.includes('opus') || p === 'anthropic';
+      if (modelKey === 'opencode-free') return m.includes('muse') || m.includes('opencode') || p === 'opencode';
+      if (modelKey === 'mock-test') return m.includes('mock') || p === 'mock';
+      return false;
+    }
+
+    async function changeAgentModel(agentId, modelId) {
+      try {
+        const res = await fetch(`/api/agents/${agentId}/model`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ modelId })
+        });
+        const data = await res.json();
+        if (data.success && data.agent) {
+          const entry = agentMeshes.get(agentId);
+          if (entry) {
+            entry.agent.model = data.agent.model;
+            entry.agent.provider = data.agent.provider;
+          }
+          const modelName = data.modelConfig?.displayName || getModelDisplayName(data.agent.model, data.agent.provider);
+          appendFeed(new Date().toLocaleTimeString(), `🤖 Model updated: ${data.agent.name} is now using ${modelName}`, true);
+          
+          const cachedAgentList = Array.from(agentMeshes.values()).map(e => e.agent);
+          renderAgentList(cachedAgentList);
+
+          if (typeof fetchAndRefreshTaskBoard === 'function') {
+            fetchAndRefreshTaskBoard();
+          }
+
+          if (agentId === 'mgr-ava') {
+            const mDesc = document.getElementById('mvo-active-model-desc');
+            const mSelect = document.getElementById('mvo-model-select');
+            if (mDesc) mDesc.textContent = modelName;
+            if (mSelect) mSelect.value = modelId;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to change agent model', err);
+      }
+    }
+
+    function changeManagerModel(modelId) {
+      changeAgentModel('mgr-ava', modelId);
+    }
+
     function renderAgentList(agents) {
       const list = document.getElementById('agent-list');
       list.innerHTML = agents.map(a => {
@@ -3052,7 +3139,17 @@
               <span>🍹 <strong>${p.favoriteDrink.toUpperCase()}</strong></span>
             </div>
           ` : ''}
-          <div style="font-size: 9px; color: #a78bfa; margin-top: 5px; font-family: monospace;">⚡ [${a.provider.toUpperCase()}: ${a.model}]</div>
+          <div class="agent-model-selector-row" style="margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; align-items: center; gap: 6px;" onclick="event.stopPropagation()">
+            <span class="agent-badge model-badge-${getModelBadgeClass(a.model, a.provider)}" style="font-size: 10px; font-family: monospace;">
+              ${getModelDisplayName(a.model, a.provider)}
+            </span>
+            <select class="model-dropdown-select" onchange="changeAgentModel('${a.id}', this.value)" style="background: rgba(15,23,42,0.85); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.3); border-radius: 4px; font-size: 10px; padding: 2px 4px; cursor: pointer; outline: none;">
+              <option value="gemini-3.8-flash" ${isCurrentModel(a, 'gemini-3.8-flash') ? 'selected' : ''}>✨ Gemini 3.8 Flash</option>
+              <option value="claude-opus" ${isCurrentModel(a, 'claude-opus') ? 'selected' : ''}>🧠 Claude Opus</option>
+              <option value="opencode-free" ${isCurrentModel(a, 'opencode-free') ? 'selected' : ''}>💻 OpenCode (Free)</option>
+              <option value="mock-test" ${isCurrentModel(a, 'mock-test') ? 'selected' : ''}>⚡ Mock Fast</option>
+            </select>
+          </div>
         </div>
       `;
       }).join('');
@@ -3518,6 +3615,28 @@
                 fetch('/api/agents').then(r => r.json()).then(d => {
                   if (d.success) renderAgentList(d.agents);
                 });
+              }
+            }
+
+            // Multi-Model AI Agent System: Model Changes & Fallbacks
+            if (ev.type === 'agent:model_changed' || ev.type === 'agent:model_fallback') {
+              if (ev.agentId && agentMeshes.has(ev.agentId)) {
+                const a = agentMeshes.get(ev.agentId).agent;
+                if (ev.data?.model) a.model = ev.data.model;
+                if (ev.data?.provider) a.provider = ev.data.provider;
+              }
+              const cachedAgentList = Array.from(agentMeshes.values()).map(e => e.agent);
+              renderAgentList(cachedAgentList);
+              if (typeof fetchAndRefreshTaskBoard === 'function') {
+                fetchAndRefreshTaskBoard();
+              }
+              if (ev.agentId === 'mgr-ava') {
+                const mDesc = document.getElementById('mvo-active-model-desc');
+                const mSelect = document.getElementById('mvo-model-select');
+                if (mDesc && ev.data?.modelDisplayName) mDesc.textContent = ev.data.modelDisplayName;
+                if (mSelect && ev.data?.model) {
+                  mSelect.value = ev.data.model.includes('opus') ? 'claude-opus' : (ev.data.model.includes('flash') ? 'gemini-3.8-flash' : (ev.data.model.includes('muse') ? 'opencode-free' : 'mock-test'));
+                }
               }
             }
 
@@ -4924,6 +5043,13 @@
       const ava = agentMeshes.get('mgr-ava');
       if (ava) {
         ava.group.lookAt(camera.position.x, ava.group.position.y, camera.position.z);
+        if (ava.agent) {
+          const mSelect = document.getElementById('mvo-model-select');
+          const mDesc = document.getElementById('mvo-active-model-desc');
+          const currentModel = (ava.agent.model || '').includes('opus') ? 'claude-opus' : ((ava.agent.model || '').includes('flash') ? 'gemini-3.8-flash' : ((ava.agent.model || '').includes('muse') ? 'opencode-free' : 'mock-test'));
+          if (mSelect) mSelect.value = currentModel;
+          if (mDesc) mDesc.textContent = getModelDisplayName(ava.agent.model, ava.agent.provider);
+        }
       }
 
       // Fetch live state and update telemetry bar
@@ -5298,6 +5424,15 @@
           taskBoardCtx.font = '11px sans-serif';
           taskBoardCtx.fillText(workerName, colX + 16, cardY + 68);
 
+          if (assignedWorker) {
+            const mBadge = (assignedWorker.model || '').includes('flash') ? '⚡ GEMINI' : ((assignedWorker.model || '').includes('opus') ? '🧠 CLAUDE' : '💻 OPENCODE');
+            taskBoardCtx.fillStyle = (assignedWorker.model || '').includes('flash') ? '#38bdf8' : ((assignedWorker.model || '').includes('opus') ? '#c084fc' : '#a78bfa');
+            taskBoardCtx.font = 'bold 9px monospace';
+            taskBoardCtx.textAlign = 'right';
+            taskBoardCtx.fillText(`[${mBadge}]`, colX + colW - 20, cardY + 68);
+            taskBoardCtx.textAlign = 'left';
+          }
+
           // Blocked Alert Strip or Subtask Status
           if (isBlocked) {
             drawCanvasRoundRect(taskBoardCtx, colX + 12, cardY + 82, colW - 24, 26, 4, 'rgba(239, 68, 68, 0.45)', '#ef4444', 1);
@@ -5541,6 +5676,7 @@
                 <div>
                   <div style="font-weight: 700; color: #fff; font-size: 13px;">${assignedAgent.name}</div>
                   <div style="font-size: 11px; color: var(--text-muted);">${assignedAgent.title} (${assignedAgent.department})</div>
+                  <div style="font-size: 10px; color: #38bdf8; font-family: monospace; margin-top: 3px;">⚡ Reasoning Engine: <b>${getModelDisplayName(assignedAgent.model, assignedAgent.provider)}</b></div>
                 </div>
               </div>
               <button class="btn btn-blue" onclick="locateAgentFromTask('${assignedAgent.id}', '${task.id}')" style="padding: 6px 12px; font-size: 11px; display: flex; align-items: center; gap: 6px;">
@@ -5962,7 +6098,7 @@
                   <span style="font-size: 14px;">${s.roleType === 'boss' ? '👑' : (isOccupied ? '🟢' : '⚪')}</span>
                   <div>
                     <div style="font-size: 12px; font-weight: 600; color: ${isOccupied ? '#fff' : '#94a3b8'};">${occName}</div>
-                    <div style="font-size: 10px; color: #64748b;">${s.label} • ${roleText}</div>
+                    <div style="font-size: 10px; color: #64748b;">${s.label} • ${roleText}${occupantAgent ? ` • <span style="color: #38bdf8; font-family: monospace;">${getModelDisplayName(occupantAgent.model, occupantAgent.provider)}</span>` : ''}</div>
                   </div>
                 </div>
                 <span class="seat-badge ${isOccupied ? 'occupied' : ''}">${isOccupied ? 'Present' : 'Available'}</span>

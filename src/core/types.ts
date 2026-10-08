@@ -99,7 +99,7 @@ export interface AgentProfile {
   skills: string[];
   systemPrompt: string;
   status: AgentStatus;
-  provider: 'mock' | 'ollama' | 'openai' | 'opencode';
+  provider: 'gemini' | 'anthropic' | 'mock' | 'ollama' | 'openai' | 'opencode';
   model: string;
   personality?: AgentPersonality;
   vitals?: AgentVitals;
@@ -268,6 +268,9 @@ export type OfficeEventType =
   | 'meeting:decision'
   | 'meeting:action_created'
   | 'meeting:concluded'
+  | 'agent:model_changed'
+  | 'agent:model_fallback'
+  | 'agent:model_error'
   | 'schedule:phase_change'
   | 'schedule:tick'
   | 'chat:message'
@@ -405,7 +408,7 @@ export interface HireAgentRequest {
   skills?: string[];
   persona?: string;
   systemPrompt?: string;
-  provider?: 'mock' | 'ollama' | 'openai' | 'opencode';
+  provider?: 'gemini' | 'anthropic' | 'mock' | 'ollama' | 'openai' | 'opencode';
   model?: string;
   reportsTo?: string;
   personality?: Partial<AgentPersonality>;
@@ -478,6 +481,13 @@ export interface CompanyExecutiveState {
   recentMilestones: string[];
   recentMemories: string[];
   recommendedFocus: string;
+  agentModels?: Array<{
+    agentId: string;
+    agentName: string;
+    provider: string;
+    model: string;
+    modelDisplayName?: string;
+  }>;
 }
 
 export interface ManagerActionCommand {

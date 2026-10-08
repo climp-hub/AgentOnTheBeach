@@ -2,9 +2,9 @@ import { ILlmProvider, GenerateOptions } from './ILlmProvider';
 
 export class OpenAiCompatibleProvider implements ILlmProvider {
   public name = 'openai_compatible';
+  public model: string;
   private apiKey: string;
   private baseUrl: string;
-  private model: string;
 
   constructor(apiKey: string = '', model: string = 'gpt-4o-mini', baseUrl: string = 'https://api.openai.com/v1') {
     this.apiKey = apiKey || process.env.OPENAI_API_KEY || '';

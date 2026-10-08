@@ -3,6 +3,7 @@ import { TaskBoard } from './TaskBoard';
 import { WorkdayScheduler } from './WorkdayScheduler';
 import { MemoryManager } from './MemoryManager';
 import { CompanyExecutiveState, Department, DepartmentSummary, Task } from './types';
+import { getModelConfig } from './models';
 
 export class CompanyStateService {
   private org: OrgChart;
@@ -124,6 +125,16 @@ export class CompanyStateService {
     const completedTasks = tasks.filter(t => t.status === 'completed').slice(-3);
     const recentMilestones = completedTasks.map(t => `Completed "${t.title}" [${t.department}]`);
     const recentMemories = this.memoryManager.getMemories({ limit: 10 }).map(m => `[${m.agentName}]: ${m.content.slice(0, 260)}`);
+    const agentModels = agents.map(a => {
+      const config = getModelConfig(a.model || a.provider);
+      return {
+        agentId: a.id,
+        agentName: a.name,
+        provider: config.provider,
+        model: config.model,
+        modelDisplayName: config.displayName
+      };
+    });
 
     return {
       timestamp: new Date().toISOString(),
@@ -178,7 +189,8 @@ export class CompanyStateService {
       blockers,
       recentMilestones,
       recentMemories,
-      recommendedFocus
+      recommendedFocus,
+      agentModels
     };
   }
 }

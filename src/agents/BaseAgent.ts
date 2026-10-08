@@ -2,6 +2,8 @@ import { EventEmitter } from 'events';
 import { AgentProfile, AgentStatus, OfficeEvent, AgentVitals, AgentRoutineState, AgentActivityType, RoutineDestination } from '../core/types';
 import { ILlmProvider } from '../providers/ILlmProvider';
 import { ProviderFactory } from '../providers/ProviderFactory';
+import { ProviderType, AgentModelConfig, getModelConfig } from '../core/models';
+import { ModelPersistence } from '../core/ModelPersistence';
 
 export abstract class BaseAgent {
   public profile: AgentProfile;
@@ -11,7 +13,15 @@ export abstract class BaseAgent {
   constructor(profile: AgentProfile, bus: EventEmitter) {
     this.profile = profile;
     this.bus = bus;
-    this.provider = ProviderFactory.getProvider(profile.provider, profile.model);
+
+    // Restore persisted model choice if available
+    const persisted = ModelPersistence.get(profile.id);
+    if (persisted) {
+      this.profile.provider = persisted.provider;
+      this.profile.model = persisted.model;
+    }
+
+    this.provider = ProviderFactory.getProvider(this.profile.provider, this.profile.model, undefined, this.bus);
 
     // Phase 6: Initialize Agent Vitals
     this.profile.vitals = {
@@ -84,10 +94,51 @@ export abstract class BaseAgent {
     });
   }
 
-  public setModel(providerType: 'mock' | 'ollama' | 'openai' | 'opencode', modelName: string): void {
+  public setModel(providerType: ProviderType, modelName: string): void {
+    const prevProvider = this.profile.provider;
+    const prevModel = this.profile.model;
     this.profile.provider = providerType;
     this.profile.model = modelName;
-    this.provider = ProviderFactory.getProvider(providerType, modelName);
+    this.provider = ProviderFactory.getProvider(providerType, modelName, undefined, this.bus);
+
+    // Persist choice to disk
+    ModelPersistence.save(this.profile.id, providerType, modelName);
+
+    const config = getModelConfig(modelName);
+
+    // Emit live event stream and WebSocket notification
+    this.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'agent:model_changed',
+      timestamp: new Date().toISOString(),
+      agentId: this.profile.id,
+      message: `🧠 ${this.profile.name} (${this.profile.title}) switched reasoning model to ${config.displayName} [${providerType.toUpperCase()}]`,
+      data: {
+        agentId: this.profile.id,
+        agentName: this.profile.name,
+        prevProvider,
+        prevModel,
+        provider: providerType,
+        model: modelName,
+        displayName: config.displayName,
+        badge: config.badge,
+        timestamp: new Date().toISOString()
+      }
+    });
+
+    this.bus.emit('agent:model_changed', {
+      agentId: this.profile.id,
+      agentName: this.profile.name,
+      provider: providerType,
+      model: modelName,
+      displayName: config.displayName,
+      badge: config.badge,
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  public getModelConfig(): AgentModelConfig {
+    return getModelConfig(this.profile.model);
   }
 
   protected emitEvent(type: OfficeEvent['type'], message: string, data?: any, taskId?: string): void {
