@@ -391,28 +391,37 @@
     .sound-toggle { cursor: pointer; opacity: 0.85; transition: 0.2s; white-space: nowrap; }
     .sound-toggle:hover { opacity: 1; }
 
-    /* Workday Schedule HUD Widget */
+    /* Workday Schedule HUD Widget (Real-Time Asia/Kolkata IST) */
     .schedule-widget {
       display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.45);
-      border: 1px solid var(--glass-border); border-radius: 10px; padding: 4px 10px;
+      border: 1px solid var(--glass-border); border-radius: 10px; padding: 4px 12px;
       flex-shrink: 0;
+    }
+    .live-clock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      white-space: nowrap;
+      text-transform: uppercase;
+      animation: liveClockPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes liveClockPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.75; transform: scale(0.98); }
     }
     .clock-text { font-family: monospace; font-size: var(--font-sm); font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; white-space: nowrap; }
     .phase-badge {
       font-size: var(--font-xs); font-weight: 600; padding: 3px 8px; border-radius: 6px;
       background: rgba(251, 191, 36, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3);
       white-space: nowrap;
-    }
-    .speed-btn-group { display: flex; gap: 3px; }
-    .speed-btn {
-      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #94a3b8;
-      border-radius: 4px; font-size: 10px; font-weight: 600; padding: 2px 6px; cursor: pointer; transition: 0.2s;
-    }
-    .speed-btn:hover, .speed-btn.active { color: #fff; background: var(--accent); border-color: var(--accent); }
-    .phase-select {
-      background: #090d16; color: #cbd5e1; border: 1px solid var(--glass-border);
-      border-radius: 6px; font-size: var(--font-xs); padding: 3px 6px; cursor: pointer; outline: none;
-      max-width: 170px;
     }
 
     /* Departmental Slack Chat Drawer */
@@ -1020,32 +1029,14 @@
       <span id="sound-btn" class="sound-toggle" onclick="toggleOceanSound()" title="Toggle Ocean Waves Ambient Audio">🔊 Ocean Audio: Off</span>
     </div>
 
-    <!-- Central SimulationClock & Workday Schedule HUD -->
+    <!-- Central Real-Time IST Workday Schedule HUD -->
     <div class="schedule-widget" id="schedule-widget">
       <div class="clock-display-group">
+        <span class="live-clock-badge" id="live-clock-badge" title="Authoritative Real-World Clock: Asia/Kolkata (IST)">● LIVE IST</span>
         <span class="clock-date-text" id="clock-date-display">THU • 08 OCT 2026</span>
         <span class="clock-text" id="clock-display">⏰ 09:00 AM</span>
         <span class="day-phase-pill" id="day-phase-pill">☀️ Morning</span>
         <span class="work-status-pill" id="work-status-pill">WORKDAY ACTIVE</span>
-      </div>
-      <div class="time-controls-cluster">
-        <div class="speed-btn-group">
-          <button class="speed-btn active" id="spd-1" onclick="setScheduleSpeed(1, this)" title="1x Speed (1 min/s)">1x</button>
-          <button class="speed-btn" id="spd-2" onclick="setScheduleSpeed(2, this)" title="2x Speed (2 min/s)">2x</button>
-          <button class="speed-btn" id="spd-10" onclick="setScheduleSpeed(10, this)" title="10x Fast Forward">10x</button>
-          <button class="speed-btn" id="spd-60" onclick="setScheduleSpeed(60, this)" title="60x Full Day in 24s">60x</button>
-          <button class="speed-btn" id="spd-pause" onclick="toggleSchedulePause()" title="Pause / Resume Clock">⏸️</button>
-          <button class="speed-btn" id="spd-realtime" onclick="toggleRealTimeSync()" title="Synchronize with Real India IST Time">⏱️ Real IST</button>
-        </div>
-        <select class="phase-select" id="time-preset-selector" onchange="jumpToTimePreset(this.value)">
-          <option value="06:00">🌅 Dawn (06:00 AM)</option>
-          <option value="09:00" selected>☕ Standup (09:00 AM)</option>
-          <option value="12:00">🌴 Midday (12:00 PM)</option>
-          <option value="15:00">🔍 Review & QA (03:00 PM)</option>
-          <option value="18:00">🌇 Sunset & Golden Hour (06:00 PM)</option>
-          <option value="21:00">🌌 Night & Campfire (09:00 PM)</option>
-          <option value="00:00">🌙 Late Night / Midnight (12:00 AM)</option>
-        </select>
       </div>
     </div>
 
@@ -4069,32 +4060,6 @@
             workPill.className = 'work-status-pill after-hours';
           }
         }
-
-        const sel = document.getElementById('time-preset-selector');
-        if (sel) {
-          const hh = this.hour < 10 ? `0${this.hour}` : `${this.hour}`;
-          for (let opt of sel.options) {
-            if (opt.value.startsWith(hh)) {
-              sel.value = opt.value;
-              break;
-            }
-          }
-        }
-
-        const realBtn = document.getElementById('spd-realtime');
-        if (realBtn) {
-          if (this.isRealTime) {
-            realBtn.classList.add('active');
-            realBtn.style.background = 'var(--accent)';
-            realBtn.style.color = '#fff';
-            realBtn.textContent = '⏱️ Real IST (Live)';
-          } else {
-            realBtn.classList.remove('active');
-            realBtn.style.background = '';
-            realBtn.style.color = '';
-            realBtn.textContent = '⏱️ Real IST';
-          }
-        }
       }
     };
 
@@ -4105,7 +4070,7 @@
       }
     });
 
-    /* Simulation Clock Controls */
+    /* Authoritative World Clock: Synchronized with Real-World Asia/Kolkata (IST) */
     async function initSchedule() {
       try {
         const res = await fetch('/api/schedule');
@@ -4116,65 +4081,6 @@
         }
       } catch (err) {
         console.error('Failed to load schedule state', err);
-      }
-    }
-
-    async function setScheduleSpeed(speed, btn) {
-      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      const res = await fetch('/api/schedule/speed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ speed })
-      });
-      const data = await res.json();
-      if (data.success && data.state) {
-        SimulationClock.updateFromState(data.state);
-      }
-      appendFeed(new Date().toLocaleTimeString(), `⚡ Simulation time speed set to ${speed}x.`);
-    }
-
-    async function toggleSchedulePause() {
-      const res = await fetch('/api/schedule/toggle-pause', { method: 'POST' });
-      const data = await res.json();
-      if (data.success && data.state) {
-        SimulationClock.updateFromState(data.state);
-        const btn = document.getElementById('spd-pause');
-        if (btn) {
-          btn.textContent = data.isPaused ? '▶️' : '⏸️';
-          btn.style.color = data.isPaused ? '#fbbf24' : '#94a3b8';
-        }
-      }
-    }
-
-    async function toggleRealTimeSync() {
-      const target = !SimulationClock.isRealTime;
-      const res = await fetch('/api/schedule/set-realtime', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: target })
-      });
-      const data = await res.json();
-      if (data.success && data.state) {
-        SimulationClock.updateFromState(data.state);
-        appendFeed(new Date().toLocaleTimeString(), target ? '⏱️ Clock synchronized with real India (IST) time.' : '⏱️ Clock returned to autonomous simulation time.', true);
-      }
-    }
-
-    async function jumpToTimePreset(timeStr) {
-      const [hStr, mStr] = timeStr.split(':');
-      const hour = parseInt(hStr, 10);
-      const minute = parseInt(mStr || '0', 10);
-      const res = await fetch('/api/schedule/set-time', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hour, minute })
-      });
-      const data = await res.json();
-      if (data.success && data.state) {
-        SimulationClock.updateFromState(data.state);
-        applyPhasePositions(data.state.phase);
-        appendFeed(new Date().toLocaleTimeString(), `🌅 Set time to ${data.state.timeString} [${data.state.dayPhaseTitle}].`, true);
       }
     }
 
@@ -6603,10 +6509,7 @@
         fireLight.intensity = baseIntensity + Math.sin(time * 15) * 0.45 + Math.cos(time * 23) * 0.35;
       }
 
-      // Smooth continuous time interpolation between server ticks
-      if (!SimulationClock.isPaused && !SimulationClock.isRealTime && SimulationClock.speedMultiplier > 1) {
-        SimulationClock.timeDecimal = (SimulationClock.timeDecimal + (SimulationClock.speedMultiplier * (1 / 60) / 60)) % 24;
-      }
+      // Synchronize Environment with Authoritative Asia/Kolkata (IST) World Clock
       EnvironmentManager.update(SimulationClock.timeDecimal);
 
       if (typeof starMat !== 'undefined' && starMat.opacity > 0.05) {

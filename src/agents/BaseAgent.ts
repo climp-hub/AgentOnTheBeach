@@ -142,18 +142,18 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       // Energy burn accelerates as consecutive work stretches
       const fatigueFactor = v.consecutiveWorkMinutes > 90 ? 1.5 : (v.consecutiveWorkMinutes > 45 ? 1.2 : 1.0);
       const energyDrain = deltaMinutes * 0.45 * fatigueFactor;
-      v.energy = Math.max(0, Math.min(100, Math.round((v.energy - energyDrain) * 10) / 10));
+      v.energy = Math.max(0, Math.min(100, Math.round((v.energy - energyDrain) * 100) / 100));
 
       // Stress increases during sustained execution, moderated by patience
       const stressGrowth = deltaMinutes * 0.35 * ((11 - patience) / 6);
-      v.stress = Math.max(0, Math.min(100, Math.round((v.stress + stressGrowth) * 10) / 10));
+      v.stress = Math.max(0, Math.min(100, Math.round((v.stress + stressGrowth) * 100) / 100));
 
       // Focus diminishes with fatigue
       if (v.energy < 40) {
-        v.focus = Math.max(10, Math.min(100, Math.round((v.focus - deltaMinutes * 0.5) * 10) / 10));
+        v.focus = Math.max(10, Math.min(100, Math.round((v.focus - deltaMinutes * 0.5) * 100) / 100));
       } else {
         // High discipline preserves focus
-        v.focus = Math.max(20, Math.min(100, Math.round((v.focus + (discipline - 6) * 0.08 * deltaMinutes) * 10) / 10));
+        v.focus = Math.max(20, Math.min(100, Math.round((v.focus + (discipline - 6) * 0.08 * deltaMinutes) * 100) / 100));
       }
 
       // Autonomous break choice: if exhausted or overloaded, agent chooses a break
@@ -176,13 +176,13 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       // Beach relaxation: Rapid energy and stress recovery
       const spotBoost = (workdayPhase === 'LUNCH' || workdayPhase === 'SUNSET_LOUNGE') ? 1.4 : 1.1;
       const energyGain = deltaMinutes * 1.2 * spotBoost;
-      v.energy = Math.max(0, Math.min(100, Math.round((v.energy + energyGain) * 10) / 10));
+      v.energy = Math.max(0, Math.min(100, Math.round((v.energy + energyGain) * 100) / 100));
 
       const stressRelief = deltaMinutes * 1.6 * spotBoost;
-      v.stress = Math.max(0, Math.min(100, Math.round((v.stress - stressRelief) * 10) / 10));
+      v.stress = Math.max(0, Math.min(100, Math.round((v.stress - stressRelief) * 100) / 100));
 
       // Focus refreshes
-      v.focus = Math.max(20, Math.min(100, Math.round((v.focus + deltaMinutes * 0.9) * 10) / 10));
+      v.focus = Math.max(20, Math.min(100, Math.round((v.focus + deltaMinutes * 0.9) * 100) / 100));
 
       // Autonomous recovery trigger: return to workstation when refreshed (unless scheduled lunch/sunset/night)
       if (v.energy >= 75 && v.stress <= 30 && workdayPhase !== 'LUNCH' && workdayPhase !== 'SUNSET_LOUNGE' && workdayPhase !== 'NIGHT_REST') {
@@ -196,14 +196,14 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       v.consecutiveWorkMinutes += deltaMinutes;
       const sociability = p?.traits.sociability || 6;
       const stressDelta = (7 - sociability) * 0.15 * deltaMinutes;
-      v.stress = Math.max(0, Math.min(100, Math.round((v.stress + stressDelta) * 10) / 10));
-      v.energy = Math.max(0, Math.min(100, Math.round((v.energy - deltaMinutes * 0.25) * 10) / 10));
+      v.stress = Math.max(0, Math.min(100, Math.round((v.stress + stressDelta) * 100) / 100));
+      v.energy = Math.max(0, Math.min(100, Math.round((v.energy - deltaMinutes * 0.25) * 100) / 100));
     } else {
       // Idle at desk: mild passive recovery
       v.consecutiveWorkMinutes = 0;
-      v.energy = Math.max(0, Math.min(100, Math.round((v.energy + deltaMinutes * 0.2) * 10) / 10));
-      v.stress = Math.max(0, Math.min(100, Math.round((v.stress - deltaMinutes * 0.25) * 10) / 10));
-      v.focus = Math.max(20, Math.min(100, Math.round((v.focus + deltaMinutes * 0.15) * 10) / 10));
+      v.energy = Math.max(0, Math.min(100, Math.round((v.energy + deltaMinutes * 0.2) * 100) / 100));
+      v.stress = Math.max(0, Math.min(100, Math.round((v.stress - deltaMinutes * 0.25) * 100) / 100));
+      v.focus = Math.max(20, Math.min(100, Math.round((v.focus + deltaMinutes * 0.15) * 100) / 100));
     }
 
     this.recalculateMoodAndProductivity();

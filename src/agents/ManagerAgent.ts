@@ -145,7 +145,6 @@ AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedu
 - call_standup: { "type": "call_standup", "parameters": { "agenda": string } }
 - call_war_room: { "type": "call_war_room", "parameters": { "title": string, "incidentDescription": string, "severity": "critical" | "high" } }
 - schedule_meeting: { "type": "schedule_meeting", "parameters": { "title": string, "agenda": string, "roomId": "room-exec" | "room-1on1" | "room-security" | "room-eng" | "room-research", "meetingType": "executive" | "department" | "war_room" | "one_on_one" } }
-- set_schedule_phase: { "type": "set_schedule_phase", "parameters": { "phase": "STANDUP" | "DEEP_FOCUS" | "LUNCH" | "REVIEW_QA" | "SUNSET_LOUNGE" | "NIGHT_REST" } }
 - order_team_drink: { "type": "order_team_drink", "parameters": { "agentId": string, "drinkType": "beer" | "espresso" | "coconut" | "cocktail" } }
 
 INSTRUCTIONS:

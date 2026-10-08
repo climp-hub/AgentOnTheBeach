@@ -372,7 +372,14 @@ export class OfficeEngine {
       }
 
       case 'call_standup': {
-        this.workdayScheduler.setPhase('STANDUP');
+        const isRealTime = this.workdayScheduler.getState().isRealTime;
+        if (!isRealTime) {
+          this.workdayScheduler.setPhase('STANDUP');
+        } else {
+          for (const a of this.org.getAllAgents()) {
+            a.setStatus('in_meeting');
+          }
+        }
         this.bus.emit('office_event', {
           id: Math.random().toString(36).substring(2, 9),
           type: 'schedule:phase_change',
@@ -389,15 +396,16 @@ export class OfficeEngine {
           content: `🌅 All personnel: Executive standup is now in session at the pier circle! Please align on objectives.`
         }).catch(() => {});
 
-        return `All-hands standup convened on the pier. Schedule shifted to morning standup.`;
+        return `All-hands standup convened on the pier. Personnel assembled.`;
       }
 
       case 'set_schedule_phase': {
         const { phase } = params;
-        if (phase) {
+        if (phase && !this.workdayScheduler.getState().isRealTime) {
           this.workdayScheduler.setPhase(phase);
+          return `Workday schedule updated to ${phase}. Personnel are transitioning.`;
         }
-        return `Workday schedule updated to ${phase}. Personnel are transitioning.`;
+        return `Office operates in real-time Asia/Kolkata (IST) mode. Phase is synchronized with the live world clock.`;
       }
 
       case 'order_team_drink': {

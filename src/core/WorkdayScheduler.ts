@@ -29,13 +29,13 @@ export class WorkdayScheduler {
 
   private timezone: string = 'Asia/Kolkata';
   private timezoneLabel: string = 'IST';
-  private isRealTime: boolean = false;
-  private simulatedHour = 9; // Default 9:00 AM for simulation mode (Standup)
+  private isRealTime: boolean = true;
+  private simulatedHour = 9; // Fallback hour
   private simulatedMinute = 0;
   private simulatedSecond = 0;
   private simulatedDate: Date = new Date();
   private lastRolloverDateString: string = '';
-  private speedMultiplier = 1; // 1x = 1 simulated minute per second by default in simulation mode
+  private speedMultiplier = 1; // 1x = 1 simulated minute per second (test harnesses only)
   private isPaused = false;
   private currentPhase: WorkdayPhase = 'STANDUP';
   private currentDayPhase: DayPhase = 'MORNING';
@@ -91,7 +91,7 @@ export class WorkdayScheduler {
     LATE_NIGHT: 'Late Night'
   };
 
-  constructor(bus: EventEmitter, org: OrgChart, taskBoard?: TaskBoard, initialRealTime: boolean = false) {
+  constructor(bus: EventEmitter, org: OrgChart, taskBoard?: TaskBoard, initialRealTime: boolean = true) {
     this.bus = bus;
     this.org = org;
     this.taskBoard = taskBoard;
@@ -386,7 +386,41 @@ export class WorkdayScheduler {
     });
   }
 
-  // Clock Control Methods
+  // =========================================================================
+  // Test Harness Clock Methods (@internal — Automated Testing Only)
+  // In production, the application operates exclusively on real-world Asia/Kolkata (IST) time.
+  // =========================================================================
+
+  /**
+   * @internal Test Harness Helper — NOT FOR PRODUCTION USE.
+   * Freezes or sets mock time for unit and regression testing.
+   */
+  public setTestMockTime(hour: number, minute: number = 0, second: number = 0): void {
+    this.isRealTime = false;
+    this.simulatedHour = Math.max(0, Math.min(23, hour));
+    this.simulatedMinute = Math.max(0, Math.min(59, minute));
+    this.simulatedSecond = Math.max(0, Math.min(59, second));
+
+    const newPhase = this.calculatePhase(this.simulatedHour, this.simulatedMinute);
+    const newDayPhase = this.calculateDayPhase(this.simulatedHour, this.simulatedMinute);
+    const prev = this.currentPhase;
+    this.currentPhase = newPhase;
+    this.currentDayPhase = newDayPhase;
+    if (prev !== newPhase) {
+      this.handlePhaseTransition(prev, newPhase);
+    }
+  }
+
+  /**
+   * @internal Restores production real-time Asia/Kolkata (IST) synchronization.
+   */
+  public clearTestMockTime(): void {
+    this.setRealTime(true);
+  }
+
+  /**
+   * @internal For automated testing only.
+   */
   public setPhase(phase: WorkdayPhase): void {
     const info = this.phaseDetails[phase];
     if (!info) return;
@@ -401,6 +435,9 @@ export class WorkdayScheduler {
     this.handlePhaseTransition(prev, phase);
   }
 
+  /**
+   * @internal For automated testing only.
+   */
   public setTime(hour: number, minute: number): void {
     this.isRealTime = false;
     this.simulatedHour = Math.max(0, Math.min(23, hour));
@@ -415,6 +452,9 @@ export class WorkdayScheduler {
     this.handlePhaseTransition(prev, newPhase);
   }
 
+  /**
+   * @internal For automated testing / mode switching.
+   */
   public setRealTime(enabled: boolean): void {
     this.isRealTime = enabled;
     if (enabled) {
@@ -434,6 +474,9 @@ export class WorkdayScheduler {
     }
   }
 
+  /**
+   * @internal For automated testing only.
+   */
   public setMode(mode: TimeMode): void {
     this.setRealTime(mode === 'REAL_TIME');
   }
@@ -458,10 +501,16 @@ export class WorkdayScheduler {
     }
   }
 
+  /**
+   * @internal For automated testing only.
+   */
   public setSpeed(multiplier: number): void {
     this.speedMultiplier = Math.max(0.1, Math.min(120, multiplier));
   }
 
+  /**
+   * @internal For automated testing only.
+   */
   public togglePause(): boolean {
     this.isPaused = !this.isPaused;
     return this.isPaused;

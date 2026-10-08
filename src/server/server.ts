@@ -467,63 +467,8 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, events: engine.getRecentEvents() });
   });
 
-  // Circadian Workday Schedule
+  // Authoritative Circadian Workday Schedule (Synchronized with Real-World Asia/Kolkata IST)
   app.get('/api/schedule', (req: Request, res: Response) => {
-    res.json({ success: true, state: engine.workdayScheduler.getState() });
-  });
-
-  app.post('/api/schedule/set-phase', (req: Request, res: Response) => {
-    const { phase } = req.body;
-    if (!phase) {
-      return res.status(400).json({ success: false, error: 'phase is required' });
-    }
-    engine.workdayScheduler.setPhase(phase);
-    res.json({ success: true, state: engine.workdayScheduler.getState() });
-  });
-
-  app.post('/api/schedule/speed', (req: Request, res: Response) => {
-    const { speed } = req.body;
-    const num = parseFloat(speed);
-    if (isNaN(num)) {
-      return res.status(400).json({ success: false, error: 'speed must be a number' });
-    }
-    engine.workdayScheduler.setSpeed(num);
-    res.json({ success: true, state: engine.workdayScheduler.getState() });
-  });
-
-  app.post('/api/schedule/toggle-pause', (req: Request, res: Response) => {
-    const isPaused = engine.workdayScheduler.togglePause();
-    res.json({ success: true, isPaused, state: engine.workdayScheduler.getState() });
-  });
-
-  app.post('/api/schedule/set-time', (req: Request, res: Response) => {
-    const { hour, minute } = req.body;
-    const h = parseInt(hour, 10);
-    const m = parseInt(minute ?? '0', 10);
-    if (isNaN(h)) {
-      return res.status(400).json({ success: false, error: 'hour must be a valid number' });
-    }
-    engine.workdayScheduler.setTime(h, isNaN(m) ? 0 : m);
-    res.json({ success: true, state: engine.workdayScheduler.getState() });
-  });
-
-  app.post('/api/schedule/set-realtime', (req: Request, res: Response) => {
-    const { enabled } = req.body;
-    engine.workdayScheduler.setRealTime(Boolean(enabled));
-    res.json({ success: true, state: engine.workdayScheduler.getState() });
-  });
-
-  app.post('/api/schedule/set-mode', (req: Request, res: Response) => {
-    const { mode } = req.body;
-    if (mode === 'REAL_TIME' || mode === 'SIMULATION') {
-      engine.workdayScheduler.setMode(mode);
-      return res.json({ success: true, state: engine.workdayScheduler.getState() });
-    }
-    return res.status(400).json({ success: false, error: 'mode must be REAL_TIME or SIMULATION' });
-  });
-
-  app.post('/api/schedule/sync-ist', (req: Request, res: Response) => {
-    engine.workdayScheduler.setRealTime(true);
     res.json({ success: true, state: engine.workdayScheduler.getState() });
   });
 

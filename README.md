@@ -80,10 +80,11 @@ Server runs on `http://localhost:3000` with WebSocket support at `ws://localhost
 ---
 
 ## 🌐 REST & WebSocket API Reference
-
+ 
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/status` | Real-time office operational metrics & agent telemetry |
+| `GET` | `/api/schedule` | Authoritative circadian schedule state synchronized with Asia/Kolkata (IST) |
 | `GET` | `/api/org` | Full company organizational chart hierarchy |
 | `GET` | `/api/agents` | List all agent profiles, statuses, and LLM providers |
 | `GET` | `/api/agents/:id` | Get individual agent profile and dossier |
@@ -95,6 +96,16 @@ Server runs on `http://localhost:3000` with WebSocket support at `ws://localhost
 | `GET` | `/api/meetings` | View meeting history and full transcripts |
 | `GET` | `/api/events` | Recent office telemetry event logs |
 | `WS` | `/ws` | Real-time WebSocket event streaming |
+
+---
+
+## ⏰ Authoritative Real-Time Architecture (Asia/Kolkata • IST)
+
+Agent Office on the Beach is a **real-time enterprise simulation synchronized with Asia/Kolkata (IST • UTC+05:30)**.
+
+- **Strict Real-Time Production Runtime:** The physical 3D world (sun/moon position, ambient sky lighting, stars, campfire intensity), agent routines, Manager Ava, meeting rooms, task board, and telemetry operate strictly according to actual real-world wall-clock time in India.
+- **Zero Simulation Controls in Production:** Speed multipliers, pause/resume, and artificial time offsets are omitted from the production UI and API.
+- **Isolated Automated Testing:** Mock/accelerated timing exists only inside internal automated tests and development test harnesses and is not part of the production experience.
 
 ---
 
