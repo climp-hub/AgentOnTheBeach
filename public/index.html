@@ -3644,6 +3644,9 @@
                   if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
                   showSpeechBubble(entry.agent.name, `Energy restored! Resuming workstation sprint.`, entry.group.position);
                 }
+              }
+            }
+
             // Phase 10: Executive Meetings & Physical Meeting Rooms Events
             if (ev.type && ev.type.startsWith('meeting:')) {
               if (typeof fetchAndRefreshMeetingRooms === 'function') {
@@ -5731,12 +5734,10 @@
     }
 
     /* Phase 10: Executive Meetings & Physical Meeting Rooms Controller */
-    let cachedMeetingRooms = [];
     let currentActiveMeetingModalRoomId = null;
     let cachedActiveMeeting = null;
     let isBossMeetingVoiceListening = false;
     let meetingSpeechRec = null;
-    let nearestMeetingRoomId = null;
 
     function renderRoomScreenCanvas(roomId, activeMeeting) {
       const roomMeshEntry = meetingRoomMeshes.get(roomId);
