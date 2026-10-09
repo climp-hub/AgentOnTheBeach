@@ -69,6 +69,7 @@ export class OfficeEngine {
     this.engagements = new EngagementService(this.org, this.bus);
     this.tools = new ToolExecutionService(this.org, this.engagements, this.taskBoard, this.bus);
     this.findings = new FindingsService(this.org, this.engagements, this.bus);
+    this.companyStateService.setServices(this.engagements, this.hr);
 
     this.bus.on('office_event', (event: OfficeEvent) => {
       this.recentEvents.push(event);

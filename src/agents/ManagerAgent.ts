@@ -133,6 +133,12 @@ ${state.departments.map((d: DepartmentSummary) => `  * ${d.name}: Lead ${d.leadN
 ${state.activeTasks.length > 0 ? state.activeTasks.map((t: any) => `  * [${t.priority.toUpperCase()}] "${t.title}" (${t.department}) - Status: ${t.status}`).join('\n') : '  * No active initiatives currently in pipeline.'}
 - Critical Blockers:
 ${state.blockers.length > 0 ? state.blockers.map((b: any) => `  * Blocker in ${b.department}: "${b.title}" - ${b.reason}`).join('\n') : '  * None. No active blockers.'}
+- Security Engagements:
+${state.engagementsSummary ? `  * Total: ${state.engagementsSummary.total} (${state.engagementsSummary.active} active, ${state.engagementsSummary.pendingAuthorization} pending authorization, ${state.engagementsSummary.completed} completed)` : '  * Normal operations.'}
+- Pending Approvals Requiring Boss Authorization:
+${state.pendingApprovals && state.pendingApprovals.length > 0 ? state.pendingApprovals.map(p => `  * [${p.type.toUpperCase()}] ${p.title} (${p.details})`).join('\n') : '  * None pending.'}
+- Recruitment & Staffing Recommendations:
+${state.recruitmentRecommendations && state.recruitmentRecommendations.length > 0 ? state.recruitmentRecommendations.map(r => `  * [${r.urgency.toUpperCase()}] ${r.role} in ${r.department} - ${r.reason}`).join('\n') : '  * Headcount sufficient across all operational units.'}
 - Recent Completed Work:
 ${state.recentMilestones.length > 0 ? state.recentMilestones.map((m: string) => `  * ${m}`).join('\n') : '  * Fresh sprint started.'}
 - Recommended Priority: ${state.recommendedFocus}
@@ -141,7 +147,8 @@ Boss just asked / said:
 "${userQuery}"
 
 AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedule, or create work):
-- create_task: { "type": "create_task", "parameters": { "title": string, "department": "Engineering" | "Research & Strategy" | "Quality & Testing" | "Product & Design", "priority": "low" | "medium" | "high" | "urgent", "description": string } }
+- create_task: { "type": "create_task", "parameters": { "title": string, "department": "Security Operations" | "Engineering & Automation" | "Research & Threat Intelligence" | "Quality Assurance & Reporting" | "HR & Recruitment" | "IT & Operations", "priority": "low" | "medium" | "high" | "urgent", "description": string } }
+- delegate_engagement: { "type": "delegate_engagement", "parameters": { "engagementId": string } }
 - call_standup: { "type": "call_standup", "parameters": { "agenda": string } }
 - call_war_room: { "type": "call_war_room", "parameters": { "title": string, "incidentDescription": string, "severity": "critical" | "high" } }
 - schedule_meeting: { "type": "schedule_meeting", "parameters": { "title": string, "agenda": string, "roomId": "room-exec" | "room-1on1" | "room-security" | "room-eng" | "room-research", "meetingType": "executive" | "department" | "war_room" | "one_on_one" } }
@@ -226,6 +233,57 @@ INSTRUCTIONS:
         speech += ` The team is active and on schedule (${state.schedule.workStatus || 'WORKDAY ACTIVE'}).`;
       }
       return { speech, action: null, reasoning: 'Authoritative IST world clock telemetry' };
+    }
+
+    // 0.1 Executive Approvals & Proposals
+    if (q.includes('approval') || q.includes('proposal') || q.includes('authorize') || q.includes('pending')) {
+      const pending = state.pendingApprovals || [];
+      if (pending.length > 0) {
+        return {
+          speech: `Boss, we currently have ${pending.length} executive proposal${pending.length > 1 ? 's' : ''} awaiting your sign-off: ${pending.map(p => p.title).join('; ')}. All operations respect your final authority.`,
+          action: null,
+          reasoning: 'Grounded executive pending approvals telemetry'
+        };
+      }
+      return {
+        speech: `All pending proposals and engagements have been processed, Boss. Zero authorizations currently pending.`,
+        action: null,
+        reasoning: 'Zero pending approvals'
+      };
+    }
+
+    // 0.2 Recruitment & Capacity Shortages
+    if (q.includes('recruit') || q.includes('hiring') || q.includes('capacity') || q.includes('staffing') || q.includes('hire')) {
+      const recs = state.recruitmentRecommendations || [];
+      if (recs.length > 0) {
+        return {
+          speech: `Operational capacity review: We have ${recs.length} staffing recommendation${recs.length > 1 ? 's' : ''}. Primary need: ${recs[0].role} for ${recs[0].department} due to ${recs[0].reason} HR is ready to source candidates upon your approval.`,
+          action: null,
+          reasoning: 'Grounded recruitment and capacity telemetry'
+        };
+      }
+      return {
+        speech: `Our current headcount and specialist skill coverage are balanced across all departments, Boss. No urgent recruitment needed at this moment.`,
+        action: null,
+        reasoning: 'Sufficient headcount'
+      };
+    }
+
+    // 0.3 Security Engagements & Pentest Pipeline
+    if (q.includes('engagement') || q.includes('pentest') || q.includes('client') || q.includes('security assessment')) {
+      const engSummary = state.engagementsSummary;
+      if (engSummary && engSummary.total > 0) {
+        return {
+          speech: `Our security engagement pipeline currently manages ${engSummary.total} total engagements: ${engSummary.active} actively in testing, ${engSummary.pendingAuthorization} awaiting scope authorization, and ${engSummary.completed} delivered. Security Operations is on task.`,
+          action: null,
+          reasoning: 'Grounded security engagements pipeline report'
+        };
+      }
+      return {
+        speech: `We have zero active external engagements in our intake pipeline at this moment, Boss. Intake system is standing by for new scope targets.`,
+        action: null,
+        reasoning: 'Empty engagement pipeline'
+      };
     }
 
     // 1. Briefing request

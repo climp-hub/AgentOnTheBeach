@@ -97,6 +97,30 @@ export class MockProvider implements ILlmProvider {
         });
       }
 
+      if (q.includes('approval') || q.includes('proposal') || q.includes('authorize') || q.includes('pending')) {
+        return JSON.stringify({
+          speech: "Boss, we have executive proposals awaiting your sign-off in our intake and recruitment queues. All consequential scopes respect your final authority.",
+          action: null,
+          reasoning: "Answered pending executive approvals inquiry."
+        });
+      }
+
+      if (q.includes('recruit') || q.includes('hiring') || q.includes('capacity') || q.includes('staffing') || q.includes('hire')) {
+        return JSON.stringify({
+          speech: "Operational capacity review: Department leads have submitted staffing recommendations for specialized security workloads. HR is prepared to source qualified candidates upon your approval.",
+          action: null,
+          reasoning: "Answered recruitment and staffing capacity inquiry."
+        });
+      }
+
+      if (q.includes('engagement') || q.includes('pentest') || q.includes('pipeline') || q.includes('security assessment')) {
+        return JSON.stringify({
+          speech: "Our security engagement pipeline is actively tracking authorized client assessments. Security Operations specialists are mapping assets and executing in-scope probes.",
+          action: null,
+          reasoning: "Answered security engagement pipeline inquiry."
+        });
+      }
+
       return JSON.stringify({
         speech: "Good day, Boss. Our beach office operations are running smoothly. I am actively monitoring all department pipelines, and our teams are ready for your direction.",
         action: null,

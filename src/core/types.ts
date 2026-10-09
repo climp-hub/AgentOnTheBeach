@@ -772,6 +772,25 @@ export interface CompanyExecutiveState {
     model: string;
     modelDisplayName?: string;
   }>;
+  engagementsSummary?: {
+    total: number;
+    active: number;
+    pendingAuthorization: number;
+    completed: number;
+  };
+  pendingApprovals?: Array<{
+    type: 'hiring' | 'engagement_scope' | 'active_testing';
+    id: string;
+    title: string;
+    requestedBy: string;
+    details: string;
+  }>;
+  recruitmentRecommendations?: Array<{
+    department: Department | string;
+    role: string;
+    reason: string;
+    urgency: 'high' | 'medium' | 'low';
+  }>;
 }
 
 export interface ToolExecutionRecord {

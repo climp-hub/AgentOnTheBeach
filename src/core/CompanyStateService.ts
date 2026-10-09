@@ -5,17 +5,36 @@ import { MemoryManager } from './MemoryManager';
 import { CompanyExecutiveState, Department, DepartmentSummary, Task } from './types';
 import { getModelConfig } from './models';
 
+import { EngagementService } from './EngagementService';
+import { HRRecruitmentService } from './HRRecruitmentService';
+
 export class CompanyStateService {
   private org: OrgChart;
   private taskBoard: TaskBoard;
   private scheduler: WorkdayScheduler;
   private memoryManager: MemoryManager;
+  private engagements?: EngagementService;
+  private hr?: HRRecruitmentService;
 
-  constructor(org: OrgChart, taskBoard: TaskBoard, scheduler: WorkdayScheduler, memoryManager: MemoryManager) {
+  constructor(
+    org: OrgChart, 
+    taskBoard: TaskBoard, 
+    scheduler: WorkdayScheduler, 
+    memoryManager: MemoryManager,
+    engagements?: EngagementService,
+    hr?: HRRecruitmentService
+  ) {
     this.org = org;
     this.taskBoard = taskBoard;
     this.scheduler = scheduler;
     this.memoryManager = memoryManager;
+    this.engagements = engagements;
+    this.hr = hr;
+  }
+
+  public setServices(engagements: EngagementService, hr: HRRecruitmentService): void {
+    this.engagements = engagements;
+    this.hr = hr;
   }
 
   public getLiveState(): CompanyExecutiveState {
@@ -137,6 +156,81 @@ export class CompanyStateService {
       };
     });
 
+    // 6. Security Engagements & Pending Executive Approvals
+    let engagementsSummary = undefined;
+    const pendingApprovals: Array<{
+      type: 'hiring' | 'engagement_scope' | 'active_testing';
+      id: string;
+      title: string;
+      requestedBy: string;
+      details: string;
+    }> = [];
+    const recruitmentRecommendations: Array<{
+      department: Department | string;
+      role: string;
+      reason: string;
+      urgency: 'high' | 'medium' | 'low';
+    }> = [];
+
+    if (this.engagements) {
+      const allEng = this.engagements.getEngagements();
+      const activeEng = allEng.filter(e => e.status === 'in_progress' || e.status === 'authorized');
+      const pendingAuthEng = allEng.filter(e => e.status === 'pending_authorization');
+      const completedEng = allEng.filter(e => e.status === 'completed');
+
+      engagementsSummary = {
+        total: allEng.length,
+        active: activeEng.length,
+        pendingAuthorization: pendingAuthEng.length,
+        completed: completedEng.length
+      };
+
+      for (const p of pendingAuthEng) {
+        pendingApprovals.push({
+          type: 'engagement_scope',
+          id: p.id,
+          title: `Authorize Engagement Scope: "${p.name}"`,
+          requestedBy: p.createdBy,
+          details: `Client: ${p.clientName}, Targets: ${p.scope.targets.join(', ')}`
+        });
+      }
+    }
+
+    if (this.hr) {
+      const allReqs = this.hr.getHiringRequests();
+      const pendingReqs = allReqs.filter(r => r.status === 'pending_approval' || r.status === 'sourcing');
+      for (const req of pendingReqs) {
+        pendingApprovals.push({
+          type: 'hiring',
+          id: req.id,
+          title: `Approve Candidate Hire: ${req.role} in ${req.department}`,
+          requestedBy: req.requestedBy,
+          details: `Justification: ${req.justification}`
+        });
+      }
+    }
+
+    // Capacity analysis: check for understaffed or forming departments
+    for (const d of orgDepartments) {
+      const workers = this.org.getDepartmentWorkers(d.name);
+      const deptTasks = activeTasksList.filter(t => t.department === d.name);
+      if (d.status === 'forming' && workers.length === 0) {
+        recruitmentRecommendations.push({
+          department: d.name,
+          role: `${d.name} Lead Specialist`,
+          reason: `Department "${d.name}" is currently forming with 0 active specialists.`,
+          urgency: 'medium'
+        });
+      } else if (deptTasks.length > 0 && workers.length === 0) {
+        recruitmentRecommendations.push({
+          department: d.name,
+          role: `${d.name} Specialist`,
+          reason: `Department has ${deptTasks.length} active initiatives but 0 assigned workers.`,
+          urgency: 'high'
+        });
+      }
+    }
+
     return {
       timestamp: new Date().toISOString(),
       schedule: {
@@ -191,7 +285,10 @@ export class CompanyStateService {
       recentMilestones,
       recentMemories,
       recommendedFocus,
-      agentModels
+      agentModels,
+      engagementsSummary,
+      pendingApprovals,
+      recruitmentRecommendations
     };
   }
 }

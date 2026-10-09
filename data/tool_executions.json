@@ -244,7 +244,137 @@
       "startedAt": "2026-10-09T14:15:15.644Z",
       "completedAt": "2026-10-09T14:15:15.645Z",
       "durationMs": 1
+    },
+    {
+      "id": "exec-580769-d0e",
+      "toolName": "dns_recon",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "target": "target.cybersec.internal",
+      "isActiveTesting": false,
+      "params": {
+        "domain": "target.cybersec.internal"
+      },
+      "sanitizedOutput": "### Passive DNS Reconnaissance: target.cybersec.internal\n- **Resolved IPv4 (A):** 192.0.2.1\n- **Mail Exchangers (MX):** None\n- **Name Servers (NS):** ns1.example-dns.com, ns2.example-dns.com\n- **TXT Records (SPF/DMARC):** v=spf1 -all",
+      "success": true,
+      "startedAt": "2026-10-09T14:19:40.769Z",
+      "completedAt": "2026-10-09T14:19:40.771Z",
+      "durationMs": 2
+    },
+    {
+      "id": "exec-580778-03c",
+      "toolName": "dns_recon",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "engagementId": "eng-580777-cy5",
+      "target": "approved.bank.com",
+      "isActiveTesting": false,
+      "params": {
+        "domain": "approved.bank.com"
+      },
+      "sanitizedOutput": "### Passive DNS Reconnaissance: approved.bank.com\n- **Resolved IPv4 (A):** 192.0.2.1\n- **Mail Exchangers (MX):** None\n- **Name Servers (NS):** ns1.example-dns.com, ns2.example-dns.com\n- **TXT Records (SPF/DMARC):** v=spf1 -all",
+      "success": true,
+      "startedAt": "2026-10-09T14:19:40.778Z",
+      "completedAt": "2026-10-09T14:19:40.779Z",
+      "durationMs": 1
+    },
+    {
+      "id": "exec-580785-0jo",
+      "toolName": "code_audit",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "taskId": "task-580784-cwx",
+      "isActiveTesting": false,
+      "params": {
+        "sourceCode": "const userToken = \"test_token_123456789\";"
+      },
+      "sanitizedOutput": "### Static Code Security Audit: Inline Code Sample\n- **Total Lines Analyzed:** 1\n- **Vulnerabilities Found:** 0\n\n✅ No obvious security anti-patterns identified in analyzed code.",
+      "success": true,
+      "startedAt": "2026-10-09T14:19:40.785Z",
+      "completedAt": "2026-10-09T14:19:40.785Z",
+      "durationMs": 0
+    },
+    {
+      "id": "exec-580855-5nt",
+      "toolName": "dns_recon",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "target": "rest-api.test.internal",
+      "isActiveTesting": false,
+      "params": {
+        "domain": "rest-api.test.internal"
+      },
+      "sanitizedOutput": "### Passive DNS Reconnaissance: rest-api.test.internal\n- **Resolved IPv4 (A):** 192.0.2.1\n- **Mail Exchangers (MX):** None\n- **Name Servers (NS):** ns1.example-dns.com, ns2.example-dns.com\n- **TXT Records (SPF/DMARC):** v=spf1 -all",
+      "success": true,
+      "startedAt": "2026-10-09T14:19:40.855Z",
+      "completedAt": "2026-10-09T14:19:40.856Z",
+      "durationMs": 1
+    },
+    {
+      "id": "exec-650977-jhj",
+      "toolName": "dns_recon",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "target": "target.cybersec.internal",
+      "isActiveTesting": false,
+      "params": {
+        "domain": "target.cybersec.internal"
+      },
+      "sanitizedOutput": "### Passive DNS Reconnaissance: target.cybersec.internal\n- **Resolved IPv4 (A):** 192.0.2.1\n- **Mail Exchangers (MX):** None\n- **Name Servers (NS):** ns1.example-dns.com, ns2.example-dns.com\n- **TXT Records (SPF/DMARC):** v=spf1 -all",
+      "success": true,
+      "startedAt": "2026-10-09T14:20:50.977Z",
+      "completedAt": "2026-10-09T14:20:50.979Z",
+      "durationMs": 2
+    },
+    {
+      "id": "exec-650987-w2g",
+      "toolName": "dns_recon",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "engagementId": "eng-650986-rvy",
+      "target": "approved.bank.com",
+      "isActiveTesting": false,
+      "params": {
+        "domain": "approved.bank.com"
+      },
+      "sanitizedOutput": "### Passive DNS Reconnaissance: approved.bank.com\n- **Resolved IPv4 (A):** 192.0.2.1\n- **Mail Exchangers (MX):** None\n- **Name Servers (NS):** ns1.example-dns.com, ns2.example-dns.com\n- **TXT Records (SPF/DMARC):** v=spf1 -all",
+      "success": true,
+      "startedAt": "2026-10-09T14:20:50.987Z",
+      "completedAt": "2026-10-09T14:20:50.988Z",
+      "durationMs": 1
+    },
+    {
+      "id": "exec-650995-puz",
+      "toolName": "code_audit",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "taskId": "task-650994-6lm",
+      "isActiveTesting": false,
+      "params": {
+        "sourceCode": "const userToken = \"test_token_123456789\";"
+      },
+      "sanitizedOutput": "### Static Code Security Audit: Inline Code Sample\n- **Total Lines Analyzed:** 1\n- **Vulnerabilities Found:** 0\n\n✅ No obvious security anti-patterns identified in analyzed code.",
+      "success": true,
+      "startedAt": "2026-10-09T14:20:50.995Z",
+      "completedAt": "2026-10-09T14:20:50.995Z",
+      "durationMs": 0
+    },
+    {
+      "id": "exec-651060-0fn",
+      "toolName": "dns_recon",
+      "employeeId": "lead-marcus",
+      "employeeName": "Marcus Brody",
+      "target": "rest-api.test.internal",
+      "isActiveTesting": false,
+      "params": {
+        "domain": "rest-api.test.internal"
+      },
+      "sanitizedOutput": "### Passive DNS Reconnaissance: rest-api.test.internal\n- **Resolved IPv4 (A):** 192.0.2.1\n- **Mail Exchangers (MX):** None\n- **Name Servers (NS):** ns1.example-dns.com, ns2.example-dns.com\n- **TXT Records (SPF/DMARC):** v=spf1 -all",
+      "success": true,
+      "startedAt": "2026-10-09T14:20:51.060Z",
+      "completedAt": "2026-10-09T14:20:51.061Z",
+      "durationMs": 1
     }
   ],
-  "updatedAt": "2026-10-09T14:15:15.645Z"
+  "updatedAt": "2026-10-09T14:20:51.061Z"
 }

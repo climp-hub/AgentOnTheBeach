@@ -1360,6 +1360,29 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
+  app.get('/api/company/state', (req: Request, res: Response) => {
+    try {
+      const state = engine.companyStateService.getLiveState();
+      res.json({ success: true, state });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/proposals', (req: Request, res: Response) => {
+    try {
+      const state = engine.companyStateService.getLiveState();
+      res.json({
+        success: true,
+        pendingApprovals: state.pendingApprovals || [],
+        recruitmentRecommendations: state.recruitmentRecommendations || [],
+        engagementsSummary: state.engagementsSummary
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
   app.post('/api/manager/interact', async (req: Request, res: Response) => {
     const { prompt, history } = req.body;
     if (!prompt || typeof prompt !== 'string') {
