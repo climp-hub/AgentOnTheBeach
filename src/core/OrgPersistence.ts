@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { AgentProfile, DepartmentDefinition, CompanyPolicy } from './types';
 import { DEFAULT_OFFICE_AGENTS, DEFAULT_DEPARTMENTS, DEFAULT_COMPANY_POLICY } from '../presets/defaultOffice';
+import { PersistenceConfig } from './PersistenceConfig';
 
 export interface PersistedOrgState {
   version: string;
@@ -12,12 +13,21 @@ export interface PersistedOrgState {
 }
 
 export class OrgPersistence {
-  private static filePath = path.resolve(process.cwd(), 'data', 'company_org.json');
+  private static customFilePath: string | null = null;
+
+  public static getFilePath(): string {
+    return this.customFilePath || PersistenceConfig.getFilePath('company_org.json');
+  }
+
+  public static setFilePath(customPath: string | null): void {
+    this.customFilePath = customPath;
+  }
 
   public static load(): PersistedOrgState {
+    const filePath = this.getFilePath();
     try {
-      if (fs.existsSync(this.filePath)) {
-        const raw = fs.readFileSync(this.filePath, 'utf-8');
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.departments) && Array.isArray(parsed.agents)) {
           return {
@@ -46,19 +56,16 @@ export class OrgPersistence {
   }
 
   public static save(state: PersistedOrgState): void {
+    const filePath = this.getFilePath();
     try {
-      const dir = path.dirname(this.filePath);
+      const dir = path.dirname(filePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
       state.updatedAt = new Date().toISOString();
-      fs.writeFileSync(this.filePath, JSON.stringify(state, null, 2), 'utf-8');
+      fs.writeFileSync(filePath, JSON.stringify(state, null, 2), 'utf-8');
     } catch (err) {
       console.error('[OrgPersistence] Failed to write company_org.json:', err);
     }
-  }
-
-  public static getFilePath(): string {
-    return this.filePath;
   }
 }

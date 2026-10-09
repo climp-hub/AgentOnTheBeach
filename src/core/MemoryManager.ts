@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { EventEmitter } from 'events';
 import { AgentMemory } from './types';
+import { PersistenceConfig } from './PersistenceConfig';
 
 export class MemoryManager {
   private memories: AgentMemory[] = [];
@@ -10,7 +11,7 @@ export class MemoryManager {
 
   constructor(bus: EventEmitter, customPath?: string) {
     this.bus = bus;
-    const dataDir = path.resolve(process.cwd(), 'data');
+    const dataDir = PersistenceConfig.getDataDir();
     if (!fs.existsSync(dataDir)) {
       try {
         fs.mkdirSync(dataDir, { recursive: true });
@@ -18,7 +19,7 @@ export class MemoryManager {
         // directory might already exist
       }
     }
-    this.filePath = customPath || path.join(dataDir, 'agent_memories.json');
+    this.filePath = customPath || PersistenceConfig.getFilePath('agent_memories.json');
     this.loadMemories();
   }
 

@@ -149,6 +149,9 @@ Boss just asked / said:
 AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedule, or create work):
 - create_task: { "type": "create_task", "parameters": { "title": string, "department": "Security Operations" | "Engineering & Automation" | "Research & Threat Intelligence" | "Quality Assurance & Reporting" | "HR & Recruitment" | "IT & Operations", "priority": "low" | "medium" | "high" | "urgent", "description": string } }
 - delegate_engagement: { "type": "delegate_engagement", "parameters": { "engagementId": string } }
+- authorize_engagement: { "type": "authorize_engagement", "parameters": { "engagementId": string, "activeTestingApproved": boolean } }
+- generate_deliverable_report: { "type": "generate_deliverable_report", "parameters": { "engagementId": string } }
+- approve_recruitment: { "type": "approve_recruitment", "parameters": { "requisitionId": string } }
 - call_standup: { "type": "call_standup", "parameters": { "agenda": string } }
 - call_war_room: { "type": "call_war_room", "parameters": { "title": string, "incidentDescription": string, "severity": "critical" | "high" } }
 - schedule_meeting: { "type": "schedule_meeting", "parameters": { "title": string, "agenda": string, "roomId": "room-exec" | "room-1on1" | "room-security" | "room-eng" | "room-research", "meetingType": "executive" | "department" | "war_room" | "one_on_one" } }
@@ -157,8 +160,9 @@ AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedu
 INSTRUCTIONS:
 1. Base your answer STRICTLY on the real numbers and facts above. Do not hallucinate or invent non-existent tasks.
 2. Tone: Confident, articulate, authoritative, professional executive.
-3. Keep spoken answer to 2-4 sentences max so it sounds natural when spoken aloud via Text-to-Speech.
-4. Output STRICT JSON format only:
+3. If an instruction is incomplete (e.g. asking for a scan or audit without providing a target URL or scope boundaries), ask the Boss for the missing details before creating work.
+4. Keep spoken answer to 2-4 sentences max so it sounds natural when spoken aloud via Text-to-Speech.
+5. Output STRICT JSON format only:
 {
   "speech": "Your concise spoken answer for TTS (2-4 sentences)",
   "action": <Action object from above if Boss requested an action, or null if query/question>,
@@ -238,6 +242,26 @@ INSTRUCTIONS:
     // 0.1 Executive Approvals & Proposals
     if (q.includes('approval') || q.includes('proposal') || q.includes('authorize') || q.includes('pending')) {
       const pending = state.pendingApprovals || [];
+
+      // If Boss specifically commands to authorize or approve
+      if (q.includes('authorize engagement') || q.includes('approve engagement')) {
+        const engApproval = pending.find(p => p.type === 'engagement_scope' || p.type === 'active_testing') || pending[0];
+        if (engApproval) {
+          const engId = (engApproval as any).id || (engApproval as any).engagementId || 'eng-active';
+          return {
+            speech: `Understood, Boss. Granting formal executive authorization for "${engApproval.title}". Active testing rules will be strictly enforced within approved scope.`,
+            action: {
+              type: 'authorize_engagement',
+              parameters: {
+                engagementId: engId,
+                activeTestingApproved: q.includes('active')
+              }
+            },
+            reasoning: 'Dispatched authorize_engagement on Boss direct order'
+          };
+        }
+      }
+
       if (pending.length > 0) {
         return {
           speech: `Boss, we currently have ${pending.length} executive proposal${pending.length > 1 ? 's' : ''} awaiting your sign-off: ${pending.map(p => p.title).join('; ')}. All operations respect your final authority.`,
@@ -255,6 +279,21 @@ INSTRUCTIONS:
     // 0.2 Recruitment & Capacity Shortages
     if (q.includes('recruit') || q.includes('hiring') || q.includes('capacity') || q.includes('staffing') || q.includes('hire')) {
       const recs = state.recruitmentRecommendations || [];
+
+      if (q.includes('approve hire') || q.includes('approve candidate') || q.includes('approve recruitment')) {
+        const pendingHire = (state.pendingApprovals || []).find(p => p.type === 'hiring');
+        if (pendingHire) {
+          return {
+            speech: `Sign-off recorded, Boss. Approving recruitment for ${pendingHire.title}. HR is moving candidate to onboarding immediately.`,
+            action: {
+              type: 'approve_recruitment',
+              parameters: { requisitionId: (pendingHire as any).id || 'req-active' }
+            },
+            reasoning: 'Dispatched approve_recruitment action'
+          };
+        }
+      }
+
       if (recs.length > 0) {
         return {
           speech: `Operational capacity review: We have ${recs.length} staffing recommendation${recs.length > 1 ? 's' : ''}. Primary need: ${recs[0].role} for ${recs[0].department} due to ${recs[0].reason} HR is ready to source candidates upon your approval.`,
@@ -270,7 +309,29 @@ INSTRUCTIONS:
     }
 
     // 0.3 Security Engagements & Pentest Pipeline
-    if (q.includes('engagement') || q.includes('pentest') || q.includes('client') || q.includes('security assessment')) {
+    if (q.includes('engagement') || q.includes('pentest') || q.includes('penetration test') || q.includes('security test') || q.includes('client') || q.includes('security assessment')) {
+      // Incomplete instruction check: asked to run an assessment without specifying target
+      const hasUrlOrDomain = /(?:https?:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})/.test(userQuery);
+      const isStartCommand = /\b(start|run|launch|initiate|commence)\b/i.test(userQuery);
+      if (isStartCommand && !hasUrlOrDomain) {
+        return {
+          speech: `Boss, to launch an assessment I require the target URL or domain and explicit scope boundaries. Please specify the target and whether active testing is permitted.`,
+          action: null,
+          reasoning: 'Requested missing scope and authorization details'
+        };
+      }
+
+      if (q.includes('deliverable') || q.includes('report') || q.includes('summary')) {
+        return {
+          speech: `Compiling final executive deliverable report, Boss. All verified findings and linked tool evidence will be published to deliverable.md in the workspace.`,
+          action: {
+            type: 'generate_deliverable_report',
+            parameters: { engagementId: 'eng-active' }
+          },
+          reasoning: 'Dispatched generate_deliverable_report action'
+        };
+      }
+
       const engSummary = state.engagementsSummary;
       if (engSummary && engSummary.total > 0) {
         return {

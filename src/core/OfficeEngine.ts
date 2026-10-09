@@ -139,6 +139,18 @@ export class OfficeEngine {
     return [...this.recentEvents];
   }
 
+  public getOrgChart(): OrgChart { return this.org; }
+  public getTaskBoard(): TaskBoard { return this.taskBoard; }
+  public getEngagements(): EngagementService { return this.engagements; }
+  public getToolService(): ToolExecutionService { return this.tools; }
+  public getFindingsService(): FindingsService { return this.findings; }
+  public getCompanyStateService(): CompanyStateService { return this.companyStateService; }
+  public getMeetingRoom(): MeetingRoom { return this.meetingRoom; }
+  public getWorkdayScheduler(): WorkdayScheduler { return this.workdayScheduler; }
+  public getChatManager(): ChatManager { return this.chatManager; }
+  public getHRService(): HRRecruitmentService { return this.hr; }
+  public getMemoryManager(): MemoryManager { return this.memoryManager; }
+
   public onEvent(callback: (event: OfficeEvent) => void): () => void {
     this.bus.on('office_event', callback);
     return () => this.bus.off('office_event', callback);
@@ -539,6 +551,47 @@ export class OfficeEngine {
         if (!engagementId) return 'engagementId is required.';
         const res = await this.delegateEngagementToLead(engagementId);
         return `Engagement "${res.engagement.name}" delegated to Lead ${res.lead.profile.name}. ${res.tasks.length} tasks scheduled with dependencies.`;
+      }
+
+      case 'authorize_engagement': {
+        const { engagementId, activeTestingApproved, notes, approverId } = params;
+        if (!engagementId) return 'engagementId is required for authorization.';
+        const auth = this.engagements.authorizeEngagement({
+          engagementId,
+          approverId: approverId || 'mgr-ava',
+          scopeApproved: true,
+          activeTestingApproved: Boolean(activeTestingApproved),
+          decision: 'authorized',
+          notes: notes || 'Executive authorization granted by Boss/Manager.'
+        });
+        return `Engagement "${auth.name}" authorized. Active testing: ${auth.scope.activeTestingAuthorized ? 'ENABLED' : 'PASSIVE ONLY'}.`;
+      }
+
+      case 'generate_deliverable_report': {
+        const { engagementId } = params;
+        if (!engagementId) return 'engagementId is required to generate report.';
+        const deliverable = await this.findings.generateDeliverableReport(engagementId);
+        return `Deliverable report compiled for engagement ${engagementId}: ${deliverable.summary.totalFindings} findings documented. Written to workspace deliverable.md.`;
+      }
+
+      case 'approve_recruitment': {
+        const { requisitionId, approverId } = params;
+        if (!requisitionId) return 'requisitionId is required to approve hire.';
+        const req = this.hr.approveRequisition(requisitionId, approverId || 'mgr-ava');
+        return `Recruitment requisition "${req.id}" (${req.role}) approved. HR is initiating candidate sourcing.`;
+      }
+
+      case 'execute_security_tool': {
+        const { employeeId, toolName, toolParams, engagementId, taskId } = params;
+        if (!employeeId || !toolName) return 'employeeId and toolName are required for tool execution.';
+        const exec = await this.tools.executeTool({
+          employeeId,
+          toolName,
+          toolParams: toolParams || {},
+          engagementId,
+          taskId
+        });
+        return `Executed [${toolName}] via ${exec.employeeName}: ${exec.success ? 'SUCCESS' : 'FAILED'} (${exec.durationMs}ms). Output: ${exec.sanitizedOutput.slice(0, 100)}`;
       }
 
       default:

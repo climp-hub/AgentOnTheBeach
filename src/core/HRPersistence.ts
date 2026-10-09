@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { HiringRequest, CandidateProfile, OnboardingPlan } from './types';
+import { PersistenceConfig } from './PersistenceConfig';
 
 export interface PersistedHRState {
   version: string;
@@ -11,12 +12,21 @@ export interface PersistedHRState {
 }
 
 export class HRPersistence {
-  private static filePath = path.resolve(process.cwd(), 'data', 'hiring_records.json');
+  private static customFilePath: string | null = null;
+
+  public static getFilePath(): string {
+    return this.customFilePath || PersistenceConfig.getFilePath('hiring_records.json');
+  }
+
+  public static setFilePath(customPath: string | null): void {
+    this.customFilePath = customPath;
+  }
 
   public static load(): PersistedHRState {
+    const filePath = this.getFilePath();
     try {
-      if (fs.existsSync(this.filePath)) {
-        const raw = fs.readFileSync(this.filePath, 'utf-8');
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.requests) && Array.isArray(parsed.candidates)) {
           return {
@@ -44,19 +54,16 @@ export class HRPersistence {
   }
 
   public static save(state: PersistedHRState): void {
+    const filePath = this.getFilePath();
     try {
-      const dir = path.dirname(this.filePath);
+      const dir = path.dirname(filePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
       state.updatedAt = new Date().toISOString();
-      fs.writeFileSync(this.filePath, JSON.stringify(state, null, 2), 'utf-8');
+      fs.writeFileSync(filePath, JSON.stringify(state, null, 2), 'utf-8');
     } catch (err) {
       console.error('[HRPersistence] Failed to write hiring_records.json:', err);
     }
-  }
-
-  public static getFilePath(): string {
-    return this.filePath;
   }
 }

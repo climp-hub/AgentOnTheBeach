@@ -113,6 +113,16 @@ export class ToolExecutionService {
           throw new Error(`Scope Violation for Engagement "${engagement.name}": ${scopeCheck.reason}`);
         }
       }
+
+      // Propagate scope to tool parameters for downstream redirect validation
+      params.toolParams.scope = engagement.scope;
+    } else if (target) {
+      // Standalone execution SSRF validation
+      const prohibited = ScopeValidator.isProhibitedOrPrivateDestination(target);
+      const allowLocal = Boolean(params.toolParams.allowPrivateDestinations || process.env.NODE_ENV === 'test');
+      if (prohibited.prohibited && !allowLocal) {
+        throw new Error(`SSRF Violation: Target "${target}" is a prohibited destination (${prohibited.reason}).`);
+      }
     }
 
     // 4. Execute Tool
@@ -165,6 +175,12 @@ export class ToolExecutionService {
     if (params.taskId) {
       const evidenceRef = `evidence://${record.id} [${params.toolName}] - ${success ? 'VERIFIED' : 'FAILED'} [Target: ${target || 'workspace'}]`;
       this.taskBoard.addEvidence(params.taskId, evidenceRef);
+      if (!success) {
+        const task = this.taskBoard.getTask(params.taskId);
+        if (task) {
+          task.blockReason = `Prerequisite tool [${params.toolName}] failed: ${errorMessage || 'Non-zero exit'}`;
+        }
+      }
     }
 
     // 6. Emit Office Event

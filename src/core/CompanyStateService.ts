@@ -37,6 +37,10 @@ export class CompanyStateService {
     this.hr = hr;
   }
 
+  public getExecutiveState(): CompanyExecutiveState {
+    return this.getLiveState();
+  }
+
   public getLiveState(): CompanyExecutiveState {
     const agents = this.org.getAllProfiles();
     const tasks = this.taskBoard.getAllTasks();

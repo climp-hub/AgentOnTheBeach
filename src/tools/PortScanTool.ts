@@ -1,5 +1,6 @@
 import net from 'net';
 import { ITool, ToolResult } from './ITool';
+import { ScopeValidator } from '../core/ScopeValidator';
 
 export class PortScanTool implements ITool {
   public name = 'port_scan';
@@ -7,13 +8,29 @@ export class PortScanTool implements ITool {
   public isActiveTesting = true; // Actively probes external target ports
   public requiredPermission = 'canRunActiveTesting';
 
-  async execute(params: { host: string; ports?: number[]; timeoutMs?: number }): Promise<ToolResult> {
+  async execute(params: {
+    host: string;
+    ports?: number[];
+    timeoutMs?: number;
+    allowPrivateDestinations?: boolean;
+  }): Promise<ToolResult> {
     if (!params.host) {
       return { success: false, output: '', error: 'Target host is required for port scanning.' };
     }
 
     let host = params.host.trim().toLowerCase();
     host = host.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+
+    // Prohibited / SSRF Destination Check
+    const prohibitedCheck = ScopeValidator.isProhibitedOrPrivateDestination(host);
+    const allowLocal = Boolean(params.allowPrivateDestinations || process.env.NODE_ENV !== 'production');
+    if (prohibitedCheck.prohibited && !allowLocal) {
+      return {
+        success: false,
+        output: '',
+        error: `Port scan blocked by SSRF defense: ${prohibitedCheck.reason}`
+      };
+    }
 
     const portsToScan = params.ports && params.ports.length > 0 
       ? params.ports.slice(0, 10) // Limit to max 10 ports per request for resource safety

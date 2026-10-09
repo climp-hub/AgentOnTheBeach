@@ -124,6 +124,18 @@ export class FindingsService {
     return finding;
   }
 
+  public submitReview(
+    findingId: string,
+    review: { reviewerId: string; decision: 'approved' | 'changes_requested' | 'rejected'; notes?: string; feedback?: string }
+  ): SecurityFinding {
+    return this.reviewFinding({
+      findingId,
+      reviewerId: review.reviewerId,
+      decision: review.decision,
+      feedback: review.feedback || review.notes || 'Peer review completed'
+    });
+  }
+
   public reviewFinding(params: {
     findingId: string;
     reviewerId: string;
@@ -179,6 +191,31 @@ export class FindingsService {
     });
 
     return finding;
+  }
+
+  public async generateDeliverableReport(engagementId: string, leadSignoffId?: string): Promise<{
+    deliverableRef: EngagementDeliverableRef;
+    filePath: string;
+    markdown: string;
+    reportMarkdown: string;
+    summary: { totalFindings: number };
+  }> {
+    const res = await this.generateEngagementReport(engagementId, leadSignoffId);
+    const findings = this.getFindings(engagementId);
+    return {
+      ...res,
+      reportMarkdown: res.markdown,
+      summary: { totalFindings: findings.length }
+    };
+  }
+
+  public signOffDeliverable(engagementId: string, signerId: string, notes?: string): SecurityEngagement {
+    const signer = this.org.getAgent(signerId);
+    return this.engagements.updateStatus(
+      engagementId,
+      'delivered' as any,
+      notes || `Executive deliverable sign-off by ${signer?.profile.name || signerId}`
+    );
   }
 
   public async generateEngagementReport(engagementId: string, leadSignoffId?: string): Promise<{

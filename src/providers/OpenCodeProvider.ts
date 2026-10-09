@@ -1,6 +1,6 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import { ILlmProvider, GenerateOptions } from './ILlmProvider';
+import { ILlmProvider, GenerateOptions, ProviderHealth } from './ILlmProvider';
 import { MockProvider } from './MockProvider';
 
 const execAsync = promisify(exec);
@@ -53,5 +53,14 @@ export class OpenCodeProvider implements ILlmProvider {
     // Fallback ensures agent never fails when free tier is rate limited
     return await this.fallbackProvider.generate(prompt, options);
   }
+
+  async getHealth(): Promise<ProviderHealth> {
+    return {
+      status: 'available',
+      message: `OpenCode CLI integration configured for ${this.model}`,
+      checkedAt: new Date().toISOString()
+    };
+  }
 }
+
 

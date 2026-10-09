@@ -1,4 +1,4 @@
-import { ILlmProvider, GenerateOptions } from './ILlmProvider';
+import { ILlmProvider, GenerateOptions, ProviderHealth } from './ILlmProvider';
 
 export class OllamaProvider implements ILlmProvider {
   public name = 'ollama';
@@ -38,5 +38,29 @@ export class OllamaProvider implements ILlmProvider {
       throw new Error(`Ollama connection error (${this.baseUrl}): ${err.message}. Make sure Ollama is running ('ollama serve') with model '${this.model}'.`);
     }
   }
+
+  async getHealth(): Promise<ProviderHealth> {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2000);
+      const res = await fetch(`${this.baseUrl}/api/tags`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        return {
+          status: 'available',
+          message: `Ollama operational at ${this.baseUrl} with model ${this.model}`,
+          checkedAt: new Date().toISOString()
+        };
+      }
+    } catch {
+      // Offline / server not reachable
+    }
+    return {
+      status: 'unavailable',
+      message: `Ollama host at ${this.baseUrl} is unreachable or offline.`,
+      checkedAt: new Date().toISOString()
+    };
+  }
 }
+
 

@@ -113,7 +113,16 @@ export class MockProvider implements ILlmProvider {
         });
       }
 
-      if (q.includes('engagement') || q.includes('pentest') || q.includes('pipeline') || q.includes('security assessment')) {
+      if (q.includes('engagement') || q.includes('pentest') || q.includes('pipeline') || q.includes('security assessment') || q.includes('penetration test') || q.includes('security test')) {
+        const hasUrl = /(?:https?:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})/.test(q);
+        const isStartCommand = /\b(start|run|launch|initiate|commence)\b/i.test(q);
+        if (isStartCommand && !hasUrl) {
+          return JSON.stringify({
+            speech: "Boss, to launch an assessment I require the target URL or domain and explicit scope boundaries. Please specify the target and whether active testing is permitted.",
+            action: null,
+            reasoning: "Requested missing scope and authorization details before initiating work."
+          });
+        }
         return JSON.stringify({
           speech: "Our security engagement pipeline is actively tracking authorized client assessments. Security Operations specialists are mapping assets and executing in-scope probes.",
           action: null,

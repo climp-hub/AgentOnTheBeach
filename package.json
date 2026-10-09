@@ -9,7 +9,7 @@
     "org": "tsx src/index.ts org",
     "standup": "tsx src/index.ts standup",
     "build": "tsc",
-    "test": "tsx tests/phaseA_org.test.ts && tsx tests/phaseB_hr.test.ts && tsx tests/phaseC_intake.test.ts && tsx tests/phaseD_delegation.test.ts && tsx tests/phaseE_execution.test.ts && tsx tests/phaseF_reporting.test.ts && tsx tests/phaseG_operations.test.ts && tsx tests/phaseH_frontend.test.ts"
+    "test": "tsx tests/run-all-tests.ts"
   },
   "keywords": [],
   "author": "",

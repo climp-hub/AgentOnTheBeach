@@ -1,4 +1,4 @@
-import { ILlmProvider, GenerateOptions } from './ILlmProvider';
+import { ILlmProvider, GenerateOptions, ProviderHealth } from './ILlmProvider';
 
 export class OpenAiCompatibleProvider implements ILlmProvider {
   public name = 'openai_compatible';
@@ -50,6 +50,21 @@ export class OpenAiCompatibleProvider implements ILlmProvider {
     } catch (err: any) {
       throw new Error(`OpenAI API request error: ${err.message}`);
     }
+  }
+
+  async getHealth(): Promise<ProviderHealth> {
+    if (!this.apiKey) {
+      return {
+        status: 'unconfigured',
+        message: 'OPENAI_API_KEY not configured in environment. Configure OPENAI_API_KEY to enable this model.',
+        checkedAt: new Date().toISOString()
+      };
+    }
+    return {
+      status: 'available',
+      message: `Configured for ${this.model} (${this.baseUrl})`,
+      checkedAt: new Date().toISOString()
+    };
   }
 }
 

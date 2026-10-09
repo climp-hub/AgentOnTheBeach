@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { Task } from './types';
+import { PersistenceConfig } from './PersistenceConfig';
 
 export interface PersistedTaskState {
   version: string;
@@ -9,12 +10,21 @@ export interface PersistedTaskState {
 }
 
 export class TaskPersistence {
-  private static filePath = path.resolve(process.cwd(), 'data', 'tasks.json');
+  private static customFilePath: string | null = null;
+
+  public static getFilePath(): string {
+    return this.customFilePath || PersistenceConfig.getFilePath('tasks.json');
+  }
+
+  public static setFilePath(customPath: string | null): void {
+    this.customFilePath = customPath;
+  }
 
   public static load(): PersistedTaskState {
+    const filePath = this.getFilePath();
     try {
-      if (fs.existsSync(this.filePath)) {
-        const raw = fs.readFileSync(this.filePath, 'utf-8');
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.tasks)) {
           return {
@@ -36,19 +46,16 @@ export class TaskPersistence {
   }
 
   public static save(state: PersistedTaskState): void {
+    const filePath = this.getFilePath();
     try {
-      const dir = path.dirname(this.filePath);
+      const dir = path.dirname(filePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
       state.updatedAt = new Date().toISOString();
-      fs.writeFileSync(this.filePath, JSON.stringify(state, null, 2), 'utf-8');
+      fs.writeFileSync(filePath, JSON.stringify(state, null, 2), 'utf-8');
     } catch (err) {
       console.error('[TaskPersistence] Failed to write tasks.json:', err);
     }
-  }
-
-  public static getFilePath(): string {
-    return this.filePath;
   }
 }

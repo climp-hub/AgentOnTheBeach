@@ -47,14 +47,15 @@ Provide your detailed, production-quality implementation, findings, or test resu
     // Cybersecurity Tool Execution
     const subTitleLower = subtask.title.toLowerCase();
     if (subTitleLower.includes('recon') || subTitleLower.includes('dns') || subTitleLower.includes('asset')) {
-      const targetDomain = task.description.match(/(?:\[|https?:\/\/)([a-zA-Z0-9_\-\.]+)/)?.[1] || 'localhost';
+      const targetDomain = task.description.match(/(?:\[|https?:\/\/)([a-zA-Z0-9_\-\.]+)/)?.[1] || 'target.example.internal';
       const dnsRes = await ToolRegistry.execute('dns_recon', { domain: targetDomain });
       if (dnsRes.success) {
         toolLogs.push(`🔍 [Tool: DnsRecon] Passive reconnaissance:\n${dnsRes.output}`);
         this.emitEvent('task:progress', `🔍 ${this.profile.name} performed passive DNS enumeration on ${targetDomain}`, undefined, task.id);
       }
     } else if (subTitleLower.includes('web') || subTitleLower.includes('api') || subTitleLower.includes('http') || subTitleLower.includes('endpoint')) {
-      const probeRes = await ToolRegistry.execute('http_probe', { target: 'https://localhost', activeProbe: false });
+      const targetUrl = task.description.match(/(https?:\/\/[a-zA-Z0-9_\-\.\/]+)/)?.[1] || 'https://security.example.internal';
+      const probeRes = await ToolRegistry.execute('http_probe', { target: targetUrl, activeProbe: false });
       if (probeRes.success) {
         toolLogs.push(`🌐 [Tool: HttpProbe] HTTP security posture evaluation:\n${probeRes.output}`);
         this.emitEvent('task:progress', `🌐 ${this.profile.name} inspected HTTP headers and security configurations`, undefined, task.id);

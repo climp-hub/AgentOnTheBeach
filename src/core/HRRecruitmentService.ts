@@ -251,6 +251,15 @@ export class HRRecruitmentService {
   }
 
   // --- Step 5: Approval Policy Decision ---
+  public approveRequisition(hiringRequestId: string, approverId: string, notes?: string): HiringRequest {
+    return this.decideApproval({
+      hiringRequestId,
+      approverId,
+      decision: 'approved',
+      notes: notes || `Requisition approved by ${approverId}`
+    });
+  }
+
   public decideApproval(params: {
     hiringRequestId: string;
     candidateId?: string;

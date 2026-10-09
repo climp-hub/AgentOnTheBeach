@@ -825,7 +825,11 @@ export interface ManagerActionCommand {
     | 'call_war_room'
     | 'make_meeting_decision'
     | 'conclude_meeting'
-    | 'delegate_engagement';
+    | 'delegate_engagement'
+    | 'authorize_engagement'
+    | 'generate_deliverable_report'
+    | 'approve_recruitment'
+    | 'execute_security_tool';
   parameters: Record<string, any>;
 }
 

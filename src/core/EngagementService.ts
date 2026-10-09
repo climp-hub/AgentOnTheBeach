@@ -59,7 +59,17 @@ export class EngagementService {
 
     const scope: EngagementScope = {
       targets: params.targets.map(t => ScopeValidator.normalizeTarget(t)),
-      exclusions: (params.exclusions || []).map(e => ScopeValidator.normalizeTarget(e)),
+      exclusions: (params.exclusions || []).map(e => {
+        try {
+          if (e.startsWith('http://') || e.startsWith('https://')) {
+            const u = new URL(e);
+            if (u.pathname && u.pathname !== '/') {
+              return `${u.hostname}${u.pathname}`.toLowerCase();
+            }
+          }
+        } catch {}
+        return ScopeValidator.normalizeTarget(e);
+      }),
       activeTestingAuthorized: Boolean(params.activeTestingAuthorized)
     };
 
