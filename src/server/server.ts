@@ -1384,7 +1384,7 @@ export function createServer(engine: OfficeEngine) {
   });
 
   app.post('/api/manager/interact', async (req: Request, res: Response) => {
-    const { prompt, history } = req.body;
+    const { prompt, history, sessionId } = req.body;
     if (!prompt || typeof prompt !== 'string') {
       return res.status(400).json({ success: false, error: 'prompt string is required' });
     }
@@ -1394,14 +1394,42 @@ export function createServer(engine: OfficeEngine) {
       return res.status(500).json({ success: false, error: 'No Manager agent found in organization' });
     }
 
+    const currentSessionId = sessionId || 'boss-primary';
+
     try {
+      // 1. Get recent persistent history if not explicitly provided
+      const resolvedHistory = (history && Array.isArray(history))
+        ? history
+        : engine.conversationManager.getRecentHistoryForPrompt(currentSessionId, 10);
+
+      // 2. Record user query in session history
+      engine.conversationManager.addMessage(currentSessionId, {
+        role: 'boss',
+        content: prompt
+      });
+
       const liveState = engine.companyStateService.getLiveState();
-      const interactionResponse = await manager.interactWithBoss(prompt, liveState, history);
+      const interactionResponse = await manager.interactWithBoss(prompt, liveState, resolvedHistory);
 
       let actionExecution: string | undefined = undefined;
       if (interactionResponse.action) {
         actionExecution = await engine.executeManagerAction(interactionResponse.action);
       }
+
+      // 3. Record assistant response in persistent session history
+      const assistantMsg = engine.conversationManager.addMessage(currentSessionId, {
+        role: 'assistant',
+        content: interactionResponse.fullContent || interactionResponse.speech,
+        speech: interactionResponse.speech,
+        intentCategory: interactionResponse.assistantResponse?.intentCategory,
+        responseType: interactionResponse.assistantResponse?.responseType,
+        structuredResponse: interactionResponse.assistantResponse,
+        actionExecuted: actionExecution ? {
+          actionType: interactionResponse.action?.type || 'action',
+          result: actionExecution,
+          success: true
+        } : undefined
+      });
 
       engine.bus.emit('office_event', {
         id: Math.random().toString(36).substring(2, 9),
@@ -1415,18 +1443,58 @@ export function createServer(engine: OfficeEngine) {
           speech: interactionResponse.speech,
           action: interactionResponse.action,
           actionExecution,
-          reasoning: interactionResponse.reasoning
+          reasoning: interactionResponse.reasoning,
+          sessionId: currentSessionId,
+          assistantResponse: interactionResponse.assistantResponse
         }
       });
 
       res.json({
         success: true,
         speech: interactionResponse.speech,
+        fullContent: interactionResponse.fullContent,
         action: interactionResponse.action,
         actionExecution,
         reasoning: interactionResponse.reasoning,
-        state: liveState
+        state: liveState,
+        assistantResponse: interactionResponse.assistantResponse,
+        sessionId: currentSessionId,
+        messageId: assistantMsg.id,
+        providerStatus: interactionResponse.providerStatus
       });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // Phase J: Persistent Assistant Conversation Endpoints
+  app.get('/api/assistant/sessions', (req: Request, res: Response) => {
+    try {
+      const sessions = engine.conversationManager.listSessions();
+      res.json({ success: true, sessions });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/assistant/sessions/:id', (req: Request, res: Response) => {
+    try {
+      const sessionId = String(req.params.id);
+      const session = engine.conversationManager.getSession(sessionId);
+      if (!session) {
+        return res.status(404).json({ success: false, error: `Session "${sessionId}" not found.` });
+      }
+      res.json({ success: true, session });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/assistant/sessions/:id/clear', (req: Request, res: Response) => {
+    try {
+      const sessionId = String(req.params.id);
+      engine.conversationManager.clearSession(sessionId);
+      res.json({ success: true, message: `Session "${sessionId}" cleared.` });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
     }

@@ -22,6 +22,57 @@ export class ScopeValidator {
     return target.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
   }
 
+  public static isProhibitedIpv4Octets(a: number, b: number, c: number, d: number): { prohibited: boolean; reason?: string } {
+    if (isNaN(a) || isNaN(b) || isNaN(c) || isNaN(d) || a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255 || d < 0 || d > 255) {
+      return { prohibited: true, reason: `Malformed IPv4 octets.` };
+    }
+    // 127.0.0.0/8 (Loopback)
+    if (a === 127) {
+      return { prohibited: true, reason: `loopback address (127.0.0.0/8).` };
+    }
+    // 169.254.0.0/16 (Link-Local / Cloud Metadata: AWS/GCP/Azure)
+    if (a === 169 && b === 254) {
+      return { prohibited: true, reason: `link-local or cloud metadata address (169.254.0.0/16).` };
+    }
+    // 10.0.0.0/8 (RFC 1918 Private)
+    if (a === 10) {
+      return { prohibited: true, reason: `RFC 1918 private range (10.0.0.0/8).` };
+    }
+    // 172.16.0.0/12 (RFC 1918 Private)
+    if (a === 172 && b >= 16 && b <= 31) {
+      return { prohibited: true, reason: `RFC 1918 private range (172.16.0.0/12).` };
+    }
+    // 192.168.0.0/16 (RFC 1918 Private)
+    if (a === 192 && b === 168) {
+      return { prohibited: true, reason: `RFC 1918 private range (192.168.0.0/16).` };
+    }
+    // 0.0.0.0/8 (Current network / unspecified)
+    if (a === 0) {
+      return { prohibited: true, reason: `unspecified network address (0.0.0.0/8).` };
+    }
+    // 100.64.0.0/10 (Shared address space / Carrier-grade NAT)
+    if (a === 100 && b >= 64 && b <= 127) {
+      return { prohibited: true, reason: `CGNAT address space (100.64.0.0/10).` };
+    }
+    // 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 (RFC 5737 TEST-NET)
+    if ((a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)) {
+      return { prohibited: true, reason: `RFC 5737 documentation/test range.` };
+    }
+    // 198.18.0.0/15 (Benchmarking)
+    if (a === 198 && (b === 18 || b === 19)) {
+      return { prohibited: true, reason: `RFC 2544 benchmark testing range.` };
+    }
+    // 224.0.0.0/4 (Multicast)
+    if (a >= 224 && a <= 239) {
+      return { prohibited: true, reason: `multicast address (224.0.0.0/4).` };
+    }
+    // 240.0.0.0/4 (Reserved / Broadcast)
+    if (a >= 240) {
+      return { prohibited: true, reason: `reserved address (240.0.0.0/4).` };
+    }
+    return { prohibited: false };
+  }
+
   /**
    * Check if a destination is a private network, loopback, link-local,
    * cloud metadata endpoint, or prohibited infrastructure (SSRF protection).
@@ -48,77 +99,51 @@ export class ScopeValidator {
       };
     }
 
+    // 1.1 Integer / Hexadecimal encoded IPv4 SSRF evasion (e.g. 2130706433 or 0x7f000001 for 127.0.0.1)
+    if (/^(?:0x[0-9a-f]+|\d+)$/i.test(cleanHost)) {
+      const num = cleanHost.startsWith('0x') || cleanHost.startsWith('0X')
+        ? parseInt(cleanHost, 16)
+        : parseInt(cleanHost, 10);
+      if (!isNaN(num) && num >= 0 && num <= 0xffffffff) {
+        const a = (num >>> 24) & 255;
+        const b = (num >>> 16) & 255;
+        const c = (num >>> 8) & 255;
+        const d = num & 255;
+        const check = this.isProhibitedIpv4Octets(a, b, c, d);
+        if (check.prohibited) {
+          return { prohibited: true, reason: `Destination "${cleanHost}" is a prohibited address (${check.reason}).` };
+        }
+      }
+    }
+
     // 2. IPv4 Evaluation
     const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
     const ipv4Match = cleanHost.match(ipv4Regex);
     if (ipv4Match) {
-      const octets = [
-        parseInt(ipv4Match[1], 10),
-        parseInt(ipv4Match[2], 10),
-        parseInt(ipv4Match[3], 10),
-        parseInt(ipv4Match[4], 10)
-      ];
-
-      // Validate octet range
-      if (octets.some(o => o < 0 || o > 255)) {
-        return { prohibited: true, reason: `Malformed IPv4 address: "${cleanHost}".` };
+      const a = parseInt(ipv4Match[1], 10);
+      const b = parseInt(ipv4Match[2], 10);
+      const c = parseInt(ipv4Match[3], 10);
+      const d = parseInt(ipv4Match[4], 10);
+      const check = this.isProhibitedIpv4Octets(a, b, c, d);
+      if (check.prohibited) {
+        return { prohibited: true, reason: `Destination "${cleanHost}" is a ${check.reason}` };
       }
+      return { prohibited: false };
+    }
 
-      const [a, b, c, d] = octets;
-
-      // 127.0.0.0/8 (Loopback)
-      if (a === 127) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is a loopback address (127.0.0.0/8).` };
-      }
-
-      // 169.254.0.0/16 (Link-Local / Cloud Metadata: AWS/GCP/Azure)
-      if (a === 169 && b === 254) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is a link-local or cloud metadata address (169.254.0.0/16).` };
-      }
-
-      // 10.0.0.0/8 (RFC 1918 Private)
-      if (a === 10) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is in RFC 1918 private range (10.0.0.0/8).` };
-      }
-
-      // 172.16.0.0/12 (RFC 1918 Private)
-      if (a === 172 && b >= 16 && b <= 31) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is in RFC 1918 private range (172.16.0.0/12).` };
-      }
-
-      // 192.168.0.0/16 (RFC 1918 Private)
-      if (a === 192 && b === 168) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is in RFC 1918 private range (192.168.0.0/16).` };
-      }
-
-      // 0.0.0.0/8 (Current network / unspecified)
-      if (a === 0) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is an unspecified network address (0.0.0.0/8).` };
-      }
-
-      // 100.64.0.0/10 (Shared address space / Carrier-grade NAT)
-      if (a === 100 && b >= 64 && b <= 127) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is in CGNAT address space (100.64.0.0/10).` };
-      }
-
-      // 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 (RFC 5737 TEST-NET)
-      if ((a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is in RFC 5737 documentation/test range.` };
-      }
-
-      // 198.18.0.0/15 (Benchmarking)
-      if (a === 198 && (b === 18 || b === 19)) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is in RFC 2544 benchmark testing range.` };
-      }
-
-      // 224.0.0.0/4 (Multicast)
-      if (a >= 224 && a <= 239) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is a multicast address (224.0.0.0/4).` };
-      }
-
-      // 240.0.0.0/4 (Reserved / Broadcast)
-      if (a >= 240) {
-        return { prohibited: true, reason: `Destination "${cleanHost}" is a reserved address (240.0.0.0/4).` };
+    // 3. Embedded IP in wildcard DNS rebinding domains (e.g. 127.0.0.1.nip.io, 169.254.169.254.sslip.io)
+    const rebindingMatch = cleanHost.match(/(?:^|\.)(\d{1,3})[-.](\d{1,3})[-.](\d{1,3})[-.](\d{1,3})\.[a-z]+/);
+    if (rebindingMatch) {
+      const a = parseInt(rebindingMatch[1], 10);
+      const b = parseInt(rebindingMatch[2], 10);
+      const c = parseInt(rebindingMatch[3], 10);
+      const d = parseInt(rebindingMatch[4], 10);
+      const check = this.isProhibitedIpv4Octets(a, b, c, d);
+      if (check.prohibited) {
+        return {
+          prohibited: true,
+          reason: `Destination "${cleanHost}" contains embedded prohibited IP ${a}.${b}.${c}.${d} (${check.reason}).`
+        };
       }
     }
 

@@ -835,18 +835,129 @@ export interface ManagerActionCommand {
 
 export interface ManagerInteractionRequest {
   query: string;
+  sessionId?: string;
   history?: Array<{ role: 'boss' | 'manager'; content: string }>;
 }
 
 export interface ManagerInteractionResponse {
   success: boolean;
   speech: string;
+  fullContent?: string;
   actionExecuted?: {
     action: ManagerActionCommand;
     result: string;
   } | null;
   reasoning?: string;
   state: CompanyExecutiveState;
+  assistantResponse?: AvaAssistantResponse;
+  sessionId?: string;
+  messageId?: string;
+  providerStatus?: {
+    provider: string;
+    model: string;
+    isFallback: boolean;
+    error?: string;
+  };
 }
+
+// Phase J: Conversational AI & Multipurpose Personal Assistant
+
+export type TaskIntentCategory =
+  | 'bug_bounty_pentest'
+  | 'recon_vuln_analysis'
+  | 'code_security_review'
+  | 'ctf_learning'
+  | 'reverse_eng_malware'
+  | 'digital_forensics'
+  | 'research_writing'
+  | 'personal_assistant'
+  | 'executive_coordination';
+
+export type AvaAssistantResponseType =
+  | 'conversational_response'
+  | 'clarification_required'
+  | 'proposed_task_plan'
+  | 'delegation_request'
+  | 'tool_action_request'
+  | 'approval_required_operation'
+  | 'completed_task_summary';
+
+export interface ProposedPlanStep {
+  step: number;
+  description: string;
+  department?: Department;
+  assignedRole?: string;
+  requiresAuthorization?: boolean;
+}
+
+export interface AvaAssistantResponse {
+  version: '1.0';
+  responseType: AvaAssistantResponseType;
+  intentCategory: TaskIntentCategory;
+  speech: string;
+  fullContent?: string;
+  missingInformation?: string[];
+  proposedPlan?: {
+    goal: string;
+    steps: ProposedPlanStep[];
+    estimatedEffort?: string;
+    scopeBoundary?: string;
+  };
+  delegation?: {
+    department: Department;
+    taskTitle: string;
+    taskDescription: string;
+    priority: TaskPriority;
+    assignedLeadId?: string;
+    isSecurityAssessment?: boolean;
+    targetUrlOrScope?: string;
+    activeTestingRequested?: boolean;
+  };
+  toolExecution?: {
+    toolName: string;
+    parameters: Record<string, any>;
+    target?: string;
+    isActiveTesting?: boolean;
+  };
+  approvalRequired?: {
+    type: 'active_testing' | 'engagement_scope' | 'hiring' | 'high_impact_action';
+    title: string;
+    justification: string;
+    riskSummary: string;
+  };
+  reasoning: string;
+}
+
+export interface ConversationMessage {
+  id: string;
+  timestamp: string;
+  role: 'boss' | 'assistant' | 'system';
+  content: string;
+  speech?: string;
+  intentCategory?: TaskIntentCategory;
+  responseType?: AvaAssistantResponseType;
+  referencedTaskId?: string;
+  referencedEngagementId?: string;
+  structuredResponse?: AvaAssistantResponse;
+  actionExecuted?: {
+    actionType: string;
+    result: string;
+    success: boolean;
+  };
+}
+
+export interface ConversationSession {
+  sessionId: string;
+  title: string;
+  startedAt: string;
+  updatedAt: string;
+  messages: ConversationMessage[];
+  metadata?: {
+    activeEngagementId?: string;
+    activeTaskId?: string;
+    lastIntentCategory?: TaskIntentCategory;
+  };
+}
+
 
 

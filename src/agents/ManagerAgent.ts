@@ -1,6 +1,19 @@
 import { EventEmitter } from 'events';
 import { BaseAgent } from './BaseAgent';
-import { AgentProfile, Department, Task, TaskReview, CompanyExecutiveState, ManagerActionCommand, DepartmentSummary } from '../core/types';
+import {
+  AgentProfile,
+  Department,
+  Task,
+  TaskReview,
+  CompanyExecutiveState,
+  ManagerActionCommand,
+  DepartmentSummary,
+  AvaAssistantResponse,
+  TaskIntentCategory,
+  AvaAssistantResponseType
+} from '../core/types';
+import { SecretRedactor } from '../core/SecretRedactor';
+import { AvaResponseValidator } from '../core/AvaResponseValidator';
 import { TeamLeadAgent } from './TeamLeadAgent';
 
 export class ManagerAgent extends BaseAgent {
@@ -111,15 +124,28 @@ Deliver a concise closing message to the company (2-3 sentences), summarizing te
     speech: string;
     action: ManagerActionCommand | null;
     reasoning?: string;
+    assistantResponse?: AvaAssistantResponse;
+    fullContent?: string;
+    providerStatus?: {
+      provider: string;
+      model: string;
+      isFallback: boolean;
+      error?: string;
+    };
   }> {
     this.setStatus('busy');
-    this.emitEvent('agent:thought', `${this.profile.name} (Manager) is formulating executive voice response to Boss query: "${userQuery.slice(0, 80)}"`);
+    const sanitizedQuery = SecretRedactor.redact(userQuery);
+    this.emitEvent('agent:thought', `${this.profile.name} (Manager) is formulating conversational response to Boss query: "${sanitizedQuery.slice(0, 80)}"`);
 
-    const historyPrompt = history && history.length > 0
-      ? `Recent Conversation History:\n${history.map(h => `${h.role === 'boss' ? 'Boss' : 'Ava'}: "${h.content}"`).join('\n')}\n\n`
+    const sanitizedHistory = history && history.length > 0
+      ? history.map(h => ({ role: h.role, content: SecretRedactor.redact(h.content) }))
+      : [];
+
+    const historyPrompt = sanitizedHistory.length > 0
+      ? `Recent Conversation History:\n${sanitizedHistory.map(h => `${h.role === 'boss' ? 'Boss' : 'Ava'}: "${h.content}"`).join('\n')}\n\n`
       : '';
 
-    const prompt = `You are Ava Stone, General Manager of this Autonomous Beach AI Office. You are currently speaking face-to-face with the Boss.
+    const prompt = `You are Ava Stone, General Manager of the persistent 3D beach office and multipurpose personal AI assistant with strong cybersecurity focus. You are currently speaking with the Boss.
 
 ${historyPrompt}CURRENT REAL COMPANY TELEMETRY STATE:
 - Authoritative World Clock: ${state.schedule.time} ${state.schedule.timezoneLabel || 'IST'} (${state.schedule.dateString || 'Today'}) [${state.schedule.dayPhaseTitle || 'Active'} • ${state.schedule.workStatus || 'WORKDAY ACTIVE'} • Phase: ${state.schedule.phaseTitle}] (Paused: ${state.schedule.isPaused})
@@ -144,9 +170,29 @@ ${state.recentMilestones.length > 0 ? state.recentMilestones.map((m: string) => 
 - Recommended Priority: ${state.recommendedFocus}
 
 Boss just asked / said:
-"${userQuery}"
+"${sanitizedQuery}"
 
-AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedule, or create work):
+ASSISTANT CAPABILITIES & INTENT CATEGORIES:
+- bug_bounty_pentest: Bug bounty and authorized penetration testing.
+- recon_vuln_analysis: Reconnaissance, enumeration, vulnerability analysis, and security reporting.
+- code_security_review: Source-code security reviews and secure programming.
+- ctf_learning: CTF and Hack The Box learning assistance.
+- reverse_eng_malware: Reverse engineering and malware triage in isolated environments.
+- digital_forensics: Digital forensics, drone-log analysis, PCAP analysis, and evidence interpretation.
+- research_writing: Research, technical writing, documentation, and general coding tasks.
+- personal_assistant: Personal notes, task organization, and general assistance.
+- executive_coordination: Company operations, schedule, standup, drink, meetings, HR/recruitment, approvals.
+
+RESPONSE TYPES:
+- conversational_response: Direct conversational answer, code explanation, CTF guidance, or status response.
+- clarification_required: Essential details or scope boundaries missing before work can be taken.
+- proposed_task_plan: Proposed execution steps for complex or multi-step work.
+- delegation_request: Explicit request to delegate work to a department without creating security engagements.
+- tool_action_request: Explicit request to run an authorized security tool.
+- approval_required_operation: Action strictly requires Boss authorization (active testing, hiring, critical changes).
+- completed_task_summary: Summary of finished work, findings, or deliverables.
+
+AVAILABLE LEGACY MANAGER ACTIONS (if the Boss explicitly ordered an executive operation):
 - create_task: { "type": "create_task", "parameters": { "title": string, "department": "Security Operations" | "Engineering & Automation" | "Research & Threat Intelligence" | "Quality Assurance & Reporting" | "HR & Recruitment" | "IT & Operations", "priority": "low" | "medium" | "high" | "urgent", "description": string } }
 - delegate_engagement: { "type": "delegate_engagement", "parameters": { "engagementId": string } }
 - authorize_engagement: { "type": "authorize_engagement", "parameters": { "engagementId": string, "activeTestingApproved": boolean } }
@@ -158,14 +204,22 @@ AVAILABLE MANAGER ACTIONS (if the Boss asked you to do something, assign, schedu
 - order_team_drink: { "type": "order_team_drink", "parameters": { "agentId": string, "drinkType": "beer" | "espresso" | "coconut" | "cocktail" } }
 
 INSTRUCTIONS:
-1. Base your answer STRICTLY on the real numbers and facts above. Do not hallucinate or invent non-existent tasks.
-2. Tone: Confident, articulate, authoritative, professional executive.
-3. If an instruction is incomplete (e.g. asking for a scan or audit without providing a target URL or scope boundaries), ask the Boss for the missing details before creating work.
-4. Keep spoken answer to 2-4 sentences max so it sounds natural when spoken aloud via Text-to-Speech.
-5. Output STRICT JSON format only:
+1. Base your answer STRICTLY on real data. Do not hallucinate tasks, tools, or completed findings.
+2. For general questions, code reviews, research, or CTF learning, answer directly or delegate as a general task WITHOUT creating a security engagement.
+3. If an assessment or pentest request is missing targets or scope boundaries, use "clarification_required" and ask for the target URL/domain and active testing permission.
+4. Active security testing strictly requires explicit Boss authorization. Never self-approve active testing.
+5. Keep "speech" to 2-4 sentences max for Text-to-Speech audio rendering. Put in-depth markdown explanations, code snippets, or CTF tutorials in "fullContent".
+6. Output STRICT JSON format only:
 {
+  "version": "1.0",
+  "responseType": "conversational_response" | "clarification_required" | "proposed_task_plan" | "delegation_request" | "tool_action_request" | "approval_required_operation" | "completed_task_summary",
+  "intentCategory": "bug_bounty_pentest" | "recon_vuln_analysis" | "code_security_review" | "ctf_learning" | "reverse_eng_malware" | "digital_forensics" | "research_writing" | "personal_assistant" | "executive_coordination",
   "speech": "Your concise spoken answer for TTS (2-4 sentences)",
-  "action": <Action object from above if Boss requested an action, or null if query/question>,
+  "fullContent": "Detailed markdown explanation, code sample, or analysis (optional)",
+  "missingInformation": ["missing detail 1", "missing detail 2"],
+  "proposedPlan": { "goal": "...", "steps": [{ "step": 1, "description": "...", "department": "..." }] },
+  "delegation": { "department": "...", "taskTitle": "...", "taskDescription": "...", "priority": "high", "isSecurityAssessment": false },
+  "action": <Action object from above if Boss requested an executive operation, or null>,
   "reasoning": "Brief executive rationale"
 }`;
 
@@ -176,25 +230,67 @@ INSTRUCTIONS:
 
       const jsonMatch = response.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.speech) {
-          const qLower = userQuery.toLowerCase();
+        let parsed: any = null;
+        try {
+          parsed = JSON.parse(jsonMatch[0]);
+        } catch {}
+
+        if (parsed && (parsed.speech || parsed.responseType)) {
+          const qLower = sanitizedQuery.toLowerCase();
           const isDecisionQuery = qLower.includes('decision') || qLower.includes('decide');
           const isTimeQuery = qLower.includes('time') || qLower.includes('clock') || qLower.includes('after hours') || qLower.includes('hour');
-          if (isDecisionQuery && !parsed.speech.toLowerCase().includes('decision')) {
+          if (isDecisionQuery && !parsed.speech?.toLowerCase().includes('decision')) {
             this.setStatus('idle');
-            return this.synthesizeGroundedResponse(userQuery, state);
+            return this.synthesizeGroundedResponse(sanitizedQuery, state);
           }
-          if (isTimeQuery && !parsed.speech.includes(state.schedule.time) && !parsed.speech.toLowerCase().includes('ist')) {
+          if (isTimeQuery && !parsed.speech?.includes(state.schedule.time) && !parsed.speech?.toLowerCase().includes('ist')) {
             this.setStatus('idle');
-            return this.synthesizeGroundedResponse(userQuery, state);
+            return this.synthesizeGroundedResponse(sanitizedQuery, state);
+          }
+
+          const activeTestingAuthorized = state.pendingApprovals
+            ? !state.pendingApprovals.some(p => p.type === 'active_testing')
+            : false;
+
+          const validation = AvaResponseValidator.validate(parsed, activeTestingAuthorized);
+          const sanitized = validation.sanitizedResponse;
+
+          let action: ManagerActionCommand | null = parsed.action || null;
+          if (!action && sanitized.delegation) {
+            action = {
+              type: 'create_task',
+              parameters: {
+                title: sanitized.delegation.taskTitle,
+                description: sanitized.delegation.taskDescription,
+                department: sanitized.delegation.department,
+                priority: sanitized.delegation.priority,
+                isSecurityAssessment: sanitized.delegation.isSecurityAssessment,
+                targetUrlOrScope: sanitized.delegation.targetUrlOrScope
+              }
+            };
+          } else if (!action && sanitized.toolExecution) {
+            action = {
+              type: 'execute_security_tool',
+              parameters: {
+                employeeId: 'lead-marcus',
+                toolName: sanitized.toolExecution.toolName,
+                toolParams: sanitized.toolExecution.parameters
+              }
+            };
           }
 
           this.setStatus('idle');
           return {
-            speech: parsed.speech.replace(/[\n\r]+/g, ' ').trim(),
-            action: parsed.action || null,
-            reasoning: parsed.reasoning
+            speech: sanitized.speech.replace(/[\n\r]+/g, ' ').trim(),
+            fullContent: sanitized.fullContent,
+            action,
+            reasoning: sanitized.reasoning,
+            assistantResponse: sanitized,
+            providerStatus: {
+              provider: this.provider.name,
+              model: this.profile.model,
+              isFallback: false
+            }
           };
         }
       }
@@ -202,24 +298,74 @@ INSTRUCTIONS:
       // If no clean JSON match, clean up raw text response or fall back to live grounding
       this.setStatus('idle');
       const cleanSpeech = response.replace(/^\{[\s\S]*\}$/, '').trim() || response.trim();
-      const qLower = userQuery.toLowerCase();
+      const qLower = sanitizedQuery.toLowerCase();
       const isSpecificGroundedQuery = qLower.includes('decision') || qLower.includes('decide') || qLower.includes('briefing') || qLower.includes('war room') || qLower.includes('blocker') || qLower.includes('stamina') || qLower.includes('energy') || qLower.includes('time') || qLower.includes('clock') || qLower.includes('after hours') || qLower.includes('hour') || qLower.includes('schedule');
 
       if (!isSpecificGroundedQuery && !cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && !cleanSpeech.includes('[OpenCode]') && !cleanSpeech.includes('Provider note') && cleanSpeech.length > 15) {
         return {
           speech: cleanSpeech.slice(0, 300),
           action: null,
-          reasoning: 'Extracted response from LLM output'
+          reasoning: 'Extracted response from LLM output',
+          assistantResponse: {
+            version: '1.0',
+            responseType: 'conversational_response',
+            intentCategory: 'personal_assistant',
+            speech: cleanSpeech.slice(0, 300),
+            reasoning: 'Extracted response from LLM output'
+          },
+          providerStatus: {
+            provider: this.provider.name,
+            model: this.profile.model,
+            isFallback: false
+          }
         };
       }
-      return this.synthesizeGroundedResponse(userQuery, state);
+      return this.synthesizeGroundedResponse(sanitizedQuery, state);
     } catch (err: any) {
       this.setStatus('idle');
-      return this.synthesizeGroundedResponse(userQuery, state, err.message);
+      return this.synthesizeGroundedResponse(sanitizedQuery, state, err.message);
     }
   }
 
   private synthesizeGroundedResponse(
+    userQuery: string,
+    state: CompanyExecutiveState,
+    errorDetail?: string
+  ): {
+    speech: string;
+    action: ManagerActionCommand | null;
+    reasoning?: string;
+    assistantResponse?: AvaAssistantResponse;
+    fullContent?: string;
+    providerStatus?: {
+      provider: string;
+      model: string;
+      isFallback: boolean;
+      error?: string;
+    };
+  } {
+    const base = this.computeGroundedResponse(userQuery, state, errorDetail);
+    return {
+      speech: base.speech,
+      action: base.action,
+      reasoning: base.reasoning,
+      assistantResponse: {
+        version: '1.0',
+        responseType: base.action ? 'delegation_request' : 'conversational_response',
+        intentCategory: 'executive_coordination',
+        speech: base.speech,
+        reasoning: base.reasoning || 'Synthesized grounded executive response'
+      },
+      providerStatus: {
+        provider: this.provider.name,
+        model: this.profile.model,
+        isFallback: Boolean(errorDetail),
+        error: errorDetail
+      }
+    };
+  }
+
+  private computeGroundedResponse(
     userQuery: string,
     state: CompanyExecutiveState,
     errorDetail?: string

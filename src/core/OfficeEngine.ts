@@ -10,6 +10,7 @@ import { HRRecruitmentService } from './HRRecruitmentService';
 import { EngagementService } from './EngagementService';
 import { ToolExecutionService } from './ToolExecutionService';
 import { FindingsService } from './FindingsService';
+import { ConversationManager } from './ConversationManager';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
 import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand, SecurityEngagement } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
@@ -29,6 +30,7 @@ export class OfficeEngine {
   public engagements: EngagementService;
   public tools: ToolExecutionService;
   public findings: FindingsService;
+  public conversationManager: ConversationManager;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
   private socialInterval: NodeJS.Timeout | null = null;
@@ -70,6 +72,7 @@ export class OfficeEngine {
     this.tools = new ToolExecutionService(this.org, this.engagements, this.taskBoard, this.bus);
     this.findings = new FindingsService(this.org, this.engagements, this.bus);
     this.companyStateService.setServices(this.engagements, this.hr);
+    this.conversationManager = new ConversationManager();
 
     this.bus.on('office_event', (event: OfficeEvent) => {
       this.recentEvents.push(event);
@@ -150,6 +153,7 @@ export class OfficeEngine {
   public getChatManager(): ChatManager { return this.chatManager; }
   public getHRService(): HRRecruitmentService { return this.hr; }
   public getMemoryManager(): MemoryManager { return this.memoryManager; }
+  public getConversationManager(): ConversationManager { return this.conversationManager; }
 
   public onEvent(callback: (event: OfficeEvent) => void): () => void {
     this.bus.on('office_event', callback);
@@ -179,10 +183,16 @@ export class OfficeEngine {
     task.delegationPath.push(manager.profile.id);
     this.taskBoard.updateStatus(task.id, 'assigned_to_lead', `Manager ${manager.profile.name} is evaluating initiative for delegation.`);
 
-    const routing = await manager.routeTaskToDepartment(task, leads);
-    let assignedLead = this.org.getTeamLeads().find(l => l.profile.id === routing.leadId) ||
-                       this.org.getDepartmentLead(task.department) ||
-                       leads[0];
+    let assignedLead = (task.department && this.org.getDepartmentLead(task.department))
+      ? this.org.getDepartmentLead(task.department)!
+      : undefined;
+
+    if (!assignedLead) {
+      const routing = await manager.routeTaskToDepartment(task, leads);
+      assignedLead = this.org.getTeamLeads().find(l => l.profile.id === routing.leadId) ||
+                     this.org.getDepartmentLead(task.department) ||
+                     leads[0];
+    }
 
     task.assignedLeadId = assignedLead.profile.id;
     task.department = assignedLead.profile.department;

@@ -34,22 +34,18 @@ export class HttpProbeTool implements ITool {
       return { success: false, output: '', error: `Invalid target URL format: "${url}".` };
     }
 
-    // SSRF Check 1: Initial destination check
-    const prohibitedCheck = ScopeValidator.isProhibitedOrPrivateDestination(parsedUrl.hostname);
-    if (prohibitedCheck.prohibited) {
+    // SSRF Check 1: Initial destination check with DNS resolution verification
+    const destinationCheck = await ScopeValidator.resolveAndValidateTarget(
+      parsedUrl.hostname,
+      params.scope,
+      Boolean(params.activeProbe)
+    );
+    if (!destinationCheck.allowed) {
       return {
         success: false,
         output: '',
-        error: `HTTP probe blocked by SSRF defense: ${prohibitedCheck.reason}`
+        error: `HTTP probe blocked by SSRF defense: ${destinationCheck.reason}`
       };
-    }
-
-    // Scope check if engagement scope is supplied
-    if (params.scope) {
-      const scopeCheck = ScopeValidator.validate(parsedUrl.hostname, params.scope, Boolean(params.activeProbe));
-      if (!scopeCheck.allowed) {
-        return { success: false, output: '', error: `HTTP probe scope violation: ${scopeCheck.reason}` };
-      }
     }
 
     // Explicit test fixture support for isolated unit tests
@@ -143,26 +139,18 @@ export class HttpProbeTool implements ITool {
             };
           }
 
-          // SSRF Check on Redirect Target!
-          const redirectSsrfCheck = ScopeValidator.isProhibitedOrPrivateDestination(nextUrl.hostname);
-          if (redirectSsrfCheck.prohibited) {
+          // SSRF & Scope Check on Redirect Target with DNS resolution verification
+          const redirectDnsCheck = await ScopeValidator.resolveAndValidateTarget(
+            nextUrl.hostname,
+            params.scope,
+            Boolean(params.activeProbe)
+          );
+          if (!redirectDnsCheck.allowed) {
             return {
               success: false,
               output: '',
-              error: `HTTP probe redirect blocked by SSRF defense: target redirected to prohibited destination "${nextUrl.hostname}" (${redirectSsrfCheck.reason}).`
+              error: `HTTP probe redirect blocked by SSRF defense: target redirected to prohibited or out-of-scope destination "${nextUrl.hostname}" (${redirectDnsCheck.reason}).`
             };
-          }
-
-          // Scope check on redirect target if scope is present
-          if (params.scope) {
-            const redirectScopeCheck = ScopeValidator.validate(nextUrl.hostname, params.scope, Boolean(params.activeProbe));
-            if (!redirectScopeCheck.allowed) {
-              return {
-                success: false,
-                output: '',
-                error: `HTTP probe redirect blocked: target redirected out-of-scope to "${nextUrl.hostname}".`
-              };
-            }
           }
 
           currentUrl = nextUrl.toString();

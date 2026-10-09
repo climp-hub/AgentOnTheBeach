@@ -137,6 +137,14 @@ export abstract class BaseAgent {
     });
   }
 
+  public setCustomProvider(provider: ILlmProvider): void {
+    this.provider = provider;
+  }
+
+  public setProvider(provider: ILlmProvider): void {
+    this.provider = provider;
+  }
+
   public getModelConfig(): AgentModelConfig {
     return getModelConfig(this.profile.model);
   }

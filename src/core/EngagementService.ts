@@ -276,6 +276,10 @@ export class EngagementService {
     return ScopeValidator.validate(targetUrl, eng.scope, requiresActiveScan);
   }
 
+  public getAllEngagements(): SecurityEngagement[] {
+    return Array.from(this.engagements.values());
+  }
+
   public getEngagements(filter?: { status?: string; department?: string; clientName?: string }): SecurityEngagement[] {
     let list = Array.from(this.engagements.values());
     if (filter?.status) {
