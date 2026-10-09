@@ -31,8 +31,10 @@
     "@types/express": "^5.0.6",
     "@types/inquirer": "^9.0.10",
     "@types/node": "^26.6.4",
+    "@types/three": "^0.128.0",
     "@types/uuid": "^10.0.0",
     "@types/ws": "^8.18.2",
+    "three": "^0.128.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"

@@ -7,6 +7,7 @@ import {
   IntegrationId,
   IntegrationHealthResult,
   DiscoveredModel,
+  ModelTier,
   ExecutionOptions,
   ExecutionResult
 } from './types';
@@ -62,8 +63,9 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
       const lines = stdout.split('\n').map(l => l.trim()).filter(l => l.length > 0);
 
       const models: DiscoveredModel[] = lines.map(line => {
-        const isFree = line.includes('-free') || line.startsWith('opencode/');
-        const tier = isFree ? 'free' : 'unknown';
+        const isFree = line.endsWith('-free') || line.includes('-free');
+        const isCopilot = line.startsWith('github-copilot/');
+        const tier: ModelTier = isFree ? 'free' : (isCopilot ? 'premium' : 'unknown');
 
         return {
           providerId: line.includes('/') ? line.split('/')[0] : 'opencode',
@@ -72,13 +74,13 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
           tier,
           capabilities: {
             coding: true,
-            reasoning: line.includes('flash') || line.includes('opus') || line.includes('lightning'),
+            reasoning: line.includes('flash') || line.includes('opus') || line.includes('lightning') || line.includes('sonnet'),
             toolCalling: true,
-            vision: line.includes('gemini') || line.includes('multi-modal')
+            vision: line.includes('gemini') || line.includes('multi-modal') || line.includes('gpt-5')
           },
           pricing: {
             isFree,
-            pricingSource: isFree ? 'OpenCode community free tier' : 'provider-metered'
+            pricingSource: isFree ? 'OpenCode community free tier' : (isCopilot ? 'GitHub Copilot subscription' : 'Provider metered')
           },
           available: true,
           lastDiscoveredAt: new Date().toISOString()
@@ -124,10 +126,25 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
     const maxChars = options.maxOutputChars || 524288; // 512KB cap
     const model = options.modelId || 'opencode/mimo-v2.6-flash-free';
 
-    // Bounded workspace directory validation
+    // Bounded workspace directory validation with strict boundary restrictions
     const targetDir = options.workspaceDir
       ? path.resolve(options.workspaceDir)
       : path.resolve(process.cwd(), 'workspace', options.taskId || 'adhoc');
+
+    const relative = path.relative(process.cwd(), targetDir);
+    const isInsideProject = !relative.startsWith('..') && !path.isAbsolute(relative);
+    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(path.resolve(process.cwd(), 'workspace'));
+
+    if (!isInsideProject && !isInsideTmp) {
+      return {
+        success: false,
+        output: '',
+        error: `Workspace boundary violation: ${targetDir} is outside approved workspace tree.`,
+        providerUsed: this.id,
+        modelUsed: model,
+        durationMs: 0
+      };
+    }
 
     if (!fs.existsSync(targetDir)) {
       fs.mkdirSync(targetDir, { recursive: true });
@@ -135,10 +152,25 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
 
     return new Promise((resolve) => {
       let isSettled = false;
-      let stdoutAcc = '';
+      let rawStdoutAcc = '';
       let stderrAcc = '';
+      let textAcc = '';
+      let tokensUsed: { input?: number; output?: number; total?: number; reasoning?: number } | undefined;
+      let costCents = 0;
+      let jsonErrorMsg: string | undefined;
 
-      const args = ['run', '--model', model, prompt];
+      const args = ['run', '--model', model, '--format', 'json', prompt];
+
+      // Optional headless server attach configuration
+      const attachUrl = process.env.OPENCODE_SERVER_URL;
+      const attachPassword = process.env.OPENCODE_SERVER_PASSWORD;
+      if (attachUrl) {
+        args.push('--attach', attachUrl);
+        if (attachPassword) {
+          args.push('--password', attachPassword);
+        }
+      }
+
       const child = spawn('opencode', args, {
         cwd: targetDir,
         env: {
@@ -153,7 +185,7 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
           child.kill('SIGTERM');
           resolve({
             success: false,
-            output: stdoutAcc.slice(0, maxChars),
+            output: (textAcc || rawStdoutAcc).slice(0, maxChars),
             error: `OpenCode task execution timed out after ${timeoutMs}ms`,
             providerUsed: this.id,
             modelUsed: model,
@@ -170,7 +202,7 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
             child.kill('SIGKILL');
             resolve({
               success: false,
-              output: stdoutAcc.slice(0, maxChars),
+              output: (textAcc || rawStdoutAcc).slice(0, maxChars),
               error: 'Execution cancelled by user request',
               providerUsed: this.id,
               modelUsed: model,
@@ -181,9 +213,35 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
       }
 
       child.stdout.on('data', (chunk) => {
-        stdoutAcc += chunk.toString();
-        if (stdoutAcc.length > maxChars) {
-          stdoutAcc = stdoutAcc.slice(0, maxChars);
+        const text = chunk.toString();
+        rawStdoutAcc += text;
+        if (rawStdoutAcc.length > maxChars) {
+          rawStdoutAcc = rawStdoutAcc.slice(0, maxChars);
+        }
+
+        // Parse line-delimited JSON events
+        const lines = text.split('\n');
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('{')) continue;
+          try {
+            const ev = JSON.parse(trimmed);
+            if (ev.type === 'text' && ev.part?.text) {
+              textAcc += ev.part.text;
+            } else if (ev.type === 'step_finish' && ev.part?.tokens) {
+              tokensUsed = {
+                total: ev.part.tokens.total,
+                input: ev.part.tokens.input,
+                output: ev.part.tokens.output,
+                reasoning: ev.part.tokens.reasoning
+              };
+              if (typeof ev.part.cost === 'number') {
+                costCents = Math.round(ev.part.cost * 100);
+              }
+            } else if (ev.type === 'error' && (ev.error || ev.message)) {
+              jsonErrorMsg = ev.error || ev.message;
+            }
+          } catch {}
         }
       });
 
@@ -196,16 +254,19 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
           isSettled = true;
           clearTimeout(timer);
           const durationMs = Date.now() - startTime;
-          const isSuccess = code === 0;
+          const isSuccess = code === 0 && !jsonErrorMsg;
+          const finalOutput = (textAcc.trim() || rawStdoutAcc.trim() || stderrAcc.trim()).slice(0, maxChars);
 
           resolve({
             success: isSuccess,
-            output: stdoutAcc.trim() || stderrAcc.trim(),
-            error: isSuccess ? undefined : `Process exited with code ${code}: ${stderrAcc.slice(0, 500)}`,
+            output: finalOutput,
+            error: isSuccess ? undefined : (jsonErrorMsg || `Process exited with code ${code}: ${stderrAcc.slice(0, 500)}`),
             providerUsed: this.id,
             modelUsed: model,
             durationMs,
-            isTruncated: stdoutAcc.length >= maxChars
+            tokensUsed,
+            estimatedCostCents: costCents,
+            isTruncated: rawStdoutAcc.length >= maxChars
           });
         }
       });
@@ -216,7 +277,7 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
           clearTimeout(timer);
           resolve({
             success: false,
-            output: stdoutAcc,
+            output: textAcc || rawStdoutAcc,
             error: `Failed to spawn opencode: ${err.message}`,
             providerUsed: this.id,
             modelUsed: model,

@@ -25,23 +25,34 @@ export class ClaudeCodeAdapter implements IIntegrationAdapter {
       const { stdout: verOut } = await execAsync('claude --version', { timeout: 4000 });
       const version = verOut.trim();
 
-      // Check auth status via doctor or environment credentials
+      // Check auth status via claude auth status, doctor, or environment credentials
       const hasApiKey = Boolean(process.env.ANTHROPIC_API_KEY || CredentialStore.hasCredential('anthropic'));
-      let isAuthenticated = hasApiKey;
+      let isAuthenticated = false;
+      let authMethod = hasApiKey ? 'anthropic_api_key' : 'none';
       let doctorMessage = '';
 
       try {
-        const { stdout: docOut } = await execAsync('claude doctor', { timeout: 5000 });
-        if (docOut.includes('Not logged in') && !hasApiKey) {
-          isAuthenticated = false;
-          doctorMessage = 'CLI installed, unauthenticated (run `claude auth` or configure ANTHROPIC_API_KEY)';
-        } else {
-          isAuthenticated = true;
-          doctorMessage = 'CLI installed and authenticated';
+        const { stdout: authOut } = await execAsync('claude auth status', { timeout: 3000 });
+        const trimmed = authOut.trim();
+        const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const authData = JSON.parse(jsonMatch[0]);
+          if (authData.loggedIn === true) {
+            isAuthenticated = true;
+            authMethod = authData.authMethod || 'claude_subscription';
+            doctorMessage = `Authenticated via ${authMethod}`;
+          }
         }
-      } catch {
-        // Doctor check failed or timed out, rely on credential presence
-        doctorMessage = isAuthenticated ? 'Authenticated via API Key' : 'Unauthenticated';
+      } catch {}
+
+      if (!isAuthenticated && hasApiKey) {
+        isAuthenticated = true;
+        authMethod = 'anthropic_api_key';
+        doctorMessage = 'Authenticated via ANTHROPIC_API_KEY';
+      }
+
+      if (!isAuthenticated) {
+        doctorMessage = 'Claude Code CLI installed (2.1.295) but unauthenticated. Run `claude auth login` in terminal or configure ANTHROPIC_API_KEY.';
       }
 
       const models = await this.discoverModels();
@@ -50,7 +61,7 @@ export class ClaudeCodeAdapter implements IIntegrationAdapter {
         status: isAuthenticated ? 'available' : 'unauthenticated',
         version,
         authenticated: isAuthenticated,
-        authMethod: hasApiKey ? 'anthropic_api_key' : 'claude_account_login',
+        authMethod,
         message: doctorMessage,
         modelCount: models.length,
         lastCheckedAt: new Date().toISOString(),
@@ -137,10 +148,25 @@ export class ClaudeCodeAdapter implements IIntegrationAdapter {
     const maxChars = options.maxOutputChars || 524288;
     const model = options.modelId || 'claude-3-5-sonnet-20241022';
 
-    // Bounded workspace directory validation
+    // Bounded workspace directory validation with strict boundary restrictions
     const targetDir = options.workspaceDir
       ? path.resolve(options.workspaceDir)
       : path.resolve(process.cwd(), 'workspace', options.taskId || 'claude-task');
+
+    const relative = path.relative(process.cwd(), targetDir);
+    const isInsideProject = !relative.startsWith('..') && !path.isAbsolute(relative);
+    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(path.resolve(process.cwd(), 'workspace'));
+
+    if (!isInsideProject && !isInsideTmp) {
+      return {
+        success: false,
+        output: '',
+        error: `Workspace boundary violation: ${targetDir} is outside approved workspace tree.`,
+        providerUsed: this.id,
+        modelUsed: model,
+        durationMs: 0
+      };
+    }
 
     if (!fs.existsSync(targetDir)) {
       fs.mkdirSync(targetDir, { recursive: true });
@@ -153,8 +179,8 @@ export class ClaudeCodeAdapter implements IIntegrationAdapter {
       let stdoutAcc = '';
       let stderrAcc = '';
 
-      // Print mode non-interactive execution with safe permission mode (never dangerously-skip-permissions)
-      const args = ['-p', prompt, '--output-format', 'text'];
+      // Print mode non-interactive execution with structured json output and safe permission prompts
+      const args = ['-p', prompt, '--output-format', 'json', '--permission-prompts', 'none'];
       const child = spawn('claude', args, {
         cwd: targetDir,
         env: {
@@ -213,8 +239,48 @@ export class ClaudeCodeAdapter implements IIntegrationAdapter {
           isSettled = true;
           clearTimeout(timer);
           const durationMs = Date.now() - startTime;
-          const isSuccess = code === 0;
 
+          // Attempt structured JSON output parsing
+          try {
+            const trimmed = stdoutAcc.trim();
+            const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+              const parsed = JSON.parse(jsonMatch[0]);
+              if (parsed.is_error) {
+                resolve({
+                  success: false,
+                  output: '',
+                  error: parsed.result || 'Claude Code API error',
+                  providerUsed: this.id,
+                  modelUsed: model,
+                  durationMs
+                });
+                return;
+              }
+
+              const costCents = typeof parsed.total_cost_usd === 'number'
+                ? Math.round(parsed.total_cost_usd * 100)
+                : undefined;
+              const tokensUsed = parsed.usage ? {
+                input: parsed.usage.input_tokens,
+                output: parsed.usage.output_tokens,
+                total: (parsed.usage.input_tokens || 0) + (parsed.usage.output_tokens || 0)
+              } : undefined;
+
+              resolve({
+                success: true,
+                output: String(parsed.result || stdoutAcc).slice(0, maxChars),
+                providerUsed: this.id,
+                modelUsed: model,
+                durationMs,
+                tokensUsed,
+                estimatedCostCents: costCents
+              });
+              return;
+            }
+          } catch {}
+
+          const isSuccess = code === 0;
           resolve({
             success: isSuccess,
             output: stdoutAcc.trim() || stderrAcc.trim(),

@@ -20,37 +20,51 @@ This document provides an objective status matrix of all capabilities implemente
 | **Conversational Assistant & Ava Orchestration** | Phase J | Implemented | ✅ Automated Tests (13 tests) | 9 intent categories, 7 response types, prompt injection resilience, DNS rebinding defenses. |
 | **Secret Redaction Pipeline** | Phase J | Implemented | ✅ Automated Tests | Strips Gemini, Anthropic, OpenAI keys, Bearer tokens, PEM keys from sessions. |
 | **Command Center UX & Integrations Hub** | Phase K | Implemented | ✅ Automated Tests (13 tests) + UI Verification | Integrations Hub, Budget Policy, Model Routing, OpenCode, Claude Code, OmniRouter Gateway. |
-| **Encrypted Credential Store** | Phase K | Implemented | ✅ Automated Tests | AES-256-GCM encrypted persistence (`credentials.enc.json`) with secret masking. |
+| **Encrypted Credential Store** | Phase K–L | Implemented | ✅ Automated Tests | AES-256-GCM encryption with IV/tag, 0o600 file modes, fail-closed master key, key rotation. |
 | **Premium Review Room (Meeting Room)** | Phase K | Implemented | ✅ Automated Tests + 3D UI | Budget-controlled 4-person executive review space on the beach deck. |
-| **Live Cloud LLM Inference (Gemini / Anthropic)** | Phase J–K | Integrated | ⚠️ Requires Real API Keys | Tested via `MockProvider` in automated CI. Live cloud providers integrated in `ProviderFactory`. |
+| **Operational Integration Lifecycle** | Phase L | Implemented | ✅ Automated Tests (13 tests) + Live CLI | Live OpenCode execution with JSON token accounting, Claude Code auth checks, OmniRoute truthfulness, atomic budget reservations. |
+| **Live Cloud LLM Inference (Gemini / Anthropic)** | Phase J–L | Integrated | ⚠️ Requires Real API Keys | Tested via `MockProvider` in automated CI. Live cloud providers integrated in `ProviderFactory`. |
 | **Live Docker Sandbox Isolation for Tools** | Future | Planned | ⏳ Not Yet Implemented | Currently tools execute in-process with Node.js/OS child processes and scope checks. |
 | **Autonomous Night Shift / Off-Hours Operations** | Future | Planned | ⏳ Not Yet Implemented | Real IST time enforces after-hours rest state; autonomous patrol planned. |
 
 ---
 
-## 2. Verification Categorization
+## 2. Integration Readiness Matrix (Phase L Audit)
+
+| Integration / Runtime | Executable Installed | Runtime Reachable | Auth Configured | Model Catalog Accessible | Actual Model Request Tested | Workspace Permissions Validated | Cancellation / Timeout Verified | Usage & Cost Metered |
+|---|---|---|---|---|---|---|---|---|
+| **OpenCode Agent Runtime** | ✅ Yes (`v1.18.35`) | ✅ Yes (Local CLI & headless) | ✅ Yes (Free models work out of the box) | ✅ Yes (`opencode models` returns 48 models) | ✅ Yes (Live tested with `opencode/mimo-v2.6-flash-free`) | ✅ Yes (Path bounds check in approved workspace) | ✅ Yes (SIGTERM timeout + SIGKILL abort) | ✅ Yes (Token count & cost reported in JSON events) |
+| **Claude Code (Anthropic)** | ✅ Yes (`v2.1.295`) | ✅ Yes (Local CLI) | ⚠️ Unauthenticated (No `claude auth` session or `ANTHROPIC_API_KEY`) | ✅ Yes (Discovers official Sonnet/Opus models) | ⚠️ Unverified (Blocked pending user authentication) | ✅ Yes (Path bounds check + `--permission-prompts none`) | ✅ Yes (Process cancellation verified) | ✅ Yes (Structured JSON parser extracts `total_cost_usd` & tokens) |
+| **OmniRouter Gateway** | ❌ Not Installed (candidate `omniroute` evaluated) | ❌ Unavailable (offline loopback) | ❌ Unauthenticated | ⚠️ Offline Fallback List Only | ⚠️ Blocked (Gateway offline) | ✅ Yes (Loopback fetch boundary) | ✅ Yes (AbortController timeout verified) | ⚠️ Unavailable (Gateway offline) |
+| **Google Gemini Cloud** | N/A (Cloud SDK) | ⚠️ Requires Network & Key | ⚠️ Requires `GEMINI_API_KEY` | ✅ Yes (Gemini 2.5 Flash, 2.5 Pro) | ⚠️ Requires Live API Key | ✅ Yes (`ScopeValidator` boundary) | ✅ Yes (Provider timeout) | ⚠️ Metered by Google Cloud Console |
+| **Anthropic Cloud API** | N/A (Cloud SDK) | ⚠️ Requires Network & Key | ⚠️ Requires `ANTHROPIC_API_KEY` | ✅ Yes (Claude 3.5 Sonnet, 3.5 Haiku) | ⚠️ Requires Live API Key | ✅ Yes (`ScopeValidator` boundary) | ✅ Yes (Provider timeout) | ⚠️ Metered by Anthropic Console |
+
+---
+
+## 3. Verification Categorization
 
 ### A. Verified by Automated Tests (CI-Ready)
-- All 11 test suites (`tests/phaseA_org.test.ts` through `tests/phaseK_command_center_integrations.test.ts`).
-- 85 tests passing with 0 failures.
+- All 12 test suites (`tests/phaseA_org.test.ts` through `tests/phaseL_integration_lifecycle.test.ts`).
+- **98 tests passing with 0 failures** (100% pass rate).
 - Zero test data mutation (ephemeral tmp directory sandbox pattern).
 - TypeScript compile (`tsc`) with 0 errors.
 
-### B. Manually Verified
+### B. Manually & Live CLI Verified
+- OpenCode live execution: `opencode run --model opencode/mimo-v2.6-flash-free --format json` verified in runtime with structured JSON token accounting.
+- Claude Code CLI diagnosis: `claude doctor` and `claude auth status` verified. Truthfully reflects unauthenticated status.
+- OmniRoute candidate audit: Evaluated `diegosouzapw/OmniRoute` (v3.8.51). Truthfully reports `unavailable` when offline.
 - Three.js 3D beach rendering in browser at `http://localhost:3000`.
 - Real-time IST clock update in executive HUD.
 - Integrations Hub modal, Budget Policy controls, and normalized Model Catalog table.
 - Camera preset for `💎 Premium Room`.
-- Modal interactions for Task Inspector and Proposal reviews.
 
 ### C. Requires Real Provider Credentials
 - Live multi-turn conversational responses with `gemini-3.8-flash` or `claude-3-opus-20240229`.
-- When API keys are not supplied in `.env`, the system automatically falls back to `MockProvider` or grounded executive synthesis in `ManagerAgent`.
-- OpenCode CLI runs locally with zero-cost models (`opencode/mimo-v2.6-flash-free`).
-- Claude Code CLI authenticated via `claude auth` or `ANTHROPIC_API_KEY`.
+- Claude Code live execution with paid models requires `claude auth login` or `ANTHROPIC_API_KEY`.
+- OmniRoute gateway live execution requires starting a local loopback gateway daemon.
 
-### D. Known Limitations & Unresolved Risks
-1. **DNS Rebinding Socket Pinning**: DNS resolution check verifies destination IP at probe time, but does not pin the IP address at the raw TCP socket layer for subsequent HTTP requests in `fetch`.
-2. **Local Tool Sandbox**: Tool execution runs via host environment and Node child processes rather than containerized Docker sandboxes.
-3. **Graphify Ingestion Boundaries**: Graphify knowledge graph excludes runtime data and private workspaces to prevent data exposure.
+### D. Known Limitations & Security Decisions
+1. **OmniRoute Candidate Daemon**: The npm package `omniroute` bundles `@ngrok/ngrok` (reverse public tunnel risk), Playwright, and hardcoded default credentials (`CHANGEME`). Installing this daemon in a shared container without network isolation is blocked by security policy. The adapter cleanly connects to any loopback instance (`http://127.0.0.1:20128/v1`) and truthfully reports offline when stopped.
+2. **DNS Rebinding Socket Pinning**: DNS resolution check verifies destination IP at probe time, but does not pin the IP address at the raw TCP socket layer for subsequent HTTP requests in `fetch`.
+3. **Local Tool Sandbox**: Tool execution runs via host environment and Node child processes rather than containerized Docker sandboxes.
 

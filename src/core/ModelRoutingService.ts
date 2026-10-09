@@ -172,12 +172,72 @@ export class ModelRoutingService {
     return fullAssignment;
   }
 
+  // Active reservations tracking to prevent concurrent race-condition budget overruns
+  private activeReservations: Map<string, { cents: number; reservedAt: number }> = new Map();
+
+  public getActiveReservedCents(): number {
+    const now = Date.now();
+    let total = 0;
+    for (const [id, res] of this.activeReservations.entries()) {
+      if (now - res.reservedAt > 300000) {
+        // Auto-expire stale reservation after 5 minutes
+        this.activeReservations.delete(id);
+      } else {
+        total += res.cents;
+      }
+    }
+    return total;
+  }
+
+  public reserveBudget(reservationId: string, estimatedCents: number): { allowed: boolean; reason?: string } {
+    if (estimatedCents <= 0) return { allowed: true };
+
+    if (!this.policy.budget.allowPremiumModels) {
+      return {
+        allowed: false,
+        reason: 'Premium/paid execution is disabled in Model Routing settings.'
+      };
+    }
+
+    const currentSpent = this.policy.budget.spentMonthToDateCents;
+    const currentReserved = this.getActiveReservedCents();
+    const monthlyLimit = this.policy.budget.monthlyBudgetCents;
+
+    if (currentSpent + currentReserved + estimatedCents > monthlyLimit) {
+      return {
+        allowed: false,
+        reason: `Monthly budget exceeded ($${(monthlyLimit / 100).toFixed(2)} limit) including active concurrent tasks.`
+      };
+    }
+
+    if (estimatedCents > this.policy.budget.perTaskCapCents) {
+      return {
+        allowed: false,
+        reason: `Task estimate ($${(estimatedCents / 100).toFixed(2)}) exceeds per-task cap ($${(this.policy.budget.perTaskCapCents / 100).toFixed(2)}).`
+      };
+    }
+
+    this.activeReservations.set(reservationId, { cents: estimatedCents, reservedAt: Date.now() });
+    return { allowed: true };
+  }
+
+  public commitReservation(reservationId: string, actualCents: number): void {
+    this.activeReservations.delete(reservationId);
+    if (actualCents > 0) {
+      this.recordSpend(actualCents);
+    }
+  }
+
+  public releaseReservation(reservationId: string): void {
+    this.activeReservations.delete(reservationId);
+  }
+
   /**
    * Pre-execution budget and tier safety evaluation.
    * Strictly enforces:
    * 1. Free/Economy NEVER falls back silently to paid models.
    * 2. Premium models require allowPremiumModels === true.
-   * 3. Monthly and per-task budget limits.
+   * 3. Monthly and per-task budget limits accounting for concurrent reservations.
    */
   public evaluateModelExecutionAuthorization(
     modelId: string,
@@ -197,19 +257,20 @@ export class ModelRoutingService {
       };
     }
 
-    if (this.policy.budget.spentMonthToDateCents + estimatedCostCents > this.policy.budget.monthlyBudgetCents) {
-      return {
-        allowed: false,
-        requiresBossApproval: true,
-        reason: `Monthly budget exceeded ($${(this.policy.budget.monthlyBudgetCents / 100).toFixed(2)} limit).`
-      };
-    }
-
     if (estimatedCostCents > this.policy.budget.perTaskCapCents) {
       return {
         allowed: false,
         requiresBossApproval: true,
         reason: `Task estimate ($${(estimatedCostCents / 100).toFixed(2)}) exceeds per-task cap ($${(this.policy.budget.perTaskCapCents / 100).toFixed(2)}).`
+      };
+    }
+
+    const currentReserved = this.getActiveReservedCents();
+    if (this.policy.budget.spentMonthToDateCents + currentReserved + estimatedCostCents > this.policy.budget.monthlyBudgetCents) {
+      return {
+        allowed: false,
+        requiresBossApproval: true,
+        reason: `Monthly budget exceeded ($${(this.policy.budget.monthlyBudgetCents / 100).toFixed(2)} limit) with active reservations.`
       };
     }
 

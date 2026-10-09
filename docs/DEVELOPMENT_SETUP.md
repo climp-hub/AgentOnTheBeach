@@ -103,40 +103,52 @@ AgentOnTheBeach/
 
 ---
 
-## 6. Phase K Tooling & Adapters Setup
+## 6. Integrations Tooling & Runtime Setup (Phase K & L)
 
 ### 6.1 OpenCode AI CLI
 OpenCode provides local headless agentic coding and free community model discovery:
 ```bash
-# Install globally
-npm install -g opencode-ai@1.18.35
-
 # Verify installation
 opencode --version
 
-# List discovered models
+# List dynamically discovered models (48+ models)
 opencode models
-```
-The application executes tasks in bounded workspace subdirectories (`workspace/<taskId>`) with a 512KB output buffer cap and timeout abort signal.
 
-### 6.2 Claude Code CLI
+# Run a bounded non-interactive task with structured JSON telemetry
+opencode run --model opencode/mimo-v2.6-flash-free --format json "Hello"
+
+# Optional: Run persistent headless daemon on loopback
+opencode serve --hostname 127.0.0.1 --port 4096
+# If using daemon, export OPENCODE_SERVER_URL=http://127.0.0.1:4096 and OPENCODE_SERVER_PASSWORD in environment
+```
+The application executes tasks in bounded workspace subdirectories (`workspace/<taskId>`) with a 512KB output buffer cap, directory boundary restriction checks, and timeout abort signals.
+
+### 6.2 Claude Code CLI & Authentication Methods
 Anthropic's official agentic CLI:
 ```bash
-# Install globally
-npm install -g @anthropic-ai/claude-code@2.1.295
-
 # Verify installation & doctor diagnostics
 claude --version
 claude doctor
+claude auth status
 ```
-Runs in non-interactive print mode (`claude -p "<prompt>"`) within isolated workspace paths. Never bypasses user authorization or uses `--dangerously-skip-permissions`.
+Supported Authentication Methods:
+- **Claude Subscription (Personal/Team)**: Run `claude auth login --claudeai` in an interactive terminal to complete browser OAuth sign-in.
+- **Anthropic Console (API Billing)**: Configure `ANTHROPIC_API_KEY` in environment or save masked key via Command Center Integrations Modal. Alternatively run `claude auth login --console`.
+- **Status Reporting**: The adapter checks `claude auth status` JSON; if unauthenticated, it truthfully reports `unauthenticated` rather than claiming availability or fabricating inference.
+- **Permission Model**: Runs in non-interactive print mode (`claude -p "<prompt>" --output-format json --permission-prompts none`) within isolated workspace paths. Never uses `--dangerously-skip-permissions`.
 
 ### 6.3 OmniRouter AI Gateway
 Connects to a local loopback OpenAI-compatible multi-LLM router:
 - **Default Loopback Endpoint**: `http://127.0.0.1:20128/v1`
 - **Candidate Evaluation**:
-  - `omniroute` on npm (v3.8.51): Desktop application with heavy frontend stack (Next.js 16, React 19, Playwright, ngrok) and default credentials (`CHANGEME`). Too resource-intensive and insecure for automated background launch in Codespaces.
-  - Academic paper "OmniRouter: Budget and Performance Controllable Multi-LLM Routing" (KDD-25): Research benchmark, not a packaged service.
-- **Architectural Solution**: The project implements `OmniRouterGatewayAdapter` connecting cleanly over HTTP loopback. When a gateway instance is started on port `20128`, the system discovers `/models` and routes requests through `/chat/completions` with AES-256 encrypted authentication tokens. When offline, it honestly reports `unavailable`.
+  - `diegosouzapw/OmniRoute` on npm (`omniroute` v3.8.51, 546MB unpacked, 26,761 files): Bundles Next.js 16, Playwright, SQLite, and native `@ngrok/ngrok` (public reverse tunnel). Security review concluded running this unisolated daemon in Codespaces violates the security boundary (inbound ngrok tunnels + default `CHANGEME` admin password).
+  - Clean separation: `OmniRouterGatewayAdapter` connects to any running loopback instance (`http://127.0.0.1:20128/v1` or custom). When offline, it honestly reports `unavailable`. When online, it routes via `/chat/completions` and discovers `/models`.
+- **Manual Gateway Startup**:
+  To start an isolated loopback gateway without ngrok exposure:
+  ```bash
+  # If running a local OpenAI-compatible router (e.g. LiteLLM or OmniRoute without public tunnels):
+  # Ensure bound strictly to 127.0.0.1:20128
+  curl http://127.0.0.1:20128/v1/models
+  ```
 
 

@@ -7,12 +7,12 @@ This document provides a concise engineering handoff and preflight checklist for
 ## 1. Verified Baseline State
 
 - **Branch**: `main`
-- **Baseline**: Phase K completed — Command Center UX, Integrations Hub, Model Routing, and Agent Rooms.
-- **Automated Tests**: 11 suites, **85 passed**, 0 failed, 0 skipped.
+- **Baseline**: Phase L completed — Operational Integration Validation and Runtime Lifecycle.
+- **Automated Tests**: 12 suites, **98 passed**, 0 failed, 0 skipped.
 - **Build**: TypeScript `tsc` compiles with 0 errors.
-- **CLI Tooling Installed**:
-  - `opencode-ai` (`v1.18.35`): global binary `opencode`.
-  - `@anthropic-ai/claude-code` (`v2.1.295`): global binary `claude`.
+- **CLI Tooling Installed & Verified**:
+  - `opencode-ai` (`v1.18.35`): global binary `opencode`, live execution verified with token accounting.
+  - `@anthropic-ai/claude-code` (`v2.1.295`): global binary `claude`, structured output, truthful unauthenticated detection.
   - `graphify` (`v0.9.82`): AST analysis and clustering CLI.
 - **Test Isolation**: Verified zero data mutation in `data/*.json` during test runs via `PersistenceConfig` tmpdir sandboxing.
 - **Pre-existing Working Tree Changes**:

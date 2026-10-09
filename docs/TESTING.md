@@ -7,7 +7,7 @@ This document outlines the testing architecture, regression verification suites,
 ## 1. Test Execution Commands
 
 ```bash
-# Run the complete test suite (all 11 phases, 85 automated tests)
+# Run the complete test suite (all 12 phases, 98 automated tests)
 npm test
 
 # Run a specific phase test directly using tsx
@@ -34,7 +34,8 @@ AGENT_DATA_DIR=/tmp/custom-test-data npx tsx tests/phaseI_production_readiness.t
 | [`tests/phaseI_production_readiness.test.ts`](../tests/phaseI_production_readiness.test.ts)| End-to-End Workflows | Full intake-to-report lifecycle, SSRF redirect defense, failure propagation, restart recovery. | 7 |
 | [`tests/phaseJ_conversational_assistant.test.ts`](../tests/phaseJ_conversational_assistant.test.ts)| Conversational AI | Assistant intent categories, structured response validation, prompt injection defense, DNS rebinding, secret redaction, session restart persistence. | 13 |
 | [`tests/phaseK_command_center_integrations.test.ts`](../tests/phaseK_command_center_integrations.test.ts)| Command Center & Integrations | OpenCode discovery, Claude Code doctor, loopback gateway honest state, AES-256-GCM encryption & secret masking, budget caps & spend authorization, timeout cancellation, REST contracts, ScopeValidator preservation. | 13 |
-| **Total** | | **All 11 suites passing** | **85** |
+| [`tests/phaseL_integration_lifecycle.test.ts`](../tests/phaseL_integration_lifecycle.test.ts)| Operational Lifecycle & Readiness | Live OpenCode execution with JSON token accounting, Claude Code unauthenticated enforcement & auth check, OmniRoute gateway truthful state, credential rotation, concurrent budget reservations, workspace boundary restrictions. | 13 |
+| **Total** | | **All 12 suites passing** | **98** |
 
 ---
 

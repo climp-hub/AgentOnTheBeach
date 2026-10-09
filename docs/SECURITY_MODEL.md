@@ -70,19 +70,27 @@ All conversation logs, user queries, and LLM context prompts pass through [`src/
 - Private Keys: `-----BEGIN ... PRIVATE KEY-----` -> `[REDACTED_PRIVATE_KEY]`
 - URL credentials: `http://user:pass@host` -> `http://[REDACTED_USER]:[REDACTED_PASS]@host`
 
-### 4.2 CredentialStore Encrypted Persistence (Phase K)
+### 4.2 CredentialStore Encrypted Persistence (Phase K & L Hardening)
 When secrets or API keys are retained via the Integrations Hub:
-- **AES-256-GCM Encryption**: Secrets are encrypted using AES-256-GCM with unique initialization vectors (`iv`) and authentication tags (`tag`) before writing to `data/credentials.enc.json`.
-- **Master Key Derivation**: Derived from `INTEGRATION_SECRET_KEY` environment variable (or localized cryptographic host hash).
-- **Masking & Memory Decryption**: Credentials are never serialized plaintext into API payloads, logs, or backups. Client API responses only receive masked formats (`sk-a...2345`). Plaintext keys are decrypted only in memory when dispatching authorized requests.
+- **AES-256-GCM Encryption**: Secrets are encrypted using AES-256-GCM with a fresh, cryptographically secure 12-byte initialization vector (`iv`) and 16-byte authentication tag (`tag`) per item before writing to `data/credentials.enc.json`.
+- **Fail-Closed Master Key Management**: In production/development mode, `CredentialStore` strictly requires `INTEGRATION_SECRET_KEY` (or `AGENT_CREDENTIAL_KEY`) in the environment. If unconfigured, the store fails closed (disallowing credential writes and returning null on reads) rather than falling back to static or hardcoded seeds. Synthetic deterministic keys are restricted exclusively to isolated test sandboxes (`AGENT_DATA_DIR` / `NODE_ENV=test`).
+- **Strict File Permissions**: The encrypted record file is created with POSIX mode `0o600` (read/write for owner only) and parent directories with `0o700`.
+- **Master Key Rotation**: `CredentialStore.rotateMasterKey(newKey)` atomically validates existing decipherability, creates a timestamped `.bak` backup, re-encrypts all items under the new key, and flushes to disk.
+- **Masking & Memory Decryption**: Credentials are never serialized plaintext into API payloads, logs, prompts, or Git history. Client API responses only receive masked formats (`sk-a...2345`). Plaintext keys are decrypted only in memory when dispatching authorized requests.
 - **Immediate Purge**: Calling `POST /api/integrations/:id/disconnect` immediately deletes the cipher record from disk and memory.
 
 ### 4.3 Bounded Workspace Execution for CLI Runtimes
 When invoking `OpenCodeAdapter` or `ClaudeCodeAdapter`:
-- **Workspace Isolation**: Commands are strictly restricted to subdirectories (`workspace/<taskId>`) within the project boundary.
+- **Workspace Boundary Enforcement**: Directory paths are checked against repository root and approved workspace subdirectories (`workspace/<taskId>`). Any attempt to execute outside approved trees (e.g. `/etc/passwd`) is immediately blocked as a boundary violation.
 - **Output Capping**: Subprocess stdout/stderr streams are clamped to a strict maximum of 512KB to avoid memory exhaustion attacks.
 - **Process Lifecycle & Timeouts**: Managed with `AbortController` signals; spawned processes receive `SIGTERM` followed by `SIGKILL` on timeout expiration.
-- **No Blanket Permission Bypasses**: Never executed with `--dangerously-skip-permissions` or arbitrary shell bypasses.
+- **No Blanket Permission Bypasses**: Claude Code is invoked with `--permission-prompts none` and never with `--dangerously-skip-permissions` or arbitrary shell bypasses.
+
+### 4.4 Atomic Concurrency Budget Reservation
+To prevent concurrent tasks from bypassing monthly or per-task spending limits:
+- `ModelRoutingService` implements active budget reservations (`reserveBudget(reservationId, estimatedCents)`).
+- When concurrent requests execute, their pending estimated spend is aggregated with month-to-date actual spend; if the combined sum exceeds the cap, secondary tasks are blocked or placed into `awaiting_approval`.
+- Upon task termination, reservations are committed (`commitReservation`) with actual measured cost or released (`releaseReservation`).
 
 ---
 

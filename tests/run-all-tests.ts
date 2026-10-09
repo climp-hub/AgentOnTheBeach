@@ -14,7 +14,8 @@ const testSuites = [
   'tests/phaseH_frontend.test.ts',
   'tests/phaseI_production_readiness.test.ts',
   'tests/phaseJ_conversational_assistant.test.ts',
-  'tests/phaseK_command_center_integrations.test.ts'
+  'tests/phaseK_command_center_integrations.test.ts',
+  'tests/phaseL_integration_lifecycle.test.ts'
 ];
 
 console.log('🏖️  Running Agent Office on the Beach Full Test & Readiness Suite...');
@@ -42,6 +43,7 @@ try {
       env: {
         ...process.env,
         AGENT_DATA_DIR: testDataDir,
+        INTEGRATION_SECRET_KEY: process.env.INTEGRATION_SECRET_KEY || 'synthetic-test-sandbox-key-2026-isolated',
         NODE_ENV: 'test'
       }
     });
