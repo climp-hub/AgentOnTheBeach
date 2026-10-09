@@ -408,9 +408,9 @@
     "semantic_hash": "58fa523fd955c70e84bee82948486d59"
   },
   "tests/run-all-tests.ts": {
-    "mtime": 1791571067.863683,
-    "seen": 1791571138.31649,
-    "ast_hash": "d1415b456788fddfe102ec9dfa025529",
+    "mtime": 1791571672.7436914,
+    "seen": 1791571697.0774915,
+    "ast_hash": "9b823ecb8b2d2b0a8127dd9b4fbe140d",
     "semantic_hash": ""
   },
   "tsconfig.json": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "docs/ARCHITECTURE.md": {
-    "mtime": 1791568059.545641,
-    "seen": 1791568323.7975368,
-    "ast_hash": "02623965445909d8fe07277436e300a5",
+    "mtime": 1791571672.6166916,
+    "seen": 1791571697.0774987,
+    "ast_hash": "c3e44996926aee3ea2c700ea58025f24",
     "semantic_hash": ""
   },
   "docs/DATA_FLOW.md": {
@@ -504,15 +504,15 @@
     "semantic_hash": ""
   },
   "docs/NEXT_TASK_CONTEXT.md": {
-    "mtime": 1791571083.9876833,
-    "seen": 1791571138.3165026,
-    "ast_hash": "c8ccf3a37dd7922127e22e9671127912",
+    "mtime": 1791571690.5976918,
+    "seen": 1791571697.0775027,
+    "ast_hash": "5c0f6416a4f7cd1a802317c2f9b4fe2c",
     "semantic_hash": ""
   },
   "docs/PROJECT_STATUS.md": {
-    "mtime": 1791571074.299683,
-    "seen": 1791571138.316504,
-    "ast_hash": "05f5ef6e0d1e505dfd1c39eee9af26d8",
+    "mtime": 1791571680.3936915,
+    "seen": 1791571697.077504,
+    "ast_hash": "e057e6de29d85e441439bba30fc5d128",
     "semantic_hash": ""
   },
   "docs/README.md": {
@@ -564,8 +564,8 @@
     "semantic_hash": ""
   },
   "public/index.html": {
-    "mtime": 1791571454.6616883,
-    "seen": 1791571462.4310765,
+    "mtime": 1791571673.0116916,
+    "seen": 1791571697.0775163,
     "ast_hash": "3904341b0ecdeb28a769d9c5a1815dc9",
     "semantic_hash": ""
   },
@@ -576,51 +576,57 @@
     "semantic_hash": ""
   },
   "public/voxel-characters.js": {
-    "mtime": 1791571369.6796873,
-    "seen": 1791571462.4309282,
-    "ast_hash": "b4bb34de6a8f6c4d440e8ccfec539b62",
+    "mtime": 1791571595.0066905,
+    "seen": 1791571697.0773244,
+    "ast_hash": "e9fbd4d400cfcac011a43bd447441f5f",
     "semantic_hash": ""
   },
   "src/character/CharacterManager.ts": {
-    "mtime": 1791571285.3396862,
-    "seen": 1791571462.4309423,
-    "ast_hash": "41bc4724724412653e54f57ca04f5c48",
+    "mtime": 1791571672.4246914,
+    "seen": 1791571697.0773377,
+    "ast_hash": "799debd8614252c938330bc8cb38b04b",
     "semantic_hash": ""
   },
   "src/character/VoxelCharacter.ts": {
-    "mtime": 1791571272.7616858,
-    "seen": 1791571462.430944,
-    "ast_hash": "f26e2a51eee1a0e501907491eab60467",
+    "mtime": 1791571596.5616903,
+    "seen": 1791571697.0773396,
+    "ast_hash": "1fbd23f2830042559781b46039c2980d",
     "semantic_hash": ""
   },
   "src/character/animation.ts": {
-    "mtime": 1791571225.2986853,
-    "seen": 1791571462.4309456,
-    "ast_hash": "2122fbb0f738e2b01c4c81060fa04dc3",
+    "mtime": 1791571597.3936903,
+    "seen": 1791571697.0773408,
+    "ast_hash": "f90330e060c08c997b60eb86bbdf313b",
     "semantic_hash": ""
   },
   "src/character/appearance.ts": {
-    "mtime": 1791571187.0866847,
-    "seen": 1791571462.4309468,
-    "ast_hash": "4d8ec5a5d9a2b9005dc5453e5da14b9d",
+    "mtime": 1791571672.4246914,
+    "seen": 1791571697.0773423,
+    "ast_hash": "bab22fe41bdbfe14e6984a3e9b7cb007",
     "semantic_hash": ""
   },
   "src/character/index.ts": {
-    "mtime": 1791571288.139686,
-    "seen": 1791571462.430948,
-    "ast_hash": "7327a0576c7a16e98591bfe33aed071e",
+    "mtime": 1791571599.3456905,
+    "seen": 1791571697.0773435,
+    "ast_hash": "3d95c0c08dfa22d3af5b895abb625fe1",
     "semantic_hash": ""
   },
   "src/character/materials.ts": {
-    "mtime": 1791571196.0336847,
-    "seen": 1791571462.4309494,
-    "ast_hash": "c3cd88aa66ee7e16a8ceff6ebca92bf9",
+    "mtime": 1791571600.0996904,
+    "seen": 1791571697.0773447,
+    "ast_hash": "d5e2a4dd611e46dc6b0ea429761d7044",
     "semantic_hash": ""
   },
   "src/character/types.ts": {
-    "mtime": 1791571162.2606843,
-    "seen": 1791571462.4309506,
-    "ast_hash": "3ee3a2f78c964974328d684ab6ebcfd6",
+    "mtime": 1791571600.8716905,
+    "seen": 1791571697.0773463,
+    "ast_hash": "48c6d51644d3ac0817873c72f9280227",
+    "semantic_hash": ""
+  },
+  "tests/phaseL1_voxel_characters.test.ts": {
+    "mtime": 1791571672.7866914,
+    "seen": 1791571697.0774882,
+    "ast_hash": "07fa353b2832b0d5520ea6c854ee9592",
     "semantic_hash": ""
   }
 }

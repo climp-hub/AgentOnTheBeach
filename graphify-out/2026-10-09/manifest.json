@@ -564,15 +564,63 @@
     "semantic_hash": ""
   },
   "public/index.html": {
-    "mtime": 1791567607.0276346,
-    "seen": 1791568323.7975545,
-    "ast_hash": "de0a05e85db8ca6e4aadac0174912c80",
+    "mtime": 1791571454.6616883,
+    "seen": 1791571462.4310765,
+    "ast_hash": "3904341b0ecdeb28a769d9c5a1815dc9",
     "semantic_hash": ""
   },
   "tests/phaseL_integration_lifecycle.test.ts": {
-    "mtime": 1791570962.4216816,
-    "seen": 1791571138.316488,
-    "ast_hash": "e66f78135ba4cbd2c9cb9e2b9cad26c9",
+    "mtime": 1791571378.5096874,
+    "seen": 1791571462.4310486,
+    "ast_hash": "bfd557f894293f70e122f8952008523b",
+    "semantic_hash": ""
+  },
+  "public/voxel-characters.js": {
+    "mtime": 1791571369.6796873,
+    "seen": 1791571462.4309282,
+    "ast_hash": "b4bb34de6a8f6c4d440e8ccfec539b62",
+    "semantic_hash": ""
+  },
+  "src/character/CharacterManager.ts": {
+    "mtime": 1791571285.3396862,
+    "seen": 1791571462.4309423,
+    "ast_hash": "41bc4724724412653e54f57ca04f5c48",
+    "semantic_hash": ""
+  },
+  "src/character/VoxelCharacter.ts": {
+    "mtime": 1791571272.7616858,
+    "seen": 1791571462.430944,
+    "ast_hash": "f26e2a51eee1a0e501907491eab60467",
+    "semantic_hash": ""
+  },
+  "src/character/animation.ts": {
+    "mtime": 1791571225.2986853,
+    "seen": 1791571462.4309456,
+    "ast_hash": "2122fbb0f738e2b01c4c81060fa04dc3",
+    "semantic_hash": ""
+  },
+  "src/character/appearance.ts": {
+    "mtime": 1791571187.0866847,
+    "seen": 1791571462.4309468,
+    "ast_hash": "4d8ec5a5d9a2b9005dc5453e5da14b9d",
+    "semantic_hash": ""
+  },
+  "src/character/index.ts": {
+    "mtime": 1791571288.139686,
+    "seen": 1791571462.430948,
+    "ast_hash": "7327a0576c7a16e98591bfe33aed071e",
+    "semantic_hash": ""
+  },
+  "src/character/materials.ts": {
+    "mtime": 1791571196.0336847,
+    "seen": 1791571462.4309494,
+    "ast_hash": "c3cd88aa66ee7e16a8ceff6ebca92bf9",
+    "semantic_hash": ""
+  },
+  "src/character/types.ts": {
+    "mtime": 1791571162.2606843,
+    "seen": 1791571462.4309506,
+    "ast_hash": "3ee3a2f78c964974328d684ab6ebcfd6",
     "semantic_hash": ""
   }
 }

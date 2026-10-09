@@ -7,9 +7,15 @@ This document provides a concise engineering handoff and preflight checklist for
 ## 1. Verified Baseline State
 
 - **Branch**: `main`
-- **Baseline**: Phase L completed — Operational Integration Validation and Runtime Lifecycle.
-- **Automated Tests**: 12 suites, **98 passed**, 0 failed, 0 skipped.
+- **Baseline**: Phase L1 completed — Original Voxel Character System.
+- **Automated Tests**: 13 suites, **109 passed**, 0 failed, 0 skipped.
 - **Build**: TypeScript `tsc` compiles with 0 errors.
+- **Voxel Character System** ([`src/character/`](../src/character/)):
+  - Proportionate block characters with explicit joint pivots (head, neck, torso, separate upper/lower arms, separate upper/lower legs, shoes, hair, face features, accessories).
+  - Deterministic appearance configuration mapped to stable employee IDs and profiles.
+  - 9-state animation machine (`idle`, `walking`, `sitting`, `typing`, `talking`, `collaborating`, `meeting`, `waiting`, `interacting`).
+  - Zero per-frame allocations, `VoxelResourceCache` geometry and material pooling.
+  - Integrated into 3D beach office with raycast selection and ground alignment.
 - **CLI Tooling Installed & Verified**:
   - `opencode-ai` (`v1.18.35`): global binary `opencode`, live execution verified with token accounting.
   - `@anthropic-ai/claude-code` (`v2.1.295`): global binary `claude`, structured output, truthful unauthenticated detection.

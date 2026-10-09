@@ -23,6 +23,7 @@ This document provides an objective status matrix of all capabilities implemente
 | **Encrypted Credential Store** | Phase K–L | Implemented | ✅ Automated Tests | AES-256-GCM encryption with IV/tag, 0o600 file modes, fail-closed master key, key rotation. |
 | **Premium Review Room (Meeting Room)** | Phase K | Implemented | ✅ Automated Tests + 3D UI | Budget-controlled 4-person executive review space on the beach deck. |
 | **Operational Integration Lifecycle** | Phase L | Implemented | ✅ Automated Tests (13 tests) + Live CLI | Live OpenCode execution with JSON token accounting, Claude Code auth checks, OmniRoute truthfulness, atomic budget reservations. |
+| **Original Voxel Character System** | Phase L1 | Implemented | ✅ Automated Tests (11 tests) + 3D UI | Reusable block character generator, explicit joint pivots, persistent identities, 9-state animation machine, Three.js resource cache. |
 | **Live Cloud LLM Inference (Gemini / Anthropic)** | Phase J–L | Integrated | ⚠️ Requires Real API Keys | Tested via `MockProvider` in automated CI. Live cloud providers integrated in `ProviderFactory`. |
 | **Live Docker Sandbox Isolation for Tools** | Future | Planned | ⏳ Not Yet Implemented | Currently tools execute in-process with Node.js/OS child processes and scope checks. |
 | **Autonomous Night Shift / Off-Hours Operations** | Future | Planned | ⏳ Not Yet Implemented | Real IST time enforces after-hours rest state; autonomous patrol planned. |

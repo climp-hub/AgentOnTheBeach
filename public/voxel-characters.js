@@ -1,0 +1,1279 @@
+/**
+ * Voxel Character System for Agent Office on the Beach
+ * Phase L1 Visual Architecture
+ * Polished, custom-designed block characters with explicit joint pivots,
+ * deterministic appearance generation, and rich animation state machine.
+ */
+(function(window) {
+  'use strict';
+
+  if (!window.THREE) {
+    console.warn('VoxelCharacterSystem: THREE is not defined on window.');
+    return;
+  }
+
+  const THREE = window.THREE;
+
+  // Natural diverse skin tones (hex)
+  const SKIN_TONES = [
+    0xfde2c8, 0xfad2b1, 0xe8b896, 0xd99b70, 0xbb7846, 0x8d5524, 0x5c3818, 0xc68642
+  ];
+
+  // Natural and stylish hair colors (hex)
+  const HAIR_COLORS = [
+    0x171717, 0x2b1e16, 0x4a2c1b, 0x6e3b21, 0x9c6d3d, 0xdfba76, 0xd1d5db, 0x1e293b
+  ];
+
+  // Department accent colors matching organizational palette
+  const DEPARTMENT_ACCENTS = {
+    'executive': 0xfbbf24,
+    'security operations': 0xef4444,
+    'engineering & automation': 0x38bdf8,
+    'engineering': 0x38bdf8,
+    'research & threat intelligence': 0xc084fc,
+    'research & strategy': 0xc084fc,
+    'quality assurance & reporting': 0x4ade80,
+    'quality & testing': 0x4ade80,
+    'hr & recruitment': 0xf43f5e,
+    'it & operations': 0x06b6d4,
+    'product & design': 0xf59e0b
+  };
+
+  const CASUAL_TOPS = [
+    0x1e293b, 0x334155, 0x0284c7, 0x059669, 0xd97706, 0x475569, 0xf8fafc, 0x7c3aed
+  ];
+
+  const TROUSER_COLORS = [
+    0x1e293b, 0x0f172a, 0x334155, 0x475569, 0x64748b, 0xd4d4d8, 0x18181b
+  ];
+
+  const SHOE_COLORS = [
+    0x0f172a, 0x451a03, 0xf8fafc, 0x78350f, 0x1e293b
+  ];
+
+  function hashString(str) {
+    let hash = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return Math.abs(hash);
+  }
+
+  /**
+   * Deterministic appearance configuration generator
+   */
+  function generateEmployeeAppearance(agent) {
+    const id = agent.id || 'employee-unknown';
+    const deptKey = (agent.department || '').toLowerCase().trim();
+    const level = agent.level || 'WORKER';
+
+    // 1. Manager Ava Stone (`mgr-ava`) - Recognizable executive manager
+    if (id === 'mgr-ava') {
+      return {
+        skinTone: 0xfad2b1,
+        hairColor: 0x4a2c1b,
+        hairstyle: 'executive_bob',
+        eyeColor: 0x0284c7,
+        topColor: 0xf8fafc,
+        jacketColor: 0x1e293b,
+        trousersColor: 0x1e293b,
+        shoeColor: 0x0f172a,
+        departmentAccent: 0xfbbf24,
+        accessory: 'manager_tablet',
+        proportions: { heightScale: 1.0, widthScale: 0.98, headScale: 1.0 }
+      };
+    }
+
+    // 2. The Boss (`boss-user`, `boss`)
+    if (id === 'boss-user' || id === 'boss' || id.toLowerCase().includes('boss')) {
+      return {
+        skinTone: 0xe8b896,
+        hairColor: 0xd1d5db,
+        hairstyle: 'panama_hat',
+        eyeColor: 0x0f172a,
+        topColor: 0x0284c7,
+        jacketColor: 0xf8fafc,
+        trousersColor: 0xd4d4d8,
+        shoeColor: 0x451a03,
+        departmentAccent: 0xf59e0b,
+        accessory: 'sunglasses',
+        proportions: { heightScale: 1.04, widthScale: 1.05, headScale: 1.02 }
+      };
+    }
+
+    // 3. Known Office Characters
+    if (id === 'lead-marcus') {
+      return {
+        skinTone: 0xd99b70,
+        hairColor: 0x171717,
+        hairstyle: 'tech_crop',
+        eyeColor: 0x1e293b,
+        topColor: 0x1e293b,
+        jacketColor: 0x334155,
+        trousersColor: 0x0f172a,
+        shoeColor: 0x0f172a,
+        departmentAccent: 0x4ade80,
+        accessory: 'security_badge',
+        proportions: { heightScale: 1.02, widthScale: 1.03, headScale: 1.0 }
+      };
+    }
+
+    if (id === 'lead-alex') {
+      return {
+        skinTone: 0xe8b896,
+        hairColor: 0x2b1e16,
+        hairstyle: 'short_parted',
+        eyeColor: 0x0284c7,
+        topColor: 0x0284c7,
+        jacketColor: 0x1e293b,
+        trousersColor: 0x1e293b,
+        shoeColor: 0xf8fafc,
+        departmentAccent: 0x38bdf8,
+        accessory: 'headset',
+        proportions: { heightScale: 1.0, widthScale: 1.0, headScale: 1.0 }
+      };
+    }
+
+    if (id === 'lead-elena') {
+      return {
+        skinTone: 0xfde2c8,
+        hairColor: 0x6e3b21,
+        hairstyle: 'sleek_bun',
+        eyeColor: 0x059669,
+        topColor: 0xf8fafc,
+        jacketColor: 0x581c87,
+        trousersColor: 0x334155,
+        shoeColor: 0x0f172a,
+        departmentAccent: 0xc084fc,
+        accessory: 'glasses',
+        proportions: { heightScale: 0.99, widthScale: 0.97, headScale: 1.0 }
+      };
+    }
+
+    if (id === 'dev-devon') {
+      return {
+        skinTone: 0xbb7846,
+        hairColor: 0x171717,
+        hairstyle: 'casual_spiky',
+        eyeColor: 0x3b82f6,
+        topColor: 0x0f766e,
+        trousersColor: 0x18181b,
+        shoeColor: 0xf8fafc,
+        departmentAccent: 0x38bdf8,
+        accessory: 'smartwatch',
+        proportions: { heightScale: 1.01, widthScale: 1.0, headScale: 0.99 }
+      };
+    }
+
+    if (id === 'ops-mira') {
+      return {
+        skinTone: 0xc68642,
+        hairColor: 0x171717,
+        hairstyle: 'wavy_shoulder',
+        eyeColor: 0x06b6d4,
+        topColor: 0x0891b2,
+        trousersColor: 0x1e293b,
+        shoeColor: 0x0f172a,
+        departmentAccent: 0x06b6d4,
+        accessory: 'glasses',
+        proportions: { heightScale: 0.98, widthScale: 0.97, headScale: 1.0 }
+      };
+    }
+
+    if (id === 'res-leo') {
+      return {
+        skinTone: 0x8d5524,
+        hairColor: 0x171717,
+        hairstyle: 'curly_fade',
+        eyeColor: 0x475569,
+        topColor: 0x4c1d95,
+        trousersColor: 0x475569,
+        shoeColor: 0x1e293b,
+        departmentAccent: 0xc084fc,
+        accessory: 'smartwatch',
+        proportions: { heightScale: 1.03, widthScale: 1.01, headScale: 1.0 }
+      };
+    }
+
+    if (id === 'res-zara') {
+      return {
+        skinTone: 0xfad2b1,
+        hairColor: 0x1e293b,
+        hairstyle: 'wavy_shoulder',
+        eyeColor: 0x8b5cf6,
+        topColor: 0x7c3aed,
+        trousersColor: 0xd4d4d8,
+        shoeColor: 0xf8fafc,
+        departmentAccent: 0xc084fc,
+        accessory: 'glasses',
+        proportions: { heightScale: 0.98, widthScale: 0.96, headScale: 1.0 }
+      };
+    }
+
+    if (id === 'qa-chloe') {
+      return {
+        skinTone: 0xfde2c8,
+        hairColor: 0xdfba76,
+        hairstyle: 'short_parted',
+        eyeColor: 0x10b981,
+        topColor: 0x065f46,
+        jacketColor: 0x047857,
+        trousersColor: 0x334155,
+        shoeColor: 0x1e293b,
+        departmentAccent: 0x4ade80,
+        accessory: 'lab_clipboard',
+        proportions: { heightScale: 0.99, widthScale: 0.97, headScale: 1.0 }
+      };
+    }
+
+    // 4. Deterministic Procedural Appearance
+    const h = hashString(id);
+    const skinTone = SKIN_TONES[h % SKIN_TONES.length];
+    const hairColor = HAIR_COLORS[(h >> 3) % HAIR_COLORS.length];
+    const hairstyles = ['short_parted', 'curly_fade', 'tech_crop', 'casual_spiky', 'wavy_shoulder', 'sleek_bun', 'buzz'];
+    const hairstyle = hairstyles[(h >> 6) % hairstyles.length];
+    const eyeColors = [0x1e293b, 0x0284c7, 0x059669, 0x7c3aed, 0x451a03];
+    const eyeColor = eyeColors[(h >> 9) % eyeColors.length];
+    const topColor = CASUAL_TOPS[(h >> 12) % CASUAL_TOPS.length];
+    const hasJacket = ((h >> 15) % 3) === 0 || level === 'TEAM_LEAD' || level === 'MANAGER';
+    const jacketColor = hasJacket ? (CASUAL_TOPS[(h >> 17) % CASUAL_TOPS.length]) : undefined;
+    const trousersColor = TROUSER_COLORS[(h >> 19) % TROUSER_COLORS.length];
+    const shoeColor = SHOE_COLORS[(h >> 21) % SHOE_COLORS.length];
+
+    let departmentAccent = 0x38bdf8;
+    for (const [deptName, color] of Object.entries(DEPARTMENT_ACCENTS)) {
+      if (deptKey.includes(deptName)) {
+        departmentAccent = color;
+        break;
+      }
+    }
+
+    const accessories = ['none', 'glasses', 'sunglasses', 'headset', 'security_badge', 'smartwatch'];
+    const accessory = accessories[(h >> 23) % accessories.length];
+    const heightVar = 0.96 + (((h >> 25) % 9) * 0.01);
+    const widthVar = 0.96 + (((h >> 27) % 9) * 0.01);
+
+    return {
+      skinTone,
+      hairColor,
+      hairstyle,
+      eyeColor,
+      topColor,
+      jacketColor,
+      trousersColor,
+      shoeColor,
+      departmentAccent,
+      accessory,
+      proportions: {
+        heightScale: Number(heightVar.toFixed(2)),
+        widthScale: Number(widthVar.toFixed(2)),
+        headScale: 1.0
+      }
+    };
+  }
+
+  /**
+   * Geometry & Material Cache for browser runtime
+   */
+  class VoxelResourceCache {
+    constructor() {
+      this.geometryCache = new Map();
+      this.materialCache = new Map();
+      this.basicMaterialCache = new Map();
+    }
+
+    getBoxGeometry(w, h, d) {
+      const key = `${w.toFixed(3)}_${h.toFixed(3)}_${d.toFixed(3)}`;
+      let geo = this.geometryCache.get(key);
+      if (!geo) {
+        geo = new THREE.BoxGeometry(w, h, d);
+        this.geometryCache.set(key, geo);
+      }
+      return geo;
+    }
+
+    getStandardMaterial(color, roughness = 0.6, metalness = 0.1, transparent = false, opacity = 1.0) {
+      const key = `${color.toString(16)}_${roughness.toFixed(2)}_${metalness.toFixed(2)}_${transparent ? opacity.toFixed(2) : 'solid'}`;
+      let mat = this.materialCache.get(key);
+      if (!mat) {
+        mat = new THREE.MeshStandardMaterial({ color, roughness, metalness, transparent, opacity });
+        this.materialCache.set(key, mat);
+      }
+      return mat;
+    }
+
+    getBasicMaterial(color, transparent = false, opacity = 1.0) {
+      const key = `basic_${color.toString(16)}_${transparent ? opacity.toFixed(2) : 'solid'}`;
+      let mat = this.basicMaterialCache.get(key);
+      if (!mat) {
+        mat = new THREE.MeshBasicMaterial({ color, transparent, opacity });
+        this.basicMaterialCache.set(key, mat);
+      }
+      return mat;
+    }
+
+    clear() {
+      for (const geo of this.geometryCache.values()) geo.dispose();
+      this.geometryCache.clear();
+      for (const mat of this.materialCache.values()) mat.dispose();
+      this.materialCache.clear();
+      for (const mat of this.basicMaterialCache.values()) mat.dispose();
+      this.basicMaterialCache.clear();
+    }
+  }
+
+  const globalCache = new VoxelResourceCache();
+
+  /**
+   * Character Animation State Machine
+   */
+  class CharacterAnimationStateMachine {
+    constructor() {
+      this.currentState = 'idle';
+      this.isSpeaking = false;
+      this.voiceState = 'SPEAKING';
+      this.walkSpeed = 8.0;
+      this.typingSpeed = 14.0;
+    }
+
+    setState(state) {
+      this.currentState = state;
+    }
+
+    getState() {
+      return this.currentState;
+    }
+
+    update(joints, deltaTime, elapsedTime, isMoving) {
+      const effectiveState = isMoving ? 'walking' : this.currentState;
+
+      switch (effectiveState) {
+        case 'walking':
+          this.applyWalking(joints, elapsedTime);
+          break;
+        case 'sitting':
+          this.applySitting(joints, elapsedTime);
+          break;
+        case 'typing':
+          this.applyTyping(joints, elapsedTime);
+          break;
+        case 'talking':
+          this.applyTalking(joints, elapsedTime);
+          break;
+        case 'collaborating':
+          this.applyCollaborating(joints, elapsedTime);
+          break;
+        case 'meeting':
+          this.applyMeeting(joints, elapsedTime);
+          break;
+        case 'waiting':
+          this.applyWaiting(joints, elapsedTime);
+          break;
+        case 'interacting':
+          this.applyInteracting(joints, elapsedTime);
+          break;
+        case 'idle':
+        default:
+          this.applyIdle(joints, elapsedTime);
+          break;
+      }
+
+      if (this.isSpeaking && effectiveState !== 'walking') {
+        this.applySpeakingOverlay(joints, elapsedTime);
+      }
+    }
+
+    applyIdle(joints, t) {
+      const breath = Math.sin(t * 2.2) * 0.02;
+      joints.pelvis.position.y = 0.85 + breath;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(breath * 0.5, 0, 0);
+      joints.headPivot.rotation.set(Math.sin(t * 1.2) * 0.03, Math.sin(t * 0.7) * 0.04, 0);
+
+      joints.leftShoulderPivot.rotation.set(Math.sin(t * 2.2) * 0.05, 0, 0.05);
+      joints.leftElbowPivot.rotation.set(0.1, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-Math.sin(t * 2.2) * 0.05, 0, -0.05);
+      joints.rightElbowPivot.rotation.set(0.1, 0, 0);
+
+      joints.leftHipPivot.rotation.set(0, 0, 0);
+      joints.leftKneePivot.rotation.set(0, 0, 0);
+      joints.rightHipPivot.rotation.set(0, 0, 0);
+      joints.rightKneePivot.rotation.set(0, 0, 0);
+    }
+
+    applyWalking(joints, t) {
+      const phase = t * this.walkSpeed;
+      const legSwing = Math.sin(phase) * 0.65;
+      const armSwing = Math.sin(phase) * 0.65;
+      const bob = Math.abs(Math.sin(phase)) * 0.12;
+
+      joints.pelvis.position.y = 0.85 + bob;
+      joints.pelvis.rotation.y = Math.sin(phase) * 0.06;
+      joints.torso.rotation.set(0.08, 0, 0);
+      joints.headPivot.rotation.set(-0.04, 0, 0);
+
+      joints.leftShoulderPivot.rotation.set(armSwing, 0, 0.05);
+      joints.leftElbowPivot.rotation.set(Math.max(0.1, -armSwing * 0.4), 0, 0);
+      joints.rightShoulderPivot.rotation.set(-armSwing, 0, -0.05);
+      joints.rightElbowPivot.rotation.set(Math.max(0.1, armSwing * 0.4), 0, 0);
+
+      joints.leftHipPivot.rotation.set(-legSwing, 0, 0);
+      joints.leftKneePivot.rotation.set(legSwing < 0 ? -legSwing * 0.85 : 0.05, 0, 0);
+      joints.rightHipPivot.rotation.set(legSwing, 0, 0);
+      joints.rightKneePivot.rotation.set(legSwing > 0 ? legSwing * 0.85 : 0.05, 0, 0);
+    }
+
+    applySitting(joints, t) {
+      const breath = Math.sin(t * 2.0) * 0.015;
+      joints.pelvis.position.y = 0.52 + breath;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(-0.05, 0, 0);
+      joints.headPivot.rotation.set(0.05, Math.sin(t * 0.8) * 0.05, 0);
+
+      joints.leftShoulderPivot.rotation.set(-0.55, 0, 0.1);
+      joints.leftElbowPivot.rotation.set(0.95, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.55, 0, -0.1);
+      joints.rightElbowPivot.rotation.set(0.95, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.08);
+      joints.leftKneePivot.rotation.set(1.57, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
+      joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applyTyping(joints, t) {
+      joints.pelvis.position.y = 0.52;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(0.1, 0, 0);
+      joints.headPivot.rotation.set(0.22, Math.sin(t * 1.5) * 0.04, 0);
+
+      const typeL = Math.sin(t * this.typingSpeed) * 0.06;
+      const typeR = Math.cos(t * this.typingSpeed) * 0.06;
+
+      joints.leftShoulderPivot.rotation.set(-0.82 + typeL, 0.1, 0.12);
+      joints.leftElbowPivot.rotation.set(1.1 + typeL, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.82 + typeR, -0.1, -0.12);
+      joints.rightElbowPivot.rotation.set(1.1 + typeR, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftKneePivot.rotation.set(1.57, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applyTalking(joints, t) {
+      const nod = Math.sin(t * 5.0) * 0.08;
+      const sway = Math.sin(t * 2.5) * 0.06;
+      joints.pelvis.position.y = 0.85;
+      joints.torso.rotation.set(0.04, sway * 0.4, 0);
+      joints.headPivot.rotation.set(nod, sway, 0);
+
+      const gesture = Math.sin(t * 3.5) * 0.2;
+      joints.rightShoulderPivot.rotation.set(-0.65 + gesture, 0.15, -0.2);
+      joints.rightElbowPivot.rotation.set(0.95 + gesture * 0.5, 0, 0);
+      joints.leftShoulderPivot.rotation.set(-0.25, 0, 0.1);
+      joints.leftElbowPivot.rotation.set(0.35, 0, 0);
+
+      joints.leftHipPivot.rotation.set(0, 0, 0);
+      joints.leftKneePivot.rotation.set(0, 0, 0);
+      joints.rightHipPivot.rotation.set(0, 0, 0);
+      joints.rightKneePivot.rotation.set(0, 0, 0);
+    }
+
+    applyCollaborating(joints, t) {
+      const nod = Math.sin(t * 4.0) * 0.06;
+      joints.pelvis.position.y = 0.85;
+      joints.torso.rotation.set(0.12, 0, 0);
+      joints.headPivot.rotation.set(-0.06 + nod, Math.sin(t * 2.0) * 0.08, 0);
+
+      joints.rightShoulderPivot.rotation.set(-1.05 + Math.sin(t * 3.0) * 0.12, 0.2, -0.15);
+      joints.rightElbowPivot.rotation.set(0.5, 0, 0);
+      joints.leftShoulderPivot.rotation.set(-0.4, 0, 0.15);
+      joints.leftElbowPivot.rotation.set(0.8, 0, 0);
+
+      joints.leftHipPivot.rotation.set(0.05, 0, 0);
+      joints.leftKneePivot.rotation.set(0, 0, 0);
+      joints.rightHipPivot.rotation.set(-0.05, 0, 0);
+      joints.rightKneePivot.rotation.set(0, 0, 0);
+    }
+
+    applyMeeting(joints, t) {
+      joints.pelvis.position.y = 0.52;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(0.02, 0, 0);
+      joints.headPivot.rotation.set(Math.sin(t * 1.5) * 0.04, Math.sin(t * 0.8) * 0.12, 0);
+
+      joints.leftShoulderPivot.rotation.set(-0.7, 0.1, 0.12);
+      joints.leftElbowPivot.rotation.set(1.2, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.7, -0.1, -0.12);
+      joints.rightElbowPivot.rotation.set(1.2, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.05);
+      joints.leftKneePivot.rotation.set(1.57, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.05);
+      joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applyWaiting(joints, t) {
+      const sway = Math.sin(t * 1.2) * 0.03;
+      joints.pelvis.position.y = 0.85;
+      joints.pelvis.rotation.z = sway;
+      joints.torso.rotation.set(-0.02, 0, -sway * 0.5);
+      joints.headPivot.rotation.set(0.04, sway * 2.0, 0.05);
+
+      joints.leftShoulderPivot.rotation.set(-0.75, 0.35, 0.4);
+      joints.leftElbowPivot.rotation.set(1.5, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.75, -0.35, -0.4);
+      joints.rightElbowPivot.rotation.set(1.5, 0, 0);
+
+      joints.leftHipPivot.rotation.set(0, 0, sway * 0.5);
+      joints.leftKneePivot.rotation.set(0, 0, 0);
+      joints.rightHipPivot.rotation.set(0, 0, -sway * 0.5);
+      joints.rightKneePivot.rotation.set(0, 0, 0);
+    }
+
+    applyInteracting(joints, t) {
+      joints.pelvis.position.y = 0.85;
+      joints.torso.rotation.set(0.05, 0, 0);
+      joints.headPivot.rotation.set(0, Math.sin(t * 2.0) * 0.05, 0);
+
+      joints.rightShoulderPivot.rotation.set(-1.3 + Math.sin(t * 4.0) * 0.1, 0, -0.1);
+      joints.rightElbowPivot.rotation.set(0.3, 0, 0);
+      joints.leftShoulderPivot.rotation.set(0.1, 0, 0.05);
+      joints.leftElbowPivot.rotation.set(0.1, 0, 0);
+
+      joints.leftHipPivot.rotation.set(0, 0, 0);
+      joints.leftKneePivot.rotation.set(0, 0, 0);
+      joints.rightHipPivot.rotation.set(0, 0, 0);
+      joints.rightKneePivot.rotation.set(0, 0, 0);
+    }
+
+    applySpeakingOverlay(joints, t) {
+      if (this.voiceState === 'SPEAKING') {
+        joints.headPivot.rotation.x += Math.sin(t * 6.5) * 0.1;
+        joints.headPivot.rotation.y += Math.sin(t * 3.2) * 0.08;
+      } else if (this.voiceState === 'LISTENING') {
+        joints.headPivot.rotation.x = 0.05;
+        joints.headPivot.rotation.z = 0.08;
+      } else if (this.voiceState === 'THINKING') {
+        joints.headPivot.rotation.x = -0.12;
+        joints.headPivot.rotation.y = Math.sin(t * 2.0) * 0.1;
+      }
+    }
+  }
+
+  /**
+   * VoxelCharacter Class
+   */
+  class VoxelCharacter {
+    constructor(id, name, appearance, cache = globalCache) {
+      this.id = id;
+      this.name = name;
+      this.appearance = appearance;
+      this.cache = cache;
+      this.animStateMachine = new CharacterAnimationStateMachine();
+      this.currentState = 'idle';
+      this.targetPosition = new THREE.Vector3();
+      this.targetRotationY = 0;
+      this.isSelected = false;
+      this.isSitting = false;
+
+      this.group = new THREE.Group();
+      this.group.name = `voxel_char_${id}`;
+
+      this.joints = this.buildVoxelBody();
+      this.group.add(this.joints.pelvis);
+
+      // Status Halo
+      this.haloMaterial = new THREE.MeshStandardMaterial({
+        color: 0x4ade80,
+        emissive: 0x4ade80,
+        emissiveIntensity: 0.8
+      });
+      const haloGeo = new THREE.TorusGeometry(0.38, 0.04, 8, 20);
+      this.haloMesh = new THREE.Mesh(haloGeo, this.haloMaterial);
+      this.haloMesh.rotation.x = Math.PI / 2;
+      this.haloMesh.position.y = 2.3;
+      this.group.add(this.haloMesh);
+
+      // Selection Ring
+      const ringGeo = new THREE.RingGeometry(0.55, 0.65, 32);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.0
+      });
+      this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
+      this.selectionRing.rotation.x = -Math.PI / 2;
+      this.selectionRing.position.y = 0.02;
+      this.group.add(this.selectionRing);
+
+      this.group.userData = {
+        agentId: this.id,
+        characterId: this.id,
+        character: this
+      };
+
+      const p = this.appearance.proportions;
+      this.group.scale.set(p.widthScale, p.heightScale, p.widthScale);
+    }
+
+    buildVoxelBody() {
+      const { skinTone, hairColor, topColor, jacketColor, trousersColor, shoeColor, departmentAccent } = this.appearance;
+
+      const skinMat = this.cache.getStandardMaterial(skinTone, 0.65, 0.05);
+      const hairMat = this.cache.getStandardMaterial(hairColor, 0.7, 0.05);
+      const topMat = this.cache.getStandardMaterial(topColor, 0.6, 0.1);
+      const jacketMat = jacketColor ? this.cache.getStandardMaterial(jacketColor, 0.55, 0.15) : topMat;
+      const trouserMat = this.cache.getStandardMaterial(trousersColor, 0.7, 0.1);
+      const shoeMat = this.cache.getStandardMaterial(shoeColor, 0.5, 0.2);
+      const accentMat = this.cache.getStandardMaterial(departmentAccent, 0.4, 0.3);
+
+      // 1. Pelvis
+      const pelvis = new THREE.Group();
+      pelvis.position.y = 0.85;
+
+      const waistGeo = this.cache.getBoxGeometry(0.48, 0.14, 0.28);
+      const waistMesh = new THREE.Mesh(waistGeo, trouserMat);
+      waistMesh.position.y = 0.07;
+      waistMesh.castShadow = true;
+      pelvis.add(waistMesh);
+
+      // 2. Torso
+      const torso = new THREE.Group();
+      torso.position.y = 0.14;
+
+      const chestGeo = this.cache.getBoxGeometry(0.52, 0.55, 0.3);
+      const chestMesh = new THREE.Mesh(chestGeo, jacketColor ? jacketMat : topMat);
+      chestMesh.position.y = 0.275;
+      chestMesh.castShadow = true;
+      torso.add(chestMesh);
+
+      const collarGeo = this.cache.getBoxGeometry(0.24, 0.2, 0.02);
+      const collarMesh = new THREE.Mesh(collarGeo, topMat);
+      collarMesh.position.set(0, 0.44, 0.155);
+      torso.add(collarMesh);
+
+      const badgeGeo = this.cache.getBoxGeometry(0.08, 0.1, 0.02);
+      const badgeMesh = new THREE.Mesh(badgeGeo, accentMat);
+      badgeMesh.position.set(-0.16, 0.42, 0.155);
+      torso.add(badgeMesh);
+
+      pelvis.add(torso);
+
+      // 3. Neck & Head
+      const neck = new THREE.Group();
+      neck.position.y = 0.55;
+      const neckGeo = this.cache.getBoxGeometry(0.18, 0.1, 0.18);
+      const neckMesh = new THREE.Mesh(neckGeo, skinMat);
+      neckMesh.position.y = 0.05;
+      neck.add(neckMesh);
+      torso.add(neck);
+
+      const headPivot = new THREE.Group();
+      headPivot.position.y = 0.1;
+      neck.add(headPivot);
+
+      const headGeo = this.cache.getBoxGeometry(0.48, 0.48, 0.48);
+      const headMesh = new THREE.Mesh(headGeo, skinMat);
+      headMesh.position.y = 0.24;
+      headMesh.castShadow = true;
+      headPivot.add(headMesh);
+
+      this.buildFaceFeatures(headPivot, hairMat);
+      this.buildHairstyle(headPivot, hairMat);
+      this.buildAccessory(headPivot, torso);
+
+      // 4. Arms
+      const leftShoulderPivot = new THREE.Group();
+      leftShoulderPivot.position.set(-0.35, 0.48, 0);
+
+      const armUpperGeo = this.cache.getBoxGeometry(0.18, 0.35, 0.2);
+      const leftUpperArm = new THREE.Mesh(armUpperGeo, jacketMat);
+      leftUpperArm.position.y = -0.175;
+      leftUpperArm.castShadow = true;
+      leftShoulderPivot.add(leftUpperArm);
+
+      const leftElbowPivot = new THREE.Group();
+      leftElbowPivot.position.y = -0.35;
+      leftShoulderPivot.add(leftElbowPivot);
+
+      const armLowerGeo = this.cache.getBoxGeometry(0.16, 0.32, 0.18);
+      const leftLowerArm = new THREE.Mesh(armLowerGeo, jacketColor ? jacketMat : skinMat);
+      leftLowerArm.position.y = -0.16;
+      leftLowerArm.castShadow = true;
+      leftElbowPivot.add(leftLowerArm);
+
+      const handGeo = this.cache.getBoxGeometry(0.14, 0.14, 0.14);
+      const leftHand = new THREE.Mesh(handGeo, skinMat);
+      leftHand.position.y = -0.34;
+      leftHand.castShadow = true;
+      leftElbowPivot.add(leftHand);
+
+      torso.add(leftShoulderPivot);
+
+      const rightShoulderPivot = new THREE.Group();
+      rightShoulderPivot.position.set(0.35, 0.48, 0);
+
+      const rightUpperArm = new THREE.Mesh(armUpperGeo, jacketMat);
+      rightUpperArm.position.y = -0.175;
+      rightUpperArm.castShadow = true;
+      rightShoulderPivot.add(rightUpperArm);
+
+      const rightElbowPivot = new THREE.Group();
+      rightElbowPivot.position.y = -0.35;
+      rightShoulderPivot.add(rightElbowPivot);
+
+      const rightLowerArm = new THREE.Mesh(armLowerGeo, jacketColor ? jacketMat : skinMat);
+      rightLowerArm.position.y = -0.16;
+      rightLowerArm.castShadow = true;
+      rightElbowPivot.add(rightLowerArm);
+
+      const rightHand = new THREE.Mesh(handGeo, skinMat);
+      rightHand.position.y = -0.34;
+      rightHand.castShadow = true;
+      rightElbowPivot.add(rightHand);
+
+      const handItemSlot = new THREE.Group();
+      handItemSlot.position.set(0, -0.07, 0.12);
+      rightHand.add(handItemSlot);
+      this.buildHandDrink(handItemSlot);
+
+      torso.add(rightShoulderPivot);
+
+      // 5. Legs
+      const leftHipPivot = new THREE.Group();
+      leftHipPivot.position.set(-0.14, 0, 0);
+
+      const legUpperGeo = this.cache.getBoxGeometry(0.19, 0.42, 0.22);
+      const leftUpperLeg = new THREE.Mesh(legUpperGeo, trouserMat);
+      leftUpperLeg.position.y = -0.21;
+      leftUpperLeg.castShadow = true;
+      leftHipPivot.add(leftUpperLeg);
+
+      const leftKneePivot = new THREE.Group();
+      leftKneePivot.position.y = -0.42;
+      leftHipPivot.add(leftKneePivot);
+
+      const legLowerGeo = this.cache.getBoxGeometry(0.18, 0.34, 0.2);
+      const leftLowerLeg = new THREE.Mesh(legLowerGeo, trouserMat);
+      leftLowerLeg.position.y = -0.17;
+      leftLowerLeg.castShadow = true;
+      leftKneePivot.add(leftLowerLeg);
+
+      const shoeGeo = this.cache.getBoxGeometry(0.19, 0.12, 0.28);
+      const leftFoot = new THREE.Mesh(shoeGeo, shoeMat);
+      leftFoot.position.set(0, -0.37, 0.04);
+      leftFoot.castShadow = true;
+      leftKneePivot.add(leftFoot);
+
+      pelvis.add(leftHipPivot);
+
+      const rightHipPivot = new THREE.Group();
+      rightHipPivot.position.set(0.14, 0, 0);
+
+      const rightUpperLeg = new THREE.Mesh(legUpperGeo, trouserMat);
+      rightUpperLeg.position.y = -0.21;
+      rightUpperLeg.castShadow = true;
+      rightHipPivot.add(rightUpperLeg);
+
+      const rightKneePivot = new THREE.Group();
+      rightKneePivot.position.y = -0.42;
+      rightHipPivot.add(rightKneePivot);
+
+      const rightLowerLeg = new THREE.Mesh(legLowerGeo, trouserMat);
+      rightLowerLeg.position.y = -0.17;
+      rightLowerLeg.castShadow = true;
+      rightKneePivot.add(rightLowerLeg);
+
+      const rightFoot = new THREE.Mesh(shoeGeo, shoeMat);
+      rightFoot.position.set(0, -0.37, 0.04);
+      rightFoot.castShadow = true;
+      rightKneePivot.add(rightFoot);
+
+      pelvis.add(rightHipPivot);
+
+      return {
+        pelvis,
+        torso,
+        neck,
+        headPivot,
+        headMesh,
+        leftShoulderPivot,
+        leftUpperArm,
+        leftElbowPivot,
+        leftLowerArm,
+        leftHand,
+        rightShoulderPivot,
+        rightUpperArm,
+        rightElbowPivot,
+        rightLowerArm,
+        rightHand,
+        leftHipPivot,
+        leftUpperLeg,
+        leftKneePivot,
+        leftLowerLeg,
+        leftFoot,
+        rightHipPivot,
+        rightUpperLeg,
+        rightKneePivot,
+        rightLowerLeg,
+        rightFoot,
+        handItemSlot
+      };
+    }
+
+    buildFaceFeatures(headPivot, hairMat) {
+      const eyeWhiteMat = this.cache.getBasicMaterial(0xffffff);
+      const pupilMat = this.cache.getBasicMaterial(this.appearance.eyeColor);
+      const mouthMat = this.cache.getBasicMaterial(0x881337);
+
+      const eyeGeo = this.cache.getBoxGeometry(0.08, 0.08, 0.02);
+      const pupilGeo = this.cache.getBoxGeometry(0.04, 0.06, 0.022);
+
+      const leftEyeWhite = new THREE.Mesh(eyeGeo, eyeWhiteMat);
+      leftEyeWhite.position.set(-0.11, 0.24, 0.242);
+      headPivot.add(leftEyeWhite);
+
+      const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
+      leftPupil.position.set(-0.10, 0.24, 0.244);
+      headPivot.add(leftPupil);
+
+      const rightEyeWhite = new THREE.Mesh(eyeGeo, eyeWhiteMat);
+      rightEyeWhite.position.set(0.11, 0.24, 0.242);
+      headPivot.add(rightEyeWhite);
+
+      const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
+      rightPupil.position.set(0.10, 0.24, 0.244);
+      headPivot.add(rightPupil);
+
+      const browGeo = this.cache.getBoxGeometry(0.1, 0.03, 0.02);
+      const leftBrow = new THREE.Mesh(browGeo, hairMat);
+      leftBrow.position.set(-0.11, 0.31, 0.243);
+      headPivot.add(leftBrow);
+
+      const rightBrow = new THREE.Mesh(browGeo, hairMat);
+      rightBrow.position.set(0.11, 0.31, 0.243);
+      headPivot.add(rightBrow);
+
+      const mouthGeo = this.cache.getBoxGeometry(0.1, 0.03, 0.02);
+      const mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
+      mouthMesh.position.set(0, 0.12, 0.242);
+      headPivot.add(mouthMesh);
+    }
+
+    buildHairstyle(headPivot, hairMat) {
+      const style = this.appearance.hairstyle;
+
+      const capGeo = this.cache.getBoxGeometry(0.52, 0.16, 0.52);
+      const cap = new THREE.Mesh(capGeo, hairMat);
+      cap.position.set(0, 0.42, 0);
+      headPivot.add(cap);
+
+      const backGeo = this.cache.getBoxGeometry(0.5, 0.36, 0.06);
+      const back = new THREE.Mesh(backGeo, hairMat);
+      back.position.set(0, 0.24, -0.23);
+      headPivot.add(back);
+
+      if (style === 'executive_bob') {
+        const sideGeo = this.cache.getBoxGeometry(0.06, 0.35, 0.48);
+        const leftBob = new THREE.Mesh(sideGeo, hairMat);
+        leftBob.position.set(-0.25, 0.22, 0);
+        headPivot.add(leftBob);
+
+        const rightBob = new THREE.Mesh(sideGeo, hairMat);
+        rightBob.position.set(0.25, 0.22, 0);
+        headPivot.add(rightBob);
+
+        const fringeGeo = this.cache.getBoxGeometry(0.38, 0.08, 0.06);
+        const fringe = new THREE.Mesh(fringeGeo, hairMat);
+        fringe.position.set(-0.04, 0.38, 0.23);
+        headPivot.add(fringe);
+      } else if (style === 'panama_hat') {
+        const strawMat = this.cache.getStandardMaterial(0xfef08a, 0.8, 0.0);
+        const bandMat = this.cache.getStandardMaterial(0x1e293b, 0.5, 0.2);
+
+        const brimGeo = this.cache.getBoxGeometry(0.74, 0.05, 0.74);
+        const brim = new THREE.Mesh(brimGeo, strawMat);
+        brim.position.set(0, 0.42, 0);
+        headPivot.add(brim);
+
+        const crownGeo = this.cache.getBoxGeometry(0.46, 0.22, 0.46);
+        const crown = new THREE.Mesh(crownGeo, strawMat);
+        crown.position.set(0, 0.54, 0);
+        headPivot.add(crown);
+
+        const ribbonGeo = this.cache.getBoxGeometry(0.48, 0.05, 0.48);
+        const ribbon = new THREE.Mesh(ribbonGeo, bandMat);
+        ribbon.position.set(0, 0.46, 0);
+        headPivot.add(ribbon);
+      } else if (style === 'curly_fade') {
+        for (let ox of [-0.15, 0, 0.15]) {
+          for (let oz of [-0.15, 0, 0.15]) {
+            const curlGeo = this.cache.getBoxGeometry(0.12, 0.08, 0.12);
+            const curl = new THREE.Mesh(curlGeo, hairMat);
+            curl.position.set(ox, 0.52, oz);
+            headPivot.add(curl);
+          }
+        }
+      } else if (style === 'sleek_bun') {
+        const bunGeo = this.cache.getBoxGeometry(0.2, 0.2, 0.18);
+        const bun = new THREE.Mesh(bunGeo, hairMat);
+        bun.position.set(0, 0.44, -0.28);
+        headPivot.add(bun);
+      } else if (style === 'wavy_shoulder') {
+        const lockGeo = this.cache.getBoxGeometry(0.06, 0.48, 0.42);
+        const leftLock = new THREE.Mesh(lockGeo, hairMat);
+        leftLock.position.set(-0.25, 0.14, 0);
+        headPivot.add(leftLock);
+
+        const rightLock = new THREE.Mesh(lockGeo, hairMat);
+        rightLock.position.set(0.25, 0.14, 0);
+        headPivot.add(rightLock);
+      } else if (style === 'casual_spiky') {
+        const spikeGeo = this.cache.getBoxGeometry(0.14, 0.1, 0.14);
+        const spike = new THREE.Mesh(spikeGeo, hairMat);
+        spike.position.set(0, 0.52, 0.12);
+        headPivot.add(spike);
+      }
+    }
+
+    buildAccessory(headPivot, torso) {
+      const acc = this.appearance.accessory;
+      if (acc === 'none') return;
+
+      if (acc === 'glasses' || acc === 'sunglasses') {
+        const isSun = acc === 'sunglasses';
+        const frameMat = this.cache.getStandardMaterial(isSun ? 0x0f172a : 0x334155, 0.3, 0.5);
+        const lensMat = this.cache.getStandardMaterial(
+          isSun ? 0x090d16 : 0x38bdf8,
+          0.1,
+          0.8,
+          true,
+          isSun ? 0.95 : 0.45
+        );
+
+        const frameGeo = this.cache.getBoxGeometry(0.44, 0.12, 0.03);
+        const frame = new THREE.Mesh(frameGeo, frameMat);
+        frame.position.set(0, 0.24, 0.255);
+        headPivot.add(frame);
+
+        const lensGeo = this.cache.getBoxGeometry(0.14, 0.08, 0.032);
+        const leftLens = new THREE.Mesh(lensGeo, lensMat);
+        leftLens.position.set(-0.11, 0.24, 0.256);
+        headPivot.add(leftLens);
+
+        const rightLens = new THREE.Mesh(lensGeo, lensMat);
+        rightLens.position.set(0.11, 0.24, 0.256);
+        headPivot.add(rightLens);
+      } else if (acc === 'headset') {
+        const headsetMat = this.cache.getStandardMaterial(0x1e293b, 0.4, 0.6);
+        const earMat = this.cache.getStandardMaterial(0x38bdf8, 0.4, 0.4);
+
+        const bandGeo = this.cache.getBoxGeometry(0.54, 0.04, 0.1);
+        const band = new THREE.Mesh(bandGeo, headsetMat);
+        band.position.set(0, 0.49, 0);
+        headPivot.add(band);
+
+        const cupGeo = this.cache.getBoxGeometry(0.06, 0.14, 0.14);
+        const leftCup = new THREE.Mesh(cupGeo, earMat);
+        leftCup.position.set(-0.26, 0.24, 0);
+        headPivot.add(leftCup);
+
+        const rightCup = new THREE.Mesh(cupGeo, earMat);
+        rightCup.position.set(0.26, 0.24, 0);
+        headPivot.add(rightCup);
+      } else if (acc === 'manager_tablet') {
+        const tabMat = this.cache.getStandardMaterial(0x0f172a, 0.2, 0.8);
+        const scrMat = this.cache.getStandardMaterial(0x38bdf8, 0.2, 0.2);
+
+        const tabGeo = this.cache.getBoxGeometry(0.24, 0.32, 0.02);
+        const tab = new THREE.Mesh(tabGeo, tabMat);
+        tab.position.set(0.26, 0.18, 0.18);
+        tab.rotation.set(-0.2, -0.4, 0);
+        torso.add(tab);
+
+        const scrGeo = this.cache.getBoxGeometry(0.2, 0.28, 0.022);
+        const scr = new THREE.Mesh(scrGeo, scrMat);
+        scr.position.set(0.26, 0.18, 0.181);
+        scr.rotation.set(-0.2, -0.4, 0);
+        torso.add(scr);
+      }
+    }
+
+    buildHandDrink(slot) {
+      const glassMat = this.cache.getStandardMaterial(0xfef08a, 0.2, 0.1, true, 0.85);
+      const foamMat = this.cache.getStandardMaterial(0xffffff, 0.8, 0.0);
+
+      const glassGeo = this.cache.getBoxGeometry(0.12, 0.18, 0.12);
+      const glass = new THREE.Mesh(glassGeo, glassMat);
+      glass.castShadow = true;
+      slot.add(glass);
+
+      const foamGeo = this.cache.getBoxGeometry(0.13, 0.04, 0.13);
+      const foam = new THREE.Mesh(foamGeo, foamMat);
+      foam.position.y = 0.09;
+      slot.add(foam);
+      slot.visible = false;
+    }
+
+    setState(state) {
+      this.currentState = state;
+      this.animStateMachine.setState(state);
+      this.isSitting = (state === 'sitting' || state === 'typing' || state === 'meeting');
+    }
+
+    getState() {
+      return this.currentState;
+    }
+
+    setTargetPosition(pos) {
+      this.targetPosition.copy(pos);
+    }
+
+    setTargetRotation(rotY) {
+      this.targetRotationY = rotY;
+    }
+
+    setSelected(selected) {
+      this.isSelected = selected;
+      if (this.selectionRing && this.selectionRing.material) {
+        this.selectionRing.material.opacity = selected ? 0.85 : 0.0;
+      }
+    }
+
+    setSpeaking(speaking, voiceState) {
+      this.animStateMachine.isSpeaking = speaking;
+      if (voiceState) this.animStateMachine.voiceState = voiceState;
+      if (speaking && this.currentState === 'idle') {
+        this.animStateMachine.setState('talking');
+      } else if (!speaking && this.currentState === 'talking') {
+        this.animStateMachine.setState('idle');
+      }
+    }
+
+    setHandItemVisible(visible) {
+      if (this.joints.handItemSlot) {
+        this.joints.handItemSlot.visible = visible;
+      }
+    }
+
+    setHaloColor(color, emissiveIntensity = 0.8) {
+      this.haloMaterial.color.set(color);
+      this.haloMaterial.emissive.set(color);
+      this.haloMaterial.emissiveIntensity = emissiveIntensity;
+    }
+
+    update(deltaTime, elapsedTime) {
+      const dist = this.group.position.distanceTo(this.targetPosition);
+      const isMoving = dist > 0.25;
+
+      if (isMoving) {
+        this.group.position.lerp(this.targetPosition, Math.min(1.0, deltaTime * 4.0));
+        const dx = this.targetPosition.x - this.group.position.x;
+        const dz = this.targetPosition.z - this.group.position.z;
+        const targetAngle = Math.atan2(dx, dz);
+        let diff = targetAngle - this.group.rotation.y;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        this.group.rotation.y += diff * Math.min(1.0, deltaTime * 8.0);
+      } else {
+        let diff = this.targetRotationY - this.group.rotation.y;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        this.group.rotation.y += diff * Math.min(1.0, deltaTime * 6.0);
+      }
+
+      this.animStateMachine.update(this.joints, deltaTime, elapsedTime, isMoving);
+
+      this.haloMesh.rotation.z += deltaTime * 1.5;
+      this.haloMesh.position.y = 2.3 + Math.sin(elapsedTime * 3.0 + this.group.position.x) * 0.05;
+
+      if (this.isSelected && this.selectionRing) {
+        this.selectionRing.material.opacity = 0.65 + Math.sin(elapsedTime * 4.0) * 0.2;
+      }
+    }
+
+    getInteractionProximity(sourcePosition, maxDistance = 3.5) {
+      return this.group.position.distanceTo(sourcePosition) <= maxDistance;
+    }
+
+    dispose() {
+      if (this.group.parent) {
+        this.group.parent.remove(this.group);
+      }
+      this.haloMaterial.dispose();
+      this.selectionRing.material.dispose();
+      this.group.userData = {};
+    }
+  }
+
+  /**
+   * Character Manager Singleton for browser runtime
+   */
+  class CharacterManager {
+    constructor() {
+      this.characters = new Map();
+      this.scene = null;
+      this.selectedCharacterId = null;
+      this.bossCharacterId = 'boss-user';
+    }
+
+    setScene(scene) {
+      this.scene = scene;
+    }
+
+    getScene() {
+      return this.scene;
+    }
+
+    getCharacter(id) {
+      return this.characters.get(id);
+    }
+
+    getAllCharacters() {
+      return Array.from(this.characters.values());
+    }
+
+    getCharacterCount() {
+      return this.characters.size;
+    }
+
+    createOrUpdateCharacter(agent, spawnPosition, initialRotationY = 0, customAppearance) {
+      const id = agent.id || `agent-${Date.now()}`;
+      const name = agent.name || 'Agent';
+
+      if (this.characters.has(id)) {
+        this.removeCharacter(id);
+      }
+
+      const appearance = customAppearance || generateEmployeeAppearance(agent);
+      const character = new VoxelCharacter(id, name, appearance, globalCache);
+
+      if (spawnPosition) {
+        character.group.position.copy(spawnPosition);
+        character.setTargetPosition(spawnPosition);
+      }
+      character.setTargetRotation(initialRotationY);
+      character.group.rotation.y = initialRotationY;
+
+      if (this.scene) {
+        this.scene.add(character.group);
+      }
+
+      this.characters.set(id, character);
+      return character;
+    }
+
+    removeCharacter(id) {
+      const char = this.characters.get(id);
+      if (!char) return false;
+      char.dispose();
+      this.characters.delete(id);
+      if (this.selectedCharacterId === id) {
+        this.selectedCharacterId = null;
+      }
+      return true;
+    }
+
+    selectCharacter(id) {
+      if (this.selectedCharacterId && this.characters.has(this.selectedCharacterId)) {
+        this.characters.get(this.selectedCharacterId).setSelected(false);
+      }
+      this.selectedCharacterId = id;
+      if (id && this.characters.has(id)) {
+        const char = this.characters.get(id);
+        char.setSelected(true);
+        return char;
+      }
+      return null;
+    }
+
+    getSelectedCharacter() {
+      if (!this.selectedCharacterId) return null;
+      return this.characters.get(this.selectedCharacterId) || null;
+    }
+
+    raycastCharacter(raycaster) {
+      for (const char of this.characters.values()) {
+        const hits = raycaster.intersectObjects(char.group.children, true);
+        if (hits.length > 0) {
+          return char;
+        }
+      }
+      return null;
+    }
+
+    syncAgentStatus(agentId, status, hasBlockedTask = false, isInMeeting = false, isInCollab = false) {
+      const char = this.characters.get(agentId);
+      if (!char) return;
+
+      if (hasBlockedTask) {
+        char.setState('waiting');
+        char.setHandItemVisible(false);
+        return;
+      }
+
+      if (isInMeeting) {
+        char.setState('meeting');
+        char.setHandItemVisible(false);
+        return;
+      }
+
+      if (isInCollab) {
+        char.setState('collaborating');
+        char.setHandItemVisible(false);
+        return;
+      }
+
+      if (status === 'working' || status === 'busy') {
+        char.setState('typing');
+        char.setHandItemVisible(false);
+      } else if (status === 'chilling') {
+        char.setState('sitting');
+        char.setHandItemVisible(true);
+      } else {
+        char.setState('idle');
+        char.setHandItemVisible(false);
+      }
+    }
+
+    update(deltaTime, elapsedTime) {
+      for (const char of this.characters.values()) {
+        char.update(deltaTime, elapsedTime);
+      }
+    }
+
+    clear() {
+      for (const char of this.characters.values()) {
+        char.dispose();
+      }
+      this.characters.clear();
+      this.selectedCharacterId = null;
+    }
+  }
+
+  const managerInstance = new CharacterManager();
+
+  // Export to window
+  window.VoxelCharacterSystem = {
+    SKIN_TONES,
+    HAIR_COLORS,
+    DEPARTMENT_ACCENTS,
+    CASUAL_TOPS,
+    TROUSER_COLORS,
+    SHOE_COLORS,
+    hashString,
+    generateEmployeeAppearance,
+    VoxelResourceCache,
+    globalCache,
+    CharacterAnimationStateMachine,
+    VoxelCharacter,
+    CharacterManager,
+    manager: managerInstance
+  };
+
+})(window);
+

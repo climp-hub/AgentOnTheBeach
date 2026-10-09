@@ -7,6 +7,8 @@
   <!-- Three.js and OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Original Voxel Character System -->
+  <script src="/voxel-characters.js"></script>
   <style>
     :root {
       --bg: #090d16;
@@ -3340,88 +3342,104 @@ https://portal.apexfin.com</textarea>
         else station.mug.material.color.set(0x38bdf8);
       }
 
-      const agentGroup = new THREE.Group();
-      if (spawnPos) {
-        agentGroup.position.copy(spawnPos);
+      let voxelChar = null;
+      let agentGroup = null;
+      let head = null;
+      let leftArmPivot = null;
+      let rightArmPivot = null;
+      let handDrinkGroup = null;
+      let halo = null;
+      let haloMat = null;
+
+      if (window.VoxelCharacterSystem) {
+        const charMgr = window.VoxelCharacterSystem.manager;
+        charMgr.setScene(scene);
+        const spawnVector = spawnPos ? spawnPos.clone() : new THREE.Vector3(x, 2.8, z + 0.8 * Math.cos(deskRot));
+        voxelChar = charMgr.createOrUpdateCharacter(agent, spawnVector, deskRot);
+        agentGroup = voxelChar.group;
+        head = voxelChar.joints.headPivot;
+        leftArmPivot = voxelChar.joints.leftShoulderPivot;
+        rightArmPivot = voxelChar.joints.rightShoulderPivot;
+        handDrinkGroup = voxelChar.joints.handItemSlot;
+        halo = voxelChar.haloMesh;
+        haloMat = voxelChar.haloMaterial;
       } else {
-        agentGroup.position.set(x, 2.8, z + 0.8 * Math.cos(deskRot));
+        agentGroup = new THREE.Group();
+        if (spawnPos) {
+          agentGroup.position.copy(spawnPos);
+        } else {
+          agentGroup.position.set(x, 2.8, z + 0.8 * Math.cos(deskRot));
+        }
+        agentGroup.rotation.y = deskRot;
+
+        // Legacy Fallback Figure
+        let bodyColor = 0x38bdf8;
+        const deptLower = (agent.department || '').toLowerCase();
+        if (agent.level === 'MANAGER') bodyColor = 0xfbbf24;
+        else if (agent.level === 'TEAM_LEAD') bodyColor = 0xc084fc;
+        else if (deptLower.includes('security') || deptLower.includes('secops') || deptLower.includes('quality') || deptLower.includes('qa')) bodyColor = 0x4ade80;
+        else if (deptLower.includes('hr') || deptLower.includes('recruit')) bodyColor = 0xf43f5e;
+        else if (deptLower.includes('it') || deptLower.includes('ops')) bodyColor = 0x06b6d4;
+
+        const bodyGeo = new THREE.CylinderGeometry(0.4, 0.35, 1.1, 16);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 1.0;
+        body.castShadow = true;
+        agentGroup.add(body);
+
+        const headGeo = new THREE.SphereGeometry(0.32, 20, 20);
+        headMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.6 });
+        head = new THREE.Mesh(headGeo, headMat);
+        head.position.y = 1.8;
+        head.castShadow = true;
+        agentGroup.add(head);
+
+        const armGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.6, 8);
+        const armMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
+        
+        leftArmPivot = new THREE.Group();
+        leftArmPivot.position.set(-0.45, 1.4, 0);
+        const leftArm = new THREE.Mesh(armGeo, armMat);
+        leftArm.position.y = -0.28;
+        leftArmPivot.add(leftArm);
+        agentGroup.add(leftArmPivot);
+
+        rightArmPivot = new THREE.Group();
+        rightArmPivot.position.set(0.45, 1.4, 0);
+        const rightArm = new THREE.Mesh(armGeo, armMat);
+        rightArm.position.y = -0.28;
+        rightArmPivot.add(rightArm);
+
+        handDrinkGroup = new THREE.Group();
+        handDrinkGroup.position.set(0, -0.6, 0.15);
+        const miniGlassGeo = new THREE.CylinderGeometry(0.08, 0.06, 0.18, 8);
+        const miniGlassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, transparent: true, opacity: 0.85 });
+        const miniGlass = new THREE.Mesh(miniGlassGeo, miniGlassMat);
+        handDrinkGroup.add(miniGlass);
+        const miniFoamGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.04, 8);
+        const miniFoamMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const miniFoam = new THREE.Mesh(miniFoamGeo, miniFoamMat);
+        miniFoam.position.y = 0.09;
+        handDrinkGroup.add(miniFoam);
+        rightArm.add(handDrinkGroup);
+
+        handDrinkGroup.visible = (agent.status === 'chilling');
+
+        const haloGeo = new THREE.TorusGeometry(0.45, 0.05, 8, 24);
+        haloMat = new THREE.MeshStandardMaterial({
+          color: 0x4ade80,
+          emissive: 0x4ade80,
+          emissiveIntensity: 0.8
+        });
+        halo = new THREE.Mesh(haloGeo, haloMat);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 2.4;
+        agentGroup.add(halo);
+
+        agentGroup.userData = { agentId: agent.id, agentData: agent };
+        scene.add(agentGroup);
       }
-      agentGroup.rotation.y = deskRot;
-
-      // Stylized 3D Avatar Figure
-      // Body (Shirt color corresponds to Department / Role)
-      let bodyColor = 0x38bdf8;
-      const deptLower = (agent.department || '').toLowerCase();
-      if (agent.level === 'MANAGER') bodyColor = 0xfbbf24;
-      else if (agent.level === 'TEAM_LEAD') bodyColor = 0xc084fc;
-      else if (deptLower.includes('security') || deptLower.includes('secops') || deptLower.includes('quality') || deptLower.includes('qa')) bodyColor = 0x4ade80;
-      else if (deptLower.includes('hr') || deptLower.includes('recruit')) bodyColor = 0xf43f5e;
-      else if (deptLower.includes('it') || deptLower.includes('ops')) bodyColor = 0x06b6d4;
-
-      const bodyGeo = new THREE.CylinderGeometry(0.4, 0.35, 1.1, 16);
-      const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
-      const body = new THREE.Mesh(bodyGeo, bodyMat);
-      body.position.y = 1.0;
-      body.castShadow = true;
-      agentGroup.add(body);
-
-      // Head
-      const headGeo = new THREE.SphereGeometry(0.32, 20, 20);
-      const headMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.6 });
-      const head = new THREE.Mesh(headGeo, headMat);
-      head.position.y = 1.8;
-      head.castShadow = true;
-      agentGroup.add(head);
-
-      // Left Arm (pivot at shoulder)
-      const armGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.6, 8);
-      const armMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
-      
-      const leftArmPivot = new THREE.Group();
-      leftArmPivot.position.set(-0.45, 1.4, 0);
-      const leftArm = new THREE.Mesh(armGeo, armMat);
-      leftArm.position.y = -0.28;
-      leftArmPivot.add(leftArm);
-      agentGroup.add(leftArmPivot);
-
-      // Right Arm (pivot at shoulder)
-      const rightArmPivot = new THREE.Group();
-      rightArmPivot.position.set(0.45, 1.4, 0);
-      const rightArm = new THREE.Mesh(armGeo, armMat);
-      rightArm.position.y = -0.28;
-      rightArmPivot.add(rightArm);
-
-      // Hand-held Drink (attached to right arm for sipping/toasting)
-      const handDrinkGroup = new THREE.Group();
-      handDrinkGroup.position.set(0, -0.6, 0.15);
-      const miniGlassGeo = new THREE.CylinderGeometry(0.08, 0.06, 0.18, 8);
-      const miniGlassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, transparent: true, opacity: 0.85 });
-      const miniGlass = new THREE.Mesh(miniGlassGeo, miniGlassMat);
-      handDrinkGroup.add(miniGlass);
-      const miniFoamGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.04, 8);
-      const miniFoamMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
-      const miniFoam = new THREE.Mesh(miniFoamGeo, miniFoamMat);
-      miniFoam.position.y = 0.09;
-      handDrinkGroup.add(miniFoam);
-      rightArm.add(handDrinkGroup);
-
-      // Default hidden when working at desk
-      handDrinkGroup.visible = (agent.status === 'chilling');
-
-      // Glowing Overhead Status Halo
-      const haloGeo = new THREE.TorusGeometry(0.45, 0.05, 8, 24);
-      const haloMat = new THREE.MeshStandardMaterial({
-        color: 0x4ade80,
-        emissive: 0x4ade80,
-        emissiveIntensity: 0.8
-      });
-      const halo = new THREE.Mesh(haloGeo, haloMat);
-      halo.rotation.x = Math.PI / 2;
-      halo.position.y = 2.4;
-      agentGroup.add(halo);
-
-      agentGroup.userData = { agentId: agent.id, agentData: agent };
-      scene.add(agentGroup);
 
       const layout = agentLayout.find(l => l.id === agent.id) || { x, z, rot: deskRot, chillX: x + 15, chillZ: z + 10, chillY: 2.2 };
       const deskVector = new THREE.Vector3(x, 2.8, z);
@@ -3437,6 +3455,7 @@ https://portal.apexfin.com</textarea>
         handDrinkGroup,
         station,
         agent,
+        voxelChar,
         deskPos: deskVector,
         chillPos: chillVector,
         targetPos: (agent.status === 'chilling') ? chillVector.clone() : deskVector.clone()
@@ -3764,6 +3783,9 @@ https://portal.apexfin.com</textarea>
     }
 
     function focusAgent(id) {
+      if (window.VoxelCharacterSystem) {
+        window.VoxelCharacterSystem.manager.selectCharacter(id);
+      }
       const entry = agentMeshes.get(id);
       if (!entry) return;
       const p = entry.agent.personality;
@@ -7811,74 +7833,97 @@ https://portal.apexfin.com</textarea>
       // Animate Agents & Walking Movement
       agentMeshes.forEach(entry => {
         const dist = entry.group.position.distanceTo(entry.targetPos);
-        entry.group.position.lerp(entry.targetPos, 0.05);
+        const isMoving = dist > 0.3;
 
-        // Walking bobbing motion & arm swings if moving
-        if (dist > 0.3) {
-          entry.group.position.y = entry.targetPos.y + Math.abs(Math.sin(time * 8)) * 0.18;
-          if (entry.leftArmPivot && entry.rightArmPivot) {
-            entry.leftArmPivot.rotation.x = Math.sin(time * 8) * 0.45;
-            entry.rightArmPivot.rotation.x = -Math.sin(time * 8) * 0.45;
+        if (entry.voxelChar) {
+          entry.voxelChar.setTargetPosition(entry.targetPos);
+          if (entry.agent.id === 'mgr-ava' && isManagerVoiceOpen) {
+            entry.voxelChar.setSpeaking(true, managerVoiceState);
+          } else {
+            entry.voxelChar.setSpeaking(false);
+            if (isMoving) {
+              entry.voxelChar.setState('walking');
+            } else if (entry.agent.status === 'busy' || entry.agent.status === 'working') {
+              entry.voxelChar.setState('typing');
+            } else if (entry.agent.status === 'chilling') {
+              entry.voxelChar.setState('sitting');
+              entry.voxelChar.setHandItemVisible(true);
+            } else {
+              entry.voxelChar.setState('idle');
+              entry.voxelChar.setHandItemVisible(false);
+            }
           }
+          entry.voxelChar.update(0.016, time);
         } else {
-          // Stationary behavior: Typing when working, Sipping/relaxing when chilling
-          if (entry.agent.status === 'busy' || entry.agent.status === 'working') {
-            // Typing motion: Arms bent forward toward keyboard
+          entry.group.position.lerp(entry.targetPos, 0.05);
+
+          // Walking bobbing motion & arm swings if moving
+          if (dist > 0.3) {
+            entry.group.position.y = entry.targetPos.y + Math.abs(Math.sin(time * 8)) * 0.18;
             if (entry.leftArmPivot && entry.rightArmPivot) {
-              entry.leftArmPivot.rotation.x = -0.85 + Math.sin(time * 12 + entry.group.position.x) * 0.12;
-              entry.rightArmPivot.rotation.x = -0.85 + Math.cos(time * 12 + entry.group.position.z) * 0.12;
-            }
-          } else if (entry.agent.status === 'chilling') {
-            // Sipping / toasting beverage motion
-            if (entry.rightArmPivot) {
-              // Smooth gentle sipping gesture
-              const sip = Math.sin(time * 1.5 + entry.group.position.x);
-              entry.rightArmPivot.rotation.x = (sip > 0.5) ? -1.1 * (sip - 0.5) * 2 : 0;
-            }
-            if (entry.leftArmPivot) {
-              entry.leftArmPivot.rotation.x = 0.1;
+              entry.leftArmPivot.rotation.x = Math.sin(time * 8) * 0.45;
+              entry.rightArmPivot.rotation.x = -Math.sin(time * 8) * 0.45;
             }
           } else {
-            // Idle breathing / relaxed posture
-            if (entry.leftArmPivot && entry.rightArmPivot) {
-              entry.leftArmPivot.rotation.x = Math.sin(time * 2) * 0.05;
-              entry.rightArmPivot.rotation.x = -Math.sin(time * 2) * 0.05;
+            // Stationary behavior: Typing when working, Sipping/relaxing when chilling
+            if (entry.agent.status === 'busy' || entry.agent.status === 'working') {
+              // Typing motion: Arms bent forward toward keyboard
+              if (entry.leftArmPivot && entry.rightArmPivot) {
+                entry.leftArmPivot.rotation.x = -0.85 + Math.sin(time * 12 + entry.group.position.x) * 0.12;
+                entry.rightArmPivot.rotation.x = -0.85 + Math.cos(time * 12 + entry.group.position.z) * 0.12;
+              }
+            } else if (entry.agent.status === 'chilling') {
+              // Sipping / toasting beverage motion
+              if (entry.rightArmPivot) {
+                // Smooth gentle sipping gesture
+                const sip = Math.sin(time * 1.5 + entry.group.position.x);
+                entry.rightArmPivot.rotation.x = (sip > 0.5) ? -1.1 * (sip - 0.5) * 2 : 0;
+              }
+              if (entry.leftArmPivot) {
+                entry.leftArmPivot.rotation.x = 0.1;
+              }
+            } else {
+              // Idle breathing / relaxed posture
+              if (entry.leftArmPivot && entry.rightArmPivot) {
+                entry.leftArmPivot.rotation.x = Math.sin(time * 2) * 0.05;
+                entry.rightArmPivot.rotation.x = -Math.sin(time * 2) * 0.05;
+              }
             }
           }
-        }
 
-        entry.halo.rotation.z += 0.02;
-        entry.halo.position.y = 2.4 + Math.sin(time * 3 + entry.group.position.x) * 0.08;
+          entry.halo.rotation.z += 0.02;
+          entry.halo.position.y = 2.4 + Math.sin(time * 3 + entry.group.position.x) * 0.08;
 
-        // Special physical kinematics for Manager Ava when interacting with Boss
-        if (entry.agent.id === 'mgr-ava' && isManagerVoiceOpen) {
-          if (managerVoiceState === 'SPEAKING') {
-            if (entry.head) {
-              entry.head.rotation.x = Math.sin(time * 6) * 0.12;
-              entry.head.rotation.y = Math.sin(time * 3) * 0.08;
+          // Special physical kinematics for Manager Ava when interacting with Boss
+          if (entry.agent.id === 'mgr-ava' && isManagerVoiceOpen) {
+            if (managerVoiceState === 'SPEAKING') {
+              if (entry.head) {
+                entry.head.rotation.x = Math.sin(time * 6) * 0.12;
+                entry.head.rotation.y = Math.sin(time * 3) * 0.08;
+              }
+              if (entry.rightArmPivot) {
+                entry.rightArmPivot.rotation.x = -0.65 + Math.sin(time * 4) * 0.22;
+              }
+              if (entry.leftArmPivot) {
+                entry.leftArmPivot.rotation.x = -0.3 + Math.sin(time * 2.5) * 0.1;
+              }
+              entry.haloMat.color.set(0xfbbf24);
+              entry.haloMat.emissive.set(0xf59e0b);
+            } else if (managerVoiceState === 'LISTENING') {
+              if (entry.head) {
+                entry.head.rotation.x = 0.05;
+                entry.head.rotation.z = 0.08;
+              }
+              entry.haloMat.color.set(0xf43f5e);
+              entry.haloMat.emissive.set(0xf43f5e);
+            } else if (managerVoiceState === 'THINKING') {
+              if (entry.head) {
+                entry.head.rotation.x = -0.12;
+                entry.head.rotation.y = Math.sin(time * 2) * 0.1;
+              }
+              entry.haloMat.color.set(0x38bdf8);
+              entry.haloMat.emissive.set(0x38bdf8);
             }
-            if (entry.rightArmPivot) {
-              entry.rightArmPivot.rotation.x = -0.65 + Math.sin(time * 4) * 0.22;
-            }
-            if (entry.leftArmPivot) {
-              entry.leftArmPivot.rotation.x = -0.3 + Math.sin(time * 2.5) * 0.1;
-            }
-            entry.haloMat.color.set(0xfbbf24);
-            entry.haloMat.emissive.set(0xf59e0b);
-          } else if (managerVoiceState === 'LISTENING') {
-            if (entry.head) {
-              entry.head.rotation.x = 0.05;
-              entry.head.rotation.z = 0.08;
-            }
-            entry.haloMat.color.set(0xf43f5e);
-            entry.haloMat.emissive.set(0xf43f5e);
-          } else if (managerVoiceState === 'THINKING') {
-            if (entry.head) {
-              entry.head.rotation.x = -0.12;
-              entry.head.rotation.y = Math.sin(time * 2) * 0.1;
-            }
-            entry.haloMat.color.set(0x38bdf8);
-            entry.haloMat.emissive.set(0x38bdf8);
           }
         }
       });
@@ -8160,6 +8205,19 @@ https://portal.apexfin.com</textarea>
         const boardHits = raycaster.intersectObject(taskBoardScreen, true);
         if (boardHits.length > 0) {
           openTaskInspectorModal();
+          return;
+        }
+      }
+
+      // Check Character click across all employees
+      if (window.VoxelCharacterSystem) {
+        const clicked = window.VoxelCharacterSystem.manager.raycastCharacter(raycaster);
+        if (clicked) {
+          window.VoxelCharacterSystem.manager.selectCharacter(clicked.id);
+          focusAgent(clicked.id);
+          if (clicked.id === 'mgr-ava') {
+            openManagerVoice();
+          }
           return;
         }
       }

@@ -202,4 +202,28 @@ Added **💎 Premium Review Room** (`room-premium-review`) on the beach deck:
 - Tagged with `isBudgetControlled: true`.
 - Monitored by Boss executive authority and budget limits before convening automated sessions.
 
+---
+
+## 6. Phase L1: Original Voxel Character System (`src/character/`)
+
+```
+src/character/
+├── types.ts              # IVoxelCharacter, VoxelAppearance, CharacterJoints, CharacterAnimationState
+├── appearance.ts         # Deterministic appearance generator from employee ID and department profile
+├── materials.ts          # VoxelResourceCache geometry & material pooling cache
+├── animation.ts          # CharacterAnimationStateMachine with 9 discrete kinematics states
+├── VoxelCharacter.ts     # Complete Three.js block character assembly with explicit joint pivots
+├── CharacterManager.ts   # Coordinator singleton, selection manager, and raycasting hit-tester
+└── index.ts              # Unified public exports
+```
+
+### 6.1 Reusable Voxel Character Architecture
+- **Proportionate Components**: Block-based head and neck; torso with jacket, shirt, and department accents; separate upper and lower arms; separate upper and lower legs; shoes; customizable hair, expressive facial features, and accessories.
+- **Explicit Joint Pivots**: Pelvis root, torso, neck, head pivot, left/right shoulder pivots, left/right elbow pivots, left/right hip pivots, left/right knee pivots, and hand item slots for natural kinematics.
+- **Persistent Identity**: Deterministic hashing algorithm mapping stable employee IDs and profiles to persistent hairstyles, hair colors, skin tones, clothing layers, and accessories. Distinct visual profiles for Manager Ava (`mgr-ava`) and the Boss avatar (`boss-user`).
+- **Animation State Machine**: 9 distinct states (`idle`, `walking`, `sitting`, `typing`, `talking`, `collaborating`, `meeting`, `waiting`, `interacting`) driven by real application events without altering business tasks or agent permissions.
+- **Resource Pooling & Performance**: `VoxelResourceCache` reuses BoxGeometry instances and Standard materials across all characters, preventing per-frame allocations and memory leaks.
+- **Future Compatibility**: Native proximity query hooks (`getInteractionProximity`) and controller attachment points ready for first-person exploration.
+
+
 
