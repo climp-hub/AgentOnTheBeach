@@ -9,7 +9,7 @@
     "org": "tsx src/index.ts org",
     "standup": "tsx src/index.ts standup",
     "build": "tsc",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx tests/phaseA_org.test.ts"
   },
   "keywords": [],
   "author": "",

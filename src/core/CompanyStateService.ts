@@ -82,12 +82,13 @@ export class CompanyStateService {
     }
 
     // 3. Department Breakdown
-    const departmentNames: Department[] = ['Engineering', 'Research & Strategy', 'Quality & Testing', 'Product & Design'];
-    const departments: DepartmentSummary[] = departmentNames.map(dept => {
+    const orgDepartments = this.org.getDepartments();
+    const departments: DepartmentSummary[] = orgDepartments.map(d => {
+      const dept = d.name;
       const lead = this.org.getDepartmentLead(dept);
       const workers = this.org.getDepartmentWorkers(dept);
-      const deptTasks = activeTasksList.filter(t => t.department === dept);
-      const deptBlockers = blockers.filter(b => b.department === dept);
+      const deptTasks = activeTasksList.filter(t => t.department === dept || t.department === d.id);
+      const deptBlockers = blockers.filter(b => b.department === dept || b.department === d.id);
 
       let health: 'healthy' | 'busy' | 'blocked' = 'healthy';
       if (deptBlockers.length > 0) {
@@ -96,7 +97,7 @@ export class CompanyStateService {
         health = 'busy';
       }
 
-      const activeTaskTitle = deptTasks[0] ? `Initiative "${deptTasks[0].title}"` : 'Standby / Architecture research';
+      const activeTaskTitle = deptTasks[0] ? `Initiative "${deptTasks[0].title}"` : (d.status === 'forming' ? 'Forming / Awaiting staffing' : 'Standby / Threat monitoring');
 
       return {
         name: dept,

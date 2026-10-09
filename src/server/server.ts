@@ -42,15 +42,72 @@ export function createServer(engine: OfficeEngine) {
     });
   });
 
-  // Org Chart
+  // Org Chart & Departments
   app.get('/api/org', (req: Request, res: Response) => {
     const tree = engine.org.getHierarchyTree();
     res.json({ success: true, tree });
   });
 
+  app.get('/api/org/departments', (req: Request, res: Response) => {
+    const departments = engine.org.getDepartments();
+    res.json({ success: true, count: departments.length, departments });
+  });
+
+  app.post('/api/org/departments', (req: Request, res: Response) => {
+    const { id, name, subunits, description, responsibilities, requiredSkills, budgetHeadcount, status, colorTheme, leadId } = req.body;
+    if (!id || !name) {
+      return res.status(400).json({ success: false, error: 'id and name are required' });
+    }
+
+    try {
+      const dept = engine.org.createDepartment({
+        id,
+        name,
+        leadId,
+        subunits: Array.isArray(subunits) ? subunits : [],
+        description: description || `Cybersecurity department: ${name}`,
+        responsibilities: Array.isArray(responsibilities) ? responsibilities : [],
+        requiredSkills: Array.isArray(requiredSkills) ? requiredSkills : [],
+        budgetHeadcount: Number(budgetHeadcount) || 5,
+        status: status || 'active',
+        colorTheme: colorTheme || '#38bdf8'
+      });
+      res.status(201).json({ success: true, department: dept });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.patch('/api/org/departments/:id', (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    try {
+      const dept = engine.org.updateDepartment(id, req.body);
+      res.json({ success: true, department: dept });
+    } catch (err: any) {
+      res.status(404).json({ success: false, error: err.message });
+    }
+  });
+
+  // Corporate Policies
+  app.get('/api/org/policies', (req: Request, res: Response) => {
+    res.json({ success: true, policies: engine.org.getCompanyPolicies() });
+  });
+
+  app.patch('/api/org/policies', (req: Request, res: Response) => {
+    const updated = engine.org.updateCompanyPolicies(req.body);
+    res.json({ success: true, policies: updated });
+  });
+
   // Agents
   app.get('/api/agents', (req: Request, res: Response) => {
-    const agents = engine.org.getAllProfiles();
+    const { lifecycle, department } = req.query;
+    let agents = engine.org.getAllProfiles();
+    if (lifecycle) {
+      agents = agents.filter(a => a.lifecycleStatus === lifecycle);
+    }
+    if (department) {
+      agents = agents.filter(a => a.department.toLowerCase() === (department as string).toLowerCase());
+    }
     res.json({ success: true, count: agents.length, agents });
   });
 
@@ -70,7 +127,23 @@ export function createServer(engine: OfficeEngine) {
       return res.status(404).json({ success: false, error: 'Agent not found' });
     }
 
-    const { provider, model, modelId, modelConfigId, systemPrompt, status } = req.body;
+    const { 
+      provider, 
+      model, 
+      modelId, 
+      modelConfigId, 
+      systemPrompt, 
+      status,
+      seniority,
+      lifecycleStatus,
+      permissions,
+      availability,
+      department,
+      title,
+      skills,
+      level
+    } = req.body;
+
     const requestedModel = modelId || modelConfigId;
     if (requestedModel) {
       const config = getModelConfig(requestedModel);
@@ -82,12 +155,23 @@ export function createServer(engine: OfficeEngine) {
       agent.setModel(config.provider, config.model);
     }
 
-    if (systemPrompt) {
-      agent.profile.systemPrompt = systemPrompt;
+    if (systemPrompt) agent.profile.systemPrompt = systemPrompt;
+    if (status) agent.setStatus(status);
+    if (seniority) agent.profile.seniority = seniority;
+    if (availability) agent.profile.availability = availability;
+    if (department) agent.profile.department = department;
+    if (title) agent.profile.title = title;
+    if (Array.isArray(skills)) agent.profile.skills = skills;
+    if (permissions) agent.profile.permissions = { ...agent.profile.permissions, ...permissions };
+    if (level && level !== agent.profile.level) {
+      engine.org.promoteAgent(agent.profile.id, level, seniority, title);
     }
-    if (status) {
-      agent.setStatus(status);
+    if (lifecycleStatus && lifecycleStatus !== agent.profile.lifecycleStatus) {
+      engine.org.setLifecycleStatus(agent.profile.id, lifecycleStatus);
     }
+
+    // Persist changes
+    engine.org.updateAgent(agent.profile.id, {});
 
     res.json({ success: true, agent: agent.profile, modelConfig: agent.getModelConfig() });
   });

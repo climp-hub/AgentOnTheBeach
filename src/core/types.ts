@@ -2,10 +2,87 @@ export type RoleLevel = 'EXECUTIVE' | 'MANAGER' | 'TEAM_LEAD' | 'WORKER';
 
 export type Department = 
   | 'Executive'
+  | 'Security Operations'
+  | 'Engineering & Automation'
+  | 'Research & Threat Intelligence'
+  | 'Quality Assurance & Reporting'
+  | 'HR & Recruitment'
+  | 'IT & Operations'
   | 'Engineering' 
   | 'Research & Strategy' 
   | 'Quality & Testing' 
-  | 'Product & Design';
+  | 'Product & Design'
+  | string;
+
+export type EmployeeLifecycle = 
+  | 'candidate' 
+  | 'interview' 
+  | 'evaluation' 
+  | 'approval' 
+  | 'hired' 
+  | 'onboarding' 
+  | 'active' 
+  | 'leave' 
+  | 'suspended' 
+  | 'departed';
+
+export type SeniorityLevel = 
+  | 'junior' 
+  | 'mid' 
+  | 'senior' 
+  | 'staff' 
+  | 'principal' 
+  | 'director' 
+  | 'executive';
+
+export interface AgentPermissions {
+  canExecuteTools: boolean;
+  allowedTools: string[];
+  canRunActiveTesting: boolean;
+  canApproveHires: boolean;
+  canAuthorizeEngagements: boolean;
+  canSignOffDeliverables: boolean;
+}
+
+export interface PerformanceRecord {
+  engagementId?: string;
+  taskId?: string;
+  rating: number; // 1-5
+  notes: string;
+  timestamp: string;
+}
+
+export interface OnboardingRecord {
+  hiredAt: string;
+  completedChecklist: string[];
+  mentorId?: string;
+  workstationId?: string;
+  completedAt?: string;
+}
+
+export interface DepartmentDefinition {
+  id: string; // e.g. 'secops', 'eng_auto', 'threat_intel', 'qa_reporting', 'hr', 'it_ops'
+  name: string;
+  leadId?: string;
+  subunits: string[];
+  description: string;
+  responsibilities: string[];
+  requiredSkills: string[];
+  budgetHeadcount: number;
+  status: 'active' | 'forming' | 'archived';
+  colorTheme?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyPolicy {
+  maxHeadcount: number;
+  requireBossApprovalForHires: boolean;
+  requireScopeApprovalForActiveScan: boolean;
+  workdayStartHourIST: number;
+  workdayEndHourIST: number;
+  allowEmergencyAfterHours: boolean;
+}
 
 export type AgentStatus = 'idle' | 'busy' | 'reviewing' | 'in_meeting' | 'waiting_approval' | 'offline' | 'chilling';
 
@@ -104,6 +181,14 @@ export interface AgentProfile {
   personality?: AgentPersonality;
   vitals?: AgentVitals;
   routine?: AgentRoutineState;
+  seniority?: SeniorityLevel;
+  lifecycleStatus?: EmployeeLifecycle;
+  permissions?: AgentPermissions;
+  performanceHistory?: PerformanceRecord[];
+  onboardingRecord?: OnboardingRecord;
+  availability?: 'available' | 'assigned' | 'in_meeting' | 'on_break' | 'offline';
+  createdAt?: string;
+  departureAt?: string;
 }
 
 export interface TaskReview {
@@ -271,6 +356,11 @@ export type OfficeEventType =
   | 'agent:model_changed'
   | 'agent:model_fallback'
   | 'agent:model_error'
+  | 'org:department_created'
+  | 'org:department_updated'
+  | 'agent:lifecycle_changed'
+  | 'agent:promoted'
+  | 'agent:permissions_updated'
   | 'schedule:phase_change'
   | 'schedule:tick'
   | 'chat:message'

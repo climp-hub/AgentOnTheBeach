@@ -2749,10 +2749,12 @@
       const station = createWorkstation(x, z, deskRot);
       // Personalize mug color by department
       if (station.mug) {
-        if (agent.department === 'Research & Strategy') station.mug.material.color.set(0xc084fc);
-        else if (agent.department === 'Quality & Testing') station.mug.material.color.set(0x4ade80);
-        else if (agent.department === 'Executive') station.mug.material.color.set(0xfbbf24);
-        else if (agent.department === 'Product & Design') station.mug.material.color.set(0xf43f5e);
+        const d = (agent.department || '').toLowerCase();
+        if (d.includes('research') || d.includes('threat')) station.mug.material.color.set(0xc084fc);
+        else if (d.includes('security') || d.includes('secops') || d.includes('quality') || d.includes('qa')) station.mug.material.color.set(0x4ade80);
+        else if (d.includes('exec')) station.mug.material.color.set(0xfbbf24);
+        else if (d.includes('hr') || d.includes('recruit')) station.mug.material.color.set(0xf43f5e);
+        else if (d.includes('it') || d.includes('ops')) station.mug.material.color.set(0x06b6d4);
         else station.mug.material.color.set(0x38bdf8);
       }
 
@@ -2767,10 +2769,12 @@
       // Stylized 3D Avatar Figure
       // Body (Shirt color corresponds to Department / Role)
       let bodyColor = 0x38bdf8;
+      const deptLower = (agent.department || '').toLowerCase();
       if (agent.level === 'MANAGER') bodyColor = 0xfbbf24;
       else if (agent.level === 'TEAM_LEAD') bodyColor = 0xc084fc;
-      else if (agent.department === 'Quality & Testing') bodyColor = 0x4ade80;
-      else if (agent.department === 'Product & Design') bodyColor = 0xf43f5e;
+      else if (deptLower.includes('security') || deptLower.includes('secops') || deptLower.includes('quality') || deptLower.includes('qa')) bodyColor = 0x4ade80;
+      else if (deptLower.includes('hr') || deptLower.includes('recruit')) bodyColor = 0xf43f5e;
+      else if (deptLower.includes('it') || deptLower.includes('ops')) bodyColor = 0x06b6d4;
 
       const bodyGeo = new THREE.CylinderGeometry(0.4, 0.35, 1.1, 16);
       const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
@@ -2942,8 +2946,29 @@
       return entry;
     }
 
+    /* Dynamically fetch and populate company departments */
+    async function loadDepartments() {
+      try {
+        const res = await fetch('/api/org/departments');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.departments)) {
+          const taskSelect = document.getElementById('task-dept');
+          const hireSelect = document.getElementById('hire-dept');
+          if (taskSelect) {
+            taskSelect.innerHTML = data.departments.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+          }
+          if (hireSelect) {
+            hireSelect.innerHTML = data.departments.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load dynamic departments:', err);
+      }
+    }
+
     /* Fetch Office Agents and populate 3D space */
     async function initAgents() {
+      loadDepartments();
       try {
         const res = await fetch('/api/agents');
         const data = await res.json();
