@@ -1,0 +1,984 @@
+{
+  "version": "1.0.0",
+  "requests": [
+    {
+      "id": "req-752477-q7y",
+      "role": "Senior API Security Specialist",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "API Penetration Testing",
+        "GraphQL Security",
+        "OAuth2 Auditing"
+      ],
+      "justification": "High volume of external authorized client API security assessments requires dedicated API specialist.",
+      "requestedBy": "lead-marcus",
+      "status": "sourcing",
+      "candidateIds": [],
+      "createdAt": "2026-10-09T13:49:12.477Z",
+      "updatedAt": "2026-10-09T13:49:12.477Z"
+    },
+    {
+      "id": "req-752480-dys",
+      "role": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Ghidra",
+        "Binary Decompilation",
+        "Malware Analysis"
+      ],
+      "justification": "Client submitted suspicious binary sample for forensic deconstruction.",
+      "requestedBy": "mgr-ava",
+      "status": "evaluation",
+      "candidateIds": [
+        "cand-752481-zmg"
+      ],
+      "createdAt": "2026-10-09T13:49:12.480Z",
+      "updatedAt": "2026-10-09T13:49:12.481Z"
+    },
+    {
+      "id": "req-752484-0j0",
+      "role": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Burp Suite",
+        "SSRF",
+        "IDOR",
+        "CSRF"
+      ],
+      "justification": "Upcoming client engagement requires Web pentest specialist.",
+      "requestedBy": "mgr-ava",
+      "status": "pending_approval",
+      "candidateIds": [
+        "cand-752484-cjk"
+      ],
+      "createdAt": "2026-10-09T13:49:12.484Z",
+      "updatedAt": "2026-10-09T13:49:12.484Z",
+      "selectedCandidateId": "cand-752484-cjk"
+    },
+    {
+      "id": "req-752486-yn7",
+      "role": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "justification": "Threat feed expansion.",
+      "requestedBy": "mgr-ava",
+      "status": "approved",
+      "candidateIds": [
+        "cand-752487-7ok"
+      ],
+      "createdAt": "2026-10-09T13:49:12.486Z",
+      "updatedAt": "2026-10-09T13:49:12.487Z",
+      "selectedCandidateId": "cand-752487-7ok",
+      "approverId": "boss-user",
+      "approverDecision": "approved",
+      "approverNotes": "Approved. Proceed to workstation allocation and onboarding."
+    },
+    {
+      "id": "req-752489-12j",
+      "role": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "AWS Pentesting",
+        "IAM Escalation"
+      ],
+      "justification": "Cloud assessments requested by client.",
+      "requestedBy": "mgr-ava",
+      "status": "fulfilled",
+      "candidateIds": [
+        "cand-752490-j4t"
+      ],
+      "createdAt": "2026-10-09T13:49:12.489Z",
+      "updatedAt": "2026-10-09T13:49:12.492Z",
+      "approverId": "boss-user",
+      "approverDecision": "approved",
+      "approverNotes": "Decision registered by boss-user",
+      "hiredAgentId": "agent-1791553752491-eaw9"
+    },
+    {
+      "id": "req-769929-bfd",
+      "role": "Senior API Security Specialist",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "API Penetration Testing",
+        "GraphQL Security",
+        "OAuth2 Auditing"
+      ],
+      "justification": "High volume of external authorized client API security assessments requires dedicated API specialist.",
+      "requestedBy": "lead-marcus",
+      "status": "sourcing",
+      "candidateIds": [],
+      "createdAt": "2026-10-09T13:49:29.929Z",
+      "updatedAt": "2026-10-09T13:49:29.929Z"
+    },
+    {
+      "id": "req-769933-2q4",
+      "role": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Ghidra",
+        "Binary Decompilation",
+        "Malware Analysis"
+      ],
+      "justification": "Client submitted suspicious binary sample for forensic deconstruction.",
+      "requestedBy": "mgr-ava",
+      "status": "evaluation",
+      "candidateIds": [
+        "cand-769933-llg"
+      ],
+      "createdAt": "2026-10-09T13:49:29.933Z",
+      "updatedAt": "2026-10-09T13:49:29.933Z"
+    },
+    {
+      "id": "req-769936-10h",
+      "role": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Burp Suite",
+        "SSRF",
+        "IDOR",
+        "CSRF"
+      ],
+      "justification": "Upcoming client engagement requires Web pentest specialist.",
+      "requestedBy": "mgr-ava",
+      "status": "pending_approval",
+      "candidateIds": [
+        "cand-769937-865"
+      ],
+      "createdAt": "2026-10-09T13:49:29.936Z",
+      "updatedAt": "2026-10-09T13:49:29.937Z",
+      "selectedCandidateId": "cand-769937-865"
+    },
+    {
+      "id": "req-769940-s8b",
+      "role": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "justification": "Threat feed expansion.",
+      "requestedBy": "mgr-ava",
+      "status": "approved",
+      "candidateIds": [
+        "cand-769940-v4h"
+      ],
+      "createdAt": "2026-10-09T13:49:29.940Z",
+      "updatedAt": "2026-10-09T13:49:29.941Z",
+      "selectedCandidateId": "cand-769940-v4h",
+      "approverId": "boss-user",
+      "approverDecision": "approved",
+      "approverNotes": "Approved. Proceed to workstation allocation and onboarding."
+    },
+    {
+      "id": "req-769943-l9o",
+      "role": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "AWS Pentesting",
+        "IAM Escalation"
+      ],
+      "justification": "Cloud assessments requested by client.",
+      "requestedBy": "mgr-ava",
+      "status": "sourcing",
+      "candidateIds": [],
+      "createdAt": "2026-10-09T13:49:29.943Z",
+      "updatedAt": "2026-10-09T13:49:29.943Z"
+    },
+    {
+      "id": "req-799853-ehf",
+      "role": "Senior API Security Specialist",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "API Penetration Testing",
+        "GraphQL Security",
+        "OAuth2 Auditing"
+      ],
+      "justification": "High volume of external authorized client API security assessments requires dedicated API specialist.",
+      "requestedBy": "lead-marcus",
+      "status": "sourcing",
+      "candidateIds": [],
+      "createdAt": "2026-10-09T13:49:59.853Z",
+      "updatedAt": "2026-10-09T13:49:59.853Z"
+    },
+    {
+      "id": "req-799857-mkg",
+      "role": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Ghidra",
+        "Binary Decompilation",
+        "Malware Analysis"
+      ],
+      "justification": "Client submitted suspicious binary sample for forensic deconstruction.",
+      "requestedBy": "mgr-ava",
+      "status": "evaluation",
+      "candidateIds": [
+        "cand-799858-sld"
+      ],
+      "createdAt": "2026-10-09T13:49:59.857Z",
+      "updatedAt": "2026-10-09T13:49:59.858Z"
+    },
+    {
+      "id": "req-799861-mj5",
+      "role": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Burp Suite",
+        "SSRF",
+        "IDOR",
+        "CSRF"
+      ],
+      "justification": "Upcoming client engagement requires Web pentest specialist.",
+      "requestedBy": "mgr-ava",
+      "status": "pending_approval",
+      "candidateIds": [
+        "cand-799861-gks"
+      ],
+      "createdAt": "2026-10-09T13:49:59.861Z",
+      "updatedAt": "2026-10-09T13:49:59.862Z",
+      "selectedCandidateId": "cand-799861-gks"
+    },
+    {
+      "id": "req-799864-x68",
+      "role": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "justification": "Threat feed expansion.",
+      "requestedBy": "mgr-ava",
+      "status": "approved",
+      "candidateIds": [
+        "cand-799864-wh6"
+      ],
+      "createdAt": "2026-10-09T13:49:59.864Z",
+      "updatedAt": "2026-10-09T13:49:59.865Z",
+      "selectedCandidateId": "cand-799864-wh6",
+      "approverId": "boss-user",
+      "approverDecision": "approved",
+      "approverNotes": "Approved. Proceed to workstation allocation and onboarding."
+    },
+    {
+      "id": "req-799867-660",
+      "role": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "AWS Pentesting",
+        "IAM Escalation"
+      ],
+      "justification": "Cloud assessments requested by client.",
+      "requestedBy": "mgr-ava",
+      "status": "fulfilled",
+      "candidateIds": [
+        "cand-799868-p8w"
+      ],
+      "createdAt": "2026-10-09T13:49:59.867Z",
+      "updatedAt": "2026-10-09T13:49:59.870Z",
+      "approverId": "boss-user",
+      "approverDecision": "approved",
+      "approverNotes": "Decision registered by boss-user",
+      "hiredAgentId": "agent-1791553799869-841o"
+    },
+    {
+      "id": "req-811703-xan",
+      "role": "Senior API Security Specialist",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "API Penetration Testing",
+        "GraphQL Security",
+        "OAuth2 Auditing"
+      ],
+      "justification": "High volume of external authorized client API security assessments requires dedicated API specialist.",
+      "requestedBy": "lead-marcus",
+      "status": "sourcing",
+      "candidateIds": [],
+      "createdAt": "2026-10-09T13:50:11.703Z",
+      "updatedAt": "2026-10-09T13:50:11.703Z"
+    },
+    {
+      "id": "req-811706-elv",
+      "role": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Ghidra",
+        "Binary Decompilation",
+        "Malware Analysis"
+      ],
+      "justification": "Client submitted suspicious binary sample for forensic deconstruction.",
+      "requestedBy": "mgr-ava",
+      "status": "evaluation",
+      "candidateIds": [
+        "cand-811707-g64"
+      ],
+      "createdAt": "2026-10-09T13:50:11.706Z",
+      "updatedAt": "2026-10-09T13:50:11.707Z"
+    },
+    {
+      "id": "req-811710-4yr",
+      "role": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Burp Suite",
+        "SSRF",
+        "IDOR",
+        "CSRF"
+      ],
+      "justification": "Upcoming client engagement requires Web pentest specialist.",
+      "requestedBy": "mgr-ava",
+      "status": "pending_approval",
+      "candidateIds": [
+        "cand-811710-ufa"
+      ],
+      "createdAt": "2026-10-09T13:50:11.710Z",
+      "updatedAt": "2026-10-09T13:50:11.711Z",
+      "selectedCandidateId": "cand-811710-ufa"
+    },
+    {
+      "id": "req-811713-08h",
+      "role": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "justification": "Threat feed expansion.",
+      "requestedBy": "mgr-ava",
+      "status": "approved",
+      "candidateIds": [
+        "cand-811714-4f3"
+      ],
+      "createdAt": "2026-10-09T13:50:11.713Z",
+      "updatedAt": "2026-10-09T13:50:11.715Z",
+      "selectedCandidateId": "cand-811714-4f3",
+      "approverId": "boss-user",
+      "approverDecision": "approved",
+      "approverNotes": "Approved. Proceed to workstation allocation and onboarding."
+    },
+    {
+      "id": "req-811717-mtg",
+      "role": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "requiredSkills": [
+        "AWS Pentesting",
+        "IAM Escalation"
+      ],
+      "justification": "Cloud assessments requested by client.",
+      "requestedBy": "mgr-ava",
+      "status": "fulfilled",
+      "candidateIds": [
+        "cand-811718-mzv"
+      ],
+      "createdAt": "2026-10-09T13:50:11.717Z",
+      "updatedAt": "2026-10-09T13:50:11.720Z",
+      "approverId": "boss-user",
+      "approverDecision": "approved",
+      "approverNotes": "Decision registered by boss-user",
+      "hiredAgentId": "agent-1791553811719-btmj"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cand-752481-zmg",
+      "name": "Kai Nakamura",
+      "title": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Ghidra",
+        "IDA Pro",
+        "x86_64 Assembly",
+        "Binary Decompilation"
+      ],
+      "bio": "Former senior malware researcher specializing in firmware and obfuscated binaries.",
+      "experienceYears": 7,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [],
+      "hiringRequestId": "req-752480-dys",
+      "status": "candidate",
+      "createdAt": "2026-10-09T13:49:12.481Z"
+    },
+    {
+      "id": "cand-752484-cjk",
+      "name": "Sora Tanaka",
+      "title": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Burp Suite Pro",
+        "SSRF",
+        "IDOR Exploitation",
+        "Auth Bypass"
+      ],
+      "bio": "Specialist security candidate with expertise in Burp Suite, SSRF, IDOR, CSRF.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-marcus",
+          "evaluatorName": "Marcus Brody",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 9,
+            "securityRigor": 9,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 85,
+          "notes": "Demonstrated superior depth in multi-step IDOR exploitation and clean proof-of-concept synthesis.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:49:12.484Z"
+        }
+      ],
+      "hiringRequestId": "req-752484-0j0",
+      "status": "evaluation",
+      "createdAt": "2026-10-09T13:49:12.484Z",
+      "overallScore": 85,
+      "technicalRecommendation": "strong_hire"
+    },
+    {
+      "id": "cand-752487-7ok",
+      "name": "Nadia Vance",
+      "title": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "bio": "Specialist security candidate with expertise in Threat Modeling, ATT&CK Mapping.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-elena",
+          "evaluatorName": "Dr. Elena Rostova",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 8,
+            "securityRigor": 8,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 80,
+          "notes": "Strong analytical background in cyber-threat actor profiling.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:49:12.487Z"
+        }
+      ],
+      "hiringRequestId": "req-752486-yn7",
+      "status": "approved",
+      "createdAt": "2026-10-09T13:49:12.487Z",
+      "overallScore": 80,
+      "technicalRecommendation": "hire"
+    },
+    {
+      "id": "cand-752490-j4t",
+      "name": "Rohan Mehta",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "bio": "Specialist security candidate with expertise in AWS Pentesting, IAM Escalation.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [],
+      "hiringRequestId": "req-752489-12j",
+      "status": "hired",
+      "createdAt": "2026-10-09T13:49:12.490Z"
+    },
+    {
+      "id": "cand-769933-llg",
+      "name": "Kai Nakamura",
+      "title": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Ghidra",
+        "IDA Pro",
+        "x86_64 Assembly",
+        "Binary Decompilation"
+      ],
+      "bio": "Former senior malware researcher specializing in firmware and obfuscated binaries.",
+      "experienceYears": 7,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [],
+      "hiringRequestId": "req-769933-2q4",
+      "status": "candidate",
+      "createdAt": "2026-10-09T13:49:29.933Z"
+    },
+    {
+      "id": "cand-769937-865",
+      "name": "Sora Tanaka",
+      "title": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Burp Suite Pro",
+        "SSRF",
+        "IDOR Exploitation",
+        "Auth Bypass"
+      ],
+      "bio": "Specialist security candidate with expertise in Burp Suite, SSRF, IDOR, CSRF.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-marcus",
+          "evaluatorName": "Marcus Brody",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 9,
+            "securityRigor": 9,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 85,
+          "notes": "Demonstrated superior depth in multi-step IDOR exploitation and clean proof-of-concept synthesis.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:49:29.937Z"
+        }
+      ],
+      "hiringRequestId": "req-769936-10h",
+      "status": "evaluation",
+      "createdAt": "2026-10-09T13:49:29.937Z",
+      "overallScore": 85,
+      "technicalRecommendation": "strong_hire"
+    },
+    {
+      "id": "cand-769940-v4h",
+      "name": "Nadia Vance",
+      "title": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "bio": "Specialist security candidate with expertise in Threat Modeling, ATT&CK Mapping.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-elena",
+          "evaluatorName": "Dr. Elena Rostova",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 8,
+            "securityRigor": 8,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 80,
+          "notes": "Strong analytical background in cyber-threat actor profiling.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:49:29.940Z"
+        }
+      ],
+      "hiringRequestId": "req-769940-s8b",
+      "status": "approved",
+      "createdAt": "2026-10-09T13:49:29.940Z",
+      "overallScore": 80,
+      "technicalRecommendation": "hire"
+    },
+    {
+      "id": "cand-799858-sld",
+      "name": "Kai Nakamura",
+      "title": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Ghidra",
+        "IDA Pro",
+        "x86_64 Assembly",
+        "Binary Decompilation"
+      ],
+      "bio": "Former senior malware researcher specializing in firmware and obfuscated binaries.",
+      "experienceYears": 7,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [],
+      "hiringRequestId": "req-799857-mkg",
+      "status": "candidate",
+      "createdAt": "2026-10-09T13:49:59.858Z"
+    },
+    {
+      "id": "cand-799861-gks",
+      "name": "Sora Tanaka",
+      "title": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Burp Suite Pro",
+        "SSRF",
+        "IDOR Exploitation",
+        "Auth Bypass"
+      ],
+      "bio": "Specialist security candidate with expertise in Burp Suite, SSRF, IDOR, CSRF.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-marcus",
+          "evaluatorName": "Marcus Brody",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 9,
+            "securityRigor": 9,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 85,
+          "notes": "Demonstrated superior depth in multi-step IDOR exploitation and clean proof-of-concept synthesis.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:49:59.862Z"
+        }
+      ],
+      "hiringRequestId": "req-799861-mj5",
+      "status": "evaluation",
+      "createdAt": "2026-10-09T13:49:59.861Z",
+      "overallScore": 85,
+      "technicalRecommendation": "strong_hire"
+    },
+    {
+      "id": "cand-799864-wh6",
+      "name": "Nadia Vance",
+      "title": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "bio": "Specialist security candidate with expertise in Threat Modeling, ATT&CK Mapping.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-elena",
+          "evaluatorName": "Dr. Elena Rostova",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 8,
+            "securityRigor": 8,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 80,
+          "notes": "Strong analytical background in cyber-threat actor profiling.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:49:59.865Z"
+        }
+      ],
+      "hiringRequestId": "req-799864-x68",
+      "status": "approved",
+      "createdAt": "2026-10-09T13:49:59.864Z",
+      "overallScore": 80,
+      "technicalRecommendation": "hire"
+    },
+    {
+      "id": "cand-799868-p8w",
+      "name": "Rohan Mehta 1791553799868",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "bio": "Specialist security candidate with expertise in AWS Pentesting, IAM Escalation.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [],
+      "hiringRequestId": "req-799867-660",
+      "status": "hired",
+      "createdAt": "2026-10-09T13:49:59.868Z"
+    },
+    {
+      "id": "cand-811707-g64",
+      "name": "Kai Nakamura",
+      "title": "Reverse Engineer & Malware Analyst",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Ghidra",
+        "IDA Pro",
+        "x86_64 Assembly",
+        "Binary Decompilation"
+      ],
+      "bio": "Former senior malware researcher specializing in firmware and obfuscated binaries.",
+      "experienceYears": 7,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [],
+      "hiringRequestId": "req-811706-elv",
+      "status": "candidate",
+      "createdAt": "2026-10-09T13:50:11.707Z"
+    },
+    {
+      "id": "cand-811710-ufa",
+      "name": "Sora Tanaka",
+      "title": "Web Application Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Burp Suite Pro",
+        "SSRF",
+        "IDOR Exploitation",
+        "Auth Bypass"
+      ],
+      "bio": "Specialist security candidate with expertise in Burp Suite, SSRF, IDOR, CSRF.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-marcus",
+          "evaluatorName": "Marcus Brody",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 9,
+            "securityRigor": 9,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 85,
+          "notes": "Demonstrated superior depth in multi-step IDOR exploitation and clean proof-of-concept synthesis.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:50:11.711Z"
+        }
+      ],
+      "hiringRequestId": "req-811710-4yr",
+      "status": "evaluation",
+      "createdAt": "2026-10-09T13:50:11.710Z",
+      "overallScore": 85,
+      "technicalRecommendation": "strong_hire"
+    },
+    {
+      "id": "cand-811714-4f3",
+      "name": "Nadia Vance",
+      "title": "Threat Intelligence Analyst",
+      "department": "Research & Threat Intelligence",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "Threat Modeling",
+        "ATT&CK Mapping"
+      ],
+      "bio": "Specialist security candidate with expertise in Threat Modeling, ATT&CK Mapping.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [
+        {
+          "evaluatorId": "lead-elena",
+          "evaluatorName": "Dr. Elena Rostova",
+          "evaluatorRole": "LEAD",
+          "criteria": {
+            "technicalProficiency": 8,
+            "securityRigor": 8,
+            "collaboration": 8,
+            "adaptability": 8
+          },
+          "score": 80,
+          "notes": "Strong analytical background in cyber-threat actor profiling.",
+          "verdict": "recommend",
+          "timestamp": "2026-10-09T13:50:11.714Z"
+        }
+      ],
+      "hiringRequestId": "req-811713-08h",
+      "status": "approved",
+      "createdAt": "2026-10-09T13:50:11.714Z",
+      "overallScore": 80,
+      "technicalRecommendation": "hire"
+    },
+    {
+      "id": "cand-811718-mzv",
+      "name": "Rohan Mehta 1791553811718",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "bio": "Specialist security candidate with expertise in AWS Pentesting, IAM Escalation.",
+      "experienceYears": 5,
+      "expectedWorkload": "Full-time offensive security operations",
+      "evaluations": [],
+      "hiringRequestId": "req-811717-mtg",
+      "status": "hired",
+      "createdAt": "2026-10-09T13:50:11.718Z"
+    }
+  ],
+  "onboardingPlans": [
+    {
+      "id": "onboard-agent-1791553752491-eaw9",
+      "agentId": "agent-1791553752491-eaw9",
+      "agentName": "Rohan Mehta",
+      "status": "completed",
+      "checklist": [
+        {
+          "item": "Beachfront workstation & holographic monitor provisioned",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:12.492Z"
+        },
+        {
+          "item": "Offensive tool permissions & scope constraints acknowledged",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:12.492Z"
+        },
+        {
+          "item": "Peer introduction with Team Lead & Manager Ava",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:12.492Z"
+        },
+        {
+          "item": "Initial cybersecurity deliverable verification",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:12.492Z"
+        }
+      ],
+      "workstationAssigned": {
+        "deskId": "desk-10",
+        "x": -3,
+        "z": 18.5,
+        "zone": "Security Operations Red-Team Enclave"
+      },
+      "startedAt": "2026-10-09T13:49:12.492Z",
+      "completedAt": "2026-10-09T13:49:12.492Z"
+    },
+    {
+      "id": "onboard-agent-1791553799869-841o",
+      "agentId": "agent-1791553799869-841o",
+      "agentName": "Rohan Mehta 1791553799868",
+      "status": "completed",
+      "checklist": [
+        {
+          "item": "Beachfront workstation & holographic monitor provisioned",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:59.870Z"
+        },
+        {
+          "item": "Offensive tool permissions & scope constraints acknowledged",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:59.870Z"
+        },
+        {
+          "item": "Peer introduction with Team Lead & Manager Ava",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:59.870Z"
+        },
+        {
+          "item": "Initial cybersecurity deliverable verification",
+          "completed": true,
+          "completedAt": "2026-10-09T13:49:59.871Z"
+        }
+      ],
+      "workstationAssigned": {
+        "deskId": "desk-11",
+        "x": 0.5,
+        "z": 18.5,
+        "zone": "Security Operations Red-Team Enclave"
+      },
+      "startedAt": "2026-10-09T13:49:59.870Z",
+      "completedAt": "2026-10-09T13:49:59.871Z"
+    },
+    {
+      "id": "onboard-agent-1791553811719-btmj",
+      "agentId": "agent-1791553811719-btmj",
+      "agentName": "Rohan Mehta 1791553811718",
+      "status": "completed",
+      "checklist": [
+        {
+          "item": "Beachfront workstation & holographic monitor provisioned",
+          "completed": true,
+          "completedAt": "2026-10-09T13:50:11.720Z"
+        },
+        {
+          "item": "Offensive tool permissions & scope constraints acknowledged",
+          "completed": true,
+          "completedAt": "2026-10-09T13:50:11.720Z"
+        },
+        {
+          "item": "Peer introduction with Team Lead & Manager Ava",
+          "completed": true,
+          "completedAt": "2026-10-09T13:50:11.720Z"
+        },
+        {
+          "item": "Initial cybersecurity deliverable verification",
+          "completed": true,
+          "completedAt": "2026-10-09T13:50:11.721Z"
+        }
+      ],
+      "workstationAssigned": {
+        "deskId": "desk-10",
+        "x": -3,
+        "z": 18.5,
+        "zone": "Security Operations Red-Team Enclave"
+      },
+      "startedAt": "2026-10-09T13:50:11.720Z",
+      "completedAt": "2026-10-09T13:50:11.721Z"
+    }
+  ],
+  "updatedAt": "2026-10-09T13:50:11.722Z"
+}

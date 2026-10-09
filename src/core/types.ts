@@ -361,6 +361,13 @@ export type OfficeEventType =
   | 'agent:lifecycle_changed'
   | 'agent:promoted'
   | 'agent:permissions_updated'
+  | 'hr:request_created'
+  | 'hr:candidate_sourced'
+  | 'hr:candidate_evaluated'
+  | 'hr:hiring_approved'
+  | 'hr:hiring_rejected'
+  | 'agent:onboarding'
+  | 'agent:onboarding_completed'
   | 'schedule:phase_change'
   | 'schedule:tick'
   | 'chat:message'
@@ -488,7 +495,83 @@ export interface ChatMessage {
   collaborationId?: string;
 }
 
-// Phase 3: Dynamic HR Agent Hiring Request
+export interface CandidateEvaluation {
+  evaluatorId: string;
+  evaluatorName: string;
+  evaluatorRole: RoleLevel | 'HR' | 'LEAD' | 'BOSS';
+  criteria: {
+    technicalProficiency: number; // 1-10
+    securityRigor: number; // 1-10
+    collaboration: number; // 1-10
+    adaptability: number; // 1-10
+  };
+  score: number; // 0-100
+  notes: string;
+  verdict: 'recommend' | 'reject';
+  timestamp: string;
+}
+
+export interface CandidateProfile {
+  id: string;
+  name: string;
+  title: string;
+  department: Department;
+  level: RoleLevel;
+  seniority: SeniorityLevel;
+  skills: string[];
+  bio: string;
+  expectedWorkload?: string;
+  experienceYears?: number;
+  evaluations: CandidateEvaluation[];
+  overallScore?: number;
+  technicalRecommendation?: 'strong_hire' | 'hire' | 'borderline' | 'reject';
+  hiringRequestId?: string;
+  status: 'candidate' | 'interview' | 'evaluation' | 'approved' | 'rejected' | 'hired';
+  createdAt: string;
+}
+
+export interface HiringRequest {
+  id: string;
+  role: string;
+  department: Department;
+  level: RoleLevel;
+  seniority: SeniorityLevel;
+  requiredSkills: string[];
+  justification: string;
+  requestedBy: string;
+  status: 'draft' | 'sourcing' | 'evaluation' | 'pending_approval' | 'approved' | 'rejected' | 'fulfilled';
+  candidateIds: string[];
+  selectedCandidateId?: string;
+  hiredAgentId?: string;
+  approverId?: string;
+  approverDecision?: 'approved' | 'rejected';
+  approverNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OnboardingPlan {
+  id: string;
+  agentId: string;
+  agentName: string;
+  status: 'in_progress' | 'completed';
+  checklist: Array<{
+    item: string;
+    completed: boolean;
+    completedAt?: string;
+  }>;
+  workstationAssigned: {
+    deskId: string;
+    x: number;
+    z: number;
+    zone: string;
+  };
+  welcomeTaskAssignedId?: string;
+  startedAt: string;
+  completedAt?: string;
+}
+
+// Dynamic HR Agent Hiring Request
 export interface HireAgentRequest {
   name: string;
   title: string;
@@ -503,6 +586,8 @@ export interface HireAgentRequest {
   reportsTo?: string;
   personality?: Partial<AgentPersonality>;
   vitals?: Partial<AgentVitals>;
+  seniority?: SeniorityLevel;
+  candidateId?: string;
 }
 
 // Manager Voice Interaction & Executive State Types

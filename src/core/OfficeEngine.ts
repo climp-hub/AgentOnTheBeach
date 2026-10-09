@@ -6,6 +6,7 @@ import { MemoryManager } from './MemoryManager';
 import { WorkdayScheduler } from './WorkdayScheduler';
 import { ChatManager } from './ChatManager';
 import { CompanyStateService } from './CompanyStateService';
+import { HRRecruitmentService } from './HRRecruitmentService';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
 import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
@@ -21,6 +22,7 @@ export class OfficeEngine {
   public workdayScheduler: WorkdayScheduler;
   public chatManager: ChatManager;
   public companyStateService: CompanyStateService;
+  public hr: HRRecruitmentService;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
   private socialInterval: NodeJS.Timeout | null = null;
@@ -57,6 +59,7 @@ export class OfficeEngine {
     this.meetingRoom.setScheduler(this.workdayScheduler);
     this.chatManager = new ChatManager(this.bus, this.org, this.memoryManager);
     this.companyStateService = new CompanyStateService(this.org, this.taskBoard, this.workdayScheduler, this.memoryManager);
+    this.hr = new HRRecruitmentService(this.org, this.bus);
 
     this.bus.on('office_event', (event: OfficeEvent) => {
       this.recentEvents.push(event);

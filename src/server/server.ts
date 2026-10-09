@@ -246,50 +246,249 @@ export function createServer(engine: OfficeEngine) {
     });
   });
 
-  // Dynamic HR Agent Hiring
-  app.post('/api/agents/hire', (req: Request, res: Response) => {
-    const { name, title, department, level, avatar, skills, persona, systemPrompt, provider, model, reportsTo } = req.body;
-    if (!name || !title || !department) {
-      return res.status(400).json({ success: false, error: 'Name, title, and department are required' });
+  // Full HR & Recruitment Workflow APIs
+  app.get('/api/hr/requests', (req: Request, res: Response) => {
+    const { status, department } = req.query;
+    const requests = engine.hr.getHiringRequests({
+      status: status as string,
+      department: department as string
+    });
+    res.json({ success: true, count: requests.length, requests });
+  });
+
+  app.post('/api/hr/requests', (req: Request, res: Response) => {
+    const { role, department, level, seniority, requiredSkills, justification, requestedBy } = req.body;
+    if (!role || !department || !justification) {
+      return res.status(400).json({ success: false, error: 'role, department, and justification are required' });
     }
 
     try {
-      const newAgent = engine.org.hireAgent({
-        name,
-        title,
+      const request = engine.hr.createHiringRequest({
+        role,
         department,
-        level: level || 'WORKER',
-        avatar: avatar || '🌴',
-        skills: Array.isArray(skills) ? skills : [skills || 'Autonomous Execution'],
-        persona,
-        systemPrompt,
-        provider: provider || 'opencode',
-        model: model || 'muse-spark-1.3-contributor-free',
+        level,
+        seniority,
+        requiredSkills: Array.isArray(requiredSkills) ? requiredSkills : [requiredSkills || 'Cybersecurity'],
+        justification,
+        requestedBy
+      });
+      res.status(201).json({ success: true, request });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/hr/requests/:id', (req: Request, res: Response) => {
+    const request = engine.hr.getHiringRequest(String(req.params.id));
+    if (!request) {
+      return res.status(404).json({ success: false, error: 'Hiring request not found' });
+    }
+    res.json({ success: true, request });
+  });
+
+  app.get('/api/hr/candidates', (req: Request, res: Response) => {
+    const { status, department } = req.query;
+    const candidates = engine.hr.getCandidates({
+      status: status as string,
+      department: department as string
+    });
+    res.json({ success: true, count: candidates.length, candidates });
+  });
+
+  app.get('/api/hr/candidates/:id', (req: Request, res: Response) => {
+    const candidate = engine.hr.getCandidate(String(req.params.id));
+    if (!candidate) {
+      return res.status(404).json({ success: false, error: 'Candidate not found' });
+    }
+    res.json({ success: true, candidate });
+  });
+
+  app.post('/api/hr/candidates', (req: Request, res: Response) => {
+    const { hiringRequestId, name, skills, bio, experienceYears, expectedWorkload } = req.body;
+    if (!hiringRequestId || !name) {
+      return res.status(400).json({ success: false, error: 'hiringRequestId and name are required' });
+    }
+
+    try {
+      const candidate = engine.hr.sourceCandidate(hiringRequestId, {
+        name,
+        skills,
+        bio,
+        experienceYears: Number(experienceYears) || 5,
+        expectedWorkload
+      });
+      res.status(201).json({ success: true, candidate });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/hr/candidates/:id/evaluate', (req: Request, res: Response) => {
+    const candidateId = String(req.params.id);
+    const { evaluatorId, evaluatorName, evaluatorRole, criteria, notes, verdict } = req.body;
+
+    try {
+      const evaluation = engine.hr.evaluateCandidate({
+        candidateId,
+        evaluatorId: evaluatorId || 'mgr-ava',
+        evaluatorName: evaluatorName || 'Ava Stone',
+        evaluatorRole: evaluatorRole || 'MANAGER',
+        criteria: criteria || {
+          technicalProficiency: 8,
+          securityRigor: 8,
+          collaboration: 8,
+          adaptability: 8
+        },
+        notes: notes || 'Evaluated technical aptitude, offensive testing experience, and culture fit.',
+        verdict
+      });
+      res.json({ success: true, evaluation });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/hr/requests/:id/decide', (req: Request, res: Response) => {
+    const hiringRequestId = String(req.params.id);
+    const { decision, approverId, notes, candidateId } = req.body;
+    if (!decision || (decision !== 'approved' && decision !== 'rejected')) {
+      return res.status(400).json({ success: false, error: 'decision must be "approved" or "rejected"' });
+    }
+
+    try {
+      const updated = engine.hr.decideApproval({
+        hiringRequestId,
+        candidateId,
+        decision,
+        approverId: approverId || 'boss-user',
+        notes
+      });
+      res.json({ success: true, request: updated });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/hr/candidates/:id/hire', (req: Request, res: Response) => {
+    const candidateId = String(req.params.id);
+    const { provider, model, avatar, reportsTo } = req.body;
+
+    try {
+      const result = engine.hr.hireCandidate(candidateId, {
+        provider,
+        model,
+        avatar,
         reportsTo
       });
 
       // Record welcome memory
       engine.memoryManager.addMemory({
-        agentId: newAgent.profile.id,
-        agentName: newAgent.profile.name,
-        department: newAgent.profile.department,
+        agentId: result.agent.profile.id,
+        agentName: result.agent.profile.name,
+        department: result.agent.profile.department,
         type: 'achievement',
-        content: `Officially joined Agent Office on the Beach as ${newAgent.profile.title}! Ready to collaborate on island initiatives.`,
-        tags: ['hr', 'onboarding', 'new-hire'],
-        importance: 7
+        content: `Officially hired as ${result.agent.profile.title}! Onboarding commenced at workstation ${result.onboarding.workstationAssigned.deskId}.`,
+        tags: ['hr', 'recruitment', 'onboarding'],
+        importance: 8
+      });
+
+      // Post in #all-beach-office
+      engine.chatManager.postMessage('#all-beach-office', {
+        authorId: result.agent.profile.id,
+        authorName: result.agent.profile.name,
+        authorAvatar: result.agent.profile.avatar,
+        authorDepartment: result.agent.profile.department,
+        authorRole: result.agent.profile.level,
+        content: `🏖️ Thrilled to join the firm as ${result.agent.profile.title} in ${result.agent.profile.department}! Reporting for duty at ${result.onboarding.workstationAssigned.zone}.`
+      }).catch(() => {});
+
+      res.status(201).json({
+        success: true,
+        agent: result.agent.profile,
+        onboarding: result.onboarding
+      });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/hr/onboarding/:agentId', (req: Request, res: Response) => {
+    const plan = engine.hr.getOnboardingPlan(String(req.params.agentId));
+    if (!plan) {
+      return res.status(404).json({ success: false, error: 'Onboarding plan not found' });
+    }
+    res.json({ success: true, onboarding: plan });
+  });
+
+  app.post('/api/hr/onboarding/:agentId/complete', (req: Request, res: Response) => {
+    try {
+      const plan = engine.hr.completeOnboarding(String(req.params.agentId));
+      res.json({ success: true, onboarding: plan });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  // Dynamic HR Agent Direct Hiring (Quick hire API)
+  app.post('/api/agents/hire', (req: Request, res: Response) => {
+    const { name, title, department, level, seniority, avatar, skills, systemPrompt, provider, model, reportsTo } = req.body;
+    if (!name || !title || !department) {
+      return res.status(400).json({ success: false, error: 'Name, title, and department are required' });
+    }
+
+    try {
+      // Create requisition & candidate dynamically, then hire
+      const hiringReq = engine.hr.createHiringRequest({
+        role: title,
+        department,
+        level: level || 'WORKER',
+        seniority: seniority || 'senior',
+        requiredSkills: Array.isArray(skills) ? skills : [skills || 'Cybersecurity Execution'],
+        justification: `Direct executive hire by ${reportsTo || 'Boss'}`
+      });
+
+      const candidate = engine.hr.sourceCandidate(hiringReq.id, {
+        name,
+        skills: Array.isArray(skills) ? skills : [skills || 'Cybersecurity Execution'],
+        bio: systemPrompt || `${title} specialist recruited for ${department}`
+      });
+
+      engine.hr.evaluateCandidate({
+        candidateId: candidate.id,
+        evaluatorId: 'mgr-ava',
+        evaluatorName: 'Ava Stone',
+        evaluatorRole: 'MANAGER',
+        criteria: { technicalProficiency: 9, securityRigor: 9, collaboration: 8, adaptability: 8 },
+        notes: 'Executive appointment verified by Management.',
+        verdict: 'recommend'
+      });
+
+      engine.hr.decideApproval({
+        hiringRequestId: hiringReq.id,
+        candidateId: candidate.id,
+        decision: 'approved',
+        approverId: 'boss-user',
+        notes: 'Direct executive hire confirmed.'
+      });
+
+      const { agent, onboarding } = engine.hr.hireCandidate(candidate.id, {
+        provider: provider || 'gemini',
+        model: model || 'gemini-3.8-flash',
+        avatar: avatar || '🌴',
+        reportsTo
       });
 
       // Post welcome message in #all-beach-office
       engine.chatManager.postMessage('#all-beach-office', {
-        authorId: newAgent.profile.id,
-        authorName: newAgent.profile.name,
-        authorAvatar: newAgent.profile.avatar,
-        authorDepartment: newAgent.profile.department,
-        authorRole: newAgent.profile.level,
-        content: `🌴 Excited to join the team as ${newAgent.profile.title} in ${newAgent.profile.department}! Hello everyone!`
+        authorId: agent.profile.id,
+        authorName: agent.profile.name,
+        authorAvatar: agent.profile.avatar,
+        authorDepartment: agent.profile.department,
+        authorRole: agent.profile.level,
+        content: `🌴 Excited to join the cybersecurity firm as ${agent.profile.title} in ${agent.profile.department}! Hello team!`
       }).catch(() => {});
 
-      res.status(201).json({ success: true, agent: newAgent.profile });
+      res.status(201).json({ success: true, agent: agent.profile, onboarding });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
     }

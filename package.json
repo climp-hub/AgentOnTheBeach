@@ -9,7 +9,7 @@
     "org": "tsx src/index.ts org",
     "standup": "tsx src/index.ts standup",
     "build": "tsc",
-    "test": "tsx tests/phaseA_org.test.ts"
+    "test": "tsx tests/phaseA_org.test.ts && tsx tests/phaseB_hr.test.ts"
   },
   "keywords": [],
   "author": "",
