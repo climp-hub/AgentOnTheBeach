@@ -994,6 +994,102 @@
         max-height: 200px;
       }
     }
+
+    /* ==========================================================================
+       CYBERSECURITY FIRM: INTAKE, ENGAGEMENTS, PROPOSALS & DELIVERABLES
+       ========================================================================== */
+    .cyber-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .cyber-tag-auth { background: rgba(74, 222, 128, 0.16); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
+    .cyber-tag-draft { background: rgba(251, 191, 36, 0.16); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); }
+    .cyber-tag-progress { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .cyber-tag-review { background: rgba(192, 132, 252, 0.16); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.4); }
+    .cyber-tag-completed { background: rgba(52, 211, 153, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.5); }
+    .cyber-tag-scope-target { background: rgba(56, 189, 248, 0.1); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.25); font-family: monospace; font-size: 10px; }
+    .cyber-tag-scope-exclusion { background: rgba(239, 68, 68, 0.1); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); font-family: monospace; font-size: 10px; }
+    
+    .cyber-card {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 14px;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cyber-card:hover {
+      border-color: rgba(56, 189, 248, 0.4);
+      background: rgba(15, 23, 42, 0.9);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+    .cyber-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .cyber-card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .cyber-card-client {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    
+    .proposal-card {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-left: 4px solid #fbbf24;
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .proposal-card.urgent {
+      border-color: rgba(239, 68, 68, 0.4);
+      border-left-color: #ef4444;
+    }
+    .proposal-card.recruitment {
+      border-color: rgba(192, 132, 252, 0.4);
+      border-left-color: #c084fc;
+    }
+    
+    .deliverable-view {
+      background: #020617;
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 22px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.6;
+      max-height: 64vh;
+      overflow-y: auto;
+    }
+    .deliverable-view h1 { font-size: 20px; color: #fff; margin: 16px 0 10px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 6px; }
+    .deliverable-view h2 { font-size: 16px; color: #38bdf8; margin: 16px 0 8px; }
+    .deliverable-view h3 { font-size: 14px; color: #cbd5e1; margin: 12px 0 6px; }
+    .deliverable-view table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12px; }
+    .deliverable-view th { background: rgba(30, 41, 59, 0.9); padding: 8px 10px; text-align: left; border: 1px solid rgba(255,255,255,0.12); color: #fff; }
+    .deliverable-view td { padding: 8px 10px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 23, 42, 0.5); }
+    .deliverable-view code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 11px; color: #38bdf8; }
+    .deliverable-view pre { background: #0b1120; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); overflow-x: auto; margin: 10px 0; }
+    .deliverable-view pre code { background: none; padding: 0; color: #f1f5f9; }
+    .deliverable-view hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 16px 0; }
   </style>
 </head>
 <body>
@@ -1046,6 +1142,11 @@
 
     <div class="nav-controls">
       <button class="btn btn-glass" style="border-color: rgba(251, 191, 36, 0.6); color: #fbbf24;" onclick="openManagerVoice()">👑 Talk to Ava</button>
+      <button class="btn btn-glass" style="border-color: rgba(56, 189, 248, 0.6); color: #38bdf8;" onclick="openEngagementsModal()" title="View and Manage Cybersecurity Engagements">🛡️ Engagements</button>
+      <button class="btn btn-glass" id="proposals-nav-btn" style="border-color: rgba(239, 68, 68, 0.6); color: #f87171;" onclick="openProposalsModal()" title="Review Pending Scope & Hiring Proposals">
+        ⚖️ Proposals <span id="proposals-badge" style="display:none; margin-left:4px; background:#ef4444; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">0</span>
+      </button>
+      <button class="btn btn-glass" style="border-color: rgba(74, 222, 128, 0.6); color: #4ade80;" onclick="openEngagementIntakeModal()" title="Formal Scope Intake & Authorization">🎯 Scope Intake</button>
       <button class="btn btn-glass" id="agent-drawer-btn" onclick="toggleAgentDrawer()" title="Toggle Beach Personnel Drawer">👥 Agents</button>
       <button class="btn btn-glass" id="telemetry-drawer-btn" onclick="toggleTelemetryDrawer()" title="Toggle Live Telemetry Drawer">⚡ Stream</button>
       <button class="btn btn-glass" onclick="openHireModal()">➕ Hire</button>
@@ -1138,6 +1239,222 @@
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
         <button class="btn btn-glass" onclick="closeModal()">Cancel</button>
         <button class="btn btn-green" onclick="submitInitiative()">Launch Pipeline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cybersecurity Work Intake & Scope Authorization Modal -->
+  <div class="modal" id="intake-modal">
+    <div class="modal-box" style="width: 640px; max-width: 95vw;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin: 0; font-size: 18px; color: #fff; display: flex; align-items: center; gap: 8px;">
+          <span>🎯</span> Cybersecurity Scope Intake & Authorization
+        </h2>
+        <button class="btn btn-glass" onclick="closeEngagementIntakeModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
+        Formal cybersecurity engagement entry point. All external security targets undergo automated scope validation, default to passive reconnaissance, and are routed to the designated security lead.
+      </p>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Client Organization *</label>
+          <input type="text" id="intake-client" placeholder="e.g. Apex Financial Corp" value="Apex Financial Corp">
+        </div>
+        <div class="form-group">
+          <label>Client Contact / Requester</label>
+          <input type="text" id="intake-contact" placeholder="e.g. ciso@apexfin.com" value="security@apexfin.com">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Engagement Name *</label>
+        <input type="text" id="intake-title" placeholder="e.g. Production Web & API Security Assessment" value="Production Web & API Security Assessment">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Work Type</label>
+          <select id="intake-worktype">
+            <option value="web_api_assessment" selected>Authorized Website & API Assessment</option>
+            <option value="network_security">Network Security Assessment</option>
+            <option value="application_security">Application Security Review</option>
+            <option value="source_code_review">Source-Code Review</option>
+            <option value="binary_malware_analysis">Malware / Binary Analysis</option>
+            <option value="digital_forensics">Digital Forensics Analysis</option>
+            <option value="threat_intel">Threat Intelligence Research</option>
+            <option value="security_architecture">Security Architecture Review</option>
+            <option value="internal_engineering">Internal Engineering & Automation</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Priority</label>
+          <select id="intake-priority">
+            <option value="high" selected>High Priority</option>
+            <option value="urgent">Urgent / Critical</option>
+            <option value="medium">Medium Priority</option>
+            <option value="low">Low Priority</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>In-Scope Target URLs & Hosts (one per line or comma-separated) *</label>
+        <textarea id="intake-targets" style="height: 60px;" placeholder="https://api.apexfin.com, https://portal.apexfin.com">https://api.apexfin.com
+https://portal.apexfin.com</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Explicit Exclusions / Out-of-Scope (one per line or comma-separated)</label>
+        <textarea id="intake-exclusions" style="height: 50px;" placeholder="https://billing.apexfin.com, /api/v1/delete-account">https://billing.apexfin.com</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Engagement Description & Acceptance Criteria</label>
+        <textarea id="intake-desc" style="height: 60px;">Comprehensive offensive security review focusing on authentication boundaries, parameter tampering, and API endpoint exposure within approved scope.</textarea>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
+          <input type="checkbox" id="intake-authorize-immediate" checked style="width: auto; margin: 0;">
+          <span><b>Executive Scope Authorization</b> (Authorize engagement immediately under Boss authority)</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+          <input type="checkbox" id="intake-active-testing" style="width: auto; margin: 0;">
+          <span><b>Authorize Active Security Probing</b> (Allow active HTTP probes / port scans; unchecked = passive OSINT & DNS only)</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+          <input type="checkbox" id="intake-auto-delegate" checked style="width: auto; margin: 0;">
+          <span><b>Autonomous Lead Delegation</b> (Trigger team lead to decompose tasks onto Task Board)</span>
+        </label>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn btn-glass" onclick="closeEngagementIntakeModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitEngagementIntake()">🚀 Submit & Launch Engagement</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cybersecurity Engagements Modal -->
+  <div class="modal" id="engagements-modal">
+    <div class="modal-box" style="width: 860px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 20px;">🛡️</span>
+          <div>
+            <h2 style="margin: 0; font-size: 18px; color: #fff;">Cybersecurity Engagements & Deliverables</h2>
+            <div style="font-size: 11px; color: var(--text-muted);">Authoritative client engagements, scopes, findings & reports</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-green" onclick="openEngagementIntakeModal()" style="padding: 5px 12px; font-size: 11px;">➕ New Scope Intake</button>
+          <button class="btn btn-glass" onclick="loadEngagementsList()" style="padding: 5px 10px; font-size: 11px;">🔄 Refresh</button>
+          <button class="btn btn-glass" onclick="closeEngagementsModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Filters Row -->
+      <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+        <select id="engagements-filter-status" onchange="renderFilteredEngagements()" style="padding: 6px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 11px;">
+          <option value="ALL">All Statuses</option>
+          <option value="draft">Draft (Pending Authorization)</option>
+          <option value="authorized">Authorized</option>
+          <option value="in_progress">In Progress</option>
+          <option value="review">Under QA Review</option>
+          <option value="completed">Completed Deliverables</option>
+        </select>
+        <input type="text" id="engagements-search" oninput="renderFilteredEngagements()" placeholder="Search by client, target, or title..." style="flex: 1; min-width: 180px; padding: 6px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 11px;">
+      </div>
+
+      <!-- Engagements List Container -->
+      <div id="engagements-cards-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; min-height: 280px;">
+        <!-- Populated via loadEngagementsList() -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Proposals & Executive Approvals Dashboard Modal -->
+  <div class="modal" id="proposals-modal">
+    <div class="modal-box" style="width: 800px; max-width: 95vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 20px;">⚖️</span>
+          <div>
+            <h2 style="margin: 0; font-size: 18px; color: #fff;">Executive Proposals & Approvals</h2>
+            <div style="font-size: 11px; color: var(--accent-orange);">Boss Executive Authority • Scope Approvals & Recruitment Decisions</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="loadProposalsData()" style="padding: 5px 10px; font-size: 11px;">🔄 Refresh</button>
+          <button class="btn btn-glass" onclick="closeProposalsModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Summary KPI Row -->
+      <div id="proposals-kpi-bar" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
+        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Pending Scope</div>
+          <div id="kpi-pending-scope" style="font-size: 18px; font-weight: 700; color: #fbbf24; margin-top: 2px;">0</div>
+        </div>
+        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Recruitment Req</div>
+          <div id="kpi-pending-hires" style="font-size: 18px; font-weight: 700; color: #c084fc; margin-top: 2px;">0</div>
+        </div>
+        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Active Engagements</div>
+          <div id="kpi-active-eng" style="font-size: 18px; font-weight: 700; color: #38bdf8; margin-top: 2px;">0</div>
+        </div>
+        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Active Headcount</div>
+          <div id="kpi-headcount" style="font-size: 18px; font-weight: 700; color: #4ade80; margin-top: 2px;">0</div>
+        </div>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
+        <!-- Section A: Pending Scope Authorizations -->
+        <div>
+          <div style="font-size: 12px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <span>🛡️</span> Pending Engagement Scope Authorizations
+          </div>
+          <div id="proposals-scope-list" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Populated via loadProposalsData() -->
+          </div>
+        </div>
+
+        <!-- Section B: Hiring Requisitions & Recruitment Recommendations -->
+        <div>
+          <div style="font-size: 12px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <span>👥</span> Staffing Requisitions & Recruitment Recommendations
+          </div>
+          <div id="proposals-recruitment-list" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Populated via loadProposalsData() -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Client Deliverable Report Modal -->
+  <div class="modal" id="deliverable-modal">
+    <div class="modal-box" style="width: 880px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">📄</span>
+          <div>
+            <h2 id="deliverable-modal-title" style="margin: 0; font-size: 17px; color: #fff;">Client Security Deliverable</h2>
+            <div id="deliverable-modal-sub" style="font-size: 11px; color: var(--accent);">deliverable.md • Formal Executive Assessment Report</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="copyDeliverableContent()" style="padding: 5px 12px; font-size: 11px;">📋 Copy Report</button>
+          <button class="btn btn-glass" onclick="recompileDeliverableReport()" style="padding: 5px 12px; font-size: 11px;">🔄 Re-compile Report</button>
+          <button class="btn btn-glass" onclick="closeDeliverableModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <div id="deliverable-content" class="deliverable-view">
+        <!-- Loaded via viewDeliverableReport(engagementId) -->
       </div>
     </div>
   </div>
@@ -1573,7 +1890,9 @@
       <!-- Live Executive Telemetry Summary Bar -->
       <div class="mvo-telemetry-bar" id="mvo-telemetry-bar">
         <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-agents">--</span> Agents</div>
-        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-tasks">--</span> Active Tasks</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-tasks">--</span> Tasks</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-engagements">--</span> Engagements</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-proposals">--</span> Proposals</div>
         <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-blockers">--</span> Blockers</div>
         <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-phase">--</span> Phase</div>
       </div>
@@ -1594,6 +1913,8 @@
       <!-- Quick Prompt Chips -->
       <div class="mvo-chips-row">
         <button class="mvo-chip" onclick="submitQuickVoicePrompt('Give me today\'s briefing.')">📋 Daily Briefing</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('What is the status of our active security engagements and findings?')">🛡️ Security Engagements</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Are there any pending proposals or hires requiring executive approval?')">⚖️ Review Proposals</button>
         <button class="mvo-chip" onclick="submitQuickVoicePrompt('What\'s happening today?')">⚡ Status Update</button>
         <button class="mvo-chip" onclick="submitQuickVoicePrompt('Are there any critical issues or blocked tasks?')">🚨 Blocker Check</button>
         <button class="mvo-chip" onclick="submitQuickVoicePrompt('Create a high priority task for Engineering: Performance benchmarking and load test')">🎯 Create Task</button>
@@ -3588,6 +3909,19 @@
               }
             }
 
+            // Real-time Cybersecurity Engagements, Proposals, Tools & Findings synchronization
+            if (ev.type.startsWith('engagement:') || ev.type.startsWith('finding:') || ev.type.startsWith('hr:') || ev.type.startsWith('tool:') || ev.type.startsWith('task:')) {
+              if (typeof updateProposalsBadge === 'function') updateProposalsBadge();
+              const engModal = document.getElementById('engagements-modal');
+              if (engModal && engModal.style.display === 'flex' && typeof loadEngagementsList === 'function') {
+                loadEngagementsList();
+              }
+              const propModal = document.getElementById('proposals-modal');
+              if (propModal && propModal.style.display === 'flex' && typeof loadProposalsData === 'function') {
+                loadProposalsData();
+              }
+            }
+
             // Real-time Holographic Code Monitor Updates
             if (ev.type === 'task:progress') {
               if (ev.agentId) {
@@ -5133,16 +5467,40 @@
     function updateExecutiveStateTelemetry(state) {
       const agEl = document.getElementById('mvo-stat-agents');
       const tkEl = document.getElementById('mvo-stat-tasks');
+      const engEl = document.getElementById('mvo-stat-engagements');
+      const propEl = document.getElementById('mvo-stat-proposals');
       const bkEl = document.getElementById('mvo-stat-blockers');
       const phEl = document.getElementById('mvo-stat-phase');
 
-      if (agEl) agEl.textContent = `${state.metrics.totalAgents} (${state.metrics.working} active)`;
-      if (tkEl) tkEl.textContent = `${state.metrics.activeTasks}`;
-      if (bkEl) {
+      if (agEl && state.metrics) agEl.textContent = `${state.metrics.totalAgents} (${state.metrics.working} active)`;
+      if (tkEl && state.metrics) tkEl.textContent = `${state.metrics.activeTasks}`;
+      if (engEl && state.engagementsSummary) {
+        engEl.textContent = `${state.engagementsSummary.total} (${state.engagementsSummary.inProgress} run)`;
+      }
+      if (propEl) {
+        const pendingScopeCount = state.pendingApprovals?.length || 0;
+        const pendingHiresCount = state.recruitmentRecommendations?.length || 0;
+        const totalPending = pendingScopeCount + pendingHiresCount;
+        propEl.textContent = `${totalPending}`;
+        propEl.style.color = totalPending > 0 ? '#fbbf24' : '#4ade80';
+      }
+      if (bkEl && state.metrics) {
         bkEl.textContent = `${state.metrics.blockedTasks}`;
         bkEl.style.color = state.metrics.blockedTasks > 0 ? '#ef4444' : '#4ade80';
       }
-      if (phEl) phEl.textContent = state.schedule.phaseTitle;
+      if (phEl && state.schedule) phEl.textContent = state.schedule.phaseTitle;
+
+      // Sync Proposals Nav Badge
+      const pendingTotal = (state.pendingApprovals?.length || 0) + (state.recruitmentRecommendations?.length || 0);
+      const navBadge = document.getElementById('proposals-badge');
+      if (navBadge) {
+        if (pendingTotal > 0) {
+          navBadge.textContent = String(pendingTotal);
+          navBadge.style.display = 'inline-block';
+        } else {
+          navBadge.style.display = 'none';
+        }
+      }
     }
 
     // Append message to transcript
@@ -5715,6 +6073,31 @@
           `}
         </div>
 
+        ${task.engagementId ? `
+          <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 11px; color: #7dd3fc; font-weight: 600;">🛡️ Linked Security Engagement: <b>${task.engagementId}</b></span>
+            <button class="btn btn-glass" onclick="openEngagementsModal(); closeTaskInspectorModal();" style="padding: 3px 8px; font-size: 10px;">View Engagements</button>
+          </div>
+        ` : ''}
+
+        ${task.dependencies && task.dependencies.length > 0 ? `
+          <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px;">
+            <div style="font-size: 11px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; text-transform: uppercase;">Task Dependencies (${task.dependencies.length})</div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              ${task.dependencies.map(d => `<div style="font-size: 11px; color: #94a3b8; font-family: monospace;">↳ Upstream Dependency: <b>${d}</b></div>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${task.toolExecutions && task.toolExecutions.length > 0 ? `
+          <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px;">
+            <div style="font-size: 11px; font-weight: 700; color: #4ade80; margin-bottom: 6px; text-transform: uppercase;">Attributable Tool Evidence (${task.toolExecutions.length})</div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              ${task.toolExecutions.map(e => `<div style="font-size: 11px; color: #a7f3d0; font-family: monospace;">⚡ ${e.toolName || 'tool'} • ${e.status || 'completed'} (${e.id})</div>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
         ${subtasksHtml}
 
         <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--glass-border);">
@@ -5798,6 +6181,654 @@
           alert('Failed to block task: ' + err.message);
         }
       }
+    }
+
+    /* ==========================================================================
+       CYBERSECURITY FIRM: INTAKE, ENGAGEMENTS, PROPOSALS & DELIVERABLES CONTROLLER
+       ========================================================================== */
+    let cachedEngagements = [];
+    let cachedFindings = [];
+    let currentDeliverableEngId = null;
+
+    // 1. Formal Scope Intake Modal
+    function openEngagementIntakeModal() {
+      const modal = document.getElementById('intake-modal');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeEngagementIntakeModal() {
+      const modal = document.getElementById('intake-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function submitEngagementIntake() {
+      const client = document.getElementById('intake-client')?.value.trim();
+      const contact = document.getElementById('intake-contact')?.value.trim();
+      const title = document.getElementById('intake-title')?.value.trim();
+      const workType = document.getElementById('intake-worktype')?.value;
+      const priority = document.getElementById('intake-priority')?.value || 'high';
+      const targetsRaw = document.getElementById('intake-targets')?.value.trim() || '';
+      const exclusionsRaw = document.getElementById('intake-exclusions')?.value.trim() || '';
+      const desc = document.getElementById('intake-desc')?.value.trim() || '';
+      const authorizeImmediate = Boolean(document.getElementById('intake-authorize-immediate')?.checked);
+      const activeTesting = Boolean(document.getElementById('intake-active-testing')?.checked);
+      const autoDelegate = Boolean(document.getElementById('intake-auto-delegate')?.checked);
+
+      if (!client || !title) {
+        alert('Please specify Client Organization and Engagement Name.');
+        return;
+      }
+
+      // Parse targets: split by newline or comma
+      const targets = targetsRaw
+        .split(/[\n,]/)
+        .map(t => t.trim())
+        .filter(t => t.length > 0);
+
+      if (targets.length === 0) {
+        alert('Please specify at least one in-scope target URL or domain.');
+        return;
+      }
+
+      const exclusions = exclusionsRaw
+        .split(/[\n,]/)
+        .map(e => e.trim())
+        .filter(e => e.length > 0);
+
+      closeEngagementIntakeModal();
+      appendFeed(new Date().toLocaleTimeString(), `🛡️ Submitting formal intake for "${title}" (${client})...`, true);
+
+      try {
+        const res = await fetch('/api/engagements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: title,
+            clientName: client,
+            clientContact: contact,
+            description: desc,
+            workType,
+            priority,
+            targets,
+            exclusions,
+            createdBy: 'Boss',
+            authorizeImmediately: authorizeImmediate,
+            activeTestingAuthorized: activeTesting
+          })
+        });
+
+        const data = await res.json();
+        if (!data.success || !data.engagement) {
+          throw new Error(data.error || 'Engagement creation failed');
+        }
+
+        const engagement = data.engagement;
+        appendFeed(new Date().toLocaleTimeString(), `✅ Engagement ${engagement.id} created (${engagement.status.toUpperCase()}).`, true);
+
+        // Auto delegate if authorized and requested
+        if (authorizeImmediate && autoDelegate) {
+          appendFeed(new Date().toLocaleTimeString(), `🚀 Delegating engagement ${engagement.id} to lead...`);
+          const delRes = await fetch(`/api/engagements/${engagement.id}/delegate`, { method: 'POST' });
+          const delData = await delRes.json();
+          if (delData.success) {
+            appendFeed(new Date().toLocaleTimeString(), `📋 Engagement decomposed into tasks onto Task Board!`, true);
+          }
+        }
+
+        // Refresh UI state
+        if (typeof fetchAndRefreshTaskBoard === 'function') fetchAndRefreshTaskBoard();
+        if (typeof updateProposalsBadge === 'function') updateProposalsBadge();
+
+        const engModal = document.getElementById('engagements-modal');
+        if (engModal && engModal.style.display === 'flex') {
+          loadEngagementsList();
+        }
+      } catch (err) {
+        appendFeed(new Date().toLocaleTimeString(), `Intake error: ${err.message}`);
+        alert('Failed to submit engagement: ' + err.message);
+      }
+    }
+
+    // 2. Cybersecurity Engagements Modal
+    function openEngagementsModal() {
+      const modal = document.getElementById('engagements-modal');
+      if (modal) {
+        modal.style.display = 'flex';
+        loadEngagementsList();
+      }
+    }
+
+    function closeEngagementsModal() {
+      const modal = document.getElementById('engagements-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function loadEngagementsList() {
+      const container = document.getElementById('engagements-cards-container');
+      if (container) {
+        container.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 20px; text-align: center;">Loading security engagements...</div>';
+      }
+
+      try {
+        const [engRes, findRes] = await Promise.all([
+          fetch('/api/engagements'),
+          fetch('/api/findings')
+        ]);
+        const engData = await engRes.json();
+        const findData = await findRes.json();
+
+        if (engData.success) cachedEngagements = engData.engagements || [];
+        if (findData.success) cachedFindings = findData.findings || [];
+
+        renderFilteredEngagements();
+      } catch (err) {
+        if (container) {
+          container.innerHTML = `<div style="color: #f87171; font-size: 12px; padding: 20px;">Failed to load engagements: ${err.message}</div>`;
+        }
+      }
+    }
+
+    function renderFilteredEngagements() {
+      const container = document.getElementById('engagements-cards-container');
+      if (!container) return;
+
+      const statusFilter = document.getElementById('engagements-filter-status')?.value || 'ALL';
+      const search = (document.getElementById('engagements-search')?.value || '').toLowerCase().trim();
+
+      const filtered = cachedEngagements.filter(eng => {
+        if (statusFilter !== 'ALL' && eng.status !== statusFilter) return false;
+        if (search) {
+          const matchName = (eng.name || '').toLowerCase().includes(search);
+          const matchClient = (eng.clientName || '').toLowerCase().includes(search);
+          const matchId = (eng.id || '').toLowerCase().includes(search);
+          const matchTargets = (eng.scope?.targets || []).some(t => t.toLowerCase().includes(search));
+          if (!matchName && !matchClient && !matchId && !matchTargets) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 30px; text-align: center;">No security engagements match the current filter.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(eng => {
+        const statusClass = `cyber-tag-${eng.status}`;
+        const workTypeLabel = (eng.workType || 'web_api_assessment').replace(/_/g, ' ').toUpperCase();
+        const targets = eng.scope?.targets || [];
+        const exclusions = eng.scope?.exclusions || [];
+
+        // Findings for this engagement
+        const engFindings = cachedFindings.filter(f => f.engagementId === eng.id);
+        const criticalCount = engFindings.filter(f => f.severity === 'critical').length;
+        const highCount = engFindings.filter(f => f.severity === 'high').length;
+        const medCount = engFindings.filter(f => f.severity === 'medium').length;
+        const lowCount = engFindings.filter(f => f.severity === 'low').length;
+
+        const isAuthorized = eng.status !== 'draft';
+        const isCompleted = eng.status === 'completed';
+
+        return `
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                  <span class="cyber-tag ${statusClass}">${eng.status.toUpperCase()}</span>
+                  <span style="font-size: 10px; color: var(--accent); font-family: monospace;">${eng.id}</span>
+                  <span style="font-size: 10px; color: var(--text-muted);">${workTypeLabel}</span>
+                </div>
+                <div class="cyber-card-title">${eng.name}</div>
+                <div class="cyber-card-client">🏢 ${eng.clientName}${eng.clientContact ? ` • ${eng.clientContact}` : ''}</div>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <span class="agent-badge priority-badge-${eng.priority || 'medium'}">${(eng.priority || 'MED').toUpperCase()}</span>
+              </div>
+            </div>
+
+            <!-- In-Scope Targets & Exclusions -->
+            <div style="display: flex; flex-direction: column; gap: 4px; background: rgba(0,0,0,0.25); padding: 8px 10px; border-radius: 6px;">
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span style="font-size: 10px; font-weight: 700; color: #7dd3fc;">TARGETS:</span>
+                ${targets.map(t => `<span class="cyber-tag cyber-tag-scope-target">🎯 ${t}</span>`).join('')}
+              </div>
+              ${exclusions.length > 0 ? `
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #fca5a5;">EXCLUDED:</span>
+                  ${exclusions.map(ex => `<span class="cyber-tag cyber-tag-scope-exclusion">🚫 ${ex}</span>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Metrics & Assigned Department -->
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
+              <div>
+                <span>Department: <b>${eng.assignedDepartment || 'Security Operations'}</b></span>
+                ${eng.projectLeadId ? ` • Lead: <b>${eng.projectLeadId}</b>` : ''}
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-weight: 600; color: #cbd5e1;">Findings (${engFindings.length}):</span>
+                ${criticalCount > 0 ? `<span style="color:#ef4444; font-weight:700;">${criticalCount} Crit</span>` : ''}
+                ${highCount > 0 ? `<span style="color:#f97316; font-weight:700;">${highCount} High</span>` : ''}
+                ${medCount > 0 ? `<span style="color:#fbbf24; font-weight:700;">${medCount} Med</span>` : ''}
+                ${lowCount > 0 ? `<span style="color:#38bdf8;">${lowCount} Low</span>` : ''}
+                ${engFindings.length === 0 ? `<span style="color:var(--text-muted);">0 recorded</span>` : ''}
+              </div>
+            </div>
+
+            <!-- Actions Row -->
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.06);">
+              ${!isAuthorized ? `
+                <button class="btn btn-green" onclick="authorizeEngagementScope('${eng.id}', true)" style="padding: 4px 10px; font-size: 11px;">
+                  ⚡ Authorize Scope & Probing
+                </button>
+              ` : ''}
+              ${isAuthorized && eng.status !== 'in_progress' && !isCompleted ? `
+                <button class="btn btn-glass" onclick="delegateEngagement('${eng.id}')" style="padding: 4px 10px; font-size: 11px; color: #38bdf8; border-color: rgba(56,189,248,0.4);">
+                  🚀 Delegate to Lead
+                </button>
+              ` : ''}
+              <button class="btn btn-glass" onclick="viewDeliverableReport('${eng.id}')" style="padding: 4px 10px; font-size: 11px;">
+                📄 View Final Deliverable
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function authorizeEngagementScope(engId, allowActive = true) {
+      appendFeed(new Date().toLocaleTimeString(), `Authorizing scope for ${engId}...`);
+      try {
+        const res = await fetch(`/api/engagements/${engId}/authorize`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            authorizedBy: 'Boss',
+            activeTestingAuthorized: Boolean(allowActive)
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `✅ Engagement ${engId} authorized!`, true);
+          loadEngagementsList();
+          updateProposalsBadge();
+        } else {
+          alert('Authorization failed: ' + data.error);
+        }
+      } catch (err) {
+        alert('Authorization error: ' + err.message);
+      }
+    }
+
+    async function delegateEngagement(engId) {
+      appendFeed(new Date().toLocaleTimeString(), `Delegating engagement ${engId} to lead...`);
+      try {
+        const res = await fetch(`/api/engagements/${engId}/delegate`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          appendFeed(new Date().toLocaleTimeString(), `🚀 Lead decomposed engagement into tasks!`, true);
+          loadEngagementsList();
+          if (typeof fetchAndRefreshTaskBoard === 'function') fetchAndRefreshTaskBoard();
+        } else {
+          alert('Delegation failed: ' + data.error);
+        }
+      } catch (err) {
+        alert('Delegation error: ' + err.message);
+      }
+    }
+
+    // 3. Executive Proposals & Approvals Dashboard Modal
+    function openProposalsModal() {
+      const modal = document.getElementById('proposals-modal');
+      if (modal) {
+        modal.style.display = 'flex';
+        loadProposalsData();
+      }
+    }
+
+    function closeProposalsModal() {
+      const modal = document.getElementById('proposals-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function loadProposalsData() {
+      const scopeList = document.getElementById('proposals-scope-list');
+      const recList = document.getElementById('proposals-recruitment-list');
+
+      if (scopeList) scopeList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 10px;">Checking pending scope authorizations...</div>';
+      if (recList) recList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 10px;">Checking hiring requisitions...</div>';
+
+      try {
+        const [propRes, compRes, engRes] = await Promise.all([
+          fetch('/api/proposals'),
+          fetch('/api/company/state'),
+          fetch('/api/engagements?status=draft')
+        ]);
+
+        const propData = await propRes.json();
+        const compData = await compRes.json();
+        const engData = await engRes.json();
+
+        const pendingApprovals = propData.pendingApprovals || [];
+        const recruitmentRecommendations = propData.recruitmentRecommendations || [];
+        const draftedEngagements = engData.engagements || [];
+        const companyState = compData.state || {};
+
+        // Update KPIs
+        const kpiScope = document.getElementById('kpi-pending-scope');
+        const kpiHires = document.getElementById('kpi-pending-hires');
+        const kpiActive = document.getElementById('kpi-active-eng');
+        const kpiHead = document.getElementById('kpi-headcount');
+
+        const totalPendingScope = draftedEngagements.length + pendingApprovals.filter(a => a.type === 'scope_authorization').length;
+        const totalPendingHires = recruitmentRecommendations.length + pendingApprovals.filter(a => a.type === 'hiring_requisition').length;
+
+        if (kpiScope) kpiScope.textContent = String(totalPendingScope);
+        if (kpiHires) kpiHires.textContent = String(totalPendingHires);
+        if (kpiActive) kpiActive.textContent = String(companyState.engagementsSummary?.inProgress || 0);
+        if (kpiHead) kpiHead.textContent = String(companyState.metrics?.totalAgents || agentMeshes.size);
+
+        // Update nav badge
+        const totalPending = totalPendingScope + totalPendingHires;
+        const navBadge = document.getElementById('proposals-badge');
+        if (navBadge) {
+          if (totalPending > 0) {
+            navBadge.textContent = String(totalPending);
+            navBadge.style.display = 'inline-block';
+          } else {
+            navBadge.style.display = 'none';
+          }
+        }
+
+        // Render Scope Authorizations
+        if (scopeList) {
+          if (draftedEngagements.length === 0) {
+            scopeList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px;">✓ No pending engagement scopes requiring authorization. All active engagements are fully approved.</div>';
+          } else {
+            scopeList.innerHTML = draftedEngagements.map(eng => `
+              <div class="proposal-card urgent">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                  <div>
+                    <span class="cyber-tag cyber-tag-draft">REQUIRES EXECUTIVE AUTHORIZATION</span>
+                    <div style="font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px;">${eng.name}</div>
+                    <div style="font-size: 11px; color: var(--accent);">Client: <b>${eng.clientName}</b> • ${eng.workType}</div>
+                  </div>
+                  <span class="agent-badge priority-badge-${eng.priority || 'high'}">${(eng.priority || 'HIGH').toUpperCase()}</span>
+                </div>
+                <div style="font-size: 11px; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 6px 10px; border-radius: 6px;">
+                  <b>In-Scope Targets:</b> ${(eng.scope?.targets || []).join(', ')}
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
+                  <button class="btn btn-glass" onclick="authorizeEngagementScope('${eng.id}', false); loadProposalsData();" style="padding: 4px 10px; font-size: 11px;">
+                    Passive Scope Only
+                  </button>
+                  <button class="btn btn-green" onclick="authorizeEngagementScope('${eng.id}', true); loadProposalsData();" style="padding: 4px 10px; font-size: 11px;">
+                    ⚡ Authorize Full Scope & Active Testing
+                  </button>
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+
+        // Render Hiring Requisitions & Recommendations
+        if (recList) {
+          const allHires = [
+            ...recruitmentRecommendations.map(r => ({ ...r, isRec: true })),
+            ...pendingApprovals.filter(a => a.type === 'hiring_requisition').map(r => ({ ...r, isRec: false }))
+          ];
+
+          if (allHires.length === 0) {
+            recList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px;">✓ No active recruitment proposals. Department capacity is balanced across all security initiatives.</div>';
+          } else {
+            recList.innerHTML = allHires.map((hire, idx) => `
+              <div class="proposal-card recruitment">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                  <div>
+                    <span class="cyber-tag cyber-tag-review">${hire.isRec ? 'RECRUITMENT RECOMMENDATION' : 'HIRING REQUISITION'}</span>
+                    <div style="font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px;">${hire.roleTitle || hire.title || 'Security Specialist'}</div>
+                    <div style="font-size: 11px; color: var(--accent-purple);">Department: <b>${hire.department || 'Security Operations'}</b> • Seniority: ${hire.seniority || 'SENIOR'}</div>
+                  </div>
+                  <span class="agent-badge badge-lead">HEADCOUNT +1</span>
+                </div>
+                <div style="font-size: 11px; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 6px 10px; border-radius: 6px;">
+                  <b>Justification / Workload:</b> ${hire.justification || hire.reason || 'Capacity demand exceeds current department headcount.'}
+                  ${hire.requiredSkills ? `<br><b>Required Skills:</b> ${Array.isArray(hire.requiredSkills) ? hire.requiredSkills.join(', ') : hire.requiredSkills}` : ''}
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
+                  <button class="btn btn-green" onclick="approveRecruitmentProposal('${hire.id || hire.requisitionId || idx}', '${hire.department || 'Security Operations'}', '${hire.roleTitle || hire.title || 'Specialist'}')" style="padding: 4px 12px; font-size: 11px;">
+                    ✅ Approve Hire & Build Workstation
+                  </button>
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+      } catch (err) {
+        if (scopeList) scopeList.innerHTML = `<div style="color:#f87171; font-size:12px;">Error: ${err.message}</div>`;
+      }
+    }
+
+    async function approveRecruitmentProposal(reqId, department, roleTitle) {
+      appendFeed(new Date().toLocaleTimeString(), `Approving recruitment proposal for ${roleTitle}...`);
+      try {
+        let hireSuccess = false;
+        // First try decide endpoint if it's a real requisition ID
+        if (reqId && typeof reqId === 'string' && reqId.startsWith('req-')) {
+          const res = await fetch(`/api/hr/requests/${reqId}/decide`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ approved: true, deciderId: 'Boss' })
+          });
+          const data = await res.json();
+          if (data.success) hireSuccess = true;
+        }
+
+        // If not a formal req or decide returned, provision via agent hire endpoint
+        if (!hireSuccess) {
+          const res = await fetch('/api/agents/hire', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: `Specialist ${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
+              title: roleTitle || 'Security Operations Specialist',
+              department: department || 'Security Operations',
+              level: 'WORKER',
+              avatar: '🛡️',
+              provider: 'mock',
+              model: 'mock-agent',
+              systemPrompt: `You are an elite autonomous cybersecurity specialist in ${department}.`
+            })
+          });
+          const data = await res.json();
+          if (data.success && data.agent) {
+            procedurallyConstructDeskForAgent(data.agent, true);
+            hireSuccess = true;
+          }
+        }
+
+        if (hireSuccess) {
+          appendFeed(new Date().toLocaleTimeString(), `🎉 New employee onboarded! Workstation constructed on the beach deck.`, true);
+          const agentsRes = await fetch('/api/agents');
+          const agentsData = await agentsRes.json();
+          if (agentsData.success) renderAgentList(agentsData.agents);
+          loadProposalsData();
+        }
+      } catch (err) {
+        alert('Recruitment approval error: ' + err.message);
+      }
+    }
+
+    // 4. Client Deliverable Report Viewer Modal
+    async function viewDeliverableReport(engId) {
+      currentDeliverableEngId = engId;
+      const modal = document.getElementById('deliverable-modal');
+      const titleEl = document.getElementById('deliverable-modal-title');
+      const subEl = document.getElementById('deliverable-modal-sub');
+      const contentEl = document.getElementById('deliverable-content');
+
+      if (titleEl) titleEl.textContent = `Client Deliverable — ${engId}`;
+      if (subEl) subEl.textContent = `Compiling authoritative report for ${engId}...`;
+      if (contentEl) contentEl.innerHTML = '<div style="color: var(--text-muted); font-size: 13px;">Fetching deliverable report from secure workspace...</div>';
+      if (modal) modal.style.display = 'flex';
+
+      try {
+        let res = await fetch(`/api/engagements/${engId}/report`);
+        if (res.status === 404) {
+          // Compile report if not yet generated
+          res = await fetch(`/api/engagements/${engId}/report`, { method: 'POST' });
+        }
+        const data = await res.json();
+        if (data.success && (data.content || data.reportPreview)) {
+          const mdContent = data.content || data.reportPreview;
+          if (subEl) subEl.textContent = `${data.deliverablePath || 'deliverable.md'} • Independent QA Certified`;
+          if (contentEl) contentEl.innerHTML = renderMarkdownDeliverable(mdContent);
+        } else {
+          if (contentEl) contentEl.innerHTML = `<div style="color: #f87171;">Deliverable generation error: ${data.error || 'Unknown error'}</div>`;
+        }
+      } catch (err) {
+        if (contentEl) contentEl.innerHTML = `<div style="color: #f87171;">Failed to load deliverable: ${err.message}</div>`;
+      }
+    }
+
+    async function recompileDeliverableReport() {
+      if (!currentDeliverableEngId) return;
+      const contentEl = document.getElementById('deliverable-content');
+      if (contentEl) contentEl.innerHTML = '<div style="color: var(--text-muted); font-size: 13px;">Re-compiling deliverable report with latest findings and evidence...</div>';
+
+      try {
+        const res = await fetch(`/api/engagements/${currentDeliverableEngId}/report`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success && (data.content || data.reportPreview)) {
+          const mdContent = data.content || data.reportPreview;
+          if (contentEl) contentEl.innerHTML = renderMarkdownDeliverable(mdContent);
+          appendFeed(new Date().toLocaleTimeString(), `📄 Recompiled deliverable report for ${currentDeliverableEngId}!`, true);
+        }
+      } catch (err) {
+        alert('Failed to recompile report: ' + err.message);
+      }
+    }
+
+    function copyDeliverableContent() {
+      const contentEl = document.getElementById('deliverable-content');
+      if (!contentEl) return;
+      const text = contentEl.innerText || contentEl.textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Deliverable markdown report copied to clipboard!');
+      }).catch(err => {
+        console.warn('Clipboard write error:', err);
+      });
+    }
+
+    function closeDeliverableModal() {
+      const modal = document.getElementById('deliverable-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    // Markdown Deliverable Formatter
+    function renderMarkdownDeliverable(md) {
+      if (!md) return '';
+      let escaped = md
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      const lines = escaped.split('\n');
+      let html = '';
+      let inTable = false;
+      let inCode = false;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+
+        // Code block toggle
+        if (line.startsWith('```')) {
+          if (inCode) {
+            html += '</code></pre>\n';
+            inCode = false;
+          } else {
+            html += '<pre><code>';
+            inCode = true;
+          }
+          continue;
+        }
+
+        if (inCode) {
+          html += line + '\n';
+          continue;
+        }
+
+        // Table parsing
+        if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
+          if (!inTable) {
+            html += '<table><tbody>';
+            inTable = true;
+          }
+          // Divider row check
+          if (line.includes('---')) continue;
+
+          const cells = line.split('|').slice(1, -1).map(c => c.trim());
+          const isHeader = !html.includes('</td>') && !html.includes('</th>');
+          html += '<tr>' + cells.map(c => isHeader ? `<th>${c}</th>` : `<td>${c}</td>`).join('') + '</tr>';
+          continue;
+        } else if (inTable) {
+          html += '</tbody></table>\n';
+          inTable = false;
+        }
+
+        // Headers
+        if (line.startsWith('# ')) {
+          html += `<h1>${line.substring(2)}</h1>`;
+        } else if (line.startsWith('## ')) {
+          html += `<h2>${line.substring(3)}</h2>`;
+        } else if (line.startsWith('### ')) {
+          html += `<h3>${line.substring(4)}</h3>`;
+        } else if (line.startsWith('---')) {
+          html += '<hr>';
+        } else if (line.startsWith('- ')) {
+          html += `<div style="padding-left: 14px; margin: 3px 0;">• ${line.substring(2)}</div>`;
+        } else if (line.trim().length === 0) {
+          html += '<div style="height: 8px;"></div>';
+        } else {
+          // Bold formatting
+          let formattedLine = line.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+          html += `<p style="margin: 4px 0;">${formattedLine}</p>`;
+        }
+      }
+
+      if (inTable) html += '</tbody></table>\n';
+      if (inCode) html += '</code></pre>\n';
+
+      return html;
+    }
+
+    // Proposals badge live updater
+    async function updateProposalsBadge() {
+      try {
+        const res = await fetch('/api/proposals');
+        const data = await res.json();
+        if (data.success) {
+          const pendingScope = data.pendingApprovals?.length || 0;
+          const pendingHires = data.recruitmentRecommendations?.length || 0;
+          const total = pendingScope + pendingHires;
+          const badge = document.getElementById('proposals-badge');
+          if (badge) {
+            if (total > 0) {
+              badge.textContent = String(total);
+              badge.style.display = 'inline-block';
+            } else {
+              badge.style.display = 'none';
+            }
+          }
+        }
+      } catch (e) {
+        // quiet error
+      }
+    }
+
+    function initCybersecurityFirm() {
+      updateProposalsBadge();
+      setInterval(updateProposalsBadge, 8000);
     }
 
     /* Phase 10: Executive Meetings & Physical Meeting Rooms Controller */
@@ -6882,6 +7913,7 @@
     updateDrawerStates();
     initSchedule();
     initAgents();
+    initCybersecurityFirm();
     fetchAndRefreshTaskBoard();
     fetchAndRefreshMeetingRooms();
     connectWs();
