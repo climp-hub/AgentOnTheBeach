@@ -494,6 +494,134 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
+  // Security Engagements & Work Intake APIs
+  app.get('/api/engagements', (req: Request, res: Response) => {
+    const { status, department, client } = req.query;
+    const engagements = engine.engagements.getEngagements({
+      status: status as string,
+      department: department as string,
+      clientName: client as string
+    });
+    res.json({ success: true, count: engagements.length, engagements });
+  });
+
+  app.get('/api/engagements/:id', (req: Request, res: Response) => {
+    const engagement = engine.engagements.getEngagement(String(req.params.id));
+    if (!engagement) {
+      return res.status(404).json({ success: false, error: 'Engagement not found' });
+    }
+    res.json({ success: true, engagement });
+  });
+
+  app.post('/api/engagements', (req: Request, res: Response) => {
+    const { 
+      name, 
+      description, 
+      workType, 
+      clientName, 
+      clientContact, 
+      targets, 
+      exclusions, 
+      priority, 
+      deadline, 
+      createdBy, 
+      authorizeImmediately, 
+      activeTestingAuthorized 
+    } = req.body;
+
+    if (!name || !clientName) {
+      return res.status(400).json({ success: false, error: 'name and clientName are required' });
+    }
+
+    try {
+      const targetList = Array.isArray(targets) 
+        ? targets 
+        : (targets ? [targets] : ['https://localhost']);
+
+      const engagement = engine.engagements.createEngagement({
+        name,
+        description: description || `Authorized security engagement: ${name}`,
+        workType,
+        clientName,
+        clientContact,
+        targets: targetList,
+        exclusions: Array.isArray(exclusions) ? exclusions : [],
+        priority,
+        deadline,
+        createdBy,
+        authorizeImmediately: Boolean(authorizeImmediately),
+        activeTestingAuthorized: Boolean(activeTestingAuthorized)
+      });
+
+      res.status(201).json({ success: true, engagement });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/engagements/:id/authorize', (req: Request, res: Response) => {
+    const engagementId = String(req.params.id);
+    const { approverId, approverName, scopeApproved, activeTestingApproved, decision, notes } = req.body;
+
+    try {
+      const engagement = engine.engagements.authorizeEngagement({
+        engagementId,
+        approverId: approverId || 'boss-user',
+        approverName,
+        scopeApproved: scopeApproved !== false,
+        activeTestingApproved: Boolean(activeTestingApproved),
+        decision: decision || 'authorized',
+        notes
+      });
+      res.json({ success: true, engagement });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/engagements/:id/lead', (req: Request, res: Response) => {
+    const engagementId = String(req.params.id);
+    const { leadId } = req.body;
+    if (!leadId) {
+      return res.status(400).json({ success: false, error: 'leadId is required' });
+    }
+
+    try {
+      const engagement = engine.engagements.assignProjectLead(engagementId, leadId);
+      res.json({ success: true, engagement });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/engagements/:id/scope-check', (req: Request, res: Response) => {
+    const engagementId = String(req.params.id);
+    const target = req.query.target as string;
+    const active = req.query.active === 'true';
+
+    if (!target) {
+      return res.status(400).json({ success: false, error: 'target query parameter is required' });
+    }
+
+    const check = engine.engagements.checkTargetScope(engagementId, target, active);
+    res.json({ success: true, check });
+  });
+
+  app.post('/api/engagements/:id/status', (req: Request, res: Response) => {
+    const engagementId = String(req.params.id);
+    const { status, notes } = req.body;
+    if (!status) {
+      return res.status(400).json({ success: false, error: 'status is required' });
+    }
+
+    try {
+      const engagement = engine.engagements.updateStatus(engagementId, status, notes);
+      res.json({ success: true, engagement });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
   // Tasks
   app.get('/api/tasks', (req: Request, res: Response) => {
     const tasks = engine.taskBoard.getAllTasks();

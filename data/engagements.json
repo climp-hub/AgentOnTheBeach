@@ -1,0 +1,246 @@
+{
+  "version": "1.0.0",
+  "engagements": [
+    {
+      "id": "eng-155494-7n7",
+      "name": "Acme Fintech Authorized API Pentest",
+      "description": "Comprehensive OAuth2 authentication and GraphQL endpoint assessment.",
+      "workType": "web_api_assessment",
+      "clientName": "Acme Fintech Corp",
+      "clientContact": "ciso@acmefintech.com",
+      "scope": {
+        "targets": [
+          "api.acmefintech.com",
+          "auth.acmefintech.com"
+        ],
+        "exclusions": [
+          "api.acmefintech.com",
+          "billing.acmefintech.com"
+        ],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "high",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T13:55:55.494Z",
+      "updatedAt": "2026-10-09T13:55:55.494Z"
+    },
+    {
+      "id": "eng-155499-kj4",
+      "name": "CyberShield Banking Mobile API Review",
+      "description": "Zero-trust API authorization pentest.",
+      "workType": "web_api_assessment",
+      "clientName": "CyberShield Banking",
+      "scope": {
+        "targets": [
+          "api.cybershield.bank"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "authorized",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Client authorization and testing window signed off by CISO.",
+          "timestamp": "2026-10-09T13:55:55.500Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T13:55:55.499Z",
+      "updatedAt": "2026-10-09T13:55:55.500Z"
+    },
+    {
+      "id": "eng-155503-fhr",
+      "name": "IoT Gateway Firmware Reverse Engineering",
+      "description": "Binary analysis of client supplied IoT hub firmware image.",
+      "workType": "malware_analysis",
+      "clientName": "SecureIoT Labs",
+      "scope": {
+        "targets": [
+          "firmware_sample_v2.bin"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T13:55:55.503Z",
+      "updatedAt": "2026-10-09T13:55:55.503Z"
+    },
+    {
+      "id": "eng-155506-jkz",
+      "name": "External Assessment for https://target-portal.alpha-defense.com",
+      "description": "Initiated by Boss directive for authorized target https://target-portal.alpha-defense.com",
+      "workType": "web_api_assessment",
+      "clientName": "Alpha Defense Client",
+      "scope": {
+        "targets": [
+          "target-portal.alpha-defense.com"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "urgent",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "boss-user",
+      "createdAt": "2026-10-09T13:55:55.506Z",
+      "updatedAt": "2026-10-09T13:55:55.506Z"
+    },
+    {
+      "id": "eng-172332-f0o",
+      "name": "Acme Fintech Authorized API Pentest",
+      "description": "Comprehensive OAuth2 authentication and GraphQL endpoint assessment.",
+      "workType": "web_api_assessment",
+      "clientName": "Acme Fintech Corp",
+      "clientContact": "ciso@acmefintech.com",
+      "scope": {
+        "targets": [
+          "api.acmefintech.com",
+          "auth.acmefintech.com"
+        ],
+        "exclusions": [
+          "api.acmefintech.com",
+          "billing.acmefintech.com"
+        ],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "high",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T13:56:12.332Z",
+      "updatedAt": "2026-10-09T13:56:12.332Z"
+    },
+    {
+      "id": "eng-172336-jnc",
+      "name": "CyberShield Banking Mobile API Review",
+      "description": "Zero-trust API authorization pentest.",
+      "workType": "web_api_assessment",
+      "clientName": "CyberShield Banking",
+      "scope": {
+        "targets": [
+          "api.cybershield.bank"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "authorized",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Client authorization and testing window signed off by CISO.",
+          "timestamp": "2026-10-09T13:56:12.337Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T13:56:12.336Z",
+      "updatedAt": "2026-10-09T13:56:12.337Z"
+    },
+    {
+      "id": "eng-172340-njj",
+      "name": "IoT Gateway Firmware Reverse Engineering",
+      "description": "Binary analysis of client supplied IoT hub firmware image.",
+      "workType": "malware_analysis",
+      "clientName": "SecureIoT Labs",
+      "scope": {
+        "targets": [
+          "firmware_sample_v2.bin"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T13:56:12.340Z",
+      "updatedAt": "2026-10-09T13:56:12.340Z"
+    },
+    {
+      "id": "eng-172343-ve7",
+      "name": "External Assessment for https://target-portal.alpha-defense.com",
+      "description": "Initiated by Boss directive for authorized target https://target-portal.alpha-defense.com",
+      "workType": "web_api_assessment",
+      "clientName": "Alpha Defense Client",
+      "scope": {
+        "targets": [
+          "target-portal.alpha-defense.com"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "urgent",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "boss-user",
+      "createdAt": "2026-10-09T13:56:12.343Z",
+      "updatedAt": "2026-10-09T13:56:12.343Z"
+    }
+  ],
+  "updatedAt": "2026-10-09T13:56:12.343Z"
+}

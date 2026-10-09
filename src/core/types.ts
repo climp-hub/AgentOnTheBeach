@@ -218,6 +218,11 @@ export interface Task {
   priority: TaskPriority;
   status: TaskStatus;
   createdBy: string;
+  engagementId?: string;
+  dependsOn?: string[];
+  evidenceRefs?: string[];
+  acceptanceCriteria?: string[];
+  reviewers?: string[];
   assignedManagerId?: string;
   assignedLeadId?: string;
   assignedWorkerId?: string;
@@ -368,6 +373,11 @@ export type OfficeEventType =
   | 'hr:hiring_rejected'
   | 'agent:onboarding'
   | 'agent:onboarding_completed'
+  | 'engagement:created'
+  | 'engagement:authorized'
+  | 'engagement:lead_assigned'
+  | 'engagement:status_changed'
+  | 'engagement:completed'
   | 'schedule:phase_change'
   | 'schedule:tick'
   | 'chat:message'
@@ -569,6 +579,78 @@ export interface OnboardingPlan {
   welcomeTaskAssignedId?: string;
   startedAt: string;
   completedAt?: string;
+}
+
+export type EngagementWorkType =
+  | 'web_api_assessment'
+  | 'network_security_assessment'
+  | 'application_security_review'
+  | 'source_code_review'
+  | 'malware_analysis'
+  | 'digital_forensics'
+  | 'threat_intelligence_research'
+  | 'security_architecture_review'
+  | 'internal_automation_project'
+  | 'remediation_verification';
+
+export type EngagementAuthorizationStatus =
+  | 'pending_authorization'
+  | 'authorized'
+  | 'in_progress'
+  | 'under_review'
+  | 'completed'
+  | 'cancelled';
+
+export interface EngagementScope {
+  targets: string[];
+  ipRanges?: string[];
+  repositories?: string[];
+  exclusions: string[];
+  activeTestingAuthorized: boolean;
+  allowedMethods?: string[];
+  rateLimitPerSecond?: number;
+}
+
+export interface EngagementApprovalRecord {
+  approverId: string;
+  approverName: string;
+  role: RoleLevel | 'BOSS' | 'MANAGER';
+  decision: 'authorized' | 'rejected' | 'revoked';
+  scopeApproved: boolean;
+  activeTestingApproved: boolean;
+  notes: string;
+  timestamp: string;
+}
+
+export interface EngagementDeliverableRef {
+  id: string;
+  title: string;
+  type: 'recon_report' | 'vulnerability_finding' | 'executive_summary' | 'technical_report' | 'remediation_guide';
+  path: string;
+  createdAt: string;
+}
+
+export interface SecurityEngagement {
+  id: string;
+  name: string;
+  description: string;
+  workType: EngagementWorkType;
+  clientName: string;
+  clientContact?: string;
+  scope: EngagementScope;
+  status: EngagementAuthorizationStatus;
+  priority: TaskPriority;
+  assignedDepartment: Department;
+  projectLeadId?: string;
+  taskIds: string[];
+  findingIds: string[];
+  reportIds: string[];
+  deliverables: EngagementDeliverableRef[];
+  approvals: EngagementApprovalRecord[];
+  deadline?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // Dynamic HR Agent Hiring Request
