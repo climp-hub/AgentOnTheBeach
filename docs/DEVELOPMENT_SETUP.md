@@ -91,11 +91,52 @@ AgentOnTheBeach/
 │   ├── agents/              # Autonomous agent classes (Manager, Lead, Worker)
 │   ├── cli/                 # Terminal interactive CLI mode
 │   ├── core/                # Core domain engines, types, validator, schedulers
+│   ├── integrations/        # Phase K CLI & Gateway adapters (OpenCode, Claude Code, OmniRouter)
 │   ├── presets/             # Default office layout & agent roster
 │   ├── providers/           # LLM provider implementations (Gemini, Claude, Mock)
 │   ├── server/              # Express REST server & WebSocket streaming manager
 │   └── tools/               # Security tooling implementations
-├── tests/                   # End-to-end and regression test suites (Phase A–J)
+├── tests/                   # End-to-end and regression test suites (Phase A–K)
 ├── .graphifyignore          # Graph exclusion rules (excludes data, workspace, scratch)
 └── package.json             # Scripts and Node dependencies
 ```
+
+---
+
+## 6. Phase K Tooling & Adapters Setup
+
+### 6.1 OpenCode AI CLI
+OpenCode provides local headless agentic coding and free community model discovery:
+```bash
+# Install globally
+npm install -g opencode-ai@1.18.35
+
+# Verify installation
+opencode --version
+
+# List discovered models
+opencode models
+```
+The application executes tasks in bounded workspace subdirectories (`workspace/<taskId>`) with a 512KB output buffer cap and timeout abort signal.
+
+### 6.2 Claude Code CLI
+Anthropic's official agentic CLI:
+```bash
+# Install globally
+npm install -g @anthropic-ai/claude-code@2.1.295
+
+# Verify installation & doctor diagnostics
+claude --version
+claude doctor
+```
+Runs in non-interactive print mode (`claude -p "<prompt>"`) within isolated workspace paths. Never bypasses user authorization or uses `--dangerously-skip-permissions`.
+
+### 6.3 OmniRouter AI Gateway
+Connects to a local loopback OpenAI-compatible multi-LLM router:
+- **Default Loopback Endpoint**: `http://127.0.0.1:20128/v1`
+- **Candidate Evaluation**:
+  - `omniroute` on npm (v3.8.51): Desktop application with heavy frontend stack (Next.js 16, React 19, Playwright, ngrok) and default credentials (`CHANGEME`). Too resource-intensive and insecure for automated background launch in Codespaces.
+  - Academic paper "OmniRouter: Budget and Performance Controllable Multi-LLM Routing" (KDD-25): Research benchmark, not a packaged service.
+- **Architectural Solution**: The project implements `OmniRouterGatewayAdapter` connecting cleanly over HTTP loopback. When a gateway instance is started on port `20128`, the system discovers `/models` and routes requests through `/chat/completions` with AES-256 encrypted authentication tokens. When offline, it honestly reports `unavailable`.
+
+

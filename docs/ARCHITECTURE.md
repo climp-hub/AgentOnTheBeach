@@ -166,3 +166,40 @@ Structured response schemas returned by Ava and validated by `AvaResponseValidat
 2. **Independent QA Invariant**: A security finding author is mathematically blocked from peer-reviewing or accepting their own finding (`finding.authorId !== reviewerId`).
 3. **SSRF Defense Boundary**: All network requests initiated by tools (`HttpProbeTool`, `PortScanTool`, etc.) pass through `ScopeValidator`, which enforces IPv4/IPv6 private ranges, cloud metadata hostnames (`metadata.google.internal`, `169.254.169.254`), wildcard rebinding domains (`nip.io`, `sslip.io`), and hex/decimal IP encoding evasions.
 4. **Time Invariant**: Workday schedules operate strictly in real-world Indian Standard Time (`Asia/Kolkata`, UTC+5:30). Accelerated or simulated production time is strictly forbidden.
+5. **No Silent Fallback to Paid Models**: When free or local models are exhausted or fail, tasks never fall back silently to paid models. They pause, block, or await explicit Boss executive approval.
+
+---
+
+## 5. Phase K: Integrations Hub, Model Routing & Budget Architecture
+
+### 5.1 Integration Adapters (`src/integrations/`)
+
+```
+src/integrations/
+├── types.ts                     # IIntegrationAdapter, ModelTier, IntegrationConfig, ExecutionOptions
+├── CredentialStore.ts           # AES-256-GCM encrypted persistence (credentials.enc.json) & masking
+├── OpenCodeAdapter.ts           # SST OpenCode CLI adapter, dynamic models discovery, bounded workspaces
+├── ClaudeCodeAdapter.ts         # Anthropic Claude Code agentic adapter, claude doctor diagnostics
+├── OmniRouterGatewayAdapter.ts  # Loopback OpenAI-compatible multi-LLM router connector
+└── IntegrationRegistry.ts       # Central adapter coordination, health reporting, and configuration
+```
+
+### 5.2 Model Routing & Budget Controls (`src/core/ModelRoutingService.ts`)
+
+- **Normalized Model Catalog**: Merges discovered CLI models (`opencode models`), gateway models (`/models`), and built-in provider configurations into a uniform schema with capabilities (`coding`, `reasoning`, `toolCalling`, `vision`), context windows, and tier flags.
+- **Tier Enforcement**:
+  - `free`: Zero-cost local, CLI, and mock models. Always allowed.
+  - `premium`: Paid/cloud inference (Claude Opus, Sonnet, Gemini Pro). Requires `budget.allowPremiumModels === true`.
+- **Budget Caps**:
+  - `monthlyBudgetCents`: Hard ceiling for monthly firm token spend (default $25.00).
+  - `perTaskCapCents`: Maximum spend per individual task before triggering `requiresBossApproval` (default $2.00).
+- **Employee Model Allocation**: Maps individual agents or entire departments to specific reasoning engines without mutating agent personality, history, or task board states.
+
+### 5.3 Physical Meeting Rooms (`src/core/MeetingRoom.ts`)
+
+Added **💎 Premium Review Room** (`room-premium-review`) on the beach deck:
+- Dedicated 4-person executive space for high-tier model review.
+- Tagged with `isBudgetControlled: true`.
+- Monitored by Boss executive authority and budget limits before convening automated sessions.
+
+

@@ -887,6 +887,74 @@
       50% { opacity: 0.85; transform: scale(1.04); }
     }
 
+    /* Phase K: Provider Readiness Badges & Integrations Hub Styles */
+    .provider-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 42, 0.6);
+      color: #94a3b8;
+      white-space: nowrap;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .provider-badge:hover {
+      transform: translateY(-1px);
+    }
+    .provider-badge.ready {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.4);
+      background: rgba(74, 222, 128, 0.12);
+    }
+    .provider-badge.warning {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.4);
+      background: rgba(251, 191, 36, 0.12);
+    }
+    .provider-badge.offline {
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.3);
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .integration-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .integration-card {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .integration-card.active-border {
+      border-color: rgba(74, 222, 128, 0.35);
+    }
+    .model-pill-free {
+      background: rgba(74, 222, 128, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.3);
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .model-pill-premium {
+      background: rgba(192, 132, 252, 0.15);
+      color: #c084fc;
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
     /* ==========================================================================
        RESPONSIVE BREAKPOINTS & ADAPTIVE LAYOUT
        ========================================================================== */
@@ -1140,8 +1208,28 @@
       </div>
     </div>
 
+    <!-- Live Model & Budget Status Indicator HUD -->
+    <div class="schedule-widget" id="budget-widget" onclick="openBudgetModal()" style="cursor: pointer;" title="Monthly Spend vs Budget Cap. Click to configure budget & models.">
+      <div class="clock-display-group">
+        <span class="live-clock-badge" id="budget-pill-badge" style="background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-color: rgba(139, 92, 246, 0.4);">💳 BUDGET</span>
+        <span class="clock-text" id="budget-pill-amount" style="color: #a78bfa;">$0.00 / $25.00</span>
+        <span class="phase-badge" id="budget-pill-tier" style="background: rgba(56, 189, 248, 0.18); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3);">PREMIUM ACTIVE</span>
+      </div>
+    </div>
+
+    <!-- Provider Readiness Cluster -->
+    <div id="provider-status-cluster" style="display: flex; gap: 4px; align-items: center; flex-shrink: 0;" title="Live Integration Statuses">
+      <span class="provider-badge" id="badge-gemini" onclick="openIntegrationsModal()" title="Gemini 3.8 Flash Status">⚡ GEMINI</span>
+      <span class="provider-badge" id="badge-claude" onclick="openIntegrationsModal()" title="Claude Code Status">🧠 CLAUDE</span>
+      <span class="provider-badge" id="badge-opencode" onclick="openIntegrationsModal()" title="OpenCode CLI Status">💻 OPENCODE</span>
+      <span class="provider-badge" id="badge-omnirouter" onclick="openIntegrationsModal()" title="OmniRouter Gateway Status">🌐 ROUTER</span>
+    </div>
+
     <div class="nav-controls">
       <button class="btn btn-glass" style="border-color: rgba(251, 191, 36, 0.6); color: #fbbf24;" onclick="openManagerVoice()">👑 Talk to Ava</button>
+      <button class="btn btn-glass" style="border-color: rgba(139, 92, 246, 0.6); color: #c084fc;" onclick="openIntegrationsModal()" title="Integrations Hub & Model Routing">🔌 Integrations</button>
+      <button class="btn btn-glass" style="border-color: rgba(234, 179, 8, 0.6); color: #facc15;" onclick="openBudgetModal()" title="Usage & Budget Policy Controls">💰 Budgets</button>
+      <button class="btn btn-glass" onclick="openTaskInspectorModal()" title="Mission Control Task Board">📋 Tasks</button>
       <button class="btn btn-glass" style="border-color: rgba(56, 189, 248, 0.6); color: #38bdf8;" onclick="openEngagementsModal()" title="View and Manage Cybersecurity Engagements">🛡️ Engagements</button>
       <button class="btn btn-glass" id="proposals-nav-btn" style="border-color: rgba(239, 68, 68, 0.6); color: #f87171;" onclick="openProposalsModal()" title="Review Pending Scope & Hiring Proposals">
         ⚖️ Proposals <span id="proposals-badge" style="display:none; margin-left:4px; background:#ef4444; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">0</span>
@@ -1206,6 +1294,7 @@
     <button class="cam-btn" onclick="setCameraView('one_on_one', this)">👔 1-on-1</button>
     <button class="cam-btn" onclick="setCameraView('eng_room', this)">💻 Eng Room</button>
     <button class="cam-btn" onclick="setCameraView('research_room', this)">🧪 Research</button>
+    <button class="cam-btn" onclick="setCameraView('premium_review', this)">💎 Premium Room</button>
   </div>
 
   <!-- Dispatch Initiative Modal -->
@@ -1840,6 +1929,154 @@ https://portal.apexfin.com</textarea>
     </div>
   </div>
 
+  <!-- Phase K: Integrations & Model Catalog Modal -->
+  <div class="modal" id="integrations-modal">
+    <div class="modal-box" style="width: 880px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">🔌</span>
+          <div>
+            <h2 style="margin: 0; font-size: 17px; color: #fff;">Integrations Hub & Model Routing</h2>
+            <div style="font-size: 11px; color: var(--accent);">CLI Adapters • Local Gateways • Cloud Providers • Normalized Model Discovery</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="loadIntegrationsData()" style="padding: 5px 12px; font-size: 11px;">🔄 Refresh</button>
+          <button class="btn btn-glass" onclick="closeIntegrationsModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
+        <!-- Adapter Cards Grid -->
+        <div class="integration-grid" id="integrations-cards-grid">
+          <!-- Dynamically populated via loadIntegrationsData() -->
+        </div>
+
+        <!-- Discovered Model Catalog -->
+        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div style="font-size: 13px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px;">
+              <span>🤖</span> Normalized Model Catalog (<span id="model-catalog-count">0</span> Available)
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <select id="catalog-tier-filter" onchange="filterModelCatalog()" style="background: #020617; color: #fff; border: 1px solid var(--glass-border); border-radius: 6px; padding: 4px 8px; font-size: 11px;">
+                <option value="ALL">All Tiers</option>
+                <option value="free">Free Only (Local/Zero Cost)</option>
+                <option value="premium">Premium Only (High Reasoning)</option>
+              </select>
+            </div>
+          </div>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted); text-align: left;">
+                  <th style="padding: 6px 8px;">Model</th>
+                  <th style="padding: 6px 8px;">Provider</th>
+                  <th style="padding: 6px 8px;">Tier</th>
+                  <th style="padding: 6px 8px;">Context</th>
+                  <th style="padding: 6px 8px;">Capabilities</th>
+                  <th style="padding: 6px 8px;">Pricing</th>
+                </tr>
+              </thead>
+              <tbody id="model-catalog-tbody">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase K: Usage & Budget Policy Controls Modal -->
+  <div class="modal" id="budgets-modal">
+    <div class="modal-box" style="width: 820px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">💰</span>
+          <div>
+            <h2 style="margin: 0; font-size: 17px; color: #fff;">Usage & Budget Policy Controls</h2>
+            <div style="font-size: 11px; color: #fbbf24;">Spend Caps • Per-Task Limits • Premium Room Access • Personnel Model Allocation</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="loadBudgetData()" style="padding: 5px 12px; font-size: 11px;">🔄 Refresh</button>
+          <button class="btn btn-glass" onclick="closeBudgetModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
+        <!-- KPI Summary Bar -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Monthly Budget Cap</div>
+            <div id="budget-kpi-monthly" style="font-size: 18px; font-weight: 700; color: #38bdf8; margin-top: 2px;">$25.00</div>
+          </div>
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Per-Task Max Cap</div>
+            <div id="budget-kpi-task-cap" style="font-size: 18px; font-weight: 700; color: #a78bfa; margin-top: 2px;">$2.00</div>
+          </div>
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Spent Month-To-Date</div>
+            <div id="budget-kpi-spent" style="font-size: 18px; font-weight: 700; color: #4ade80; margin-top: 2px;">$0.00</div>
+          </div>
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Remaining Balance</div>
+            <div id="budget-kpi-remaining" style="font-size: 18px; font-weight: 700; color: #34d399; margin-top: 2px;">$25.00</div>
+          </div>
+        </div>
+
+        <!-- Budget Controls Configuration Box -->
+        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
+          <div style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 10px;">⚙️ Budget Policy Settings</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div class="form-group" style="margin: 0;">
+              <label>Monthly Budget Cap (USD $)</label>
+              <input type="number" step="0.50" id="budget-input-monthly" value="25.00">
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label>Per-Task Maximum Cap (USD $)</label>
+              <input type="number" step="0.10" id="budget-input-task-cap" value="2.00">
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
+              <input type="checkbox" id="budget-allow-premium" checked style="width: auto; margin: 0;">
+              <span><b>Allow Premium Models & Paid Inference</b> (When disabled, paid requests require approval and are prevented from silently falling back)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+              <input type="checkbox" id="budget-require-approval-toggle" checked style="width: auto; margin: 0;">
+              <span><b>Require Executive Boss Approval for Tasks Above Per-Task Cap</b></span>
+            </label>
+          </div>
+          <div style="display: flex; justify-content: flex-end;">
+            <button class="btn btn-green" onclick="saveBudgetConfig()" style="padding: 6px 14px;">💾 Update Budget Policy</button>
+          </div>
+        </div>
+
+        <!-- Personnel Model Allocation Section -->
+        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
+          <div style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 10px;">👥 Employee Reasoning Engine Assignment</div>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted); text-align: left;">
+                  <th style="padding: 6px 8px;">Employee</th>
+                  <th style="padding: 6px 8px;">Role & Department</th>
+                  <th style="padding: 6px 8px;">Assigned Model</th>
+                  <th style="padding: 6px 8px;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="agent-model-assignment-tbody">
+                <!-- Dynamically populated via loadBudgetData() -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Direct Voice & Executive Manager Interaction Overlay -->
   <div class="manager-voice-modal" id="manager-voice-overlay">
     <div class="mvo-box">
@@ -2353,6 +2590,30 @@ https://portal.apexfin.com</textarea>
           { seatIndex: 2, label: '📊 Leo Sterling', x: 18.4, y: 2.8, z: -4, facingAngle: Math.PI / 2, roleType: 'worker' },
           { seatIndex: 3, label: '💡 Zara Bloom', x: 21.6, y: 2.8, z: -4, facingAngle: -Math.PI / 2, roleType: 'worker' },
           { seatIndex: 4, label: '👔 Manager Ava', x: 18.4, y: 2.8, z: -5.2, facingAngle: Math.PI / 2, roleType: 'manager' }
+        ]
+      },
+      {
+        id: 'room-premium-review',
+        name: '💎 Premium Review Room (Budget-Controlled)',
+        type: 'executive',
+        center: { x: 0, y: 2.8, z: -15 },
+        deckSize: { w: 8, h: 0.6, d: 8 },
+        tableType: 'cylinder',
+        tableSize: { radius: 1.3, h: 0.75 },
+        tableColor: 0x1e1b4b,
+        tableBorder: 0x8b5cf6,
+        screenPos: { x: 0, y: 4.8, z: -18 },
+        screenRotY: 0,
+        screenWidth: 3.0,
+        screenHeight: 1.5,
+        colorTheme: 0x8b5cf6,
+        lightColor: 0x8b5cf6,
+        isBudgetControlled: true,
+        seats: [
+          { seatIndex: 0, label: '👑 Boss Chair', x: 0, y: 2.8, z: -16.5, facingAngle: 0, roleType: 'boss' },
+          { seatIndex: 1, label: '👔 Manager Ava', x: 0, y: 2.8, z: -13.5, facingAngle: Math.PI, roleType: 'manager' },
+          { seatIndex: 2, label: '🛡️ Lead Marcus (Reviewer)', x: -1.5, y: 2.8, z: -15, facingAngle: Math.PI / 2, roleType: 'lead' },
+          { seatIndex: 3, label: '🧪 Chloe Bennett (Specialist)', x: 1.5, y: 2.8, z: -15, facingAngle: -Math.PI / 2, roleType: 'worker' }
         ]
       }
     ];
@@ -3660,6 +3921,10 @@ https://portal.apexfin.com</textarea>
         case 'research_room':
           controls.target.set(20, 3.2, -4);
           camera.position.set(14, 7.5, -4);
+          break;
+        case 'premium_review':
+          controls.target.set(0, 3.2, -15);
+          camera.position.set(0, 7.5, -9);
           break;
       }
     }
@@ -7908,12 +8173,495 @@ https://portal.apexfin.com</textarea>
       }
     });
 
+    /* ==========================================================================
+       PHASE K: INTEGRATIONS HUB, MODEL CATALOG & BUDGET CONTROLLERS
+       ========================================================================== */
+    let cachedIntegrations = [];
+    let cachedCatalogModels = [];
+    let cachedBudgetPolicy = null;
+
+    function openIntegrationsModal() {
+      const modal = document.getElementById('integrations-modal');
+      if (modal) {
+        modal.style.display = 'flex';
+        loadIntegrationsData();
+      }
+    }
+
+    function closeIntegrationsModal() {
+      const modal = document.getElementById('integrations-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function loadIntegrationsData() {
+      try {
+        const [intRes, catRes] = await Promise.all([
+          fetch('/api/integrations'),
+          fetch('/api/models/catalog')
+        ]);
+        const intData = await intRes.json();
+        const catData = await catRes.json();
+
+        if (intData.success && Array.isArray(intData.integrations)) {
+          cachedIntegrations = intData.integrations;
+          renderIntegrationCards(cachedIntegrations);
+          updateProviderStatusBadges(cachedIntegrations);
+        }
+
+        if (catData.success && Array.isArray(catData.models)) {
+          cachedCatalogModels = catData.models;
+          const countEl = document.getElementById('model-catalog-count');
+          if (countEl) countEl.textContent = cachedCatalogModels.length;
+          filterModelCatalog();
+        }
+      } catch (err) {
+        console.warn('Failed to load integrations data:', err);
+      }
+    }
+
+    function renderIntegrationCards(integrations) {
+      const grid = document.getElementById('integrations-cards-grid');
+      if (!grid) return;
+
+      const titles = {
+        'opencode': { title: 'OpenCode AI CLI', icon: '💻', desc: 'Local CLI runtime with zero-cost open models' },
+        'claude_code': { title: 'Claude Code Agent', icon: '🧠', desc: 'Anthropic agentic CLI with workspace isolation' },
+        'omnirouter_gateway': { title: 'OmniRouter Gateway', icon: '🌐', desc: 'Loopback OpenAI-compatible multi-LLM router' },
+        'gemini': { title: 'Google Gemini', icon: '⚡', desc: 'Cloud high-throughput Flash & Pro reasoning models' },
+        'anthropic': { title: 'Anthropic Claude', icon: '💎', desc: 'Official Claude Sonnet & Opus cloud reasoning' }
+      };
+
+      grid.innerHTML = integrations.map(int => {
+        const meta = titles[int.id] || { title: int.name || int.id, icon: '🔌', desc: 'External model provider' };
+        const isAvail = int.status === 'available' || int.status === 'authenticated' || int.status === 'configured';
+        const isWarn = int.status === 'unauthenticated' || int.status === 'misconfigured';
+        const statusColor = isAvail ? '#4ade80' : (isWarn ? '#fbbf24' : '#ef4444');
+        const statusLabel = int.status.toUpperCase();
+
+        return `
+          <div class="integration-card ${isAvail ? 'active-border' : ''}">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 20px;">${meta.icon}</span>
+                <div>
+                  <div style="font-weight: 700; color: #fff; font-size: 13px;">${meta.title}</div>
+                  <div style="font-size: 10px; color: var(--text-muted);">${meta.desc}</div>
+                </div>
+              </div>
+              <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; border: 1px solid ${statusColor}; color: ${statusColor}; background: rgba(0,0,0,0.3);">
+                ${statusLabel}
+              </span>
+            </div>
+
+            <div style="font-size: 11px; color: #cbd5e1; background: rgba(0,0,0,0.25); padding: 8px; border-radius: 6px;">
+              ${int.message || 'Status verified.'}
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--text-muted);">
+              <span>Latency: <b>${int.latencyMs != null ? int.latencyMs + 'ms' : '--'}</b></span>
+              <span>Models: <b>${int.modelCount != null ? int.modelCount : '--'}</b></span>
+            </div>
+
+            ${int.id === 'omnirouter_gateway' ? `
+              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
+                <input type="text" id="config-endpoint-${int.id}" value="${int.endpoint || 'http://127.0.0.1:20128/v1'}" placeholder="Gateway Endpoint URL" style="font-size: 10px; padding: 4px 6px; background: #020617; border: 1px solid var(--glass-border); border-radius: 4px; color: #fff;">
+                <div style="display: flex; gap: 6px; margin-top: 4px;">
+                  <button class="btn btn-glass" onclick="saveIntegrationEndpoint('${int.id}')" style="padding: 3px 8px; font-size: 10px; flex: 1;">Save URL</button>
+                  <button class="btn btn-glass" onclick="disconnectIntegration('${int.id}')" style="padding: 3px 8px; font-size: 10px; color: #ef4444;">Disconnect</button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${(int.id === 'gemini' || int.id === 'anthropic') ? `
+              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
+                <input type="password" id="config-key-${int.id}" placeholder="Enter API Key to encrypt & store..." style="font-size: 10px; padding: 4px 6px; background: #020617; border: 1px solid var(--glass-border); border-radius: 4px; color: #fff;">
+                <div style="display: flex; gap: 6px; margin-top: 4px;">
+                  <button class="btn btn-glass" onclick="saveIntegrationApiKey('${int.id}')" style="padding: 3px 8px; font-size: 10px; flex: 1;">Store Key</button>
+                  <button class="btn btn-glass" onclick="disconnectIntegration('${int.id}')" style="padding: 3px 8px; font-size: 10px; color: #ef4444;">Clear Key</button>
+                </div>
+              </div>
+            ` : ''}
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
+              <button class="btn btn-glass" id="test-btn-${int.id}" onclick="testIntegration('${int.id}')" style="padding: 4px 10px; font-size: 10px; color: #38bdf8;">
+                ⚡ Test Connection
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterModelCatalog() {
+      const tierFilter = document.getElementById('catalog-tier-filter')?.value || 'ALL';
+      const tbody = document.getElementById('model-catalog-tbody');
+      if (!tbody) return;
+
+      const filtered = cachedCatalogModels.filter(m => {
+        if (tierFilter !== 'ALL' && m.tier !== tierFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="padding: 12px; text-align: center; color: var(--text-muted);">No models match filter criteria.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => {
+        const isFree = m.tier === 'free';
+        const tierBadge = isFree 
+          ? '<span class="model-pill-free">FREE</span>' 
+          : '<span class="model-pill-premium">PREMIUM</span>';
+
+        return `
+          <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+            <td style="padding: 6px 8px; font-weight: 600; color: #fff;">${m.displayName || m.modelId}</td>
+            <td style="padding: 6px 8px; color: var(--text-muted); font-family: monospace;">${m.providerId}</td>
+            <td style="padding: 6px 8px;">${tierBadge}</td>
+            <td style="padding: 6px 8px; font-family: monospace; color: #cbd5e1;">${(m.contextWindow || 128000).toLocaleString()}</td>
+            <td style="padding: 6px 8px; font-size: 10px; color: #94a3b8;">
+              ${m.capabilities?.coding ? '💻 Code ' : ''}
+              ${m.capabilities?.reasoning ? '🧠 Reason ' : ''}
+              ${m.capabilities?.toolCalling ? '⚡ Tools ' : ''}
+              ${m.capabilities?.vision ? '👁️ Vision' : ''}
+            </td>
+            <td style="padding: 6px 8px; font-size: 10px; color: ${isFree ? '#4ade80' : '#fbbf24'};">
+              ${m.pricing?.pricingSource || (isFree ? 'Local / Zero Cost' : 'Cloud Metered')}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function testIntegration(id) {
+      const btn = document.getElementById(`test-btn-${id}`);
+      if (btn) {
+        btn.textContent = '⏳ Testing...';
+        btn.disabled = true;
+      }
+
+      try {
+        const res = await fetch(`/api/integrations/${id}/test`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          alert(`✅ Integration ${id} test PASSED: ${data.result?.message || 'Connection verified.'}`);
+        } else {
+          alert(`⚠️ Integration ${id} test FAILED: ${data.result?.error || data.error || 'Connection failed.'}`);
+        }
+      } catch (err) {
+        alert(`❌ Integration test request error: ${err.message}`);
+      } finally {
+        if (btn) {
+          btn.textContent = '⚡ Test Connection';
+          btn.disabled = false;
+        }
+        loadIntegrationsData();
+      }
+    }
+
+    async function saveIntegrationEndpoint(id) {
+      const endpoint = document.getElementById(`config-endpoint-${id}`)?.value?.trim();
+      if (!endpoint) return;
+
+      try {
+        const res = await fetch(`/api/integrations/${id}/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint, enabled: true })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`✅ Saved endpoint for ${id}`);
+          loadIntegrationsData();
+        }
+      } catch (err) {
+        alert(`Failed to save config: ${err.message}`);
+      }
+    }
+
+    async function saveIntegrationApiKey(id) {
+      const apiKey = document.getElementById(`config-key-${id}`)?.value?.trim();
+      if (!apiKey) return;
+
+      try {
+        const res = await fetch(`/api/integrations/${id}/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey, enabled: true })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`🔒 API Key encrypted and retained for ${id}`);
+          const input = document.getElementById(`config-key-${id}`);
+          if (input) input.value = '';
+          loadIntegrationsData();
+        }
+      } catch (err) {
+        alert(`Failed to store key: ${err.message}`);
+      }
+    }
+
+    async function disconnectIntegration(id) {
+      if (!confirm(`Are you sure you want to disconnect ${id} and purge stored credentials?`)) return;
+
+      try {
+        const res = await fetch(`/api/integrations/${id}/disconnect`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          alert(`🔌 Disconnected ${id}`);
+          loadIntegrationsData();
+        }
+      } catch (err) {
+        alert(`Disconnect failed: ${err.message}`);
+      }
+    }
+
+    function openBudgetModal() {
+      const modal = document.getElementById('budgets-modal');
+      if (modal) {
+        modal.style.display = 'flex';
+        loadBudgetData();
+      }
+    }
+
+    function closeBudgetModal() {
+      const modal = document.getElementById('budgets-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function loadBudgetData() {
+      try {
+        const [bRes, aRes, catRes] = await Promise.all([
+          fetch('/api/models/budget'),
+          fetch('/api/agents'),
+          fetch('/api/models/catalog')
+        ]);
+        const bData = await bRes.json();
+        const aData = await aRes.json();
+        const catData = await catRes.json();
+
+        if (bData.success && bData.budget) {
+          cachedBudgetPolicy = bData.budget;
+          updateBudgetKPIs(cachedBudgetPolicy);
+          updateBudgetPill(cachedBudgetPolicy);
+        }
+
+        const agents = aData.success && Array.isArray(aData.agents) ? aData.agents : [];
+        const models = catData.success && Array.isArray(catData.models) ? catData.models : [];
+        renderAgentModelAssignment(agents, models);
+      } catch (err) {
+        console.warn('Failed to load budget data:', err);
+      }
+    }
+
+    function updateBudgetKPIs(budget) {
+      const monthlyEl = document.getElementById('budget-kpi-monthly');
+      const taskCapEl = document.getElementById('budget-kpi-task-cap');
+      const spentEl = document.getElementById('budget-kpi-spent');
+      const remEl = document.getElementById('budget-kpi-remaining');
+
+      const monthlyCents = budget.monthlyBudgetCents || 2500;
+      const taskCapCents = budget.perTaskCapCents || 200;
+      const spentCents = budget.spentMonthToDateCents || 0;
+      const remCents = Math.max(0, monthlyCents - spentCents);
+
+      if (monthlyEl) monthlyEl.textContent = `$${(monthlyCents / 100).toFixed(2)}`;
+      if (taskCapEl) taskCapEl.textContent = `$${(taskCapCents / 100).toFixed(2)}`;
+      if (spentEl) spentEl.textContent = `$${(spentCents / 100).toFixed(2)}`;
+      if (remEl) remEl.textContent = `$${(remCents / 100).toFixed(2)}`;
+
+      const inputMonthly = document.getElementById('budget-input-monthly');
+      const inputTaskCap = document.getElementById('budget-input-task-cap');
+      const allowPremiumBox = document.getElementById('budget-allow-premium');
+
+      if (inputMonthly) inputMonthly.value = (monthlyCents / 100).toFixed(2);
+      if (inputTaskCap) inputTaskCap.value = (taskCapCents / 100).toFixed(2);
+      if (allowPremiumBox) allowPremiumBox.checked = Boolean(budget.allowPremiumModels);
+    }
+
+    function updateBudgetPill(budget) {
+      if (!budget) return;
+      const amountEl = document.getElementById('budget-pill-amount');
+      const tierEl = document.getElementById('budget-pill-tier');
+
+      const monthlyCents = budget.monthlyBudgetCents || 2500;
+      const spentCents = budget.spentMonthToDateCents || 0;
+
+      if (amountEl) {
+        amountEl.textContent = `$${(spentCents / 100).toFixed(2)} / $${(monthlyCents / 100).toFixed(2)}`;
+      }
+      if (tierEl) {
+        if (!budget.allowPremiumModels) {
+          tierEl.textContent = 'FREE ONLY';
+          tierEl.style.color = '#4ade80';
+          tierEl.style.borderColor = 'rgba(74, 222, 128, 0.4)';
+          tierEl.style.background = 'rgba(74, 222, 128, 0.12)';
+        } else if (spentCents >= monthlyCents) {
+          tierEl.textContent = 'EXHAUSTED';
+          tierEl.style.color = '#ef4444';
+          tierEl.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+          tierEl.style.background = 'rgba(239, 68, 68, 0.12)';
+        } else {
+          tierEl.textContent = 'PREMIUM OK';
+          tierEl.style.color = '#38bdf8';
+          tierEl.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+          tierEl.style.background = 'rgba(56, 189, 248, 0.12)';
+        }
+      }
+    }
+
+    async function saveBudgetConfig() {
+      const monthlyVal = parseFloat(document.getElementById('budget-input-monthly')?.value || '25.00');
+      const taskCapVal = parseFloat(document.getElementById('budget-input-task-cap')?.value || '2.00');
+      const allowPremium = document.getElementById('budget-allow-premium')?.checked ?? true;
+
+      const payload = {
+        monthlyBudgetCents: Math.round(monthlyVal * 100),
+        perTaskCapCents: Math.round(taskCapVal * 100),
+        allowPremiumModels: allowPremium
+      };
+
+      try {
+        const res = await fetch('/api/models/budget', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert('✅ Budget policy updated successfully.');
+          loadBudgetData();
+        }
+      } catch (err) {
+        alert(`Failed to save budget: ${err.message}`);
+      }
+    }
+
+    function renderAgentModelAssignment(agents, models) {
+      const tbody = document.getElementById('agent-model-assignment-tbody');
+      if (!tbody) return;
+
+      tbody.innerHTML = agents.map(a => {
+        const p = a.profile || a;
+        const currentModel = p.model || 'gemini-3.8-flash';
+
+        const modelOptions = models.map(m => {
+          const isSelected = m.modelId === currentModel || m.displayName === currentModel;
+          return `<option value="${m.modelId}" ${isSelected ? 'selected' : ''}>${m.displayName || m.modelId} (${m.tier.toUpperCase()})</option>`;
+        }).join('');
+
+        return `
+          <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+            <td style="padding: 6px 8px; font-weight: 600; color: #fff;">
+              <span style="margin-right: 6px;">${p.avatar || '👤'}</span>${p.name}
+            </td>
+            <td style="padding: 6px 8px; color: var(--text-muted); font-size: 10px;">
+              ${p.title} • <b>${p.department}</b>
+            </td>
+            <td style="padding: 6px 8px;">
+              <select id="agent-model-select-${p.id}" style="background: #020617; color: #fff; border: 1px solid var(--glass-border); border-radius: 4px; padding: 3px 6px; font-size: 10px;">
+                ${modelOptions}
+              </select>
+            </td>
+            <td style="padding: 6px 8px;">
+              <button class="btn btn-glass" onclick="assignAgentModel('${p.id}')" style="padding: 2px 8px; font-size: 10px; color: #4ade80;">
+                Assign
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function assignAgentModel(agentId) {
+      const select = document.getElementById(`agent-model-select-${agentId}`);
+      if (!select) return;
+      const modelId = select.value;
+
+      try {
+        const res = await fetch(`/api/agents/${agentId}/model-assignment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profile: 'specialist',
+            preferredModelId: modelId
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`✅ Assigned ${modelId} to agent.`);
+          initAgents();
+          loadBudgetData();
+        }
+      } catch (err) {
+        alert(`Failed to assign model: ${err.message}`);
+      }
+    }
+
+    function updateProviderStatusBadges(integrations) {
+      if (!Array.isArray(integrations)) return;
+
+      for (const int of integrations) {
+        let badgeId = null;
+        if (int.id === 'gemini') badgeId = 'badge-gemini';
+        else if (int.id === 'claude_code' || int.id === 'anthropic') badgeId = 'badge-claude';
+        else if (int.id === 'opencode') badgeId = 'badge-opencode';
+        else if (int.id === 'omnirouter_gateway') badgeId = 'badge-omnirouter';
+
+        if (!badgeId) continue;
+        const badge = document.getElementById(badgeId);
+        if (!badge) continue;
+
+        badge.classList.remove('ready', 'warning', 'offline');
+        if (int.status === 'available' || int.status === 'authenticated' || int.status === 'configured') {
+          badge.classList.add('ready');
+        } else if (int.status === 'unauthenticated' || int.status === 'misconfigured') {
+          badge.classList.add('warning');
+        } else {
+          badge.classList.add('offline');
+        }
+      }
+    }
+
+    function initIntegrationsAndBudgets() {
+      fetch('/api/integrations')
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && Array.isArray(data.integrations)) {
+            updateProviderStatusBadges(data.integrations);
+          }
+        })
+        .catch(() => {});
+
+      fetch('/api/models/budget')
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && data.budget) {
+            updateBudgetPill(data.budget);
+          }
+        })
+        .catch(() => {});
+
+      // Periodic health and budget sync
+      setInterval(() => {
+        fetch('/api/integrations')
+          .then(res => res.json())
+          .then(data => { if (data.success) updateProviderStatusBadges(data.integrations); })
+          .catch(() => {});
+        fetch('/api/models/budget')
+          .then(res => res.json())
+          .then(data => { if (data.success) updateBudgetPill(data.budget); })
+          .catch(() => {});
+      }, 30000);
+    }
+
     // Start
     try { VoiceService.init(); } catch (e) { console.warn('VoiceService init error:', e); }
     updateDrawerStates();
     initSchedule();
     initAgents();
     initCybersecurityFirm();
+    initIntegrationsAndBudgets();
     fetchAndRefreshTaskBoard();
     fetchAndRefreshMeetingRooms();
     connectWs();

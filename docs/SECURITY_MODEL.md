@@ -70,8 +70,19 @@ All conversation logs, user queries, and LLM context prompts pass through [`src/
 - Private Keys: `-----BEGIN ... PRIVATE KEY-----` -> `[REDACTED_PRIVATE_KEY]`
 - URL credentials: `http://user:pass@host` -> `http://[REDACTED_USER]:[REDACTED_PASS]@host`
 
-### 4.2 Local Storage Security
-API keys are never written to `data/*.json` persistent files. They remain strictly in process memory derived from environment variables.
+### 4.2 CredentialStore Encrypted Persistence (Phase K)
+When secrets or API keys are retained via the Integrations Hub:
+- **AES-256-GCM Encryption**: Secrets are encrypted using AES-256-GCM with unique initialization vectors (`iv`) and authentication tags (`tag`) before writing to `data/credentials.enc.json`.
+- **Master Key Derivation**: Derived from `INTEGRATION_SECRET_KEY` environment variable (or localized cryptographic host hash).
+- **Masking & Memory Decryption**: Credentials are never serialized plaintext into API payloads, logs, or backups. Client API responses only receive masked formats (`sk-a...2345`). Plaintext keys are decrypted only in memory when dispatching authorized requests.
+- **Immediate Purge**: Calling `POST /api/integrations/:id/disconnect` immediately deletes the cipher record from disk and memory.
+
+### 4.3 Bounded Workspace Execution for CLI Runtimes
+When invoking `OpenCodeAdapter` or `ClaudeCodeAdapter`:
+- **Workspace Isolation**: Commands are strictly restricted to subdirectories (`workspace/<taskId>`) within the project boundary.
+- **Output Capping**: Subprocess stdout/stderr streams are clamped to a strict maximum of 512KB to avoid memory exhaustion attacks.
+- **Process Lifecycle & Timeouts**: Managed with `AbortController` signals; spawned processes receive `SIGTERM` followed by `SIGKILL` on timeout expiration.
+- **No Blanket Permission Bypasses**: Never executed with `--dangerously-skip-permissions` or arbitrary shell bypasses.
 
 ---
 
@@ -80,6 +91,9 @@ API keys are never written to `data/*.json` persistent files. They remain strict
 | Threat Scenario | Implemented Mitigation | Residual Risk / Operational Note |
 |---|---|---|
 | **Prompt Injection** | Strict JSON schema parsing; server-side validation discarding unauthorized commands; grounding prompts with real telemetry. | Highly sophisticated conversational jailbreaks may alter conversational tone, but cannot bypass server-side tool execution gates. |
-| **DNS Rebinding TOCTOU** | DNS resolution check prior to fetch request. | True socket-level IP binding requires a custom Node.js `http.Agent` with `lookup` pinning (recommended for Phase K). |
+| **Silent Budget Drain** | `ModelRoutingService` budget gates prevent silent fallback to paid inference. Tasks pause or block on budget exhaustion. | Tasks requiring paid inference remain blocked until authorized. |
+| **DNS Rebinding TOCTOU** | DNS resolution check prior to fetch request. | True socket-level IP binding requires a custom Node.js `http.Agent` with `lookup` pinning. |
 | **Data Leakage in Sessions** | `SecretRedactor` applied to all incoming and outgoing messages before storing in `conversations.json`. | Sensitive target hostnames remain visible in engagements for operational reporting. |
 | **Test Fixture Contamination** | Isolated ephemeral sandbox directories (`AGENT_DATA_DIR` in tmpdir) for all test suites. | Tests cannot mutate production state. |
+
+

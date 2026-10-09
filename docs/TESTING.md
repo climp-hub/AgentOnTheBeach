@@ -7,7 +7,7 @@ This document outlines the testing architecture, regression verification suites,
 ## 1. Test Execution Commands
 
 ```bash
-# Run the complete test suite (all 10 phases, 72 automated tests)
+# Run the complete test suite (all 11 phases, 85 automated tests)
 npm test
 
 # Run a specific phase test directly using tsx
@@ -33,7 +33,8 @@ AGENT_DATA_DIR=/tmp/custom-test-data npx tsx tests/phaseI_production_readiness.t
 | [`tests/phaseH_frontend.test.ts`](../tests/phaseH_frontend.test.ts) | UI Integration | Cybersecurity modals in HTML, Task Inspector linkages, client REST hooks. | 7 |
 | [`tests/phaseI_production_readiness.test.ts`](../tests/phaseI_production_readiness.test.ts)| End-to-End Workflows | Full intake-to-report lifecycle, SSRF redirect defense, failure propagation, restart recovery. | 7 |
 | [`tests/phaseJ_conversational_assistant.test.ts`](../tests/phaseJ_conversational_assistant.test.ts)| Conversational AI | Assistant intent categories, structured response validation, prompt injection defense, DNS rebinding, secret redaction, session restart persistence. | 13 |
-| **Total** | | **All 10 suites passing** | **72** |
+| [`tests/phaseK_command_center_integrations.test.ts`](../tests/phaseK_command_center_integrations.test.ts)| Command Center & Integrations | OpenCode discovery, Claude Code doctor, loopback gateway honest state, AES-256-GCM encryption & secret masking, budget caps & spend authorization, timeout cancellation, REST contracts, ScopeValidator preservation. | 13 |
+| **Total** | | **All 11 suites passing** | **85** |
 
 ---
 
@@ -59,3 +60,4 @@ To prevent test fixtures or test mutations from contaminating production records
 - **Distinction**:
   - *Automated test-verified*: Schema enforcement, validator sanitization, SSRF blocking, DAG dependency checks, and session persistence.
   - *Requires live credentials*: Live cloud latency, multi-turn conversational nuance with Anthropic/Gemini, and model-specific reasoning drift.
+

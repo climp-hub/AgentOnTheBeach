@@ -73,3 +73,4 @@ Welcome to the technical documentation for **Agent Office on the Beach**, an aut
 |                                    +---------------------------------+  |
 +-------------------------------------------------------------------------+
 ```
+

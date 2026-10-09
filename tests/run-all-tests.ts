@@ -13,7 +13,8 @@ const testSuites = [
   'tests/phaseG_operations.test.ts',
   'tests/phaseH_frontend.test.ts',
   'tests/phaseI_production_readiness.test.ts',
-  'tests/phaseJ_conversational_assistant.test.ts'
+  'tests/phaseJ_conversational_assistant.test.ts',
+  'tests/phaseK_command_center_integrations.test.ts'
 ];
 
 console.log('🏖️  Running Agent Office on the Beach Full Test & Readiness Suite...');
@@ -60,6 +61,6 @@ try {
 if (failed) {
   process.exit(1);
 } else {
-  console.log('\n✅ All 10 test suites passed successfully with complete test data isolation!');
+  console.log(`\n✅ All ${testSuites.length} test suites passed successfully with complete test data isolation!`);
   process.exit(0);
 }

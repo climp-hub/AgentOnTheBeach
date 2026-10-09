@@ -150,11 +150,32 @@ export class MeetingRoom {
       ]
     };
 
+    // 6. 💎 Premium Review Room (Budget-Controlled)
+    const premiumReviewRoom: MeetingRoomDef = {
+      id: 'room-premium-review',
+      name: '💎 Premium Review Room (Budget-Controlled)',
+      type: 'executive',
+      department: 'All Hands',
+      center: { x: 0, y: 2.8, z: -15 },
+      tableCenter: { x: 0, y: 2.8, z: -15 },
+      screenPos: { x: 0, y: 4.8, z: -18 },
+      capacity: 4,
+      colorTheme: '#8b5cf6',
+      isBudgetControlled: true,
+      seats: [
+        { seatIndex: 0, label: '👑 Boss Chair', x: 0, y: 2.8, z: -16.5, facingAngle: 0, roleType: 'boss' },
+        { seatIndex: 1, label: '👔 Manager Ava', x: 0, y: 2.8, z: -13.5, facingAngle: Math.PI, roleType: 'manager' },
+        { seatIndex: 2, label: '🛡️ Lead Marcus (Reviewer)', x: -1.5, y: 2.8, z: -15, facingAngle: Math.PI / 2, roleType: 'lead' },
+        { seatIndex: 3, label: '🧪 Chloe Bennett (Specialist)', x: 1.5, y: 2.8, z: -15, facingAngle: -Math.PI / 2, roleType: 'worker' }
+      ]
+    };
+
     this.rooms.set(execRoom.id, execRoom);
     this.rooms.set(oneOnOneRoom.id, oneOnOneRoom);
     this.rooms.set(securityWarRoom.id, securityWarRoom);
     this.rooms.set(engRoom.id, engRoom);
     this.rooms.set(researchRoom.id, researchRoom);
+    this.rooms.set(premiumReviewRoom.id, premiumReviewRoom);
   }
 
   public getRooms(): MeetingRoomDef[] {

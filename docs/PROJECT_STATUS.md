@@ -19,8 +19,11 @@ This document provides an objective status matrix of all capabilities implemente
 | **Production Readiness & E2E Workflows** | Phase I | Implemented | ✅ Automated Tests (7 tests) | Full assessment lifecycle, SSRF redirect defense, failure propagation, restart recovery. |
 | **Conversational Assistant & Ava Orchestration** | Phase J | Implemented | ✅ Automated Tests (13 tests) | 9 intent categories, 7 response types, prompt injection resilience, DNS rebinding defenses. |
 | **Secret Redaction Pipeline** | Phase J | Implemented | ✅ Automated Tests | Strips Gemini, Anthropic, OpenAI keys, Bearer tokens, PEM keys from sessions. |
-| **Live Cloud LLM Inference (Gemini / Anthropic)** | Phase J | Integrated | ⚠️ Requires Real API Keys | Tested via `MockProvider` in automated CI. Live cloud providers integrated in `ProviderFactory`. |
-| **Live Docker Sandbox Isolation for Tools** | Phase K (Planned) | Planned | ⏳ Not Yet Implemented | Currently tools execute in-process with Node.js/OS child processes and scope checks. |
+| **Command Center UX & Integrations Hub** | Phase K | Implemented | ✅ Automated Tests (13 tests) + UI Verification | Integrations Hub, Budget Policy, Model Routing, OpenCode, Claude Code, OmniRouter Gateway. |
+| **Encrypted Credential Store** | Phase K | Implemented | ✅ Automated Tests | AES-256-GCM encrypted persistence (`credentials.enc.json`) with secret masking. |
+| **Premium Review Room (Meeting Room)** | Phase K | Implemented | ✅ Automated Tests + 3D UI | Budget-controlled 4-person executive review space on the beach deck. |
+| **Live Cloud LLM Inference (Gemini / Anthropic)** | Phase J–K | Integrated | ⚠️ Requires Real API Keys | Tested via `MockProvider` in automated CI. Live cloud providers integrated in `ProviderFactory`. |
+| **Live Docker Sandbox Isolation for Tools** | Future | Planned | ⏳ Not Yet Implemented | Currently tools execute in-process with Node.js/OS child processes and scope checks. |
 | **Autonomous Night Shift / Off-Hours Operations** | Future | Planned | ⏳ Not Yet Implemented | Real IST time enforces after-hours rest state; autonomous patrol planned. |
 
 ---
@@ -28,21 +31,26 @@ This document provides an objective status matrix of all capabilities implemente
 ## 2. Verification Categorization
 
 ### A. Verified by Automated Tests (CI-Ready)
-- All 10 test suites (`tests/phaseA_org.test.ts` through `tests/phaseJ_conversational_assistant.test.ts`).
-- 72 tests passing with 0 failures.
+- All 11 test suites (`tests/phaseA_org.test.ts` through `tests/phaseK_command_center_integrations.test.ts`).
+- 85 tests passing with 0 failures.
 - Zero test data mutation (ephemeral tmp directory sandbox pattern).
 - TypeScript compile (`tsc`) with 0 errors.
 
 ### B. Manually Verified
 - Three.js 3D beach rendering in browser at `http://localhost:3000`.
 - Real-time IST clock update in executive HUD.
+- Integrations Hub modal, Budget Policy controls, and normalized Model Catalog table.
+- Camera preset for `💎 Premium Room`.
 - Modal interactions for Task Inspector and Proposal reviews.
 
 ### C. Requires Real Provider Credentials
 - Live multi-turn conversational responses with `gemini-3.8-flash` or `claude-3-opus-20240229`.
 - When API keys are not supplied in `.env`, the system automatically falls back to `MockProvider` or grounded executive synthesis in `ManagerAgent`.
+- OpenCode CLI runs locally with zero-cost models (`opencode/mimo-v2.6-flash-free`).
+- Claude Code CLI authenticated via `claude auth` or `ANTHROPIC_API_KEY`.
 
 ### D. Known Limitations & Unresolved Risks
 1. **DNS Rebinding Socket Pinning**: DNS resolution check verifies destination IP at probe time, but does not pin the IP address at the raw TCP socket layer for subsequent HTTP requests in `fetch`.
 2. **Local Tool Sandbox**: Tool execution runs via host environment and Node child processes rather than containerized Docker sandboxes.
 3. **Graphify Ingestion Boundaries**: Graphify knowledge graph excludes runtime data and private workspaces to prevent data exposure.
+

@@ -8,6 +8,9 @@ import { Department, TaskPriority } from '../core/types';
 import { MODEL_CATALOG, getModelConfig, getAvailableModels } from '../core/models';
 import { ProviderFactory } from '../providers/ProviderFactory';
 import { ToolRegistry } from '../tools/ToolRegistry';
+import { IntegrationRegistry } from '../integrations/IntegrationRegistry';
+import { ModelRoutingService } from '../core/ModelRoutingService';
+import { IntegrationId } from '../integrations/types';
 
 import path from 'path';
 
@@ -1497,6 +1500,140 @@ export function createServer(engine: OfficeEngine) {
       res.json({ success: true, message: `Session "${sessionId}" cleared.` });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // Phase K: Integrations Hub & Model Routing Endpoints
+  app.get('/api/integrations', async (req: Request, res: Response) => {
+    try {
+      const registry = IntegrationRegistry.getInstance();
+      const report = await registry.getHealthReport();
+      res.json({ success: true, integrations: report });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/integrations/:id/test', async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as IntegrationId;
+      const registry = IntegrationRegistry.getInstance();
+      const adapter = registry.getAdapter(id);
+      if (!adapter) {
+        return res.status(404).json({ success: false, error: `Integration "${id}" not found.` });
+      }
+
+      const result = await adapter.testConnection();
+      res.json({ success: result.success, result });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/integrations/:id/config', (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as IntegrationId;
+      const { enabled, endpoint, authType, apiKey, customSettings } = req.body;
+      const registry = IntegrationRegistry.getInstance();
+
+      const updated = registry.updateConfig(id, {
+        enabled,
+        endpoint,
+        authType,
+        apiKey,
+        customSettings
+      });
+
+      res.json({ success: true, config: updated });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/integrations/:id/disconnect', async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as IntegrationId;
+      const registry = IntegrationRegistry.getInstance();
+      await registry.disconnectIntegration(id);
+      res.json({ success: true, message: `Integration "${id}" disconnected and credentials cleared.` });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/models/catalog', async (req: Request, res: Response) => {
+    try {
+      const routingService = ModelRoutingService.getInstance();
+      const models = await routingService.getNormalizedCatalog();
+      res.json({ success: true, count: models.length, models });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/models/budget', (req: Request, res: Response) => {
+    try {
+      const routingService = ModelRoutingService.getInstance();
+      const budget = routingService.getBudget();
+      res.json({ success: true, budget });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/models/budget', (req: Request, res: Response) => {
+    try {
+      const routingService = ModelRoutingService.getInstance();
+      const { monthlyBudgetCents, perTaskCapCents, allowPremiumModels, requireApprovalAboveCents } = req.body;
+      const updated = routingService.updateBudget({
+        monthlyBudgetCents: typeof monthlyBudgetCents === 'number' ? monthlyBudgetCents : undefined,
+        perTaskCapCents: typeof perTaskCapCents === 'number' ? perTaskCapCents : undefined,
+        allowPremiumModels: typeof allowPremiumModels === 'boolean' ? allowPremiumModels : undefined,
+        requireApprovalAboveCents: typeof requireApprovalAboveCents === 'number' ? requireApprovalAboveCents : undefined
+      });
+      res.json({ success: true, budget: updated });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/agents/:id/model-assignment', (req: Request, res: Response) => {
+    try {
+      const agentId = String(req.params.id);
+      const { profile, preferredModelId, provider } = req.body;
+      if (!profile || !preferredModelId) {
+        return res.status(400).json({ success: false, error: 'profile and preferredModelId are required.' });
+      }
+
+      const routingService = ModelRoutingService.getInstance();
+      const assignment = routingService.setEmployeeAssignment(agentId, {
+        profile,
+        preferredModelId,
+        provider: provider || 'opencode'
+      });
+      res.json({ success: true, assignment });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/departments/:id/model-assignment', (req: Request, res: Response) => {
+    try {
+      const departmentId = String(req.params.id);
+      const { profile, preferredModelId, provider } = req.body;
+      if (!profile || !preferredModelId) {
+        return res.status(400).json({ success: false, error: 'profile and preferredModelId are required.' });
+      }
+
+      const routingService = ModelRoutingService.getInstance();
+      const assignment = routingService.setDepartmentAssignment(departmentId, {
+        profile,
+        preferredModelId,
+        provider: provider || 'opencode'
+      });
+      res.json({ success: true, assignment });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
     }
   });
 

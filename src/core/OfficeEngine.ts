@@ -16,6 +16,7 @@ import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand, Secu
 import { ManagerAgent } from '../agents/ManagerAgent';
 import { TeamLeadAgent, CapacityAssessmentResult } from '../agents/TeamLeadAgent';
 import { WorkerAgent } from '../agents/WorkerAgent';
+import { ModelRoutingService } from './ModelRoutingService';
 
 export class OfficeEngine {
   public bus: EventEmitter;
@@ -232,8 +233,35 @@ export class OfficeEngine {
       });
     }
 
-    // Step 3: Workers execute subtasks
-    this.taskBoard.updateStatus(task.id, 'in_progress', `Specialist workers have commenced execution.`);
+    // Step 3: Model Routing & Authorization Evaluation (Phase K)
+    const modelRouter = ModelRoutingService.getInstance();
+    const assignment = modelRouter.getModelAssignment(task.assignedWorkerId, task.department);
+    task.assignedIntegration = task.assignedIntegration || assignment.provider;
+    task.assignedModel = task.assignedModel || assignment.preferredModelId;
+    task.modelTier = task.modelTier || (assignment.profile === 'premium' ? 'premium' : 'free');
+
+    const authCheck = modelRouter.evaluateModelExecutionAuthorization(
+      task.assignedModel,
+      task.modelTier,
+      task.modelTier === 'premium' ? 15 : 0
+    );
+
+    if (!authCheck.allowed) {
+      task.executionStatus = 'awaiting_approval';
+      task.blockReason = authCheck.reason;
+      this.taskBoard.updateStatus(task.id, 'blocked', authCheck.reason);
+      this.bus.emit('office_event', {
+        id: Math.random().toString(36).substring(2, 9),
+        type: 'task:blocked',
+        timestamp: new Date().toISOString(),
+        taskId: task.id,
+        message: `⚠️ Task "${task.title}" blocked awaiting budget authorization: ${authCheck.reason}`
+      });
+      return task;
+    }
+
+    task.executionStatus = 'running';
+    this.taskBoard.updateStatus(task.id, 'in_progress', `Specialist workers have commenced execution using ${task.assignedModel} (${task.modelTier} tier).`);
     const workerOutputs: string[] = [];
 
     for (const { sub, plan } of subtaskInstances) {
@@ -252,6 +280,11 @@ export class OfficeEngine {
         this.taskBoard.completeSubtask(task.id, sub.id, output);
         workerOutputs.push(`### Subtask: ${sub.title}\n**Engineer:** ${worker.profile.name} (${worker.profile.title})\n\n${output}`);
       }
+    }
+
+    if (task.modelTier === 'premium') {
+      task.spendCents = (task.spendCents || 0) + 15;
+      modelRouter.recordSpend(15);
     }
 
     // Consolidate deliverable
@@ -282,6 +315,7 @@ export class OfficeEngine {
     this.taskBoard.addReview(task.id, managerReview);
 
     if (managerReview.status === 'approved') {
+      task.executionStatus = 'completed';
       this.taskBoard.updateStatus(task.id, 'completed', `Office Manager ${manager.profile.name} granted final executive sign-off!`);
       this.bus.emit('office_event', {
         id: Math.random().toString(36).substring(2, 9),
@@ -314,6 +348,7 @@ export class OfficeEngine {
         content: `🎉 Initiative "${task.title}" has successfully passed final review and is certified complete!`
       }).catch(() => {});
     } else {
+      task.executionStatus = 'failed';
       this.taskBoard.updateStatus(task.id, 'rejected', `Office Manager requested revisions.`);
       this.bus.emit('office_event', {
         id: Math.random().toString(36).substring(2, 9),

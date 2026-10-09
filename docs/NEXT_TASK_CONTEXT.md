@@ -7,9 +7,13 @@ This document provides a concise engineering handoff and preflight checklist for
 ## 1. Verified Baseline State
 
 - **Branch**: `main`
-- **Baseline Commit**: `958dff1` (*docs: add comprehensive living documentation and Graphify knowledge graph*; following `6805dfa` Phase J)
-- **Automated Tests**: 10 suites, **72 passed**, 0 failed, 0 skipped.
+- **Baseline**: Phase K completed — Command Center UX, Integrations Hub, Model Routing, and Agent Rooms.
+- **Automated Tests**: 11 suites, **85 passed**, 0 failed, 0 skipped.
 - **Build**: TypeScript `tsc` compiles with 0 errors.
+- **CLI Tooling Installed**:
+  - `opencode-ai` (`v1.18.35`): global binary `opencode`.
+  - `@anthropic-ai/claude-code` (`v2.1.295`): global binary `claude`.
+  - `graphify` (`v0.9.82`): AST analysis and clustering CLI.
 - **Test Isolation**: Verified zero data mutation in `data/*.json` during test runs via `PersistenceConfig` tmpdir sandboxing.
 - **Pre-existing Working Tree Changes**:
   - Trailing newline additions in 5 files (`data/conversations.json`, `src/core/AvaResponseValidator.ts`, `src/core/ConversationManager.ts`, `src/core/ConversationPersistence.ts`, `src/core/SecretRedactor.ts`) must be preserved.
@@ -18,10 +22,26 @@ This document provides a concise engineering handoff and preflight checklist for
 
 ## 2. Architecture & Subsystem Highlights
 
+- **Command Center UX** ([`public/index.html`](../public/index.html)):
+  - Top status bar with live provider badges (Gemini, Claude, OpenCode, OmniRouter), real IST clock, and live budget status pill (`$0.00 / $25.00`).
+  - Integrations Modal (`#integrations-modal`) for connection tests, credential entry, endpoint configuration, and live model catalog inspection.
+  - Budgets Modal (`#budgets-modal`) for monthly and per-task spend caps, premium toggle, and employee reasoning engine assignments.
+  - 3D Meeting Rooms: `room-premium-review` (💎 Premium Review Room, budget-controlled) with dedicated camera preset.
+- **Integration Adapters** ([`src/integrations/`](../src/integrations/)):
+  - [`OpenCodeAdapter`](../src/integrations/OpenCodeAdapter.ts): CLI health check, `opencode models` discovery, bounded workspace execution, output capping, and abort signals.
+  - [`ClaudeCodeAdapter`](../src/integrations/ClaudeCodeAdapter.ts): `claude doctor` parsing, Sonnet/Opus model discovery, print mode non-interactive execution (`claude -p`).
+  - [`OmniRouterGatewayAdapter`](../src/integrations/OmniRouterGatewayAdapter.ts): OpenAI-compatible HTTP connector (default `http://127.0.0.1:20128/v1`), honest `unavailable` reporting when offline.
+  - [`CredentialStore`](../src/integrations/CredentialStore.ts): AES-256-GCM encryption with IV/tag saved to `data/credentials.enc.json`, secret masking (`sk-a...2345`), and memory decryption.
+  - [`IntegrationRegistry`](../src/integrations/IntegrationRegistry.ts): Singleton coordinating adapter lifecycles, health reporting, and config persistence (`data/integration_settings.json`).
+- **Model Routing & Budget Gating** ([`src/core/ModelRoutingService.ts`](../src/core/ModelRoutingService.ts)):
+  - Normalized model catalog across providers with Free vs. Premium tiers.
+  - Pre-execution authorization (`evaluateModelExecutionAuthorization`) enforced directly in [`OfficeEngine`](../src/core/OfficeEngine.ts).
+  - Tasks never silently fall back to paid inference when caps are reached or premium models are disabled; tasks transition to `awaiting_approval` or `blocked`.
+  - Employee and department model assignment overrides with live profile preservation.
 - **Executive Assistant**: [`ManagerAgent`](../src/agents/ManagerAgent.ts) handles multi-turn conversation and executive commands.
 - **Response Validation**: [`AvaResponseValidator`](../src/core/AvaResponseValidator.ts) sanitizes model output and blocks unauthorized active scans or private/SSRF targets.
 - **Session Management**: [`ConversationManager`](../src/core/ConversationManager.ts) & [`ConversationPersistence`](../src/core/ConversationPersistence.ts) manage multi-turn history stored in `data/conversations.json`.
-- **Secret Redaction**: [`SecretRedactor`](../src/core/SecretRedactor.ts) removes API keys, bearer tokens, and private keys from prompts and logs.
+- **Secret Redaction**: [`SecretRedactor`](../src/core/SecretRedactor.ts) removes API keys, bearer tokens, and private keys from prompts, UI, and logs.
 - **Tool Execution & Scope**: [`ToolExecutionService`](../src/core/ToolExecutionService.ts) enforces employee role permissions and checks targets against [`ScopeValidator`](../src/core/ScopeValidator.ts).
 - **Quality Assurance**: [`FindingsService`](../src/core/FindingsService.ts) enforces the rule that the author cannot peer-review their own finding.
 
@@ -52,8 +72,8 @@ The repository is indexed using Graphify (v0.9.82).
 
 ## 4. Preflight Checklist for Next Coding Task
 
-Before initiating new features (e.g., Phase K):
-1. [ ] **Verify Clean Baseline**: Run `npm test` and `npm run build` to confirm 72 passing tests and zero TypeScript errors.
+Before initiating new features:
+1. [ ] **Verify Clean Baseline**: Run `npm test` and `npm run build` to confirm 85 passing tests and zero TypeScript errors.
 2. [ ] **Preserve User Changes**: Verify `git status` to ensure preserved user edits remain intact.
 3. [ ] **Consult Graphify First**: Use `graphify query` or `graphify path` to understand cross-module relationships before modifying unfamiliar code.
 4. [ ] **Read Source Code**: Do not assume the graph replaces reading source files; always inspect implementation files directly.
@@ -62,5 +82,7 @@ Before initiating new features (e.g., Phase K):
    - Never permit active security testing without explicit Boss authorization.
    - Never allow a finding author to peer-review their own finding.
    - Maintain secret redaction across all new prompts and conversation endpoints.
+   - Never leak plaintext API keys from `CredentialStore`.
+   - Never silently fall back to paid inference when free inference hits rate limits.
 6. [ ] **Maintain Test Isolation**: Always ensure new test suites respect `PersistenceConfig` and do not mutate `data/`.
 7. [ ] **Update Knowledge Graph**: After making code changes, run `graphify update .` to keep graph nodes and edges synchronized.

@@ -231,6 +231,14 @@ export interface Task {
   deliverable?: string;
   reviews: TaskReview[];
   blockReason?: string;
+  // Phase K: Model routing & execution tracking
+  assignedIntegration?: string;
+  assignedModel?: string;
+  modelTier?: 'free' | 'premium' | 'unknown';
+  executionStatus?: 'queued' | 'running' | 'waiting_on_provider' | 'awaiting_approval' | 'blocked' | 'completed' | 'failed' | 'cancelled';
+  spendCents?: number;
+  inputTokens?: number;
+  outputTokens?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -281,6 +289,7 @@ export interface MeetingRoomDef {
   seats: MeetingSeat[];
   currentMeetingId?: string | null;
   bossPresent?: boolean;
+  isBudgetControlled?: boolean;
 }
 
 export interface MeetingDecision {

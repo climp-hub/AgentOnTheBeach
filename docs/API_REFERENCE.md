@@ -277,3 +277,140 @@ Server responds with:
 ```json
 { "type": "pong", "timestamp": "2026-10-09T16:15:01.000Z" }
 ```
+
+---
+
+## 7. Integrations Hub & Model Routing APIs (Phase K)
+
+### `GET /api/integrations`
+Retrieves live health status, diagnostics, and configurations for all registered integration adapters (`opencode`, `claude_code`, `omnirouter_gateway`). Plaintext credentials are automatically masked.
+- **Response** (`200 OK`):
+  ```json
+  {
+    "success": true,
+    "integrations": [
+      {
+        "id": "opencode",
+        "displayName": "OpenCode Agent Runtime",
+        "health": {
+          "status": "available",
+          "version": "1.18.35",
+          "authenticated": true,
+          "authMethod": "local_cli_credentials",
+          "message": "OpenCode CLI 1.18.35 ready with 4 discovered models",
+          "modelCount": 4,
+          "lastCheckedAt": "2026-10-09T17:30:00.000Z",
+          "latencyMs": 45
+        },
+        "config": {
+          "id": "opencode",
+          "enabled": true,
+          "authType": "local_daemon",
+          "hasCredentials": false,
+          "maskedApiKey": ""
+        }
+      }
+    ]
+  }
+  ```
+
+### `POST /api/integrations/:id/test`
+Runs an end-to-end diagnostic connectivity test for a specific integration adapter.
+- **Response** (`200 OK`):
+  ```json
+  {
+    "success": true,
+    "result": {
+      "success": true,
+      "message": "OpenCode CLI 1.18.35 ready with 4 discovered models",
+      "latencyMs": 42
+    }
+  }
+  ```
+
+### `POST /api/integrations/:id/config`
+Updates configuration for an integration adapter. API keys are encrypted server-side using AES-256-GCM before storage.
+- **Request Body**:
+  ```json
+  {
+    "enabled": true,
+    "endpoint": "http://127.0.0.1:20128/v1",
+    "apiKey": "sk-secret-token"
+  }
+  ```
+- **Response** (`200 OK`): `{ "success": true, "config": { ... } }`
+
+### `POST /api/integrations/:id/disconnect`
+Disconnects the integration adapter and purges all retained credentials from encrypted storage.
+- **Response** (`200 OK`):
+  ```json
+  {
+    "success": true,
+    "message": "Integration \"omnirouter_gateway\" disconnected and credentials cleared."
+  }
+  ```
+
+### `GET /api/models/catalog`
+Returns the normalized model catalog across all registered adapters and built-in models, classified into `free` vs `premium` tiers.
+- **Response** (`200 OK`):
+  ```json
+  {
+    "success": true,
+    "count": 6,
+    "models": [
+      {
+        "providerId": "opencode",
+        "modelId": "opencode/mimo-v2.6-flash-free",
+        "displayName": "opencode/mimo-v2.6-flash-free",
+        "tier": "free",
+        "contextWindow": 128000,
+        "capabilities": { "coding": true, "reasoning": true, "toolCalling": true, "vision": false },
+        "pricing": { "isFree": true, "pricingSource": "OpenCode local open runtime" },
+        "available": true,
+        "lastDiscoveredAt": "2026-10-09T17:30:00.000Z"
+      }
+    ]
+  }
+  ```
+
+### `GET /api/models/budget`
+Returns the active model routing budget policy, caps, and month-to-date spend.
+- **Response** (`200 OK`):
+  ```json
+  {
+    "success": true,
+    "budget": {
+      "monthlyBudgetCents": 2500,
+      "spentMonthToDateCents": 0,
+      "perTaskCapCents": 200,
+      "allowPremiumModels": true,
+      "requireApprovalAboveCents": 100
+    }
+  }
+  ```
+
+### `POST /api/models/budget`
+Updates budget limits and tier policy controls.
+- **Request Body**:
+  ```json
+  {
+    "monthlyBudgetCents": 5000,
+    "perTaskCapCents": 300,
+    "allowPremiumModels": true
+  }
+  ```
+- **Response** (`200 OK`): `{ "success": true, "budget": { ... } }`
+
+### `POST /api/agents/:id/model-assignment`
+Assigns a preferred model profile or provider model to a specific employee without losing agent profile, tasks, or history.
+- **Request Body**:
+  ```json
+  {
+    "profile": "free_economy",
+    "preferredModelId": "opencode-free",
+    "provider": "opencode"
+  }
+  ```
+- **Response** (`200 OK`): `{ "success": true, "assignment": { ... } }`
+
+

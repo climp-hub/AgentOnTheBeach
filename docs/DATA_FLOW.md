@@ -85,6 +85,15 @@ This document describes the end-to-end data flow through Agent Office on the Bea
    - **Execution**: The authorized tool (`HttpProbeTool`, `DnsReconTool`, `PortScanTool`, etc.) executes.
    - **Attribution**: The tool execution record (timestamp, agentId, toolName, parameters, output hash, executionId) is linked to both the task and the engagement.
 
+### Step 4b: Model Routing & Pre-Execution Budget Gating
+1. **Model Assignment**: Prior to execution, [`src/core/ModelRoutingService.ts`](../src/core/ModelRoutingService.ts) determines the assigned model based on employee-specific override, department default, or global fallback.
+2. **Tier & Spend Authorization**:
+   - Free tier models execute without spending limits.
+   - Premium tier models require `allowPremiumModels: true` and must fall within monthly spend cap ($25 default) and per-task spend cap ($2 default).
+3. **Budget Gating**:
+   - If paid inference is disallowed or caps are exceeded, the task transitions to `awaiting_approval` or `blocked` on the TaskBoard.
+   - Tasks never silently fall back to paid inference.
+
 ### Step 5: Independent Quality Assurance (QA)
 1. **Drafting Findings**: Security specialists log suspected vulnerabilities via [`src/core/FindingsService.ts`](../src/core/FindingsService.ts).
 2. **Mandatory Metadata**: Finding includes CVSS v3.1 score, CWE identifier, affected target, evidence logs, and remediation guidance.
@@ -113,4 +122,8 @@ This document describes the end-to-end data flow through Agent Office on the Bea
    - `data/tool_executions.json`: Cryptographically traceable execution logs.
    - `data/conversations.json`: Redacted conversation transcripts.
    - `data/hiring_records.json`: Recruitment requisitions and candidates.
+   - `data/credentials.enc.json`: AES-256-GCM encrypted API keys and credentials.
+   - `data/integration_settings.json`: Integration adapter states and configurations.
+   - `data/model_routing.json`: Model assignments, spend caps, and monthly usage tracking.
 2. **Real-Time Streaming**: All state modifications trigger `OfficeEvent` emissions over WebSockets ([`src/server/ws.ts`](../src/server/ws.ts)), synchronizing the 3D office visualization in real time.
+
