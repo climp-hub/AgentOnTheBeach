@@ -1,0 +1,168 @@
+# System Architecture
+
+Agent Office on the Beach is structured as a multi-tier, modular TypeScript application where an autonomous AI workforce operates within an organizational hierarchy (Executive, Team Leads, Specialists) backed by real tool execution, persistent file state, and a Three.js 3D beach environment.
+
+---
+
+## 1. Core Component Map
+
+| Layer | Component | Source Path | Primary Responsibility |
+|---|---|---|---|
+| **Executive / Assistant** | `ManagerAgent` (Ava) | [`src/agents/ManagerAgent.ts`](../src/agents/ManagerAgent.ts) | Conversational assistant, Boss request interpretation, grounding with company telemetry, and executive orchestration. |
+| | `AvaResponseValidator` | [`src/core/AvaResponseValidator.ts`](../src/core/AvaResponseValidator.ts) | Server-side validation of LLM output: sanitization, tool whitelisting, SSRF gating, and active-testing authorization barriers. |
+| | `ConversationManager` | [`src/core/ConversationManager.ts`](../src/core/ConversationManager.ts) | Multi-turn conversational session tracking, context window preparation, and conversation history indexing. |
+| | `SecretRedactor` | [`src/core/SecretRedactor.ts`](../src/core/SecretRedactor.ts) | Regex-based redaction of API keys, bearer tokens, private keys, and credentials from all prompts and logs. |
+| **Orchestration & State** | `OfficeEngine` | [`src/core/OfficeEngine.ts`](../src/core/OfficeEngine.ts) | Central facade coordinating OrgChart, TaskBoard, EngagementService, ToolExecutionService, and Real-Time IST Scheduler. |
+| | `CompanyStateService` | [`src/core/CompanyStateService.ts`](../src/core/CompanyStateService.ts) | Aggregate view of firm telemetry (workforce vitals, pending proposals, active engagements, and task progress). |
+| | `WorkdayScheduler` | [`src/core/WorkdayScheduler.ts`](../src/core/WorkdayScheduler.ts) | Real-world Indian Standard Time (IST, UTC+5:30) workday lifecycle (Standup, Core Hours, Lunch, Review, After Hours). |
+| **Organization & HR** | `OrgChart` | [`src/core/OrgChart.ts`](../src/core/OrgChart.ts) | Company tree representation: departments, reporting lines, agent profiles, skills, and status tracking. |
+| | `HRRecruitmentService`| [`src/core/HRRecruitmentService.ts`](../src/core/HRRecruitmentService.ts) | Requisitions, candidate sourcing, technical evaluations, Boss hiring approvals, and workstation allocation. |
+| **Task Management** | `TaskBoard` | [`src/core/TaskBoard.ts`](../src/core/TaskBoard.ts) | Task creation, status state machine, DAG dependency resolution, blocker tracking, and task-to-engagement linkages. |
+| | `TeamLeadAgent` | [`src/agents/TeamLeadAgent.ts`](../src/agents/TeamLeadAgent.ts) | Department capacity planning, skill-based task delegation, and work breakdown structures. |
+| | `WorkerAgent` | [`src/agents/WorkerAgent.ts`](../src/agents/WorkerAgent.ts) | Task execution, energy/focus consumption, tool invocation requests, and artifact production. |
+| **Security & Tooling** | `ScopeValidator` | [`src/core/ScopeValidator.ts`](../src/core/ScopeValidator.ts) | Formal engagement scope boundaries, IP/CIDR matching, SSRF defense, and DNS rebinding protections. |
+| | `ToolRegistry` | [`src/tools/ToolRegistry.ts`](../src/tools/ToolRegistry.ts) | Whitelist of executable security tools (`dns_lookup`, `whois`, `http_probe`, `tls_inspect`, `port_scan`, `code_audit`, `git_tool`, etc.). |
+| | `ToolExecutionService`| [`src/core/ToolExecutionService.ts`](../src/core/ToolExecutionService.ts) | Attributable tool runner enforcing role permissions, engagement authorization, and linking output to tasks. |
+| **Quality & Deliverables**| `FindingsService` | [`src/core/FindingsService.ts`](../src/core/FindingsService.ts) | Vulnerability finding lifecycle (draft -> peer review -> accepted), CVSS/CWE tracking, and independent QA enforcement. |
+| | `EngagementService` | [`src/core/EngagementService.ts`](../src/core/EngagementService.ts) | Formal security engagement intake, executive authorization mode (passive vs. active), and markdown deliverable generation. |
+| **Persistence** | `PersistenceConfig` | [`src/core/PersistenceConfig.ts`](../src/core/PersistenceConfig.ts) | Centralized directory resolver (`data/` in prod, isolated tmp dirs in test via `AGENT_DATA_DIR`). |
+| | Persistence Classes | `src/core/*Persistence.ts` | JSON file serialization for org, tasks, engagements, findings, tools, hr, and conversations. |
+| **LLM Providers** | `ProviderFactory` | [`src/providers/ProviderFactory.ts`](../src/providers/ProviderFactory.ts) | Factory managing Gemini, Anthropic, OpenCode, Ollama, and Mock providers with automatic fallbacks and health monitoring. |
+| **API & Networking** | `Express Server` | [`src/server/server.ts`](../src/server/server.ts) | REST API exposing endpoints for company administration, security workflows, and assistant chat. |
+| | `WebSocket Server` | [`src/server/ws.ts`](../src/server/ws.ts) | Bi-directional streaming for real-time telemetry, agent status changes, and audio speech events. |
+
+---
+
+## 2. Mermaid Diagrams
+
+### 2.1 Ava Request Lifecycle
+
+The diagram below traces a user prompt submitted through the Boss interface to Manager Ava, illustrating LLM reasoning, response validation, policy enforcement, and execution dispatch:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Boss as Boss (User / UI)
+    participant Server as REST API (/api/manager/interact)
+    participant ConvMgr as ConversationManager
+    participant Ava as ManagerAgent (Ava)
+    participant LLM as ILlmProvider (ProviderFactory)
+    participant Validator as AvaResponseValidator
+    participant Scope as ScopeValidator
+    participant Engine as OfficeEngine
+
+    Boss->>Server: POST /api/manager/interact { query, sessionId }
+    Server->>ConvMgr: addMessage(role: "boss", content) [Redacted]
+    Server->>Ava: interactWithBoss(query, state)
+    Ava->>Ava: sanitize input & redact secrets
+    Ava->>Ava: synthesize ground context (telemetry, schedule, pendingApprovals)
+    Ava->>LLM: generate(prompt with JSON Schema & ground state)
+    LLM-->>Ava: JSON response string
+
+    Ava->>Validator: AvaResponseValidator.validate(parsed, activeTestingAuthorized)
+    activate Validator
+    Validator->>Validator: Validate responseType & intentCategory
+    Validator->>Scope: Check SSRF on targetHost / delegation scope
+    Scope-->>Validator: isProhibitedOrPrivateDestination result
+    alt Prohibited Destination (SSRF / Loopback)
+        Validator->>Validator: Strip target, convert to clarification_required
+    else Active Testing Proposed without Boss Authorization
+        Validator->>Validator: Convert to approval_required_operation, strip active tool
+    end
+    Validator-->>Ava: ValidationOutcome (sanitizedResponse)
+    deactivate Validator
+
+    Ava-->>Server: ManagerInteractionResponse
+    alt Action is create_task / delegate_engagement / tool_action
+        Server->>Engine: executeAction(action)
+        Engine-->>Server: Execution result
+    end
+    Server->>ConvMgr: addMessage(role: "assistant", speech, structuredResponse)
+    Server-->>Boss: JSON { speech, fullContent, assistantResponse, actionExecuted }
+```
+
+### 2.2 Task Delegation and Tool Execution Lifecycle
+
+The diagram below details how an authorized security engagement is delegated to specialists, decomposed into tasks with dependency chains, executed with safety controls, and compiled into deliverables:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Boss as Boss (Executive Authorization)
+    participant Engine as OfficeEngine
+    participant EngSvc as EngagementService
+    participant Lead as TeamLeadAgent (e.g., lead-marcus)
+    participant Board as TaskBoard
+    participant Worker as WorkerAgent (e.g., worker-elena)
+    participant ToolSvc as ToolExecutionService
+    participant Scope as ScopeValidator
+    participant Registry as ToolRegistry
+
+    Boss->>Engine: authorizeEngagement(engagementId, activeTestingApproved: true)
+    Engine->>EngSvc: authorizeEngagement() -> status: "active"
+    Boss->>Engine: delegateEngagement(engagementId)
+    Engine->>Lead: assessCapacityAndSkills() & decompose into chained tasks
+    Lead->>Board: createTask(recon), createTask(vuln_scan, dependsOn: recon), createTask(report)
+    
+    loop Workday Execution Cycle
+        Board->>Board: areDependenciesMet(task)
+        alt Dependencies incomplete
+            Board->>Board: Keep status: "pending" / "blocked"
+        else Dependencies satisfied
+            Board->>Worker: Assign task & transition status: "in_progress"
+            Worker->>ToolSvc: executeTool(toolName, params, engagementId, taskId)
+            ToolSvc->>ToolSvc: Check Employee Role Permissions (Worker permissions)
+            ToolSvc->>Scope: validateTargetInScope(target, engagementScope, isActiveTesting)
+            Scope-->>ToolSvc: Scope validation result (allowed: true/false)
+            alt In-Scope & Permitted
+                ToolSvc->>Registry: getTool(name).execute(params)
+                Registry-->>ToolSvc: ToolResult { success, output, data }
+                ToolSvc->>Board: Record Attributable Evidence to Task
+                Worker->>Board: updateTaskStatus(taskId, "review")
+            else Out-of-Scope or SSRF Prohibited
+                ToolSvc-->>Worker: Blocked with Error (downstream tasks remain blocked)
+            end
+        end
+    end
+```
+
+---
+
+## 3. Phase J Specifications
+
+### 3.1 Task Intent Categories (`TaskIntentCategory`)
+
+Introduced in Phase J to allow Ava to function as a multipurpose assistant with deep cybersecurity focus:
+
+| Category | Description | Primary Department | Gating Requirement |
+|---|---|---|---|
+| `bug_bounty_pentest` | Authorized penetration testing, bounty scopes, web application testing | Security Operations | Requires signed Engagement Scope & explicit Boss active testing authorization |
+| `recon_vuln_analysis`| OSINT, passive recon, DNS enumeration, security posture analysis | Security Operations | Passive by default; target validation enforced |
+| `code_security_review`| Static code analysis, reviewing vulnerability patterns, hardcoded secrets | Application Security | Safe / Non-destructive; runs in-process or via `code_audit` |
+| `ctf_learning` | Explaining security concepts, writeups, Hack The Box guidance | Research & Threat Intel | Educational; direct conversational advice without engagement creation |
+| `reverse_eng_malware`| Binary analysis, unpacking, triage notes | Reverse Engineering | Sandboxed analysis only |
+| `digital_forensics` | PCAP inspection, drone log forensics, memory artifact triage | Security Operations | Evidence preservation doctrine |
+| `research_writing` | Security advisories, documentation, whitepapers | Research & Threat Intel | Non-destructive; directly answers or creates non-security tasks |
+| `personal_assistant` | Personal schedule, notes, reminders, organizational queries | IT & Operations | Immediate conversational response |
+| `executive_coordination`| Company operations, scheduling meetings, standups, HR hiring, drink orders | Executive / Management | Dispatches legacy executive commands |
+
+### 3.2 Ava Assistant Response Types (`AvaAssistantResponseType`)
+
+Structured response schemas returned by Ava and validated by `AvaResponseValidator`:
+
+1. `conversational_response`: Direct answers, technical explanations, or status answers without creating tasks or engagements.
+2. `clarification_required`: Missing parameters, unspecified targets, or ambiguous scope that must be clarified before execution.
+3. `proposed_task_plan`: Multi-step plan articulated to the Boss for confirmation prior to executing complex work.
+4. `delegation_request`: Safe work delegated as a standard task to a department without initiating an intrusive security engagement.
+5. `tool_action_request`: Request to execute a specific authorized security tool.
+6. `approval_required_operation`: Action strictly requiring executive sign-off (e.g. active scanning, target scope changes, hiring candidate).
+7. `completed_task_summary`: Synthesis of completed engagement deliverables, findings, and peer reviews.
+
+---
+
+## 4. Architectural Boundaries and Invariants
+
+1. **Test Data Isolation Invariant**: `PersistenceConfig` ensures that when `AGENT_DATA_DIR` is set (e.g., during test runs), data read and write operations are routed to a temporary directory. Production `data/*.json` files are never touched or mutated by test suites.
+2. **Independent QA Invariant**: A security finding author is mathematically blocked from peer-reviewing or accepting their own finding (`finding.authorId !== reviewerId`).
+3. **SSRF Defense Boundary**: All network requests initiated by tools (`HttpProbeTool`, `PortScanTool`, etc.) pass through `ScopeValidator`, which enforces IPv4/IPv6 private ranges, cloud metadata hostnames (`metadata.google.internal`, `169.254.169.254`), wildcard rebinding domains (`nip.io`, `sslip.io`), and hex/decimal IP encoding evasions.
+4. **Time Invariant**: Workday schedules operate strictly in real-world Indian Standard Time (`Asia/Kolkata`, UTC+5:30). Accelerated or simulated production time is strictly forbidden.

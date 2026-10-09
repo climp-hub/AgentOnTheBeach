@@ -1,0 +1,33 @@
+# Graphify ignore patterns for Agent Office on the Beach
+# Strictly exclude sensitive runtime data, evidence, workspaces, and node artifacts
+
+# Runtime data and conversation history
+data/
+data/**
+workspace/
+workspace/**
+scratch/
+scratch/**
+
+# Dependency and build directories
+node_modules/
+node_modules/**
+dist/
+dist/**
+coverage/
+coverage/**
+
+# Secrets and environment files
+.env
+.env*
+*.key
+*.pem
+*.secret
+*.token
+
+# System, temporary, and test runtime files
+.git/
+.DS_Store
+*.log
+tests/temp*
+tmp/
