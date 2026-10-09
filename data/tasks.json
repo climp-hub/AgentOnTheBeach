@@ -1857,7 +1857,655 @@
       "reviews": [],
       "createdAt": "2026-10-09T14:11:35.666Z",
       "updatedAt": "2026-10-09T14:11:35.667Z"
+    },
+    {
+      "id": "task-293482-s60",
+      "title": "Reconnaissance & Asset Mapping: Test Bank Security Audit 1791555293479",
+      "description": "Perform passive discovery, DNS/TLS metadata enumeration, and verify in-scope asset boundaries for [testbank.internal]. Exclude: [None].",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293479-rwa",
+      "dependsOn": [],
+      "acceptanceCriteria": [
+        "All reachable in-scope hosts verified against scope targets",
+        "Passive DNS and TLS metadata collected without active probes",
+        "Zero requests sent to excluded domains"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.482Z",
+      "updatedAt": "2026-10-09T14:14:53.482Z"
+    },
+    {
+      "id": "task-293483-92g",
+      "title": "Web & API Security Assessment: Test Bank Security Audit 1791555293479",
+      "description": "Map endpoints, inspect authentication boundaries, evaluate parameter validation, and analyze API logic on verified assets.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293479-rwa",
+      "dependsOn": [
+        "task-293482-s60"
+      ],
+      "acceptanceCriteria": [
+        "Endpoint inventory mapped from recon assets",
+        "Authentication token expiry and boundary checks executed",
+        "Reproducible evidence recorded with HTTP requests/responses"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.483Z",
+      "updatedAt": "2026-10-09T14:14:53.483Z"
+    },
+    {
+      "id": "task-293485-ssy",
+      "title": "Independent QA & Severity Validation: Test Bank Security Audit 1791555293479",
+      "description": "Independently validate candidate findings, verify CVSS score calculation, test reproducibility, and audit false positives.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293479-rwa",
+      "dependsOn": [
+        "task-293483-92g"
+      ],
+      "acceptanceCriteria": [
+        "Finding author is NOT the reviewer (independent peer review enforced)",
+        "CVSS severity scoring matches reproducible evidence",
+        "Technical remediation recommendations verified"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.485Z",
+      "updatedAt": "2026-10-09T14:14:53.485Z"
+    },
+    {
+      "id": "task-293486-t8q",
+      "title": "Executive Client Deliverable & Remediation Report: Test Bank Security Audit 1791555293479",
+      "description": "Compile comprehensive evidence-backed cybersecurity report, Executive Summary, Technical Findings with proof-of-concept, and actionable remediation roadmap.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293479-rwa",
+      "dependsOn": [
+        "task-293485-ssy"
+      ],
+      "acceptanceCriteria": [
+        "Executive Summary clearly describes risk posture",
+        "Technical findings include raw verifiable proof-of-concept evidence",
+        "Remediation guide ready for client CISO presentation"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "lead-marcus",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.486Z",
+      "updatedAt": "2026-10-09T14:14:53.486Z"
+    },
+    {
+      "id": "task-293489-3z1",
+      "title": "Prerequisite Recon",
+      "description": "Scan targets",
+      "department": "Security Operations",
+      "priority": "high",
+      "status": "completed",
+      "createdBy": "User",
+      "dependsOn": [],
+      "acceptanceCriteria": [],
+      "evidenceRefs": [],
+      "reviewers": [],
+      "delegationPath": [],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.489Z",
+      "updatedAt": "2026-10-09T14:14:53.491Z"
+    },
+    {
+      "id": "task-293490-kzn",
+      "title": "Dependent Penetration Test",
+      "description": "Probe endpoints",
+      "department": "Security Operations",
+      "priority": "high",
+      "status": "in_progress",
+      "createdBy": "Boss",
+      "dependsOn": [
+        "task-293489-3z1"
+      ],
+      "acceptanceCriteria": [],
+      "evidenceRefs": [],
+      "reviewers": [],
+      "delegationPath": [],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.490Z",
+      "updatedAt": "2026-10-09T14:14:53.492Z"
+    },
+    {
+      "id": "task-293578-51c",
+      "title": "Reconnaissance & Asset Mapping: API Gateway PenTest 1791555293513",
+      "description": "Perform passive discovery, DNS/TLS metadata enumeration, and verify in-scope asset boundaries for [gateway.global.internal]. Exclude: [None].",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "completed",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293565-dw1",
+      "dependsOn": [],
+      "acceptanceCriteria": [
+        "All reachable in-scope hosts verified against scope targets",
+        "Passive DNS and TLS metadata collected without active probes",
+        "Zero requests sent to excluded domains"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.578Z",
+      "updatedAt": "2026-10-09T14:14:53.593Z"
+    },
+    {
+      "id": "task-293579-srf",
+      "title": "Web & API Security Assessment: API Gateway PenTest 1791555293513",
+      "description": "Map endpoints, inspect authentication boundaries, evaluate parameter validation, and analyze API logic on verified assets.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293565-dw1",
+      "dependsOn": [
+        "task-293578-51c"
+      ],
+      "acceptanceCriteria": [
+        "Endpoint inventory mapped from recon assets",
+        "Authentication token expiry and boundary checks executed",
+        "Reproducible evidence recorded with HTTP requests/responses"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.579Z",
+      "updatedAt": "2026-10-09T14:14:53.593Z"
+    },
+    {
+      "id": "task-293580-5pc",
+      "title": "Independent QA & Severity Validation: API Gateway PenTest 1791555293513",
+      "description": "Independently validate candidate findings, verify CVSS score calculation, test reproducibility, and audit false positives.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293565-dw1",
+      "dependsOn": [
+        "task-293579-srf"
+      ],
+      "acceptanceCriteria": [
+        "Finding author is NOT the reviewer (independent peer review enforced)",
+        "CVSS severity scoring matches reproducible evidence",
+        "Technical remediation recommendations verified"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.580Z",
+      "updatedAt": "2026-10-09T14:14:53.580Z"
+    },
+    {
+      "id": "task-293581-wnp",
+      "title": "Executive Client Deliverable & Remediation Report: API Gateway PenTest 1791555293513",
+      "description": "Compile comprehensive evidence-backed cybersecurity report, Executive Summary, Technical Findings with proof-of-concept, and actionable remediation roadmap.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-293565-dw1",
+      "dependsOn": [
+        "task-293580-5pc"
+      ],
+      "acceptanceCriteria": [
+        "Executive Summary clearly describes risk posture",
+        "Technical findings include raw verifiable proof-of-concept evidence",
+        "Remediation guide ready for client CISO presentation"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "lead-marcus",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:53.581Z",
+      "updatedAt": "2026-10-09T14:14:53.581Z"
+    },
+    {
+      "id": "task-294096-qu4",
+      "title": "Target Endpoint Security Assessment",
+      "description": "Audit API headers and code quality",
+      "department": "Security Operations",
+      "priority": "high",
+      "status": "backlog",
+      "createdBy": "User",
+      "dependsOn": [],
+      "acceptanceCriteria": [],
+      "evidenceRefs": [
+        "evidence://exec-294097-ow2 [code_audit] - VERIFIED [Target: workspace]"
+      ],
+      "reviewers": [],
+      "delegationPath": [],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:14:54.096Z",
+      "updatedAt": "2026-10-09T14:14:54.097Z"
+    },
+    {
+      "id": "task-314839-uov",
+      "title": "Reconnaissance & Asset Mapping: Test Bank Security Audit 1791555314836",
+      "description": "Perform passive discovery, DNS/TLS metadata enumeration, and verify in-scope asset boundaries for [testbank.internal]. Exclude: [None].",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314836-xj0",
+      "dependsOn": [],
+      "acceptanceCriteria": [
+        "All reachable in-scope hosts verified against scope targets",
+        "Passive DNS and TLS metadata collected without active probes",
+        "Zero requests sent to excluded domains"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.839Z",
+      "updatedAt": "2026-10-09T14:15:14.839Z"
+    },
+    {
+      "id": "task-314841-54a",
+      "title": "Web & API Security Assessment: Test Bank Security Audit 1791555314836",
+      "description": "Map endpoints, inspect authentication boundaries, evaluate parameter validation, and analyze API logic on verified assets.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314836-xj0",
+      "dependsOn": [
+        "task-314839-uov"
+      ],
+      "acceptanceCriteria": [
+        "Endpoint inventory mapped from recon assets",
+        "Authentication token expiry and boundary checks executed",
+        "Reproducible evidence recorded with HTTP requests/responses"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.841Z",
+      "updatedAt": "2026-10-09T14:15:14.841Z"
+    },
+    {
+      "id": "task-314842-bx0",
+      "title": "Independent QA & Severity Validation: Test Bank Security Audit 1791555314836",
+      "description": "Independently validate candidate findings, verify CVSS score calculation, test reproducibility, and audit false positives.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314836-xj0",
+      "dependsOn": [
+        "task-314841-54a"
+      ],
+      "acceptanceCriteria": [
+        "Finding author is NOT the reviewer (independent peer review enforced)",
+        "CVSS severity scoring matches reproducible evidence",
+        "Technical remediation recommendations verified"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.842Z",
+      "updatedAt": "2026-10-09T14:15:14.842Z"
+    },
+    {
+      "id": "task-314843-1d4",
+      "title": "Executive Client Deliverable & Remediation Report: Test Bank Security Audit 1791555314836",
+      "description": "Compile comprehensive evidence-backed cybersecurity report, Executive Summary, Technical Findings with proof-of-concept, and actionable remediation roadmap.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314836-xj0",
+      "dependsOn": [
+        "task-314842-bx0"
+      ],
+      "acceptanceCriteria": [
+        "Executive Summary clearly describes risk posture",
+        "Technical findings include raw verifiable proof-of-concept evidence",
+        "Remediation guide ready for client CISO presentation"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "lead-marcus",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.843Z",
+      "updatedAt": "2026-10-09T14:15:14.843Z"
+    },
+    {
+      "id": "task-314847-n4k",
+      "title": "Prerequisite Recon",
+      "description": "Scan targets",
+      "department": "Security Operations",
+      "priority": "high",
+      "status": "completed",
+      "createdBy": "User",
+      "dependsOn": [],
+      "acceptanceCriteria": [],
+      "evidenceRefs": [],
+      "reviewers": [],
+      "delegationPath": [],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.847Z",
+      "updatedAt": "2026-10-09T14:15:14.849Z"
+    },
+    {
+      "id": "task-314847-v2x",
+      "title": "Dependent Penetration Test",
+      "description": "Probe endpoints",
+      "department": "Security Operations",
+      "priority": "high",
+      "status": "in_progress",
+      "createdBy": "Boss",
+      "dependsOn": [
+        "task-314847-n4k"
+      ],
+      "acceptanceCriteria": [],
+      "evidenceRefs": [],
+      "reviewers": [],
+      "delegationPath": [],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.847Z",
+      "updatedAt": "2026-10-09T14:15:14.850Z"
+    },
+    {
+      "id": "task-314946-08l",
+      "title": "Reconnaissance & Asset Mapping: API Gateway PenTest 1791555314870",
+      "description": "Perform passive discovery, DNS/TLS metadata enumeration, and verify in-scope asset boundaries for [gateway.global.internal]. Exclude: [None].",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "completed",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314931-xub",
+      "dependsOn": [],
+      "acceptanceCriteria": [
+        "All reachable in-scope hosts verified against scope targets",
+        "Passive DNS and TLS metadata collected without active probes",
+        "Zero requests sent to excluded domains"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.946Z",
+      "updatedAt": "2026-10-09T14:15:14.967Z"
+    },
+    {
+      "id": "task-314948-oe9",
+      "title": "Web & API Security Assessment: API Gateway PenTest 1791555314870",
+      "description": "Map endpoints, inspect authentication boundaries, evaluate parameter validation, and analyze API logic on verified assets.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314931-xub",
+      "dependsOn": [
+        "task-314946-08l"
+      ],
+      "acceptanceCriteria": [
+        "Endpoint inventory mapped from recon assets",
+        "Authentication token expiry and boundary checks executed",
+        "Reproducible evidence recorded with HTTP requests/responses"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.948Z",
+      "updatedAt": "2026-10-09T14:15:14.967Z"
+    },
+    {
+      "id": "task-314949-pio",
+      "title": "Independent QA & Severity Validation: API Gateway PenTest 1791555314870",
+      "description": "Independently validate candidate findings, verify CVSS score calculation, test reproducibility, and audit false positives.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314931-xub",
+      "dependsOn": [
+        "task-314948-oe9"
+      ],
+      "acceptanceCriteria": [
+        "Finding author is NOT the reviewer (independent peer review enforced)",
+        "CVSS severity scoring matches reproducible evidence",
+        "Technical remediation recommendations verified"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "qa-chloe",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus",
+        "qa-chloe"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.949Z",
+      "updatedAt": "2026-10-09T14:15:14.949Z"
+    },
+    {
+      "id": "task-314950-1zw",
+      "title": "Executive Client Deliverable & Remediation Report: API Gateway PenTest 1791555314870",
+      "description": "Compile comprehensive evidence-backed cybersecurity report, Executive Summary, Technical Findings with proof-of-concept, and actionable remediation roadmap.",
+      "department": "Security Operations",
+      "priority": "medium",
+      "status": "backlog",
+      "createdBy": "Marcus Brody",
+      "engagementId": "eng-314931-xub",
+      "dependsOn": [
+        "task-314949-pio"
+      ],
+      "acceptanceCriteria": [
+        "Executive Summary clearly describes risk posture",
+        "Technical findings include raw verifiable proof-of-concept evidence",
+        "Remediation guide ready for client CISO presentation"
+      ],
+      "evidenceRefs": [],
+      "reviewers": [
+        "lead-marcus"
+      ],
+      "assignedManagerId": "mgr-ava",
+      "assignedLeadId": "lead-marcus",
+      "assignedWorkerId": "lead-marcus",
+      "delegationPath": [
+        "mgr-ava",
+        "lead-marcus"
+      ],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:14.950Z",
+      "updatedAt": "2026-10-09T14:15:14.950Z"
+    },
+    {
+      "id": "task-315564-ori",
+      "title": "Target Endpoint Security Assessment",
+      "description": "Audit API headers and code quality",
+      "department": "Security Operations",
+      "priority": "high",
+      "status": "backlog",
+      "createdBy": "User",
+      "dependsOn": [],
+      "acceptanceCriteria": [],
+      "evidenceRefs": [
+        "evidence://exec-315565-0qi [code_audit] - VERIFIED [Target: workspace]"
+      ],
+      "reviewers": [],
+      "delegationPath": [],
+      "subtasks": [],
+      "reviews": [],
+      "createdAt": "2026-10-09T14:15:15.564Z",
+      "updatedAt": "2026-10-09T14:15:15.565Z"
     }
   ],
-  "updatedAt": "2026-10-09T14:11:35.667Z"
+  "updatedAt": "2026-10-09T14:15:15.565Z"
 }

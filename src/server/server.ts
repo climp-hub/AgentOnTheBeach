@@ -689,6 +689,106 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
+  app.post('/api/engagements/:id/report', async (req: Request, res: Response) => {
+    const engagementId = String(req.params.id);
+    const { leadSignoffId } = req.body;
+    try {
+      const result = await engine.findings.generateEngagementReport(engagementId, leadSignoffId);
+      res.json({
+        success: true,
+        deliverable: result.deliverableRef,
+        filePath: result.filePath,
+        markdown: result.markdown
+      });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/engagements/:id/report', (req: Request, res: Response) => {
+    const engagementId = String(req.params.id);
+    const eng = engine.engagements.getEngagement(engagementId);
+    if (!eng) {
+      return res.status(404).json({ success: false, error: 'Engagement not found' });
+    }
+    const filePath = path.resolve(process.cwd(), 'workspace', engagementId, 'deliverable.md');
+    try {
+      const fsSync = require('fs');
+      if (!fsSync.existsSync(filePath)) {
+        return res.status(404).json({ success: false, error: 'Report deliverable not yet generated' });
+      }
+      const markdown = fsSync.readFileSync(filePath, 'utf-8');
+      res.json({ success: true, engagementId, markdown });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // QA & Security Findings APIs
+  app.get('/api/findings', (req: Request, res: Response) => {
+    const { engagementId } = req.query;
+    const findings = engine.findings.getFindings(engagementId as string);
+    res.json({ success: true, count: findings.length, findings });
+  });
+
+  app.get('/api/findings/:id', (req: Request, res: Response) => {
+    const finding = engine.findings.getFinding(String(req.params.id));
+    if (!finding) {
+      return res.status(404).json({ success: false, error: 'Finding not found' });
+    }
+    res.json({ success: true, finding });
+  });
+
+  app.post('/api/findings', (req: Request, res: Response) => {
+    const { engagementId, taskId, title, severity, cvssScore, cwe, description, affectedAsset, evidenceRef, proofOfConcept, remediation, authorId } = req.body;
+    if (!engagementId || !title || !affectedAsset || !evidenceRef || !authorId) {
+      return res.status(400).json({ success: false, error: 'engagementId, title, affectedAsset, evidenceRef, and authorId are required' });
+    }
+
+    try {
+      const finding = engine.findings.createFinding({
+        engagementId,
+        taskId,
+        title,
+        severity,
+        cvssScore,
+        cwe: cwe || 'CWE-200',
+        description: description || title,
+        affectedAsset,
+        evidenceRef,
+        proofOfConcept: proofOfConcept || 'Proof of concept evidence verified.',
+        remediation: remediation || 'Remediate following vendor security best practices.',
+        authorId
+      });
+      res.status(201).json({ success: true, finding });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/findings/:id/review', (req: Request, res: Response) => {
+    const findingId = String(req.params.id);
+    const { reviewerId, decision, feedback, adjustedCvssScore, adjustedSeverity } = req.body;
+    if (!reviewerId || !decision) {
+      return res.status(400).json({ success: false, error: 'reviewerId and decision are required' });
+    }
+
+    try {
+      const finding = engine.findings.reviewFinding({
+        findingId,
+        reviewerId,
+        decision,
+        feedback: feedback || 'Independent QA review completed.',
+        adjustedCvssScore,
+        adjustedSeverity
+      });
+      res.json({ success: true, finding });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+
 
   // Tasks
   app.get('/api/tasks', (req: Request, res: Response) => {

@@ -630,6 +630,33 @@ export interface EngagementDeliverableRef {
   createdAt: string;
 }
 
+export type FindingSeverity = 'critical' | 'high' | 'medium' | 'low' | 'informational';
+export type FindingReviewStatus = 'draft' | 'under_review' | 'changes_requested' | 'approved' | 'rejected';
+
+export interface SecurityFinding {
+  id: string;
+  engagementId: string;
+  taskId?: string;
+  title: string;
+  severity: FindingSeverity;
+  cvssScore: number;
+  cwe: string;
+  description: string;
+  affectedAsset: string;
+  evidenceRef: string;
+  proofOfConcept: string;
+  remediation: string;
+  authorId: string;
+  authorName: string;
+  reviewerId?: string;
+  reviewerName?: string;
+  reviewStatus: FindingReviewStatus;
+  reviewFeedback?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+
 export interface SecurityEngagement {
   id: string;
   name: string;

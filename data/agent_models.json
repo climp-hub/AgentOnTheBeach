@@ -15,7 +15,7 @@
     "agentId": "qa-chloe",
     "provider": "anthropic",
     "model": "claude-3-opus-20240229",
-    "updatedAt": "2026-10-09T14:11:34.055Z"
+    "updatedAt": "2026-10-09T14:15:13.617Z"
   },
   "lead-elena": {
     "agentId": "lead-elena",
