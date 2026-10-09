@@ -3,6 +3,10 @@ import { FileSystemTool } from './FileSystemTool';
 import { CommandRunnerTool } from './CommandRunnerTool';
 import { WebSearchTool } from './WebSearchTool';
 import { GitTool } from './GitTool';
+import { DnsReconTool } from './DnsReconTool';
+import { HttpProbeTool } from './HttpProbeTool';
+import { CodeAuditTool } from './CodeAuditTool';
+import { PortScanTool } from './PortScanTool';
 
 export class ToolRegistry {
   private static tools: Map<string, ITool> = new Map();
@@ -12,6 +16,10 @@ export class ToolRegistry {
     this.register(new CommandRunnerTool());
     this.register(new WebSearchTool());
     this.register(new GitTool());
+    this.register(new DnsReconTool());
+    this.register(new HttpProbeTool());
+    this.register(new CodeAuditTool());
+    this.register(new PortScanTool());
   }
 
   static register(tool: ITool): void {

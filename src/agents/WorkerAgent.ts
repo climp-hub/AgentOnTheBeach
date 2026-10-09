@@ -44,6 +44,29 @@ Provide your detailed, production-quality implementation, findings, or test resu
       toolLogs.push(`🌿 [Tool: Git] Linked workspace changes to branch: ${gitRes.data.branch}`);
     }
 
+    // Cybersecurity Tool Execution
+    const subTitleLower = subtask.title.toLowerCase();
+    if (subTitleLower.includes('recon') || subTitleLower.includes('dns') || subTitleLower.includes('asset')) {
+      const targetDomain = task.description.match(/(?:\[|https?:\/\/)([a-zA-Z0-9_\-\.]+)/)?.[1] || 'localhost';
+      const dnsRes = await ToolRegistry.execute('dns_recon', { domain: targetDomain });
+      if (dnsRes.success) {
+        toolLogs.push(`🔍 [Tool: DnsRecon] Passive reconnaissance:\n${dnsRes.output}`);
+        this.emitEvent('task:progress', `🔍 ${this.profile.name} performed passive DNS enumeration on ${targetDomain}`, undefined, task.id);
+      }
+    } else if (subTitleLower.includes('web') || subTitleLower.includes('api') || subTitleLower.includes('http') || subTitleLower.includes('endpoint')) {
+      const probeRes = await ToolRegistry.execute('http_probe', { target: 'https://localhost', activeProbe: false });
+      if (probeRes.success) {
+        toolLogs.push(`🌐 [Tool: HttpProbe] HTTP security posture evaluation:\n${probeRes.output}`);
+        this.emitEvent('task:progress', `🌐 ${this.profile.name} inspected HTTP headers and security configurations`, undefined, task.id);
+      }
+    } else if (subTitleLower.includes('code') || subTitleLower.includes('audit') || subTitleLower.includes('sast') || subTitleLower.includes('review')) {
+      const auditRes = await ToolRegistry.execute('code_audit', { sourceCode: result });
+      if (auditRes.success) {
+        toolLogs.push(`🛡️ [Tool: CodeAudit] Static code security audit:\n${auditRes.output}`);
+        this.emitEvent('task:progress', `🛡️ ${this.profile.name} completed SAST security vulnerability audit`, undefined, task.id);
+      }
+    }
+
     // Real Tool Execution: Extract code and persist to disk in workspace/<taskId>/
     try {
       const taskDir = `${task.id}`;

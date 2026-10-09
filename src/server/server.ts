@@ -7,6 +7,7 @@ import { OfficeWebSocketManager } from './ws';
 import { Department, TaskPriority } from '../core/types';
 import { MODEL_CATALOG, getModelConfig, getAvailableModels } from '../core/models';
 import { ProviderFactory } from '../providers/ProviderFactory';
+import { ToolRegistry } from '../tools/ToolRegistry';
 
 import path from 'path';
 
@@ -244,6 +245,55 @@ export function createServer(engine: OfficeEngine) {
       success: true,
       telemetry: ProviderFactory.getTelemetry()
     });
+  });
+
+  // Controlled Tool Execution & Telemetry APIs
+  app.get('/api/tools', (req: Request, res: Response) => {
+    const tools = ToolRegistry.getAll().map(t => ({
+      name: t.name,
+      description: t.description,
+      isActiveTesting: Boolean(t.isActiveTesting),
+      requiredPermission: t.requiredPermission
+    }));
+    res.json({ success: true, count: tools.length, tools });
+  });
+
+  app.post('/api/tools/execute', async (req: Request, res: Response) => {
+    const { employeeId, toolName, toolParams, engagementId, taskId } = req.body;
+    if (!employeeId || !toolName) {
+      return res.status(400).json({ success: false, error: 'employeeId and toolName are required' });
+    }
+
+    try {
+      const record = await engine.tools.executeTool({
+        employeeId,
+        toolName,
+        toolParams: toolParams || {},
+        engagementId,
+        taskId
+      });
+      res.json({ success: true, execution: record });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/tools/executions', (req: Request, res: Response) => {
+    const { engagementId, employeeId, taskId } = req.query;
+    const records = engine.tools.getExecutions({
+      engagementId: engagementId as string,
+      employeeId: employeeId as string,
+      taskId: taskId as string
+    });
+    res.json({ success: true, count: records.length, executions: records });
+  });
+
+  app.get('/api/tools/executions/:id', (req: Request, res: Response) => {
+    const record = engine.tools.getExecution(String(req.params.id));
+    if (!record) {
+      return res.status(404).json({ success: false, error: 'Tool execution record not found' });
+    }
+    res.json({ success: true, execution: record });
   });
 
   // Full HR & Recruitment Workflow APIs

@@ -8,6 +8,7 @@ import { ChatManager } from './ChatManager';
 import { CompanyStateService } from './CompanyStateService';
 import { HRRecruitmentService } from './HRRecruitmentService';
 import { EngagementService } from './EngagementService';
+import { ToolExecutionService } from './ToolExecutionService';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
 import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand, SecurityEngagement } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
@@ -25,6 +26,7 @@ export class OfficeEngine {
   public companyStateService: CompanyStateService;
   public hr: HRRecruitmentService;
   public engagements: EngagementService;
+  public tools: ToolExecutionService;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
   private socialInterval: NodeJS.Timeout | null = null;
@@ -63,6 +65,7 @@ export class OfficeEngine {
     this.companyStateService = new CompanyStateService(this.org, this.taskBoard, this.workdayScheduler, this.memoryManager);
     this.hr = new HRRecruitmentService(this.org, this.bus);
     this.engagements = new EngagementService(this.org, this.bus);
+    this.tools = new ToolExecutionService(this.org, this.engagements, this.taskBoard, this.bus);
 
     this.bus.on('office_event', (event: OfficeEvent) => {
       this.recentEvents.push(event);

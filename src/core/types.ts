@@ -747,6 +747,25 @@ export interface CompanyExecutiveState {
   }>;
 }
 
+export interface ToolExecutionRecord {
+  id: string;
+  toolName: string;
+  employeeId: string;
+  employeeName: string;
+  taskId?: string;
+  engagementId?: string;
+  target?: string;
+  isActiveTesting?: boolean;
+  params: Record<string, any>;
+  sanitizedOutput: string;
+  rawOutputRef?: string;
+  success: boolean;
+  error?: string;
+  startedAt: string;
+  completedAt: string;
+  durationMs: number;
+}
+
 export interface ManagerActionCommand {
   type: 
     | 'create_task' 

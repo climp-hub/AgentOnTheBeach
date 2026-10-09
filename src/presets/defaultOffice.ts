@@ -213,7 +213,7 @@ export const DEFAULT_OFFICE_AGENTS: AgentProfile[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
     permissions: {
       canExecuteTools: true,
-      allowedTools: ['web_search', 'file_system', 'git_ops', 'command_runner', 'dns_recon', 'port_scan', 'code_audit'],
+      allowedTools: ['web_search', 'file_system', 'git_ops', 'command_runner', 'dns_recon', 'port_scan', 'code_audit', 'http_probe'],
       canRunActiveTesting: true,
       canApproveHires: false,
       canAuthorizeEngagements: false,
@@ -556,7 +556,7 @@ export const DEFAULT_OFFICE_AGENTS: AgentProfile[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
     permissions: {
       canExecuteTools: true,
-      allowedTools: ['web_search', 'file_system', 'git_ops', 'command_runner', 'dns_recon', 'port_scan', 'code_audit'],
+      allowedTools: ['web_search', 'file_system', 'git_ops', 'command_runner', 'dns_recon', 'port_scan', 'code_audit', 'http_probe'],
       canRunActiveTesting: true,
       canApproveHires: false,
       canAuthorizeEngagements: false,
