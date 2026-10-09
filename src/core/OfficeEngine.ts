@@ -9,9 +9,9 @@ import { CompanyStateService } from './CompanyStateService';
 import { HRRecruitmentService } from './HRRecruitmentService';
 import { EngagementService } from './EngagementService';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
-import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand } from './types';
+import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand, SecurityEngagement } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
-import { TeamLeadAgent } from '../agents/TeamLeadAgent';
+import { TeamLeadAgent, CapacityAssessmentResult } from '../agents/TeamLeadAgent';
 import { WorkerAgent } from '../agents/WorkerAgent';
 
 export class OfficeEngine {
@@ -527,6 +527,13 @@ export class OfficeEngine {
         return `Meeting "${m.title}" concluded and committed to memory.`;
       }
 
+      case 'delegate_engagement': {
+        const { engagementId } = params;
+        if (!engagementId) return 'engagementId is required.';
+        const res = await this.delegateEngagementToLead(engagementId);
+        return `Engagement "${res.engagement.name}" delegated to Lead ${res.lead.profile.name}. ${res.tasks.length} tasks scheduled with dependencies.`;
+      }
+
       default:
         return 'Action executed and verified by Office Manager.';
     }
@@ -541,5 +548,140 @@ export class OfficeEngine {
   ) {
     return await this.chatManager.requestCollaboration(requesterId, targetId, reason, urgent, channel);
   }
+
+  /**
+   * Delegates an authorized security engagement to its department lead.
+   * The lead performs a skill & capacity assessment, decomposes the engagement
+   * into a dependency-chained task hierarchy, and assigns specialist employees.
+   */
+  public async delegateEngagementToLead(engagementId: string): Promise<{
+    engagement: SecurityEngagement;
+    lead: TeamLeadAgent;
+    capacityAssessment: CapacityAssessmentResult;
+    tasks: Task[];
+  }> {
+    const engagement = this.engagements.getEngagement(engagementId);
+    if (!engagement) {
+      throw new Error(`Engagement with ID "${engagementId}" not found.`);
+    }
+
+    if (engagement.status !== 'authorized' && engagement.status !== 'in_progress') {
+      throw new Error(`Engagement "${engagement.name}" cannot be delegated. Current status is "${engagement.status}", must be "authorized" or "in_progress".`);
+    }
+
+    // Determine lead
+    let lead: TeamLeadAgent | undefined;
+    if (engagement.projectLeadId) {
+      const agent = this.org.getAgent(engagement.projectLeadId);
+      if (agent instanceof TeamLeadAgent) {
+        lead = agent;
+      }
+    }
+
+    if (!lead) {
+      lead = this.org.getDepartmentLead(engagement.assignedDepartment);
+    }
+
+    if (!lead) {
+      const allLeads = this.org.getTeamLeads();
+      if (allLeads.length > 0) {
+        lead = allLeads[0];
+      }
+    }
+
+    if (!lead) {
+      throw new Error(`No qualified Team Lead found for department "${engagement.assignedDepartment}".`);
+    }
+
+    // Ensure project lead is assigned
+    if (engagement.projectLeadId !== lead.profile.id) {
+      this.engagements.assignProjectLead(engagement.id, lead.profile.id);
+    }
+
+    // Available workers in department or lead's supervisees
+    let availableWorkers = this.org.getWorkersForLead(lead.profile.id);
+    if (availableWorkers.length === 0) {
+      availableWorkers = this.org.getDepartmentWorkers(engagement.assignedDepartment);
+    }
+    if (availableWorkers.length === 0) {
+      availableWorkers = this.org.getAllAgents().filter(a => a instanceof WorkerAgent) as WorkerAgent[];
+    }
+
+    // Assess capacity
+    const requiredSkills: string[] = ['recon', 'web_api_security', 'appsec', 'reporting'];
+    const capacityAssessment = lead.assessCapacityAndSkills(requiredSkills, availableWorkers);
+
+    // Lead plans engagement tasks
+    const plannedTasks = lead.planEngagementTasks(engagement, availableWorkers);
+
+    const createdTasks: Task[] = [];
+    const manager = this.org.getManager();
+
+    for (let i = 0; i < plannedTasks.length; i++) {
+      const pt = plannedTasks[i];
+      const dependsOn: string[] = [];
+      if (pt.dependencyIndex !== undefined && pt.dependencyIndex >= 0 && pt.dependencyIndex < createdTasks.length) {
+        dependsOn.push(createdTasks[pt.dependencyIndex].id);
+      }
+
+      const task = this.taskBoard.createTask(
+        pt.title,
+        pt.description,
+        engagement.assignedDepartment,
+        pt.priority,
+        lead.profile.name,
+        {
+          engagementId: engagement.id,
+          dependsOn,
+          acceptanceCriteria: pt.acceptanceCriteria,
+          assignedLeadId: lead.profile.id,
+          assignedWorkerId: pt.assignedWorkerId,
+          assignedManagerId: manager?.profile.id,
+          reviewers: [lead.profile.id]
+        }
+      );
+
+      this.engagements.linkTask(engagement.id, task.id);
+      createdTasks.push(task);
+    }
+
+    this.engagements.updateStatus(
+      engagement.id, 
+      'in_progress', 
+      `Decomposed into ${createdTasks.length} dependency-chained tasks by Lead ${lead.profile.name}`
+    );
+
+    this.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'engagement:delegated',
+      timestamp: new Date().toISOString(),
+      agentId: lead.profile.id,
+      agentName: lead.profile.name,
+      message: `🏢 Lead ${lead.profile.name} decomposed Engagement "${engagement.name}" into ${createdTasks.length} chained tasks. Capacity: ${capacityAssessment.recommendation.toUpperCase()}`,
+      data: {
+        engagementId: engagement.id,
+        leadId: lead.profile.id,
+        taskCount: createdTasks.length,
+        capacityAssessment
+      }
+    });
+
+    await this.chatManager.postMessage('#all-beach-office', {
+      authorId: lead.profile.id,
+      authorName: lead.profile.name,
+      authorAvatar: lead.profile.avatar,
+      authorDepartment: lead.profile.department,
+      authorRole: lead.profile.level,
+      content: `📋 **Engagement Delegation**: "${engagement.name}" decomposed into ${createdTasks.length} sequential milestones. Lead: ${lead.profile.name}. Status: IN_PROGRESS.`
+    }).catch(() => {});
+
+    return {
+      engagement,
+      lead,
+      capacityAssessment,
+      tasks: createdTasks
+    };
+  }
 }
+
 

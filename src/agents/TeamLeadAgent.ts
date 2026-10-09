@@ -1,11 +1,134 @@
 import { EventEmitter } from 'events';
 import { BaseAgent } from './BaseAgent';
-import { AgentProfile, SubTask, Task, TaskReview } from '../core/types';
+import { 
+  AgentProfile, 
+  SubTask, 
+  Task, 
+  TaskReview, 
+  SecurityEngagement, 
+  TaskPriority 
+} from '../core/types';
 import { WorkerAgent } from './WorkerAgent';
+
+export interface PlannedEngagementTask {
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  assignedWorkerId: string;
+  dependencyIndex?: number; // index of prerequisite task in this plan
+  acceptanceCriteria: string[];
+}
+
+export interface CapacityAssessmentResult {
+  hasSufficientCapacity: boolean;
+  qualifiedWorkerIds: string[];
+  missingSkills: string[];
+  recommendation: 'proceed' | 'request_cross_department_support' | 'recommend_recruitment';
+  notes: string;
+}
 
 export class TeamLeadAgent extends BaseAgent {
   constructor(profile: AgentProfile, bus: EventEmitter) {
     super(profile, bus);
+  }
+
+  public assessCapacityAndSkills(requiredSkills: string[], availableWorkers: WorkerAgent[]): CapacityAssessmentResult {
+    const qualified: string[] = [];
+    const missing: string[] = [];
+
+    for (const skill of requiredSkills) {
+      const match = availableWorkers.find(w => 
+        w.profile.skills.some(s => s.toLowerCase().includes(skill.toLowerCase()) || skill.toLowerCase().includes(s.toLowerCase()))
+      );
+      if (match) {
+        if (!qualified.includes(match.profile.id)) qualified.push(match.profile.id);
+      } else {
+        if (!missing.includes(skill)) missing.push(skill);
+      }
+    }
+
+    if (missing.length === 0 && availableWorkers.length > 0) {
+      return {
+        hasSufficientCapacity: true,
+        qualifiedWorkerIds: qualified,
+        missingSkills: [],
+        recommendation: 'proceed',
+        notes: `Department has sufficient qualified specialist capacity across: ${requiredSkills.join(', ')}.`
+      };
+    }
+
+    if (availableWorkers.length === 0) {
+      return {
+        hasSufficientCapacity: false,
+        qualifiedWorkerIds: [],
+        missingSkills: requiredSkills,
+        recommendation: 'recommend_recruitment',
+        notes: `Zero available specialist workers in ${this.profile.department}. Recruitment recommended immediately.`
+      };
+    }
+
+    return {
+      hasSufficientCapacity: false,
+      qualifiedWorkerIds: qualified,
+      missingSkills: missing,
+      recommendation: 'request_cross_department_support',
+      notes: `Specialist skill gap detected in ${missing.join(', ')}. Recommend cross-department delegation or targeted recruitment.`
+    };
+  }
+
+  public planEngagementTasks(engagement: SecurityEngagement, availableWorkers: WorkerAgent[]): PlannedEngagementTask[] {
+    const defaultWorker = availableWorkers[0]?.profile.id || 'worker-unassigned';
+    const targetsSummary = engagement.scope.targets.join(', ');
+
+    return [
+      {
+        title: `Reconnaissance & Asset Mapping: ${engagement.name}`,
+        description: `Perform passive discovery, DNS/TLS metadata enumeration, and verify in-scope asset boundaries for [${targetsSummary}]. Exclude: [${engagement.scope.exclusions.join(', ') || 'None'}].`,
+        priority: engagement.priority,
+        assignedWorkerId: availableWorkers[0]?.profile.id || defaultWorker,
+        acceptanceCriteria: [
+          'All reachable in-scope hosts verified against scope targets',
+          'Passive DNS and TLS metadata collected without active probes',
+          'Zero requests sent to excluded domains'
+        ]
+      },
+      {
+        title: `Web & API Security Assessment: ${engagement.name}`,
+        description: `Map endpoints, inspect authentication boundaries, evaluate parameter validation, and analyze API logic on verified assets.`,
+        priority: engagement.priority,
+        assignedWorkerId: availableWorkers[1]?.profile.id || availableWorkers[0]?.profile.id || defaultWorker,
+        dependencyIndex: 0, // Depends on Task 0 (Recon)
+        acceptanceCriteria: [
+          'Endpoint inventory mapped from recon assets',
+          'Authentication token expiry and boundary checks executed',
+          'Reproducible evidence recorded with HTTP requests/responses'
+        ]
+      },
+      {
+        title: `Independent QA & Severity Validation: ${engagement.name}`,
+        description: `Independently validate candidate findings, verify CVSS score calculation, test reproducibility, and audit false positives.`,
+        priority: engagement.priority,
+        assignedWorkerId: availableWorkers[2]?.profile.id || availableWorkers[0]?.profile.id || defaultWorker,
+        dependencyIndex: 1, // Depends on Task 1 (Security Assessment)
+        acceptanceCriteria: [
+          'Finding author is NOT the reviewer (independent peer review enforced)',
+          'CVSS severity scoring matches reproducible evidence',
+          'Technical remediation recommendations verified'
+        ]
+      },
+      {
+        title: `Executive Client Deliverable & Remediation Report: ${engagement.name}`,
+        description: `Compile comprehensive evidence-backed cybersecurity report, Executive Summary, Technical Findings with proof-of-concept, and actionable remediation roadmap.`,
+        priority: engagement.priority,
+        assignedWorkerId: this.profile.id, // Lead coordinates deliverable
+        dependencyIndex: 2, // Depends on Task 2 (QA Validation)
+        acceptanceCriteria: [
+          'Executive Summary clearly describes risk posture',
+          'Technical findings include raw verifiable proof-of-concept evidence',
+          'Remediation guide ready for client CISO presentation'
+        ]
+      }
+    ];
   }
 
   public async planSubtasks(task: Task, availableWorkers: WorkerAgent[]): Promise<Array<{ title: string; description: string; workerId: string }>> {
@@ -36,7 +159,6 @@ Do not include any extra markdown formatting or prose, just the JSON array.`;
         systemPrompt: this.getEffectiveSystemPrompt()
       });
 
-      // Attempt to parse JSON from response
       const jsonMatch = response.match(/\[\s*\{[\s\S]*\}\s*\]/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
@@ -44,23 +166,22 @@ Do not include any extra markdown formatting or prose, just the JSON array.`;
         return parsed;
       }
     } catch (e) {
-      // Fallback if model did not return exact JSON
+      // Fallback
     }
 
-    // Default robust breakdown fallback
     this.setStatus('idle');
     const primaryWorker = availableWorkers[0];
     const secondaryWorker = availableWorkers[1] || availableWorkers[0];
 
     return [
       {
-        title: `Core Architecture & Implementation: ${task.title}`,
-        description: `Implement the primary logic, functional specifications, and core deliverable for ${task.title}.`,
+        title: `Core Tactical Execution: ${task.title}`,
+        description: `Execute the primary security logic, tooling scans, and evidence collection for ${task.title}.`,
         workerId: primaryWorker ? primaryWorker.profile.id : 'worker-1'
       },
       {
-        title: `Validation, Documentation & Quality Assurance: ${task.title}`,
-        description: `Verify correctness, write tests, and document edge cases and operational procedures for ${task.title}.`,
+        title: `Validation & Proof Verification: ${task.title}`,
+        description: `Verify technical findings, ensure zero false positives, and document reproducible evidence for ${task.title}.`,
         workerId: secondaryWorker ? secondaryWorker.profile.id : (primaryWorker ? primaryWorker.profile.id : 'worker-1')
       }
     ];
@@ -75,8 +196,8 @@ Deliverable Content:
 ${deliverableContent.slice(0, 1500)}
 
 Evaluate:
-1. Technical correctness and completeness.
-2. Adherence to best practices.
+1. Technical correctness and reproducibility of evidence.
+2. Scope compliance and zero-defect quality.
 3. Readiness for Manager signoff.
 
 Provide your review verdict. Format:
@@ -102,4 +223,3 @@ Feedback: [Your actionable feedback and recommendations]`;
     return review;
   }
 }
-

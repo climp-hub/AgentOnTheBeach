@@ -240,7 +240,661 @@
       "createdBy": "boss-user",
       "createdAt": "2026-10-09T13:56:12.343Z",
       "updatedAt": "2026-10-09T13:56:12.343Z"
+    },
+    {
+      "id": "eng-588513-4h8",
+      "name": "Test Bank Security Audit 1791554588512",
+      "description": "API security assessment with chained tasks",
+      "workType": "web_api_assessment",
+      "clientName": "Test Bank",
+      "scope": {
+        "targets": [
+          "testbank.internal"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "in_progress",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [
+        "task-588515-ntw",
+        "task-588515-wv7",
+        "task-588516-5jq",
+        "task-588517-uw7"
+      ],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Approved by Ava Stone",
+          "timestamp": "2026-10-09T14:03:08.514Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:08.513Z",
+      "updatedAt": "2026-10-09T14:03:08.517Z"
+    },
+    {
+      "id": "eng-606939-t8e",
+      "name": "Test Bank Security Audit 1791554606939",
+      "description": "API security assessment with chained tasks",
+      "workType": "web_api_assessment",
+      "clientName": "Test Bank",
+      "scope": {
+        "targets": [
+          "testbank.internal"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "in_progress",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [
+        "task-606941-1ul",
+        "task-606942-263",
+        "task-606943-i0o",
+        "task-606944-itx"
+      ],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Approved by Ava Stone",
+          "timestamp": "2026-10-09T14:03:26.941Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:26.939Z",
+      "updatedAt": "2026-10-09T14:03:26.944Z"
+    },
+    {
+      "id": "eng-607028-2ad",
+      "name": "API Gateway PenTest 1791554606961",
+      "description": "Authorized security engagement: API Gateway PenTest 1791554606961",
+      "workType": "web_api_assessment",
+      "clientName": "Gateway Global",
+      "scope": {
+        "targets": [
+          "gateway.global.internal"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "in_progress",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [
+        "task-607041-oc1",
+        "task-607042-2og",
+        "task-607042-0va",
+        "task-607043-y97"
+      ],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "boss-user",
+          "approverName": "Boss / Executive Approver",
+          "role": "BOSS",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Engagement authorized upon creation.",
+          "timestamp": "2026-10-09T14:03:27.028Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:27.028Z",
+      "updatedAt": "2026-10-09T14:03:27.044Z"
+    },
+    {
+      "id": "eng-612134-h08",
+      "name": "Acme Fintech Authorized API Pentest",
+      "description": "Comprehensive OAuth2 authentication and GraphQL endpoint assessment.",
+      "workType": "web_api_assessment",
+      "clientName": "Acme Fintech Corp",
+      "clientContact": "ciso@acmefintech.com",
+      "scope": {
+        "targets": [
+          "api.acmefintech.com",
+          "auth.acmefintech.com"
+        ],
+        "exclusions": [
+          "api.acmefintech.com",
+          "billing.acmefintech.com"
+        ],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "high",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:32.134Z",
+      "updatedAt": "2026-10-09T14:03:32.134Z"
+    },
+    {
+      "id": "eng-612140-ud0",
+      "name": "CyberShield Banking Mobile API Review",
+      "description": "Zero-trust API authorization pentest.",
+      "workType": "web_api_assessment",
+      "clientName": "CyberShield Banking",
+      "scope": {
+        "targets": [
+          "api.cybershield.bank"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "authorized",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Client authorization and testing window signed off by CISO.",
+          "timestamp": "2026-10-09T14:03:32.142Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:32.141Z",
+      "updatedAt": "2026-10-09T14:03:32.142Z"
+    },
+    {
+      "id": "eng-612145-d8m",
+      "name": "IoT Gateway Firmware Reverse Engineering",
+      "description": "Binary analysis of client supplied IoT hub firmware image.",
+      "workType": "malware_analysis",
+      "clientName": "SecureIoT Labs",
+      "scope": {
+        "targets": [
+          "firmware_sample_v2.bin"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:32.145Z",
+      "updatedAt": "2026-10-09T14:03:32.146Z"
+    },
+    {
+      "id": "eng-612150-mud",
+      "name": "External Assessment for https://target-portal.alpha-defense.com",
+      "description": "Initiated by Boss directive for authorized target https://target-portal.alpha-defense.com",
+      "workType": "web_api_assessment",
+      "clientName": "Alpha Defense Client",
+      "scope": {
+        "targets": [
+          "target-portal.alpha-defense.com"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "urgent",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "boss-user",
+      "createdAt": "2026-10-09T14:03:32.150Z",
+      "updatedAt": "2026-10-09T14:03:32.150Z"
+    },
+    {
+      "id": "eng-625978-tdb",
+      "name": "Acme Fintech Authorized API Pentest",
+      "description": "Comprehensive OAuth2 authentication and GraphQL endpoint assessment.",
+      "workType": "web_api_assessment",
+      "clientName": "Acme Fintech Corp",
+      "clientContact": "ciso@acmefintech.com",
+      "scope": {
+        "targets": [
+          "api.acmefintech.com",
+          "auth.acmefintech.com"
+        ],
+        "exclusions": [
+          "api.acmefintech.com",
+          "billing.acmefintech.com"
+        ],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "high",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:45.978Z",
+      "updatedAt": "2026-10-09T14:03:45.978Z"
+    },
+    {
+      "id": "eng-625983-od2",
+      "name": "CyberShield Banking Mobile API Review",
+      "description": "Zero-trust API authorization pentest.",
+      "workType": "web_api_assessment",
+      "clientName": "CyberShield Banking",
+      "scope": {
+        "targets": [
+          "api.cybershield.bank"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "authorized",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Client authorization and testing window signed off by CISO.",
+          "timestamp": "2026-10-09T14:03:45.984Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:45.983Z",
+      "updatedAt": "2026-10-09T14:03:45.984Z"
+    },
+    {
+      "id": "eng-625987-ekv",
+      "name": "IoT Gateway Firmware Reverse Engineering",
+      "description": "Binary analysis of client supplied IoT hub firmware image.",
+      "workType": "malware_analysis",
+      "clientName": "SecureIoT Labs",
+      "scope": {
+        "targets": [
+          "firmware_sample_v2.bin"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:45.987Z",
+      "updatedAt": "2026-10-09T14:03:45.988Z"
+    },
+    {
+      "id": "eng-625990-ehg",
+      "name": "External Assessment for https://target-portal.alpha-defense.com",
+      "description": "Initiated by Boss directive for authorized target https://target-portal.alpha-defense.com",
+      "workType": "web_api_assessment",
+      "clientName": "Alpha Defense Client",
+      "scope": {
+        "targets": [
+          "target-portal.alpha-defense.com"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "urgent",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "boss-user",
+      "createdAt": "2026-10-09T14:03:45.990Z",
+      "updatedAt": "2026-10-09T14:03:45.990Z"
+    },
+    {
+      "id": "eng-626408-ttn",
+      "name": "Test Bank Security Audit 1791554626408",
+      "description": "API security assessment with chained tasks",
+      "workType": "web_api_assessment",
+      "clientName": "Test Bank",
+      "scope": {
+        "targets": [
+          "testbank.internal"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "in_progress",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [
+        "task-626411-pd2",
+        "task-626412-j2a",
+        "task-626413-yoo",
+        "task-626413-mnw"
+      ],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Approved by Ava Stone",
+          "timestamp": "2026-10-09T14:03:46.410Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:46.409Z",
+      "updatedAt": "2026-10-09T14:03:46.414Z"
+    },
+    {
+      "id": "eng-626487-wq3",
+      "name": "API Gateway PenTest 1791554626433",
+      "description": "Authorized security engagement: API Gateway PenTest 1791554626433",
+      "workType": "web_api_assessment",
+      "clientName": "Gateway Global",
+      "scope": {
+        "targets": [
+          "gateway.global.internal"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "in_progress",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [
+        "task-626500-2jm",
+        "task-626501-pny",
+        "task-626501-4jk",
+        "task-626502-ewl"
+      ],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "boss-user",
+          "approverName": "Boss / Executive Approver",
+          "role": "BOSS",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Engagement authorized upon creation.",
+          "timestamp": "2026-10-09T14:03:46.487Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:03:46.487Z",
+      "updatedAt": "2026-10-09T14:03:46.503Z"
+    },
+    {
+      "id": "eng-657425-fll",
+      "name": "Acme Fintech Authorized API Pentest",
+      "description": "Comprehensive OAuth2 authentication and GraphQL endpoint assessment.",
+      "workType": "web_api_assessment",
+      "clientName": "Acme Fintech Corp",
+      "clientContact": "ciso@acmefintech.com",
+      "scope": {
+        "targets": [
+          "api.acmefintech.com",
+          "auth.acmefintech.com"
+        ],
+        "exclusions": [
+          "api.acmefintech.com",
+          "billing.acmefintech.com"
+        ],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "high",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:04:17.425Z",
+      "updatedAt": "2026-10-09T14:04:17.425Z"
+    },
+    {
+      "id": "eng-657430-vhu",
+      "name": "CyberShield Banking Mobile API Review",
+      "description": "Zero-trust API authorization pentest.",
+      "workType": "web_api_assessment",
+      "clientName": "CyberShield Banking",
+      "scope": {
+        "targets": [
+          "api.cybershield.bank"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "authorized",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Client authorization and testing window signed off by CISO.",
+          "timestamp": "2026-10-09T14:04:17.430Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:04:17.430Z",
+      "updatedAt": "2026-10-09T14:04:17.430Z"
+    },
+    {
+      "id": "eng-657433-l2d",
+      "name": "IoT Gateway Firmware Reverse Engineering",
+      "description": "Binary analysis of client supplied IoT hub firmware image.",
+      "workType": "malware_analysis",
+      "clientName": "SecureIoT Labs",
+      "scope": {
+        "targets": [
+          "firmware_sample_v2.bin"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:04:17.433Z",
+      "updatedAt": "2026-10-09T14:04:17.434Z"
+    },
+    {
+      "id": "eng-657437-3ng",
+      "name": "External Assessment for https://target-portal.alpha-defense.com",
+      "description": "Initiated by Boss directive for authorized target https://target-portal.alpha-defense.com",
+      "workType": "web_api_assessment",
+      "clientName": "Alpha Defense Client",
+      "scope": {
+        "targets": [
+          "target-portal.alpha-defense.com"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": false
+      },
+      "status": "pending_authorization",
+      "priority": "urgent",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [],
+      "createdBy": "boss-user",
+      "createdAt": "2026-10-09T14:04:17.437Z",
+      "updatedAt": "2026-10-09T14:04:17.437Z"
+    },
+    {
+      "id": "eng-657888-fdy",
+      "name": "Test Bank Security Audit 1791554657888",
+      "description": "API security assessment with chained tasks",
+      "workType": "web_api_assessment",
+      "clientName": "Test Bank",
+      "scope": {
+        "targets": [
+          "testbank.internal"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "in_progress",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [
+        "task-657890-gmk",
+        "task-657891-9ng",
+        "task-657892-a19",
+        "task-657893-on0"
+      ],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "mgr-ava",
+          "approverName": "Ava Stone",
+          "role": "MANAGER",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Approved by Ava Stone",
+          "timestamp": "2026-10-09T14:04:17.890Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:04:17.888Z",
+      "updatedAt": "2026-10-09T14:04:17.894Z"
+    },
+    {
+      "id": "eng-657970-ejj",
+      "name": "API Gateway PenTest 1791554657913",
+      "description": "Authorized security engagement: API Gateway PenTest 1791554657913",
+      "workType": "web_api_assessment",
+      "clientName": "Gateway Global",
+      "scope": {
+        "targets": [
+          "gateway.global.internal"
+        ],
+        "exclusions": [],
+        "activeTestingAuthorized": true
+      },
+      "status": "in_progress",
+      "priority": "medium",
+      "assignedDepartment": "Security Operations",
+      "projectLeadId": "lead-marcus",
+      "taskIds": [
+        "task-657982-1f3",
+        "task-657984-hdp",
+        "task-657985-md2",
+        "task-657985-xlr"
+      ],
+      "findingIds": [],
+      "reportIds": [],
+      "deliverables": [],
+      "approvals": [
+        {
+          "approverId": "boss-user",
+          "approverName": "Boss / Executive Approver",
+          "role": "BOSS",
+          "decision": "authorized",
+          "scopeApproved": true,
+          "activeTestingApproved": true,
+          "notes": "Engagement authorized upon creation.",
+          "timestamp": "2026-10-09T14:04:17.970Z"
+        }
+      ],
+      "createdBy": "Boss User",
+      "createdAt": "2026-10-09T14:04:17.970Z",
+      "updatedAt": "2026-10-09T14:04:17.986Z"
     }
   ],
-  "updatedAt": "2026-10-09T13:56:12.343Z"
+  "updatedAt": "2026-10-09T14:04:17.986Z"
 }

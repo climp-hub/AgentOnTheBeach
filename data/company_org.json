@@ -196,8 +196,8 @@
       "updatedAt": "2026-01-01T00:00:00.000Z"
     },
     {
-      "id": "dept-test-1791553538014",
-      "name": "Cloud Security Architecture 1791553538014",
+      "id": "dept-test-1791553811458",
+      "name": "Cloud Security Architecture 1791553811458",
       "subunits": [
         "AWS Hardening",
         "Kubernetes Security"
@@ -214,8 +214,96 @@
       ],
       "budgetHeadcount": 5,
       "status": "active",
-      "createdAt": "2026-10-09T13:45:38.014Z",
-      "updatedAt": "2026-10-09T13:45:38.015Z"
+      "createdAt": "2026-10-09T13:50:11.459Z",
+      "updatedAt": "2026-10-09T13:50:11.459Z"
+    },
+    {
+      "id": "dept-test-1791554171784",
+      "name": "Cloud Security Architecture 1791554171784",
+      "subunits": [
+        "AWS Hardening",
+        "Kubernetes Security"
+      ],
+      "description": "Specialized cloud compliance and posture management.",
+      "responsibilities": [
+        "Audit IAM permissions",
+        "Container runtime defense"
+      ],
+      "requiredSkills": [
+        "AWS",
+        "Kubernetes",
+        "Kube-bench"
+      ],
+      "budgetHeadcount": 5,
+      "status": "active",
+      "createdAt": "2026-10-09T13:56:11.784Z",
+      "updatedAt": "2026-10-09T13:56:11.785Z"
+    },
+    {
+      "id": "dept-test-1791554611544",
+      "name": "Cloud Security Architecture 1791554611544",
+      "subunits": [
+        "AWS Hardening",
+        "Kubernetes Security"
+      ],
+      "description": "Specialized cloud compliance and posture management.",
+      "responsibilities": [
+        "Audit IAM permissions",
+        "Container runtime defense"
+      ],
+      "requiredSkills": [
+        "AWS",
+        "Kubernetes",
+        "Kube-bench"
+      ],
+      "budgetHeadcount": 5,
+      "status": "active",
+      "createdAt": "2026-10-09T14:03:31.544Z",
+      "updatedAt": "2026-10-09T14:03:31.545Z"
+    },
+    {
+      "id": "dept-test-1791554625438",
+      "name": "Cloud Security Architecture 1791554625438",
+      "subunits": [
+        "AWS Hardening",
+        "Kubernetes Security"
+      ],
+      "description": "Specialized cloud compliance and posture management.",
+      "responsibilities": [
+        "Audit IAM permissions",
+        "Container runtime defense"
+      ],
+      "requiredSkills": [
+        "AWS",
+        "Kubernetes",
+        "Kube-bench"
+      ],
+      "budgetHeadcount": 5,
+      "status": "active",
+      "createdAt": "2026-10-09T14:03:45.438Z",
+      "updatedAt": "2026-10-09T14:03:45.439Z"
+    },
+    {
+      "id": "dept-test-1791554656878",
+      "name": "Cloud Security Architecture 1791554656878",
+      "subunits": [
+        "AWS Hardening",
+        "Kubernetes Security"
+      ],
+      "description": "Specialized cloud compliance and posture management.",
+      "responsibilities": [
+        "Audit IAM permissions",
+        "Container runtime defense"
+      ],
+      "requiredSkills": [
+        "AWS",
+        "Kubernetes",
+        "Kube-bench"
+      ],
+      "budgetHeadcount": 5,
+      "status": "active",
+      "createdAt": "2026-10-09T14:04:16.878Z",
+      "updatedAt": "2026-10-09T14:04:16.879Z"
     }
   ],
   "agents": [
@@ -342,7 +430,14 @@
       "avatar": "🛡️",
       "reportsTo": "mgr-ava",
       "directReports": [
-        "qa-chloe"
+        "qa-chloe",
+        "agent-1791553752491-eaw9",
+        "agent-1791553799869-841o",
+        "agent-1791553811719-btmj",
+        "agent-1791554172076-28d1",
+        "agent-1791554611877-941w",
+        "agent-1791554625709-5irb",
+        "agent-1791554657156-wt26"
       ],
       "skills": [
         "Offensive Security Operations",
@@ -938,6 +1033,411 @@
         "destination": "workstation",
         "activityStartedAt": "2026-10-09T13:44:01.027Z"
       }
+    },
+    {
+      "id": "agent-1791553811719-btmj",
+      "name": "Rohan Mehta 1791553811718",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "lifecycleStatus": "active",
+      "avatar": "🛡️",
+      "reportsTo": "lead-marcus",
+      "directReports": [],
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "systemPrompt": "You are Rohan Mehta 1791553811718, Cloud Security Pentester in the Security Operations department at Agent Office on the Beach. You execute cybersecurity engagements with rigorous methodology and produce reproducible technical evidence.",
+      "status": "idle",
+      "availability": "available",
+      "createdAt": "2026-10-09T13:50:11.719Z",
+      "permissions": {
+        "canExecuteTools": true,
+        "allowedTools": [
+          "web_search",
+          "file_system",
+          "git_ops",
+          "command_runner",
+          "dns_recon",
+          "port_scan",
+          "code_audit"
+        ],
+        "canRunActiveTesting": true,
+        "canApproveHires": false,
+        "canAuthorizeEngagements": false,
+        "canSignOffDeliverables": false
+      },
+      "onboardingRecord": {
+        "hiredAt": "2026-10-09T13:50:11.719Z",
+        "completedChecklist": [
+          "Workstation allocated",
+          "Firm charter acknowledged",
+          "Security permissions granted"
+        ],
+        "completedAt": "2026-10-09T13:50:11.721Z"
+      },
+      "performanceHistory": [],
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "personality": {
+        "archetype": "The Adversarial Breaker",
+        "summary": "Sharp offensive security mindset, inquisitive probe of boundary conditions and authorization flaws.",
+        "traits": {
+          "curiosity": 9,
+          "sociability": 6,
+          "riskTolerance": 4,
+          "discipline": 9,
+          "creativity": 8,
+          "patience": 8
+        },
+        "preferredHangout": "volleyball",
+        "favoriteDrink": "espresso",
+        "quirk": "Scans HTTP headers between serves on the volleyball court."
+      },
+      "vitals": {
+        "energy": 100,
+        "focus": 95,
+        "stress": 10,
+        "mood": "ecstatic",
+        "productivity": 1.2,
+        "consecutiveWorkMinutes": 0,
+        "totalWorkMinutesToday": 0,
+        "totalBreakMinutesToday": 0,
+        "lastBreakActivity": "First day onboarding welcome"
+      },
+      "routine": {
+        "currentActivity": "arriving",
+        "activityReason": "New team member joining the Beach HQ roster",
+        "destination": "workstation",
+        "activityStartedAt": "2026-10-09T13:50:11.719Z"
+      }
+    },
+    {
+      "id": "agent-1791554172076-28d1",
+      "name": "Rohan Mehta 1791554172074",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "lifecycleStatus": "active",
+      "avatar": "🛡️",
+      "reportsTo": "lead-marcus",
+      "directReports": [],
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "systemPrompt": "You are Rohan Mehta 1791554172074, Cloud Security Pentester in the Security Operations department at Agent Office on the Beach. You execute cybersecurity engagements with rigorous methodology and produce reproducible technical evidence.",
+      "status": "idle",
+      "availability": "available",
+      "createdAt": "2026-10-09T13:56:12.077Z",
+      "permissions": {
+        "canExecuteTools": true,
+        "allowedTools": [
+          "web_search",
+          "file_system",
+          "git_ops",
+          "command_runner",
+          "dns_recon",
+          "port_scan",
+          "code_audit"
+        ],
+        "canRunActiveTesting": true,
+        "canApproveHires": false,
+        "canAuthorizeEngagements": false,
+        "canSignOffDeliverables": false
+      },
+      "onboardingRecord": {
+        "hiredAt": "2026-10-09T13:56:12.077Z",
+        "completedChecklist": [
+          "Workstation allocated",
+          "Firm charter acknowledged",
+          "Security permissions granted"
+        ],
+        "completedAt": "2026-10-09T13:56:12.079Z"
+      },
+      "performanceHistory": [],
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "personality": {
+        "archetype": "The Adversarial Breaker",
+        "summary": "Sharp offensive security mindset, inquisitive probe of boundary conditions and authorization flaws.",
+        "traits": {
+          "curiosity": 9,
+          "sociability": 6,
+          "riskTolerance": 4,
+          "discipline": 9,
+          "creativity": 8,
+          "patience": 8
+        },
+        "preferredHangout": "volleyball",
+        "favoriteDrink": "espresso",
+        "quirk": "Scans HTTP headers between serves on the volleyball court."
+      },
+      "vitals": {
+        "energy": 100,
+        "focus": 95,
+        "stress": 10,
+        "mood": "ecstatic",
+        "productivity": 1.2,
+        "consecutiveWorkMinutes": 0,
+        "totalWorkMinutesToday": 0,
+        "totalBreakMinutesToday": 0,
+        "lastBreakActivity": "First day onboarding welcome"
+      },
+      "routine": {
+        "currentActivity": "arriving",
+        "activityReason": "New team member joining the Beach HQ roster",
+        "destination": "workstation",
+        "activityStartedAt": "2026-10-09T13:56:12.077Z"
+      }
+    },
+    {
+      "id": "agent-1791554611877-941w",
+      "name": "Rohan Mehta 1791554611876",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "lifecycleStatus": "active",
+      "avatar": "🛡️",
+      "reportsTo": "lead-marcus",
+      "directReports": [],
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "systemPrompt": "You are Rohan Mehta 1791554611876, Cloud Security Pentester in the Security Operations department at Agent Office on the Beach. You execute cybersecurity engagements with rigorous methodology and produce reproducible technical evidence.",
+      "status": "idle",
+      "availability": "available",
+      "createdAt": "2026-10-09T14:03:31.878Z",
+      "permissions": {
+        "canExecuteTools": true,
+        "allowedTools": [
+          "web_search",
+          "file_system",
+          "git_ops",
+          "command_runner",
+          "dns_recon",
+          "port_scan",
+          "code_audit"
+        ],
+        "canRunActiveTesting": true,
+        "canApproveHires": false,
+        "canAuthorizeEngagements": false,
+        "canSignOffDeliverables": false
+      },
+      "onboardingRecord": {
+        "hiredAt": "2026-10-09T14:03:31.878Z",
+        "completedChecklist": [
+          "Workstation allocated",
+          "Firm charter acknowledged",
+          "Security permissions granted"
+        ],
+        "completedAt": "2026-10-09T14:03:31.879Z"
+      },
+      "performanceHistory": [],
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "personality": {
+        "archetype": "The Adversarial Breaker",
+        "summary": "Sharp offensive security mindset, inquisitive probe of boundary conditions and authorization flaws.",
+        "traits": {
+          "curiosity": 9,
+          "sociability": 6,
+          "riskTolerance": 4,
+          "discipline": 9,
+          "creativity": 8,
+          "patience": 8
+        },
+        "preferredHangout": "volleyball",
+        "favoriteDrink": "espresso",
+        "quirk": "Scans HTTP headers between serves on the volleyball court."
+      },
+      "vitals": {
+        "energy": 100,
+        "focus": 95,
+        "stress": 10,
+        "mood": "ecstatic",
+        "productivity": 1.2,
+        "consecutiveWorkMinutes": 0,
+        "totalWorkMinutesToday": 0,
+        "totalBreakMinutesToday": 0,
+        "lastBreakActivity": "First day onboarding welcome"
+      },
+      "routine": {
+        "currentActivity": "arriving",
+        "activityReason": "New team member joining the Beach HQ roster",
+        "destination": "workstation",
+        "activityStartedAt": "2026-10-09T14:03:31.878Z"
+      }
+    },
+    {
+      "id": "agent-1791554625709-5irb",
+      "name": "Rohan Mehta 1791554625707",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "lifecycleStatus": "active",
+      "avatar": "🛡️",
+      "reportsTo": "lead-marcus",
+      "directReports": [],
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "systemPrompt": "You are Rohan Mehta 1791554625707, Cloud Security Pentester in the Security Operations department at Agent Office on the Beach. You execute cybersecurity engagements with rigorous methodology and produce reproducible technical evidence.",
+      "status": "idle",
+      "availability": "available",
+      "createdAt": "2026-10-09T14:03:45.709Z",
+      "permissions": {
+        "canExecuteTools": true,
+        "allowedTools": [
+          "web_search",
+          "file_system",
+          "git_ops",
+          "command_runner",
+          "dns_recon",
+          "port_scan",
+          "code_audit"
+        ],
+        "canRunActiveTesting": true,
+        "canApproveHires": false,
+        "canAuthorizeEngagements": false,
+        "canSignOffDeliverables": false
+      },
+      "onboardingRecord": {
+        "hiredAt": "2026-10-09T14:03:45.709Z",
+        "completedChecklist": [
+          "Workstation allocated",
+          "Firm charter acknowledged",
+          "Security permissions granted"
+        ],
+        "completedAt": "2026-10-09T14:03:45.711Z"
+      },
+      "performanceHistory": [],
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "personality": {
+        "archetype": "The Adversarial Breaker",
+        "summary": "Sharp offensive security mindset, inquisitive probe of boundary conditions and authorization flaws.",
+        "traits": {
+          "curiosity": 9,
+          "sociability": 6,
+          "riskTolerance": 4,
+          "discipline": 9,
+          "creativity": 8,
+          "patience": 8
+        },
+        "preferredHangout": "volleyball",
+        "favoriteDrink": "espresso",
+        "quirk": "Scans HTTP headers between serves on the volleyball court."
+      },
+      "vitals": {
+        "energy": 100,
+        "focus": 95,
+        "stress": 10,
+        "mood": "ecstatic",
+        "productivity": 1.2,
+        "consecutiveWorkMinutes": 0,
+        "totalWorkMinutesToday": 0,
+        "totalBreakMinutesToday": 0,
+        "lastBreakActivity": "First day onboarding welcome"
+      },
+      "routine": {
+        "currentActivity": "arriving",
+        "activityReason": "New team member joining the Beach HQ roster",
+        "destination": "workstation",
+        "activityStartedAt": "2026-10-09T14:03:45.709Z"
+      }
+    },
+    {
+      "id": "agent-1791554657156-wt26",
+      "name": "Rohan Mehta 1791554657154",
+      "title": "Cloud Security Pentester",
+      "department": "Security Operations",
+      "level": "WORKER",
+      "seniority": "senior",
+      "lifecycleStatus": "active",
+      "avatar": "🛡️",
+      "reportsTo": "lead-marcus",
+      "directReports": [],
+      "skills": [
+        "AWS Pentesting",
+        "CloudTrail Auditing",
+        "Container Security"
+      ],
+      "systemPrompt": "You are Rohan Mehta 1791554657154, Cloud Security Pentester in the Security Operations department at Agent Office on the Beach. You execute cybersecurity engagements with rigorous methodology and produce reproducible technical evidence.",
+      "status": "idle",
+      "availability": "available",
+      "createdAt": "2026-10-09T14:04:17.156Z",
+      "permissions": {
+        "canExecuteTools": true,
+        "allowedTools": [
+          "web_search",
+          "file_system",
+          "git_ops",
+          "command_runner",
+          "dns_recon",
+          "port_scan",
+          "code_audit"
+        ],
+        "canRunActiveTesting": true,
+        "canApproveHires": false,
+        "canAuthorizeEngagements": false,
+        "canSignOffDeliverables": false
+      },
+      "onboardingRecord": {
+        "hiredAt": "2026-10-09T14:04:17.156Z",
+        "completedChecklist": [
+          "Workstation allocated",
+          "Firm charter acknowledged",
+          "Security permissions granted"
+        ],
+        "completedAt": "2026-10-09T14:04:17.158Z"
+      },
+      "performanceHistory": [],
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "personality": {
+        "archetype": "The Adversarial Breaker",
+        "summary": "Sharp offensive security mindset, inquisitive probe of boundary conditions and authorization flaws.",
+        "traits": {
+          "curiosity": 9,
+          "sociability": 6,
+          "riskTolerance": 4,
+          "discipline": 9,
+          "creativity": 8,
+          "patience": 8
+        },
+        "preferredHangout": "volleyball",
+        "favoriteDrink": "espresso",
+        "quirk": "Scans HTTP headers between serves on the volleyball court."
+      },
+      "vitals": {
+        "energy": 100,
+        "focus": 95,
+        "stress": 10,
+        "mood": "ecstatic",
+        "productivity": 1.2,
+        "consecutiveWorkMinutes": 0,
+        "totalWorkMinutesToday": 0,
+        "totalBreakMinutesToday": 0,
+        "lastBreakActivity": "First day onboarding welcome"
+      },
+      "routine": {
+        "currentActivity": "arriving",
+        "activityReason": "New team member joining the Beach HQ roster",
+        "destination": "workstation",
+        "activityStartedAt": "2026-10-09T14:04:17.156Z"
+      }
     }
   ],
   "policies": {
@@ -948,5 +1448,5 @@
     "workdayEndHourIST": 18,
     "allowEmergencyAfterHours": true
   },
-  "updatedAt": "2026-10-09T13:45:38.026Z"
+  "updatedAt": "2026-10-09T14:04:17.159Z"
 }

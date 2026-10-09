@@ -759,7 +759,8 @@ export interface ManagerActionCommand {
     | 'schedule_meeting'
     | 'call_war_room'
     | 'make_meeting_decision'
-    | 'conclude_meeting';
+    | 'conclude_meeting'
+    | 'delegate_engagement';
   parameters: Record<string, any>;
 }
 

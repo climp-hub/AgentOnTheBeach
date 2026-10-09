@@ -622,6 +622,24 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
+  app.post('/api/engagements/:id/delegate', async (req: Request, res: Response) => {
+    const engagementId = String(req.params.id);
+    try {
+      const result = await engine.delegateEngagementToLead(engagementId);
+      res.json({
+        success: true,
+        engagement: result.engagement,
+        leadId: result.lead.profile.id,
+        leadName: result.lead.profile.name,
+        capacityAssessment: result.capacityAssessment,
+        tasks: result.tasks
+      });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+
   // Tasks
   app.get('/api/tasks', (req: Request, res: Response) => {
     const tasks = engine.taskBoard.getAllTasks();
@@ -688,6 +706,41 @@ export function createServer(engine: OfficeEngine) {
       res.status(500).json({ success: false, error: err.message });
     }
   });
+
+  app.get('/api/tasks/:id/dependencies', (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const task = engine.taskBoard.getTask(id);
+    if (!task) {
+      return res.status(404).json({ success: false, error: 'Task not found' });
+    }
+    const check = engine.taskBoard.checkDependencies(id);
+    const dependentTasks = engine.taskBoard.getDependentTasks(id);
+    res.json({
+      success: true,
+      taskId: id,
+      dependencies: check,
+      dependentTasks: dependentTasks.map(t => ({ id: t.id, title: t.title, status: t.status }))
+    });
+  });
+
+  const handleTaskStatusUpdate = (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const { status, logMessage } = req.body;
+    if (!status) {
+      return res.status(400).json({ success: false, error: 'status is required' });
+    }
+
+    try {
+      const task = engine.taskBoard.updateStatus(id, status, logMessage);
+      res.json({ success: true, task });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  };
+
+  app.patch('/api/tasks/:id/status', handleTaskStatusUpdate);
+  app.post('/api/tasks/:id/status', handleTaskStatusUpdate);
+
 
   app.post('/api/tasks/:id/execute', async (req: Request, res: Response) => {
     const id = String(req.params.id);
