@@ -7,17 +7,19 @@ This document provides a concise engineering handoff and preflight checklist for
 ## 1. Verified Baseline State
 
 - **Branch**: `main`
-- **Baseline**: Phase L2 completed — First-Person Boss Mode and Interactive Beach Office.
-- **Automated Tests**: 14 suites, **120 passed**, 0 failed, 0 skipped.
+- **Baseline**: Phase L2.1 completed — Visual QA and First-Person Experience Polish.
+- **Automated Tests**: 15 suites, **131 passed**, 0 failed, 0 skipped.
 - **Build**: TypeScript `tsc` compiles with 0 errors.
 - **Voxel Character System & First-Person Boss Controller** ([`src/character/`](../src/character/)):
   - Proportionate block characters with explicit joint pivots (head, neck, torso, separate upper/lower arms, separate upper/lower legs, shoes, hair, face features, accessories).
   - Deterministic appearance configuration mapped to stable employee IDs and profiles.
   - 9-state animation machine (`idle`, `walking`, `sitting`, `typing`, `talking`, `collaborating`, `meeting`, `waiting`, `interacting`).
   - True First-Person Boss Controller (`FirstPersonBossController`) with WASD, sprinting (4.5 to 7.5 m/s), mouse-look with pointer lock, ground bounds, obstacle collision, and head-clipping prevention.
-  - Typed Interaction Registry (`InteractionRegistry`) for agents, seating, tiki bar, and designated smoking area with contextual HUD prompts (`[E]`).
-  - Face-to-face Manager Ava dialogue integration preserving session ID and player coordinates without teleporting.
+  - Typed Interaction Registry (`InteractionRegistry`) for agents, seating, tiki bar, and designated smoking area with contextual HUD prompts (`[E]`) and hysteresis to prevent prompt flickering.
+  - Face-to-face Manager Ava dialogue integration with persistent session (`boss-primary`), non-teleporting coordinates, and continuous face-to-face target orientation.
+  - Pointer lock safety: automatic pointer lock release and input key reset whenever modals or drawers open, with universal Escape key dismissal.
   - Seating and leisure interactions (loungers, bar stools, non-branded beer prop, smoke particles) strictly decoupled from business tasks.
+  - Seamless camera return: `controls.update()` synchronization eliminates OrbitControls snapping when exiting first-person mode or switching presets.
   - Zero per-frame allocations, single Three.js render loop.
 - **CLI Tooling Installed & Verified**:
   - `opencode-ai` (`v1.18.35`): global binary `opencode`, live execution verified with token accounting.
@@ -25,7 +27,7 @@ This document provides a concise engineering handoff and preflight checklist for
   - `graphify` (`v0.9.82`): AST analysis and clustering CLI.
 - **Test Isolation**: Verified zero data mutation in `data/*.json` during test runs via `PersistenceConfig` tmpdir sandboxing.
 - **Pre-existing Working Tree Changes**:
-  - Trailing newline additions in 5 files (`data/conversations.json`, `src/core/AvaResponseValidator.ts`, `src/core/ConversationManager.ts`, `src/core/ConversationPersistence.ts`, `src/core/SecretRedactor.ts`) must be preserved.
+  - Trailing newline additions in files (`data/conversations.json`, `src/core/AvaResponseValidator.ts`, `src/core/ConversationManager.ts`, `src/core/ConversationPersistence.ts`, `src/core/SecretRedactor.ts`, `src/character/interaction.ts`, `.antigravity/instructions.md`) preserved.
 
 ---
 

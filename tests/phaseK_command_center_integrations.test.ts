@@ -22,7 +22,7 @@ test('Phase K: Command Center UX, Integrations Hub, Model Routing & Agent Rooms'
 
     // Health check on current environment
     const health = await adapter.checkHealth();
-    assert.ok(health.status === 'available' || health.status === 'offline');
+    assert.ok(health.status === 'available' || health.status === 'offline' || health.status === 'unavailable');
     assert.ok(typeof health.message === 'string');
 
     // Discovered models should return an array

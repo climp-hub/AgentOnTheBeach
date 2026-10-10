@@ -271,5 +271,12 @@ src/character/
   - Initiates hand gesture and activates lightweight smoke particle effect with 12 recycled particles; cancellable upon movement.
 - **State Decoupling Invariant**: All first-person and leisure actions are purely cosmetic client-side avatar behaviors; they never mutate backend tasks, security scopes, employee permissions, or workday schedules.
 
+### 7.4 First-Person Experience Polish & Visual QA (Phase L2.1)
+- **Interaction Prompt Hysteresis**: Added sticky weighting (`+0.08` bias) for currently active targets in `InteractionRegistry.findBestInteractable`, eliminating rapid HUD prompt flickering between adjacent objects (e.g. bar stools).
+- **Continuous Face-to-Face Kinematics**: Manager Ava continuously computes orientation relative to the Boss during active conversation (`VoxelCharacter.lookAtPosition`), preventing camera desynchronization or snapping back to desk angle until the modal is closed.
+- **Universal Modal Pointer Lock Safety**: Proactive `MutationObserver` on modal and drawer DOM elements instantly releases pointer lock and halts avatar movement when any UI element opens. Universal `Escape` listener dismisses open dialogs, frees the cursor, and prevents stuck keyboard movement.
+- **Zero-Snap Camera Restoration**: `controls.update()` is called immediately following `savedPos`/`savedTarget` restoration on first-person exit and camera preset switches, preventing OrbitControls spherical desynchronization.
+- **Persistent Session Integration**: Ava voice overlay syncs with `/api/assistant/sessions/boss-primary`, restoring multi-turn dialog history seamlessly across sessions.
+
 
 

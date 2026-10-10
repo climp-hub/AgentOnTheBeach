@@ -25,7 +25,7 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
   async checkHealth(): Promise<IntegrationHealthResult> {
     const startTime = Date.now();
     try {
-      const { stdout } = await execAsync('opencode --version', { timeout: 4000 });
+      const { stdout } = await execAsync('opencode --version', { timeout: 8000 });
       const version = stdout.trim();
       const models = await this.discoverModels();
 

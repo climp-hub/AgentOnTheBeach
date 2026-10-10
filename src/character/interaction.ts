@@ -79,7 +79,8 @@ export class InteractionRegistry {
     playerPos: THREE.Vector3,
     playerLookDir: THREE.Vector3,
     maxDistance: number = 3.5,
-    minDot: number = 0.25
+    minDot: number = 0.25,
+    preferredId?: string
   ): IInteractable | null {
     let bestInteractable: IInteractable | null = null;
     let highestScore = -Infinity;
@@ -120,9 +121,10 @@ export class InteractionRegistry {
         continue; // Player is facing away
       }
 
-      // Proximity score weighted with alignment
+      // Proximity score weighted with alignment (with slight hysteresis for active item to prevent flicker)
       const distanceWeight = 1.0 - (distHoriz / effectiveMaxDist);
-      const score = (distanceWeight * 0.5) + (dot * 0.5);
+      const hysteresisBonus = (preferredId && item.id === preferredId) ? 0.08 : 0.0;
+      const score = (distanceWeight * 0.5) + (dot * 0.5) + hysteresisBonus;
 
       if (score > highestScore) {
         highestScore = score;
@@ -137,3 +139,4 @@ export class InteractionRegistry {
     this.interactables.clear();
   }
 }
+

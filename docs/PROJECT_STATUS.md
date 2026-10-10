@@ -25,6 +25,7 @@ This document provides an objective status matrix of all capabilities implemente
 | **Operational Integration Lifecycle** | Phase L | Implemented | ✅ Automated Tests (13 tests) + Live CLI | Live OpenCode execution with JSON token accounting, Claude Code auth checks, OmniRoute truthfulness, atomic budget reservations. |
 | **Original Voxel Character System** | Phase L1 | Implemented | ✅ Automated Tests (11 tests) + 3D UI | Reusable block character generator, explicit joint pivots, persistent identities, 9-state animation machine, Three.js resource cache. |
 | **First-Person Boss Mode & Interactive Office** | Phase L2 | Implemented | ✅ Automated Tests (11 tests) + 3D UI | True first-person controller, WASD/mouse-look, collision bounds, head-clipping prevention, typed interaction registry, Ava 3D dialogue, seating & leisure. |
+| **Visual QA & First-Person Polish** | Phase L2.1 | Implemented | ✅ Automated Tests (11 tests) + Live Browser QA | Verified 10 workflows: camera modes, pointer lock safety, collision bounds, Ava face-to-face orientation lock, dialogue session persistence, modal immunity, zero camera jumps. |
 | **Live Cloud LLM Inference (Gemini / Anthropic)** | Phase J–L | Integrated | ⚠️ Requires Real API Keys | Tested via `MockProvider` in automated CI. Live cloud providers integrated in `ProviderFactory`. |
 | **Live Docker Sandbox Isolation for Tools** | Future | Planned | ⏳ Not Yet Implemented | Currently tools execute in-process with Node.js/OS child processes and scope checks. |
 | **Autonomous Night Shift / Off-Hours Operations** | Future | Planned | ⏳ Not Yet Implemented | Real IST time enforces after-hours rest state; autonomous patrol planned. |
@@ -46,8 +47,8 @@ This document provides an objective status matrix of all capabilities implemente
 ## 3. Verification Categorization
 
 ### A. Verified by Automated Tests (CI-Ready)
-- All 14 test suites (`tests/phaseA_org.test.ts` through `tests/phaseL2_first_person_boss.test.ts`).
-- **120 tests passing with 0 failures** (100% pass rate).
+- All 15 test suites (`tests/phaseA_org.test.ts` through `tests/phaseL2_1_visual_qa.test.ts`).
+- **131 tests passing with 0 failures** (100% pass rate).
 - Zero test data mutation (ephemeral tmp directory sandbox pattern).
 - TypeScript compile (`tsc`) with 0 errors.
 

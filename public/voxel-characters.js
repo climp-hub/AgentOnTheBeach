@@ -1037,6 +1037,14 @@
       this.targetRotationY = rotY;
     }
 
+    lookAtPosition(pos) {
+      const dx = pos.x - this.group.position.x;
+      const dz = pos.z - this.group.position.z;
+      const rotY = Math.atan2(dx, dz);
+      this.group.rotation.y = rotY;
+      this.targetRotationY = rotY;
+    }
+
     setSelected(selected) {
       this.isSelected = selected;
       if (this.selectionRing && this.selectionRing.material) {
@@ -1280,7 +1288,7 @@
       return this.interactables.size;
     }
 
-    findBestInteractable(playerPos, playerLookDir, maxDistance = 3.5, minDot = 0.25) {
+    findBestInteractable(playerPos, playerLookDir, maxDistance = 3.5, minDot = 0.25, preferredId = null) {
       let bestInteractable = null;
       let highestScore = -Infinity;
 
@@ -1313,7 +1321,8 @@
         if (dot < minDot) continue;
 
         const distanceWeight = 1.0 - (distHoriz / effectiveMaxDist);
-        const score = (distanceWeight * 0.5) + (dot * 0.5);
+        const hysteresisBonus = (preferredId && item.id === preferredId) ? 0.08 : 0.0;
+        const score = (distanceWeight * 0.5) + (dot * 0.5) + hysteresisBonus;
 
         if (score > highestScore) {
           highestScore = score;
@@ -1370,6 +1379,7 @@
       this.smokeParticles = null;
       this.smokeLifetimes = null;
       this.leisureTimer = 0;
+      this.lastActiveInteractableId = null;
 
       this.initDefaultObstacles();
     }
@@ -1379,6 +1389,9 @@
       if (char) {
         this.position.copy(char.group.position);
         this.yaw = char.group.rotation.y;
+        if (this.enabled && char.joints && char.joints.headPivot) {
+          char.joints.headPivot.visible = false;
+        }
       }
     }
 
@@ -1555,11 +1568,15 @@
     getActiveInteractable() {
       if (!this.enabled) return null;
       const lookDir = this.getLookDirection();
-      return this.interactionRegistry.findBestInteractable(
+      const best = this.interactionRegistry.findBestInteractable(
         this.position,
         lookDir,
-        this.interactionDistance
+        this.interactionDistance,
+        0.25,
+        this.lastActiveInteractableId
       );
+      this.lastActiveInteractableId = best ? best.id : null;
+      return best;
     }
 
     interactWithActive() {

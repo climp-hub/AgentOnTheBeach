@@ -538,6 +538,14 @@ export class VoxelCharacter implements IVoxelCharacter {
     this.targetRotationY = rotY;
   }
 
+  public lookAtPosition(pos: THREE.Vector3): void {
+    const dx = pos.x - this.group.position.x;
+    const dz = pos.z - this.group.position.z;
+    const rotY = Math.atan2(dx, dz);
+    this.group.rotation.y = rotY;
+    this.targetRotationY = rotY;
+  }
+
   public setSelected(selected: boolean): void {
     this.isSelected = selected;
     const mat = this.selectionRing.material as THREE.MeshBasicMaterial;

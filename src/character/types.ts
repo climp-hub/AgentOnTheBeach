@@ -97,6 +97,7 @@ export interface IVoxelCharacter {
   getState(): CharacterAnimationState;
   setTargetPosition(pos: THREE.Vector3): void;
   setTargetRotation(rotY: number): void;
+  lookAtPosition?(pos: THREE.Vector3): void;
   setSelected(selected: boolean): void;
   setSpeaking(speaking: boolean, voiceState?: 'LISTENING' | 'THINKING' | 'SPEAKING'): void;
   setHandItemVisible(visible: boolean): void;

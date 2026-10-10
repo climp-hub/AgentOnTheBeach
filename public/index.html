@@ -3996,6 +3996,7 @@ https://portal.apexfin.com</textarea>
           camera.position.set(0, 7.5, -9);
           break;
       }
+      controls.update?.();
     }
 
     /* Coffee Break / Chill Mode Toggle */
@@ -5724,6 +5725,17 @@ https://portal.apexfin.com</textarea>
       const hint = document.getElementById('manager-proximity-hint');
       if (!overlay) return;
 
+      if (typeof onModalOpened === 'function') {
+        onModalOpened();
+      } else {
+        if (document.pointerLockElement) {
+          try { document.exitPointerLock?.(); } catch (err) {}
+        }
+        if (typeof fpController !== 'undefined' && fpController) {
+          fpController.resetInputKeys();
+        }
+      }
+
       overlay.style.display = 'flex';
       isManagerVoiceOpen = true;
       if (hint) hint.style.display = 'none';
@@ -5740,9 +5752,15 @@ https://portal.apexfin.com</textarea>
         const lookTarget = (typeof fpController !== 'undefined' && fpController && fpController.enabled)
           ? fpController.position
           : camera.position;
-        ava.group.lookAt(lookTarget.x, ava.group.position.y, lookTarget.z);
-        if (ava.voxelChar) {
+        if (ava.voxelChar && typeof ava.voxelChar.lookAtPosition === 'function') {
+          ava.voxelChar.lookAtPosition(lookTarget);
           ava.voxelChar.setState('talking');
+        } else {
+          ava.group.lookAt(lookTarget.x, ava.group.position.y, lookTarget.z);
+          if (ava.voxelChar) {
+            ava.voxelChar.setTargetRotation(ava.group.rotation.y);
+            ava.voxelChar.setState('talking');
+          }
         }
         if (ava.agent) {
           const mSelect = document.getElementById('mvo-model-select');
@@ -5752,6 +5770,25 @@ https://portal.apexfin.com</textarea>
           if (mDesc) mDesc.textContent = getModelDisplayName(ava.agent.model, ava.agent.provider);
         }
       }
+
+      // Restore persistent conversation history if available
+      try {
+        const sessionRes = await fetch('/api/assistant/sessions/boss-primary');
+        const sessionData = await sessionRes.json();
+        if (sessionData.success && sessionData.session && Array.isArray(sessionData.session.messages)) {
+          const msgs = sessionData.session.messages;
+          if (msgs.length > 0 && conversationHistory.length === 0) {
+            const box = document.getElementById('mvo-transcript-box');
+            if (box) box.innerHTML = '';
+            for (const m of msgs) {
+              const role = (m.role === 'boss' || m.role === 'user') ? 'boss' : 'manager';
+              const text = m.speech || m.content || '';
+              appendManagerDialogue(role, text);
+              conversationHistory.push({ role: m.role, content: text });
+            }
+          }
+        }
+      } catch (err) {}
 
       // Fetch live state and update telemetry bar
       fetchLatestExecutiveState();
@@ -5772,7 +5809,7 @@ https://portal.apexfin.com</textarea>
       isManagerVoiceOpen = false;
       setManagerVoiceState('IDLE');
 
-      // Restore Ava's animation state
+      // Restore Ava's animation state and rotation
       const ava = agentMeshes.get('mgr-ava');
       if (ava && ava.voxelChar) {
         if (ava.agent && (ava.agent.status === 'working' || ava.agent.status === 'busy')) {
@@ -5782,6 +5819,7 @@ https://portal.apexfin.com</textarea>
         } else {
           ava.voxelChar.setState('idle');
         }
+        ava.voxelChar.setTargetRotation(0);
       }
 
       if (recognition && isRecording) {
@@ -5911,7 +5949,7 @@ https://portal.apexfin.com</textarea>
         const res = await fetch('/api/manager/interact', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: text, history: conversationHistory })
+          body: JSON.stringify({ prompt: text, history: conversationHistory, sessionId: 'boss-primary' })
         });
         const data = await res.json();
 
@@ -7906,6 +7944,16 @@ https://portal.apexfin.com</textarea>
           entry.voxelChar.setTargetPosition(entry.targetPos);
           if (entry.agent.id === 'mgr-ava' && isManagerVoiceOpen) {
             entry.voxelChar.setSpeaking(true, managerVoiceState);
+            const lookTarget = (typeof fpController !== 'undefined' && fpController && fpController.enabled)
+              ? fpController.position
+              : camera.position;
+            if (typeof entry.voxelChar.lookAtPosition === 'function') {
+              entry.voxelChar.lookAtPosition(lookTarget);
+            } else {
+              const dx = lookTarget.x - entry.group.position.x;
+              const dz = lookTarget.z - entry.group.position.z;
+              entry.voxelChar.setTargetRotation(Math.atan2(dx, dz));
+            }
           } else {
             entry.voxelChar.setSpeaking(false);
             if (isMoving) {
@@ -8256,6 +8304,30 @@ https://portal.apexfin.com</textarea>
       return false;
     }
 
+    function onModalOpened() {
+      if (document.pointerLockElement) {
+        try { document.exitPointerLock?.(); } catch (err) {}
+      }
+      if (typeof fpController !== 'undefined' && fpController) {
+        fpController.resetInputKeys();
+      }
+    }
+
+    try {
+      const modalObserver = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          const target = mutation.target;
+          if (target && target.classList && (target.classList.contains('modal') || target.classList.contains('drawer') || target.id === 'manager-voice-overlay')) {
+            if (target.style.display === 'flex' || target.classList.contains('open')) {
+              onModalOpened();
+              break;
+            }
+          }
+        }
+      });
+      modalObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
+    } catch(err) {}
+
     function ensureBossAvatar() {
       if (!window.VoxelCharacterSystem) return null;
       const charMgr = window.VoxelCharacterSystem.manager;
@@ -8436,6 +8508,7 @@ https://portal.apexfin.com</textarea>
       controls.enabled = true;
       if (savedTarget) controls.target.copy(savedTarget);
       if (savedPos) camera.position.copy(savedPos);
+      controls.update?.();
 
       const crosshair = document.getElementById('fp-crosshair');
       if (crosshair) crosshair.style.display = 'none';
@@ -8504,7 +8577,33 @@ https://portal.apexfin.com</textarea>
 
     // Hotkeys: [E] talk to Ava Stone / Enter Meeting Room, [T] inspect Task Board
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+        if (e.key === 'Escape') {
+          try { e.target.blur(); } catch(err) {}
+        } else {
+          return;
+        }
+      }
+
+      if (e.key === 'Escape') {
+        if (typeof isManagerVoiceOpen !== 'undefined' && isManagerVoiceOpen) {
+          closeManagerVoice();
+          return;
+        }
+        document.querySelectorAll('.modal').forEach(m => {
+          if (m.style.display === 'flex') m.style.display = 'none';
+        });
+        document.querySelectorAll('.drawer.open').forEach(d => {
+          d.classList.remove('open');
+        });
+        try {
+          if (document.pointerLockElement) document.exitPointerLock?.();
+        } catch(err) {}
+        if (typeof fpController !== 'undefined' && fpController) {
+          fpController.resetInputKeys();
+        }
+        return;
+      }
 
       if (typeof fpController !== 'undefined' && fpController && fpController.enabled) {
         if (isAnyModalOpen()) {
@@ -8524,12 +8623,6 @@ https://portal.apexfin.com</textarea>
             e.preventDefault();
             return;
           }
-        }
-        if (e.key === 'Escape') {
-          try {
-            if (document.pointerLockElement) document.exitPointerLock?.();
-          } catch(err) {}
-          return;
         }
       }
 

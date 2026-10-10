@@ -67,6 +67,7 @@ export class FirstPersonBossController {
   private smokeParticles: THREE.Points | null = null;
   private smokeLifetimes: Float32Array | null = null;
   private leisureTimer: number = 0;
+  private lastActiveInteractableId: string | null = null;
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -94,6 +95,9 @@ export class FirstPersonBossController {
     if (char) {
       this.position.copy(char.group.position);
       this.yaw = char.group.rotation.y;
+      if (this.enabled && char.joints?.headPivot) {
+        char.joints.headPivot.visible = false;
+      }
     }
   }
 
@@ -300,11 +304,15 @@ export class FirstPersonBossController {
   public getActiveInteractable(): IInteractable | null {
     if (!this.enabled) return null;
     const lookDir = this.getLookDirection();
-    return this.interactionRegistry.findBestInteractable(
+    const best = this.interactionRegistry.findBestInteractable(
       this.position,
       lookDir,
-      this.interactionDistance
+      this.interactionDistance,
+      0.25,
+      this.lastActiveInteractableId || undefined
     );
+    this.lastActiveInteractableId = best ? best.id : null;
+    return best;
   }
 
   /**
