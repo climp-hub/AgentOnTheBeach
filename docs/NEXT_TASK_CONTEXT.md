@@ -7,8 +7,8 @@ This document provides a concise engineering handoff and preflight checklist for
 ## 1. Verified Baseline State
 
 - **Branch**: `main`
-- **Baseline**: Phase M completed — Live Workforce Visualization and In-World Operations.
-- **Automated Tests**: 16 suites, **140 passed**, 0 failed, 0 skipped.
+- **Baseline**: Phase M.1 completed — Live Workforce End-to-End Verification.
+- **Automated Tests**: 17 suites, **149 passed**, 0 failed, 0 skipped.
 - **Build**: TypeScript `tsc` compiles with 0 errors.
 - **Workforce State Mapper & In-World Operations** ([`src/character/WorkforceStateMapper.ts`](../src/character/WorkforceStateMapper.ts)):
   - Authoritative `WorkforceStateMapper.computeVisualState()` maps real backend tasks and employee states into 7 visual representations with halo rings and status badges.
@@ -89,7 +89,7 @@ The repository is indexed using Graphify (v0.9.82).
 ## 4. Preflight Checklist for Next Coding Task
 
 Before initiating new features:
-1. [ ] **Verify Clean Baseline**: Run `npm test` and `npm run build` to confirm 140 passing tests and zero TypeScript errors.
+1. [ ] **Verify Clean Baseline**: Run `npm test` and `npm run build` to confirm 149 passing tests and zero TypeScript errors.
 2. [ ] **Preserve User Changes**: Verify `git status` to ensure preserved user edits remain intact.
 3. [ ] **Consult Graphify First**: Use `graphify query` or `graphify path` to understand cross-module relationships before modifying unfamiliar code.
 4. [ ] **Read Source Code**: Do not assume the graph replaces reading source files; always inspect implementation files directly.

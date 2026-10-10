@@ -19,7 +19,8 @@ const testSuites = [
   'tests/phaseL1_voxel_characters.test.ts',
   'tests/phaseL2_first_person_boss.test.ts',
   'tests/phaseL2_1_visual_qa.test.ts',
-  'tests/phaseM_workforce_operations.test.ts'
+  'tests/phaseM_workforce_operations.test.ts',
+  'tests/phaseM1_live_verification.test.ts'
 ];
 
 console.log('🏖️  Running Agent Office on the Beach Full Test & Readiness Suite...');
