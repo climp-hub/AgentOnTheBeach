@@ -1255,7 +1255,601 @@
     }
   }
 
+  class InteractionRegistry {
+    constructor() {
+      this.interactables = new Map();
+    }
+
+    register(interactable) {
+      this.interactables.set(interactable.id, interactable);
+    }
+
+    unregister(id) {
+      return this.interactables.delete(id);
+    }
+
+    get(id) {
+      return this.interactables.get(id);
+    }
+
+    getAll() {
+      return Array.from(this.interactables.values());
+    }
+
+    getCount() {
+      return this.interactables.size;
+    }
+
+    findBestInteractable(playerPos, playerLookDir, maxDistance = 3.5, minDot = 0.25) {
+      let bestInteractable = null;
+      let highestScore = -Infinity;
+
+      const lookHoriz = new THREE.Vector3(playerLookDir.x, 0, playerLookDir.z);
+      if (lookHoriz.lengthSq() > 0.0001) {
+        lookHoriz.normalize();
+      } else {
+        lookHoriz.set(0, 0, -1);
+      }
+
+      for (const item of this.interactables.values()) {
+        const radius = item.interactionRadius || maxDistance;
+        const effectiveMaxDist = Math.min(radius, maxDistance);
+
+        const dx = item.position.x - playerPos.x;
+        const dz = item.position.z - playerPos.z;
+        const distHoriz = Math.sqrt(dx * dx + dz * dz);
+
+        if (distHoriz > effectiveMaxDist) continue;
+
+        const dy = Math.abs(item.position.y - playerPos.y);
+        if (dy > 3.0) continue;
+
+        let dot = 1.0;
+        if (distHoriz > 0.1) {
+          const dirToItem = new THREE.Vector3(dx, 0, dz).normalize();
+          dot = lookHoriz.dot(dirToItem);
+        }
+
+        if (dot < minDot) continue;
+
+        const distanceWeight = 1.0 - (distHoriz / effectiveMaxDist);
+        const score = (distanceWeight * 0.5) + (dot * 0.5);
+
+        if (score > highestScore) {
+          highestScore = score;
+          bestInteractable = item;
+        }
+      }
+
+      return bestInteractable;
+    }
+
+    clear() {
+      this.interactables.clear();
+    }
+  }
+
+  class FirstPersonBossController {
+    constructor(camera, scene, domElement, interactionRegistry, options) {
+      this.camera = camera;
+      this.scene = scene;
+      this.domElement = domElement;
+      this.interactionRegistry = interactionRegistry || new InteractionRegistry();
+
+      this.walkSpeed = (options && options.walkSpeed) || 4.5;
+      this.sprintSpeed = (options && options.sprintSpeed) || 7.5;
+      this.eyeHeight = (options && options.eyeHeight) || 1.5;
+      this.playerRadius = (options && options.playerRadius) || 0.45;
+      this.interactionDistance = (options && options.interactionDistance) || 3.5;
+
+      this.bossCharacter = null;
+      this.enabled = false;
+      this.isPointerLocked = false;
+      this.isSitting = false;
+      this.isDrinking = false;
+      this.isSmoking = false;
+      this.currentSeat = null;
+
+      this.position = new THREE.Vector3(0, 2.8, -2);
+      this.velocity = new THREE.Vector3();
+      this.pitch = 0;
+      this.yaw = 0;
+
+      this.keys = {
+        forward: false,
+        backward: false,
+        left: false,
+        right: false,
+        sprint: false
+      };
+
+      this.obstacles = [];
+      this.savedCameraPos = new THREE.Vector3(40, 28, 48);
+      this.savedCameraTarget = new THREE.Vector3(0, 4, 0);
+
+      this.smokeParticles = null;
+      this.smokeLifetimes = null;
+      this.leisureTimer = 0;
+
+      this.initDefaultObstacles();
+    }
+
+    setBossCharacter(char) {
+      this.bossCharacter = char;
+      if (char) {
+        this.position.copy(char.group.position);
+        this.yaw = char.group.rotation.y;
+      }
+    }
+
+    getBossCharacter() {
+      return this.bossCharacter;
+    }
+
+    initDefaultObstacles() {
+      const deskPositions = [
+        { id: 'desk-mgr-ava', x: 0, z: -6 },
+        { id: 'desk-lead-alex', x: -10, z: -6 },
+        { id: 'desk-dev-devon', x: -10, z: 0 },
+        { id: 'desk-ops-mira', x: -10, z: 6 },
+        { id: 'desk-lead-elena', x: 10, z: -6 },
+        { id: 'desk-res-leo', x: 10, z: 0 },
+        { id: 'desk-res-zara', x: 10, z: 6 },
+        { id: 'desk-lead-marcus', x: -4, z: 4 },
+        { id: 'desk-qa-chloe', x: 4, z: 4 }
+      ];
+
+      for (const d of deskPositions) {
+        this.obstacles.push({
+          id: d.id,
+          minX: d.x - 1.3,
+          maxX: d.x + 1.3,
+          minZ: d.z - 0.9,
+          maxZ: d.z + 0.9
+        });
+      }
+
+      this.obstacles.push({
+        id: 'obstacle-tiki-counter',
+        minX: 19.5,
+        maxX: 26.5,
+        minZ: 3.0,
+        maxZ: 5.0
+      });
+
+      this.obstacles.push({
+        id: 'obstacle-task-board',
+        minX: -4.5,
+        maxX: 4.5,
+        minZ: -11.2,
+        maxZ: -10.0
+      });
+    }
+
+    addObstacle(obstacle) {
+      this.obstacles.push(obstacle);
+    }
+
+    clearObstacles() {
+      this.obstacles = [];
+    }
+
+    setPosition(pos, yaw) {
+      this.position.copy(pos);
+      if (yaw !== undefined) {
+        this.yaw = yaw;
+      }
+      if (this.bossCharacter) {
+        this.bossCharacter.group.position.copy(pos);
+        if (yaw !== undefined) {
+          this.bossCharacter.group.rotation.y = yaw;
+        }
+      }
+      this.updateCameraTransform();
+    }
+
+    enable(savedCamPos, savedCamTarget) {
+      if (this.enabled) return;
+      this.enabled = true;
+
+      if (savedCamPos) this.savedCameraPos.copy(savedCamPos);
+      if (savedCamTarget) this.savedCameraTarget.copy(savedCamTarget);
+
+      if (this.bossCharacter) {
+        this.position.copy(this.bossCharacter.group.position);
+        this.yaw = this.bossCharacter.group.rotation.y;
+        if (this.bossCharacter.joints && this.bossCharacter.joints.headPivot) {
+          this.bossCharacter.joints.headPivot.visible = false;
+        }
+      }
+
+      this.updateCameraTransform();
+    }
+
+    disable() {
+      if (!this.enabled) {
+        return { savedPos: this.savedCameraPos, savedTarget: this.savedCameraTarget };
+      }
+
+      this.enabled = false;
+      this.isPointerLocked = false;
+      this.resetInputKeys();
+
+      if (this.isSitting) {
+        this.standUp();
+      }
+      this.cancelLeisure();
+
+      if (this.bossCharacter && this.bossCharacter.joints && this.bossCharacter.joints.headPivot) {
+        this.bossCharacter.joints.headPivot.visible = true;
+      }
+
+      return {
+        savedPos: this.savedCameraPos.clone(),
+        savedTarget: this.savedCameraTarget.clone()
+      };
+    }
+
+    setPointerLocked(locked) {
+      this.isPointerLocked = locked;
+    }
+
+    handleMouseMove(movementX, movementY, sensitivity = 0.0022) {
+      if (!this.enabled || !this.isPointerLocked) return;
+
+      this.yaw -= movementX * sensitivity;
+      this.pitch -= movementY * sensitivity;
+
+      const maxPitch = Math.PI * 0.44;
+      this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch));
+    }
+
+    resetInputKeys() {
+      this.keys.forward = false;
+      this.keys.backward = false;
+      this.keys.left = false;
+      this.keys.right = false;
+      this.keys.sprint = false;
+    }
+
+    getLookDirection(target = new THREE.Vector3()) {
+      target.set(
+        -Math.sin(this.yaw) * Math.cos(this.pitch),
+        Math.sin(this.pitch),
+        -Math.cos(this.yaw) * Math.cos(this.pitch)
+      ).normalize();
+      return target;
+    }
+
+    getGroundHeightAt(x, z) {
+      if (x >= -16.5 && x <= 16.5 && z >= -12.5 && z <= 12.5) {
+        return 2.8;
+      }
+      if (x >= -4.5 && x <= 4.5 && z >= 12.0 && z <= 30.0) {
+        return 3.2;
+      }
+      if (x >= 12.5 && x <= 29.5 && z >= 0.5 && z <= 15.5) {
+        return 2.2;
+      }
+      return 1.4;
+    }
+
+    checkCollision(testPos) {
+      const r = this.playerRadius;
+      if (testPos.x < -36.0 || testPos.x > 36.0 || testPos.z < -24.0 || testPos.z > 36.0) {
+        return true;
+      }
+      for (const obs of this.obstacles) {
+        if (
+          testPos.x + r > obs.minX &&
+          testPos.x - r < obs.maxX &&
+          testPos.z + r > obs.minZ &&
+          testPos.z - r < obs.maxZ
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    getActiveInteractable() {
+      if (!this.enabled) return null;
+      const lookDir = this.getLookDirection();
+      return this.interactionRegistry.findBestInteractable(
+        this.position,
+        lookDir,
+        this.interactionDistance
+      );
+    }
+
+    interactWithActive() {
+      if (!this.enabled) return false;
+
+      if (this.isSitting) {
+        this.standUp();
+        return true;
+      }
+
+      if (this.isDrinking || this.isSmoking) {
+        this.cancelLeisure();
+        return true;
+      }
+
+      const interactable = this.getActiveInteractable();
+      if (!interactable) return false;
+
+      switch (interactable.action) {
+        case 'sit':
+          this.sit(interactable);
+          return true;
+
+        case 'stand':
+          this.standUp();
+          return true;
+
+        case 'drink_beer':
+          this.drinkBeer();
+          return true;
+
+        case 'smoke':
+          this.smoke();
+          return true;
+
+        default:
+          if (interactable.onInteract) {
+            interactable.onInteract({
+              playerPos: this.position.clone(),
+              playerLookDir: this.getLookDirection(),
+              interactable,
+              controller: this
+            });
+            return true;
+          }
+          return false;
+      }
+    }
+
+    sit(seat) {
+      this.isSitting = true;
+      this.currentSeat = seat;
+      this.cancelLeisure();
+
+      this.position.set(seat.position.x, seat.position.y, seat.position.z);
+      if (seat.orientation !== undefined) {
+        this.yaw = seat.orientation;
+      }
+
+      if (this.bossCharacter) {
+        this.bossCharacter.group.position.copy(this.position);
+        this.bossCharacter.group.rotation.y = this.yaw;
+        this.bossCharacter.setState('sitting');
+      }
+    }
+
+    standUp() {
+      if (!this.isSitting) return;
+      this.isSitting = false;
+      this.currentSeat = null;
+
+      if (this.bossCharacter) {
+        this.bossCharacter.setState('idle');
+      }
+    }
+
+    drinkBeer(durationSec = 4.0) {
+      this.cancelLeisure();
+      this.isDrinking = true;
+      this.leisureTimer = durationSec;
+
+      if (this.bossCharacter) {
+        this.bossCharacter.setState('interacting');
+        this.bossCharacter.setHandItemVisible(true);
+        if (this.bossCharacter.joints && this.bossCharacter.joints.rightShoulderPivot) {
+          this.bossCharacter.joints.rightShoulderPivot.rotation.x = -1.2;
+        }
+        if (this.bossCharacter.joints && this.bossCharacter.joints.rightElbowPivot) {
+          this.bossCharacter.joints.rightElbowPivot.rotation.x = -0.9;
+        }
+      }
+    }
+
+    smoke(durationSec = 6.0) {
+      this.cancelLeisure();
+      this.isSmoking = true;
+      this.leisureTimer = durationSec;
+
+      if (this.bossCharacter) {
+        this.bossCharacter.setState('interacting');
+        if (this.bossCharacter.joints && this.bossCharacter.joints.rightShoulderPivot) {
+          this.bossCharacter.joints.rightShoulderPivot.rotation.x = -1.1;
+        }
+      }
+
+      this.createOrActivateSmokeParticles();
+    }
+
+    cancelLeisure() {
+      this.isDrinking = false;
+      this.isSmoking = false;
+      this.leisureTimer = 0;
+
+      if (this.bossCharacter) {
+        this.bossCharacter.setHandItemVisible(false);
+        if (!this.isSitting) {
+          this.bossCharacter.setState('idle');
+        } else {
+          this.bossCharacter.setState('sitting');
+        }
+        if (this.bossCharacter.joints && this.bossCharacter.joints.rightShoulderPivot) {
+          this.bossCharacter.joints.rightShoulderPivot.rotation.set(0, 0, 0);
+        }
+        if (this.bossCharacter.joints && this.bossCharacter.joints.rightElbowPivot) {
+          this.bossCharacter.joints.rightElbowPivot.rotation.set(0, 0, 0);
+        }
+      }
+
+      if (this.smokeParticles) {
+        this.smokeParticles.visible = false;
+      }
+    }
+
+    createOrActivateSmokeParticles() {
+      if (!this.smokeParticles) {
+        const particleCount = 12;
+        const geo = new THREE.BufferGeometry();
+        const posArr = new Float32Array(particleCount * 3);
+        this.smokeLifetimes = new Float32Array(particleCount);
+
+        for (let i = 0; i < particleCount; i++) {
+          posArr[i * 3 + 0] = 0;
+          posArr[i * 3 + 1] = 0;
+          posArr[i * 3 + 2] = 0;
+          this.smokeLifetimes[i] = (i / particleCount) * 1.5;
+        }
+
+        geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+
+        const mat = new THREE.PointsMaterial({
+          color: 0xd1d5db,
+          size: 0.22,
+          transparent: true,
+          opacity: 0.65,
+          depthWrite: false
+        });
+
+        this.smokeParticles = new THREE.Points(geo, mat);
+        this.scene.add(this.smokeParticles);
+      }
+
+      this.smokeParticles.visible = true;
+      this.smokeParticles.position.set(
+        this.position.x,
+        this.position.y + this.eyeHeight - 0.2,
+        this.position.z
+      );
+    }
+
+    updateSmokeParticles(delta) {
+      if (!this.smokeParticles || !this.smokeParticles.visible || !this.smokeLifetimes) return;
+
+      const posAttr = this.smokeParticles.geometry.getAttribute('position');
+      const posArr = posAttr.array;
+      const count = posArr.length / 3;
+
+      for (let i = 0; i < count; i++) {
+        this.smokeLifetimes[i] += delta;
+        if (this.smokeLifetimes[i] > 1.5) {
+          this.smokeLifetimes[i] = 0;
+          posArr[i * 3 + 0] = (Math.random() - 0.5) * 0.1;
+          posArr[i * 3 + 1] = 0;
+          posArr[i * 3 + 2] = -0.3 + (Math.random() - 0.5) * 0.1;
+        } else {
+          posArr[i * 3 + 0] += (Math.random() - 0.45) * 0.05 * delta;
+          posArr[i * 3 + 1] += 0.65 * delta;
+          posArr[i * 3 + 2] += (Math.random() - 0.5) * 0.05 * delta;
+        }
+      }
+
+      posAttr.needsUpdate = true;
+    }
+
+    update(deltaTime, elapsedTime) {
+      if (!this.enabled) return;
+
+      if (this.isDrinking || this.isSmoking) {
+        this.leisureTimer -= deltaTime;
+        if (this.isSmoking) {
+          this.updateSmokeParticles(deltaTime);
+        }
+        if (this.leisureTimer <= 0) {
+          this.cancelLeisure();
+        }
+      }
+
+      if (this.isSitting) {
+        if (this.keys.forward || this.keys.backward || this.keys.left || this.keys.right) {
+          this.standUp();
+        } else {
+          this.updateCameraTransform();
+          return;
+        }
+      }
+
+      const moveX = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
+      const moveZ = (this.keys.backward ? 1 : 0) - (this.keys.forward ? 1 : 0);
+      const isMoving = moveX !== 0 || moveZ !== 0;
+
+      if (isMoving) {
+        if (this.isDrinking || this.isSmoking) {
+          this.cancelLeisure();
+        }
+
+        const speed = this.keys.sprint ? this.sprintSpeed : this.walkSpeed;
+        const angle = this.yaw;
+
+        const fwdX = -Math.sin(angle);
+        const fwdZ = -Math.cos(angle);
+        const rightX = Math.cos(angle);
+        const rightZ = -Math.sin(angle);
+
+        let deltaX = (fwdX * (-moveZ) + rightX * moveX);
+        let deltaZ = (fwdZ * (-moveZ) + rightZ * moveX);
+
+        const len = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+        if (len > 0.0001) {
+          deltaX = (deltaX / len) * speed * deltaTime;
+          deltaZ = (deltaZ / len) * speed * deltaTime;
+        }
+
+        const nextPosX = new THREE.Vector3(this.position.x + deltaX, this.position.y, this.position.z);
+        if (!this.checkCollision(nextPosX)) {
+          this.position.x += deltaX;
+        }
+
+        const nextPosZ = new THREE.Vector3(this.position.x, this.position.y, this.position.z + deltaZ);
+        if (!this.checkCollision(nextPosZ)) {
+          this.position.z += deltaZ;
+        }
+
+        const targetGroundY = this.getGroundHeightAt(this.position.x, this.position.z);
+        this.position.y += (targetGroundY - this.position.y) * Math.min(1.0, deltaTime * 12.0);
+
+        if (this.bossCharacter) {
+          this.bossCharacter.group.position.copy(this.position);
+          this.bossCharacter.group.rotation.y = this.yaw;
+          this.bossCharacter.setState('walking');
+        }
+      } else {
+        if (this.bossCharacter && !this.isDrinking && !this.isSmoking) {
+          this.bossCharacter.setState('idle');
+        }
+      }
+
+      this.updateCameraTransform();
+    }
+
+    updateCameraTransform() {
+      this.camera.position.set(
+        this.position.x,
+        this.position.y + this.eyeHeight,
+        this.position.z
+      );
+      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    }
+
+    dispose() {
+      this.disable();
+      if (this.smokeParticles) {
+        if (this.smokeParticles.geometry) this.smokeParticles.geometry.dispose();
+        if (this.smokeParticles.material) this.smokeParticles.material.dispose();
+        this.scene.remove(this.smokeParticles);
+        this.smokeParticles = null;
+      }
+    }
+  }
+
   const managerInstance = new CharacterManager();
+  const interactionRegistryInstance = new InteractionRegistry();
 
   // Export to window
   window.VoxelCharacterSystem = {
@@ -1272,7 +1866,10 @@
     CharacterAnimationStateMachine,
     VoxelCharacter,
     CharacterManager,
-    manager: managerInstance
+    manager: managerInstance,
+    InteractionRegistry,
+    interactionRegistry: interactionRegistryInstance,
+    FirstPersonBossController
   };
 
 })(window);

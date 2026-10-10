@@ -217,13 +217,59 @@ src/character/
 └── index.ts              # Unified public exports
 ```
 
-### 6.1 Reusable Voxel Character Architecture
-- **Proportionate Components**: Block-based head and neck; torso with jacket, shirt, and department accents; separate upper and lower arms; separate upper and lower legs; shoes; customizable hair, expressive facial features, and accessories.
-- **Explicit Joint Pivots**: Pelvis root, torso, neck, head pivot, left/right shoulder pivots, left/right elbow pivots, left/right hip pivots, left/right knee pivots, and hand item slots for natural kinematics.
-- **Persistent Identity**: Deterministic hashing algorithm mapping stable employee IDs and profiles to persistent hairstyles, hair colors, skin tones, clothing layers, and accessories. Distinct visual profiles for Manager Ava (`mgr-ava`) and the Boss avatar (`boss-user`).
-- **Animation State Machine**: 9 distinct states (`idle`, `walking`, `sitting`, `typing`, `talking`, `collaborating`, `meeting`, `waiting`, `interacting`) driven by real application events without altering business tasks or agent permissions.
-- **Resource Pooling & Performance**: `VoxelResourceCache` reuses BoxGeometry instances and Standard materials across all characters, preventing per-frame allocations and memory leaks.
-- **Future Compatibility**: Native proximity query hooks (`getInteractionProximity`) and controller attachment points ready for first-person exploration.
+---
+
+## 7. Phase L2: First-Person Boss Mode & Interactive Beach Office (`src/character/`)
+
+```
+src/character/
+├── interaction.ts            # Typed interaction registry, proximity checking & view-direction gating
+├── firstPersonController.ts  # FirstPersonBossController: WASD, mouse-look, collision, seating & leisure
+├── VoxelCharacter.ts         # Articulated block characters with joint pivots and hand item slot
+├── CharacterManager.ts       # Central manager and Boss avatar binding
+└── index.ts                  # Module exports
+```
+
+### 7.1 True First-Person Boss Controller
+- **Player Avatar Binding**: Direct coupling with the voxel Boss avatar (`boss-user`). Uses eye-height camera offset (`1.5m` above avatar base) and synchronizes avatar position and yaw rotation with player controls.
+- **Visual Clipping Prevention**: When first-person mode is enabled, the Boss avatar's `headPivot` joint is hidden (`visible = false`), eliminating internal camera geometry clipping through the avatar's own head, hat, and sunglasses, while keeping torso, arms, and legs visible when looking down. Visibility is cleanly restored upon exit.
+- **Kinematics & Movement**:
+  - WASD directional movement relative to player yaw orientation.
+  - Shift key sprint acceleration with strict speed boundaries (`walkSpeed: 4.5 m/s`, `sprintSpeed: 7.5 m/s`).
+  - Pitch (-80° to +80°) and yaw mouse-look orientation.
+  - Pointer lock lifecycle initiated strictly through explicit user gestures (clicking toggle or canvas); released via Escape key or modal openings.
+  - Input suppression: Movement keys and mouse capture are immediately suspended whenever conversation overlays, text inputs, or modals are active.
+- **Environment Ground Elevation & Obstacle Collision**:
+  - Automatic ground height detection: Main office deck (`y = 2.8`), Boardwalk pier (`y = 3.2`), Cafeteria deck (`y = 2.2`), Beach sand (`y = 1.4`).
+  - Axis-separated bounding-box collision detection preventing movement through office desks, holographic boards, and the tiki bar counter.
+  - Island boundary clamping preventing the player from walking off the island (`x: [-36, 36], z: [-24, 36]`).
+- **Single Render Loop**: Controller updates execute cleanly inside the primary Three.js `animate()` loop (`requestAnimationFrame`). Zero secondary or competing render loops.
+
+### 7.2 Typed Reusable Interaction System
+- **Registry & Spatial Gating**: `InteractionRegistry` indexes typed interactable objects (`agent`, `chair`, `tiki_bar`, `smoking_area`, `desk`).
+- **Proximity & Dot-Product Scoring**: Filters eligible targets by distance (`<= 3.5m`) and view direction (horizontal dot product `>= 0.25`), preventing interaction through obstacles or behind the player.
+- **HUD Telemetry**:
+  - `#fp-crosshair`: Subtle center-screen crosshair overlay.
+  - `#fp-interaction-hud`: Contextual action pill displaying prompt (e.g. `[E] Talk to Ava`, `[E] Sit on Beach Lounger`, `[E] Have a Cold Beer`, `[E] Take a Smoke Break`).
+  - `#fp-exit-hud`: Mode status bar with keybinding guidance and one-click exit button.
+
+### 7.3 Manager Ava 3D Conversation & Beach Office Interactions
+- **Manager Ava Face-to-Face**:
+  - Approaching Ava (`mgr-ava`) displays prompt `[E] Talk to Ava`.
+  - Ava smoothly turns to face the Boss avatar and enters the `'talking'` animation state.
+  - Opens the authoritative Assistant Voice UI (`/api/manager/interact`), preserving session ID, history, and live model provider telemetry.
+  - Closing conversation restores first-person control without teleporting the player or snapping the camera away.
+- **Seating Mechanics**:
+  - Functional seating on beach loungers and tiki bar stools.
+  - Aligns player coordinates and yaw to chair orientation and sets Boss avatar state to `'sitting'`.
+  - Pressing any movement key or interact stands up automatically.
+- **Tiki Bar Cold Beer**:
+  - Non-branded 3D beer glass prop attaches to the avatar's `handItemSlot`.
+  - Plays sipping gesture with arm pivots; fully cancellable upon movement.
+- **Designated Smoking Area**:
+  - 3D stand prop located at beach patio corner `(18.5, 2.2, 16.5)`.
+  - Initiates hand gesture and activates lightweight smoke particle effect with 12 recycled particles; cancellable upon movement.
+- **State Decoupling Invariant**: All first-person and leisure actions are purely cosmetic client-side avatar behaviors; they never mutate backend tasks, security scopes, employee permissions, or workday schedules.
 
 
 

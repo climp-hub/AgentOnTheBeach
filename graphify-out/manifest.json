@@ -408,9 +408,9 @@
     "semantic_hash": "58fa523fd955c70e84bee82948486d59"
   },
   "tests/run-all-tests.ts": {
-    "mtime": 1791571672.7436914,
-    "seen": 1791571697.0774915,
-    "ast_hash": "9b823ecb8b2d2b0a8127dd9b4fbe140d",
+    "mtime": 1791627100.110801,
+    "seen": 1791627261.37133,
+    "ast_hash": "9850c01372a94f0f25c46eb3d32aba0d",
     "semantic_hash": ""
   },
   "tsconfig.json": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "docs/ARCHITECTURE.md": {
-    "mtime": 1791571672.6166916,
-    "seen": 1791571697.0774987,
-    "ast_hash": "c3e44996926aee3ea2c700ea58025f24",
+    "mtime": 1791627210.6367936,
+    "seen": 1791627261.3713377,
+    "ast_hash": "a630d6342226452cd8e3ff2ebc40b3e4",
     "semantic_hash": ""
   },
   "docs/DATA_FLOW.md": {
@@ -504,15 +504,15 @@
     "semantic_hash": ""
   },
   "docs/NEXT_TASK_CONTEXT.md": {
-    "mtime": 1791571690.5976918,
-    "seen": 1791571697.0775027,
-    "ast_hash": "5c0f6416a4f7cd1a802317c2f9b4fe2c",
+    "mtime": 1791627244.3737915,
+    "seen": 1791627261.3713422,
+    "ast_hash": "e61c5ea74ef18b5e727fae742a7d65d1",
     "semantic_hash": ""
   },
   "docs/PROJECT_STATUS.md": {
-    "mtime": 1791571680.3936915,
-    "seen": 1791571697.077504,
-    "ast_hash": "e057e6de29d85e441439bba30fc5d128",
+    "mtime": 1791627228.6417925,
+    "seen": 1791627261.3713431,
+    "ast_hash": "f5cc357644f69174043d9bb803282252",
     "semantic_hash": ""
   },
   "docs/README.md": {
@@ -564,9 +564,9 @@
     "semantic_hash": ""
   },
   "public/index.html": {
-    "mtime": 1791571673.0116916,
-    "seen": 1791571697.0775163,
-    "ast_hash": "3904341b0ecdeb28a769d9c5a1815dc9",
+    "mtime": 1791626948.7928112,
+    "seen": 1791627261.3713565,
+    "ast_hash": "8bb096df54d3c875116a7f21145cb75a",
     "semantic_hash": ""
   },
   "tests/phaseL_integration_lifecycle.test.ts": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "public/voxel-characters.js": {
-    "mtime": 1791571595.0066905,
-    "seen": 1791571697.0773244,
-    "ast_hash": "e9fbd4d400cfcac011a43bd447441f5f",
+    "mtime": 1791627028.2058058,
+    "seen": 1791627261.3711832,
+    "ast_hash": "b9d1422a4eecd01b342ea871f5c93266",
     "semantic_hash": ""
   },
   "src/character/CharacterManager.ts": {
@@ -606,9 +606,9 @@
     "semantic_hash": ""
   },
   "src/character/index.ts": {
-    "mtime": 1791571599.3456905,
-    "seen": 1791571697.0773435,
-    "ast_hash": "3d95c0c08dfa22d3af5b895abb625fe1",
+    "mtime": 1791626610.445834,
+    "seen": 1791627261.3712077,
+    "ast_hash": "cc1a9a256c532a7467c0e8bcdc4e4c09",
     "semantic_hash": ""
   },
   "src/character/materials.ts": {
@@ -627,6 +627,24 @@
     "mtime": 1791571672.7866914,
     "seen": 1791571697.0774882,
     "ast_hash": "07fa353b2832b0d5520ea6c854ee9592",
+    "semantic_hash": ""
+  },
+  "src/character/firstPersonController.ts": {
+    "mtime": 1791627012.556807,
+    "seen": 1791627261.3712058,
+    "ast_hash": "6ed9d119e950c48a102987c2c4842093",
+    "semantic_hash": ""
+  },
+  "src/character/interaction.ts": {
+    "mtime": 1791626560.7598372,
+    "seen": 1791627261.3712091,
+    "ast_hash": "fbf3d76d9e0c5802dfbe413840103e4b",
+    "semantic_hash": ""
+  },
+  "tests/phaseL2_first_person_boss.test.ts": {
+    "mtime": 1791627088.1848018,
+    "seen": 1791627261.3713262,
+    "ast_hash": "a961b8d5aeb5af1aa455fe6ce617f46e",
     "semantic_hash": ""
   }
 }

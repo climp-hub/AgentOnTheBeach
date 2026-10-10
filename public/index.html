@@ -1191,6 +1191,21 @@
     <span id="meeting-hint-text"><b>Executive Boardroom</b> — Press <b>[E]</b> or click to enter meeting</span>
   </div>
 
+  <!-- Phase L2: First-Person Mode HUD, Crosshair & Contextual Interaction Hints -->
+  <div id="fp-crosshair" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 999; color: rgba(255, 255, 255, 0.9); font-size: 24px; font-weight: 300; line-height: 1; user-select: none; text-shadow: 0 0 6px rgba(0,0,0,0.85);">
+    +
+  </div>
+
+  <div id="fp-interaction-hud" style="display: none; position: fixed; top: 58%; left: 50%; transform: translate(-50%, 0); pointer-events: none; z-index: 999; background: rgba(15, 23, 42, 0.94); border: 1px solid #38bdf8; border-radius: 20px; padding: 6px 16px; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7); align-items: center; gap: 8px;">
+    <span style="background: #0284c7; color: #fff; border-radius: 4px; padding: 2px 7px; font-size: 11px; font-weight: 700;">E</span>
+    <span id="fp-interaction-label">Interact</span>
+  </div>
+
+  <div id="fp-exit-hud" style="display: none; position: fixed; top: 72px; right: 20px; z-index: 1000; background: rgba(15, 23, 42, 0.88); border: 1px solid var(--glass-border); border-radius: 8px; padding: 6px 12px; font-size: 12px; color: #cbd5e1; align-items: center; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); backdrop-filter: blur(8px);">
+    <span>🎮 <b>First-Person Mode</b> <span style="font-size: 11px; opacity: 0.8;">(WASD: Move • Shift: Sprint • E: Interact • Esc: Free Mouse)</span></span>
+    <button class="btn btn-glass" onclick="exitFirstPersonMode()" style="padding: 2px 8px; font-size: 11px; border-color: rgba(239, 68, 68, 0.5); color: #f87171;">✕ Exit</button>
+  </div>
+
   <!-- Top Navigation -->
   <div class="top-nav">
     <div class="brand">
@@ -1283,6 +1298,7 @@
   <!-- Bottom Camera Preset Switcher -->
   <div class="camera-bar">
     <button class="cam-btn active" onclick="setCameraView('overview', this)">🌴 Full Island View</button>
+    <button class="cam-btn" id="fp-toggle-btn" onclick="toggleFirstPersonMode(this)">🎮 Boss First-Person</button>
     <button class="cam-btn" onclick="setCameraView('mission_control', this)">📋 Mission Control</button>
     <button class="cam-btn" onclick="setCameraView('manager', this)">👔 Manager Pavilion</button>
     <button class="cam-btn" onclick="setCameraView('engineering', this)">💻 Engineering Bay</button>
@@ -3055,6 +3071,34 @@ https://portal.apexfin.com</textarea>
     createBeachLounger(25, 18, -0.2);
     createBeachLounger(22, 21, 0.1);
 
+    // Designated Beach Smoking Stand Prop
+    function createBeachSmokingStand(sx, sy, sz) {
+      const stand = new THREE.Group();
+      stand.position.set(sx, sy, sz);
+      const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 });
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 0.5;
+      pole.castShadow = true;
+      stand.add(pole);
+
+      const trayGeo = new THREE.CylinderGeometry(0.24, 0.18, 0.12, 12);
+      const trayMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 });
+      const tray = new THREE.Mesh(trayGeo, trayMat);
+      tray.position.y = 1.0;
+      tray.castShadow = true;
+      stand.add(tray);
+
+      const emberGeo = new THREE.SphereGeometry(0.04, 6, 6);
+      const emberMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const ember = new THREE.Mesh(emberGeo, emberMat);
+      ember.position.set(0.06, 1.05, 0.04);
+      stand.add(ember);
+
+      cafeGroup.add(stand);
+    }
+    createBeachSmokingStand(18.5, 2.2, 16.5);
+
     function createBeachUmbrella(ux, uz) {
       const ug = new THREE.Group();
       ug.position.set(ux, 1.8, uz);
@@ -3884,6 +3928,9 @@ https://portal.apexfin.com</textarea>
 
     /* Camera Preset Controls */
     function setCameraView(preset, btn) {
+      if (typeof fpController !== 'undefined' && fpController && fpController.enabled) {
+        exitFirstPersonMode();
+      }
       document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
 
@@ -5681,14 +5728,22 @@ https://portal.apexfin.com</textarea>
       isManagerVoiceOpen = true;
       if (hint) hint.style.display = 'none';
 
-      // 3D Camera Focus: Face-to-Face Executive view with Ava
-      controls.target.set(0, 3.2, -6);
-      camera.position.set(0, 4.4, -1.8);
+      // 3D Camera Focus: Face-to-Face Executive view with Ava (if not in First-Person mode)
+      if (typeof fpController === 'undefined' || !fpController || !fpController.enabled) {
+        controls.target.set(0, 3.2, -6);
+        camera.position.set(0, 4.4, -1.8);
+      }
 
       // Ava turns to face the Boss
       const ava = agentMeshes.get('mgr-ava');
       if (ava) {
-        ava.group.lookAt(camera.position.x, ava.group.position.y, camera.position.z);
+        const lookTarget = (typeof fpController !== 'undefined' && fpController && fpController.enabled)
+          ? fpController.position
+          : camera.position;
+        ava.group.lookAt(lookTarget.x, ava.group.position.y, lookTarget.z);
+        if (ava.voxelChar) {
+          ava.voxelChar.setState('talking');
+        }
         if (ava.agent) {
           const mSelect = document.getElementById('mvo-model-select');
           const mDesc = document.getElementById('mvo-active-model-desc');
@@ -5716,6 +5771,18 @@ https://portal.apexfin.com</textarea>
 
       isManagerVoiceOpen = false;
       setManagerVoiceState('IDLE');
+
+      // Restore Ava's animation state
+      const ava = agentMeshes.get('mgr-ava');
+      if (ava && ava.voxelChar) {
+        if (ava.agent && (ava.agent.status === 'working' || ava.agent.status === 'busy')) {
+          ava.voxelChar.setState('typing');
+        } else if (ava.agent && ava.agent.status === 'chilling') {
+          ava.voxelChar.setState('sitting');
+        } else {
+          ava.voxelChar.setState('idle');
+        }
+      }
 
       if (recognition && isRecording) {
         try { recognition.stop(); } catch(e){}
@@ -8018,7 +8085,34 @@ https://portal.apexfin.com</textarea>
         starMat.size = 1.4 + Math.sin(time * 3) * 0.25;
       }
 
-      controls.update();
+      if (typeof fpController !== 'undefined' && fpController && fpController.enabled) {
+        fpController.update(0.016, time);
+        const active = fpController.getActiveInteractable();
+        const hud = document.getElementById('fp-interaction-hud');
+        const label = document.getElementById('fp-interaction-label');
+        if (active) {
+          if (hud) hud.style.display = 'flex';
+          if (label) {
+            if (fpController.isSitting) label.textContent = 'Stand Up';
+            else if (fpController.isDrinking || fpController.isSmoking) label.textContent = 'Cancel';
+            else label.textContent = active.label || 'Interact';
+          }
+        } else {
+          if (hud) {
+            if (fpController.isSitting) {
+              hud.style.display = 'flex';
+              if (label) label.textContent = 'Stand Up';
+            } else if (fpController.isDrinking || fpController.isSmoking) {
+              hud.style.display = 'flex';
+              if (label) label.textContent = 'Cancel';
+            } else {
+              hud.style.display = 'none';
+            }
+          }
+        }
+      } else {
+        controls.update();
+      }
       renderer.render(scene, camera);
     }
 
@@ -8146,9 +8240,299 @@ https://portal.apexfin.com</textarea>
       }
     }
 
+    /* ==========================================================================
+       PHASE L2: FIRST-PERSON BOSS MODE & INTERACTIVE BEACH OFFICE
+       ========================================================================== */
+    let fpController = null;
+
+    function isAnyModalOpen() {
+      if (typeof isManagerVoiceOpen !== 'undefined' && isManagerVoiceOpen) return true;
+      const modals = document.querySelectorAll('.modal, .drawer');
+      for (const m of modals) {
+        if (m.style.display === 'flex' || m.classList.contains('open')) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function ensureBossAvatar() {
+      if (!window.VoxelCharacterSystem) return null;
+      const charMgr = window.VoxelCharacterSystem.manager;
+      charMgr.setScene(scene);
+      let bossChar = charMgr.getCharacter('boss-user');
+      if (!bossChar) {
+        const bossAgent = {
+          id: 'boss-user',
+          name: 'Executive Boss',
+          department: 'Executive',
+          level: 'EXECUTIVE'
+        };
+        bossChar = charMgr.createOrUpdateCharacter(
+          bossAgent,
+          new THREE.Vector3(0, 2.8, -2),
+          0
+        );
+      }
+      return bossChar;
+    }
+
+    function initFirstPersonController() {
+      if (!window.VoxelCharacterSystem) return;
+      const vcs = window.VoxelCharacterSystem;
+      const reg = vcs.interactionRegistry;
+
+      // 1. Manager Ava
+      reg.register({
+        id: 'interact-mgr-ava',
+        name: 'Ava Stone (Executive Manager)',
+        type: 'agent',
+        action: 'talk_to_ava',
+        label: 'Talk to Ava',
+        position: new THREE.Vector3(0, 2.8, -6),
+        interactionRadius: 3.5,
+        onInteract: () => {
+          const ava = agentMeshes.get('mgr-ava');
+          if (ava) {
+            const lookTarget = (fpController && fpController.enabled) ? fpController.position : camera.position;
+            ava.group.lookAt(lookTarget.x, ava.group.position.y, lookTarget.z);
+            if (ava.voxelChar) {
+              ava.voxelChar.setState('talking');
+            }
+          }
+          openManagerVoice();
+        }
+      });
+
+      // 2. Beach Loungers
+      reg.register({
+        id: 'interact-lounger-1',
+        name: 'Beach Lounger 1',
+        type: 'chair',
+        action: 'sit',
+        label: 'Sit on Beach Lounger',
+        position: new THREE.Vector3(28, 1.8, 15),
+        orientation: -0.4,
+        interactionRadius: 3.0
+      });
+      reg.register({
+        id: 'interact-lounger-2',
+        name: 'Beach Lounger 2',
+        type: 'chair',
+        action: 'sit',
+        label: 'Sit on Beach Lounger',
+        position: new THREE.Vector3(25, 1.8, 18),
+        orientation: -0.2,
+        interactionRadius: 3.0
+      });
+      reg.register({
+        id: 'interact-lounger-3',
+        name: 'Beach Lounger 3',
+        type: 'chair',
+        action: 'sit',
+        label: 'Sit on Beach Lounger',
+        position: new THREE.Vector3(22, 1.8, 21),
+        orientation: 0.1,
+        interactionRadius: 3.0
+      });
+
+      // 3. Tiki Bar Stools
+      reg.register({
+        id: 'interact-tiki-stool-1',
+        name: 'Tiki Bar Stool 1',
+        type: 'chair',
+        action: 'sit',
+        label: 'Sit on Bar Stool',
+        position: new THREE.Vector3(21, 2.9, 5.6),
+        orientation: Math.PI,
+        interactionRadius: 2.8
+      });
+      reg.register({
+        id: 'interact-tiki-stool-2',
+        name: 'Tiki Bar Stool 2',
+        type: 'chair',
+        action: 'sit',
+        label: 'Sit on Bar Stool',
+        position: new THREE.Vector3(23, 2.9, 5.6),
+        orientation: Math.PI,
+        interactionRadius: 2.8
+      });
+      reg.register({
+        id: 'interact-tiki-stool-3',
+        name: 'Tiki Bar Stool 3',
+        type: 'chair',
+        action: 'sit',
+        label: 'Sit on Bar Stool',
+        position: new THREE.Vector3(25, 2.9, 5.6),
+        orientation: Math.PI,
+        interactionRadius: 2.8
+      });
+
+      // 4. Tiki Bar Cold Beer Prop
+      reg.register({
+        id: 'interact-tiki-beer',
+        name: 'Ice Cold Island Beer',
+        type: 'tiki_bar',
+        action: 'drink_beer',
+        label: 'Have a Cold Beer (Tiki Bar)',
+        position: new THREE.Vector3(23, 3.1, 4.5),
+        interactionRadius: 3.5
+      });
+
+      // 5. Designated Smoking Area
+      reg.register({
+        id: 'interact-smoking-area',
+        name: 'Designated Beach Smoking Area',
+        type: 'smoking_area',
+        action: 'smoke',
+        label: 'Take a Smoke Break (Beach Corner)',
+        position: new THREE.Vector3(18.5, 2.2, 16.5),
+        interactionRadius: 3.5
+      });
+
+      const bossChar = ensureBossAvatar();
+      fpController = new vcs.FirstPersonBossController(
+        camera,
+        scene,
+        renderer.domElement,
+        reg
+      );
+      if (bossChar) {
+        fpController.setBossCharacter(bossChar);
+      }
+    }
+
+    function enterFirstPersonMode(btn) {
+      if (!fpController) initFirstPersonController();
+      if (!fpController) return;
+
+      const bossChar = ensureBossAvatar();
+      if (bossChar && !fpController.getBossCharacter()) {
+        fpController.setBossCharacter(bossChar);
+      }
+
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+      const fpBtn = btn || document.getElementById('fp-toggle-btn');
+      if (fpBtn) fpBtn.classList.add('active');
+
+      controls.enabled = false;
+      fpController.enable(camera.position, controls.target);
+
+      const crosshair = document.getElementById('fp-crosshair');
+      if (crosshair) crosshair.style.display = 'block';
+      const exitHud = document.getElementById('fp-exit-hud');
+      if (exitHud) exitHud.style.display = 'flex';
+
+      try {
+        renderer.domElement.requestPointerLock?.();
+      } catch (err) {}
+    }
+
+    function exitFirstPersonMode() {
+      if (!fpController || !fpController.enabled) return;
+
+      const { savedPos, savedTarget } = fpController.disable();
+
+      controls.enabled = true;
+      if (savedTarget) controls.target.copy(savedTarget);
+      if (savedPos) camera.position.copy(savedPos);
+
+      const crosshair = document.getElementById('fp-crosshair');
+      if (crosshair) crosshair.style.display = 'none';
+      const interactionHud = document.getElementById('fp-interaction-hud');
+      if (interactionHud) interactionHud.style.display = 'none';
+      const exitHud = document.getElementById('fp-exit-hud');
+      if (exitHud) exitHud.style.display = 'none';
+
+      const fpBtn = document.getElementById('fp-toggle-btn');
+      if (fpBtn) fpBtn.classList.remove('active');
+
+      const overviewBtn = document.querySelector('.cam-btn');
+      if (overviewBtn) overviewBtn.classList.add('active');
+
+      try {
+        if (document.pointerLockElement) {
+          document.exitPointerLock?.();
+        }
+      } catch (err) {}
+    }
+
+    function toggleFirstPersonMode(btn) {
+      if (!fpController) initFirstPersonController();
+      if (fpController && fpController.enabled) {
+        exitFirstPersonMode();
+      } else {
+        enterFirstPersonMode(btn);
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      if (typeof fpController !== 'undefined' && fpController && fpController.enabled && fpController.isPointerLocked) {
+        if (!isAnyModalOpen()) {
+          fpController.handleMouseMove(e.movementX, e.movementY);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (typeof fpController !== 'undefined' && fpController) {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') fpController.keys.forward = false;
+        if (k === 's' || e.key === 'ArrowDown') fpController.keys.backward = false;
+        if (k === 'a' || e.key === 'ArrowLeft') fpController.keys.left = false;
+        if (k === 'd' || e.key === 'ArrowRight') fpController.keys.right = false;
+        if (e.key === 'Shift') fpController.keys.sprint = false;
+      }
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      const isLocked = document.pointerLockElement === renderer.domElement;
+      if (typeof fpController !== 'undefined' && fpController) {
+        fpController.setPointerLocked(isLocked);
+      }
+    });
+
+    renderer.domElement.addEventListener('click', () => {
+      if (typeof fpController !== 'undefined' && fpController && fpController.enabled && !fpController.isPointerLocked) {
+        if (!isAnyModalOpen()) {
+          try {
+            renderer.domElement.requestPointerLock?.();
+          } catch(err) {}
+        }
+      }
+    });
+
     // Hotkeys: [E] talk to Ava Stone / Enter Meeting Room, [T] inspect Task Board
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+      if (typeof fpController !== 'undefined' && fpController && fpController.enabled) {
+        if (isAnyModalOpen()) {
+          fpController.resetInputKeys();
+          return;
+        }
+
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') { fpController.keys.forward = true; e.preventDefault(); return; }
+        if (k === 's' || e.key === 'ArrowDown') { fpController.keys.backward = true; e.preventDefault(); return; }
+        if (k === 'a' || e.key === 'ArrowLeft') { fpController.keys.left = true; e.preventDefault(); return; }
+        if (k === 'd' || e.key === 'ArrowRight') { fpController.keys.right = true; e.preventDefault(); return; }
+        if (e.key === 'Shift') { fpController.keys.sprint = true; return; }
+        if (k === 'e') {
+          const handled = fpController.interactWithActive();
+          if (handled) {
+            e.preventDefault();
+            return;
+          }
+        }
+        if (e.key === 'Escape') {
+          try {
+            if (document.pointerLockElement) document.exitPointerLock?.();
+          } catch(err) {}
+          return;
+        }
+      }
+
       if (e.key === 'e' || e.key === 'E') {
         const mModal = document.getElementById('meeting-inspector-modal');
         const isMeetingOpen = mModal && mModal.style.display === 'flex';
@@ -8720,6 +9104,7 @@ https://portal.apexfin.com</textarea>
     initAgents();
     initCybersecurityFirm();
     initIntegrationsAndBudgets();
+    initFirstPersonController();
     fetchAndRefreshTaskBoard();
     fetchAndRefreshMeetingRooms();
     connectWs();

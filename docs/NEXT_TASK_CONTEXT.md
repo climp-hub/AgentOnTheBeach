@@ -7,15 +7,18 @@ This document provides a concise engineering handoff and preflight checklist for
 ## 1. Verified Baseline State
 
 - **Branch**: `main`
-- **Baseline**: Phase L1 completed — Original Voxel Character System.
-- **Automated Tests**: 13 suites, **109 passed**, 0 failed, 0 skipped.
+- **Baseline**: Phase L2 completed — First-Person Boss Mode and Interactive Beach Office.
+- **Automated Tests**: 14 suites, **120 passed**, 0 failed, 0 skipped.
 - **Build**: TypeScript `tsc` compiles with 0 errors.
-- **Voxel Character System** ([`src/character/`](../src/character/)):
+- **Voxel Character System & First-Person Boss Controller** ([`src/character/`](../src/character/)):
   - Proportionate block characters with explicit joint pivots (head, neck, torso, separate upper/lower arms, separate upper/lower legs, shoes, hair, face features, accessories).
   - Deterministic appearance configuration mapped to stable employee IDs and profiles.
   - 9-state animation machine (`idle`, `walking`, `sitting`, `typing`, `talking`, `collaborating`, `meeting`, `waiting`, `interacting`).
-  - Zero per-frame allocations, `VoxelResourceCache` geometry and material pooling.
-  - Integrated into 3D beach office with raycast selection and ground alignment.
+  - True First-Person Boss Controller (`FirstPersonBossController`) with WASD, sprinting (4.5 to 7.5 m/s), mouse-look with pointer lock, ground bounds, obstacle collision, and head-clipping prevention.
+  - Typed Interaction Registry (`InteractionRegistry`) for agents, seating, tiki bar, and designated smoking area with contextual HUD prompts (`[E]`).
+  - Face-to-face Manager Ava dialogue integration preserving session ID and player coordinates without teleporting.
+  - Seating and leisure interactions (loungers, bar stools, non-branded beer prop, smoke particles) strictly decoupled from business tasks.
+  - Zero per-frame allocations, single Three.js render loop.
 - **CLI Tooling Installed & Verified**:
   - `opencode-ai` (`v1.18.35`): global binary `opencode`, live execution verified with token accounting.
   - `@anthropic-ai/claude-code` (`v2.1.295`): global binary `claude`, structured output, truthful unauthenticated detection.
