@@ -4,6 +4,7 @@ import { IVoxelCharacter, VoxelAppearance, CharacterAnimationState } from './typ
 import { VoxelCharacter } from './VoxelCharacter';
 import { generateEmployeeAppearance } from './appearance';
 import { VoxelResourceCache } from './materials';
+import { EmployeeVisualState } from './WorkforceStateMapper';
 
 export class CharacterManager {
   private static instance: CharacterManager;
@@ -154,32 +155,52 @@ export class CharacterManager {
 
     if (hasBlockedTask) {
       char.setState('waiting');
+      if (char.setHaloColor) char.setHaloColor(0xef4444);
       char.setHandItemVisible(false);
       return;
     }
 
     if (isInMeeting) {
       char.setState('meeting');
+      if (char.setHaloColor) char.setHaloColor(0xc084fc);
       char.setHandItemVisible(false);
       return;
     }
 
     if (isInCollab) {
       char.setState('collaborating');
+      if (char.setHaloColor) char.setHaloColor(0xc084fc);
       char.setHandItemVisible(false);
       return;
     }
 
     if (status === 'working' || status === 'busy') {
       char.setState('typing');
+      if (char.setHaloColor) char.setHaloColor(0x38bdf8);
       char.setHandItemVisible(false);
     } else if (status === 'chilling') {
       char.setState('sitting');
+      if (char.setHaloColor) char.setHaloColor(0x4ade80);
       char.setHandItemVisible(true);
     } else {
       char.setState('idle');
+      if (char.setHaloColor) char.setHaloColor(0x4ade80);
       char.setHandItemVisible(false);
     }
+  }
+
+  /**
+   * Applies a complete computed EmployeeVisualState from WorkforceStateMapper.
+   */
+  public applyEmployeeVisualState(state: EmployeeVisualState): void {
+    const char = this.characters.get(state.employeeId);
+    if (!char) return;
+
+    char.setState(state.animationState);
+    if (char.setHaloColor) {
+      char.setHaloColor(state.haloColor);
+    }
+    char.setHandItemVisible(state.handItemVisible);
   }
 
   /**

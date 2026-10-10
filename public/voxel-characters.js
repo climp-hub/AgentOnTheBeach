@@ -1119,6 +1119,362 @@
   }
 
   /**
+   * Single workforce state mapper layer mirroring backend truth.
+   */
+  class WorkforceStateMapper {
+    static arePrerequisitesMet(task, allTasks = []) {
+      if (!task.dependsOn || task.dependsOn.length === 0) return true;
+      const taskMap = new Map(allTasks.map(t => [t.id, t]));
+      for (const depId of task.dependsOn) {
+        const dep = taskMap.get(depId);
+        if (!dep || dep.status !== 'completed') {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    static resolveActiveTaskForEmployee(employeeId, tasks = []) {
+      const assignedTasks = tasks.filter(t => 
+        t.assignedWorkerId === employeeId || 
+        (t.assignedLeadId === employeeId && !t.assignedWorkerId)
+      );
+      if (assignedTasks.length === 0) return undefined;
+
+      const inProgress = assignedTasks.find(t => 
+        t.status === 'in_progress' || 
+        t.executionStatus === 'running'
+      );
+      if (inProgress) return inProgress;
+
+      const blocked = assignedTasks.find(t => 
+        t.status === 'blocked' || 
+        t.status === 'rejected' || 
+        t.executionStatus === 'blocked' || 
+        t.executionStatus === 'failed' || 
+        Boolean(t.blockReason)
+      );
+      if (blocked) return blocked;
+
+      const review = assignedTasks.find(t => 
+        t.status === 'review' || 
+        t.executionStatus === 'awaiting_approval' || 
+        t.executionStatus === 'waiting_on_provider'
+      );
+      if (review) return review;
+
+      const queued = assignedTasks.find(t => 
+        t.status === 'delegated' || 
+        t.status === 'backlog' || 
+        t.executionStatus === 'queued'
+      );
+      if (queued) return queued;
+
+      const completed = assignedTasks.find(t => 
+        t.status === 'completed' || 
+        t.executionStatus === 'completed'
+      );
+      return completed || assignedTasks[0];
+    }
+
+    static computeVisualState(params) {
+      const {
+        agent = {},
+        activeTask,
+        allTasks = [],
+        meetingActive = false,
+        collabActive = false,
+        isMoving = false,
+        recentActivity
+      } = params;
+
+      const employeeId = agent.id || 'unknown';
+      const employeeName = agent.name || 'Agent';
+      const department = agent.department || 'General';
+      const role = agent.title || agent.level || 'Specialist';
+      const model = agent.model || agent.provider || 'default-model';
+
+      let progressPercent = undefined;
+      if (activeTask && activeTask.subtasks && activeTask.subtasks.length > 0) {
+        const completed = activeTask.subtasks.filter(s => s.status === 'completed').length;
+        progressPercent = Math.round((completed / activeTask.subtasks.length) * 100);
+      } else if (activeTask && activeTask.status === 'completed') {
+        progressPercent = 100;
+      } else if (activeTask && activeTask.status === 'in_progress') {
+        progressPercent = 50;
+      }
+
+      const prereqsMet = activeTask ? this.arePrerequisitesMet(activeTask, allTasks) : true;
+
+      if (isMoving) {
+        let haloColor = 0x38bdf8;
+        let haloHexStr = '#38bdf8';
+        let statusBadge = '🚶 WALKING';
+
+        if (activeTask && (activeTask.status === 'blocked' || activeTask.status === 'rejected' || activeTask.blockReason)) {
+          haloColor = 0xef4444;
+          haloHexStr = '#ef4444';
+          statusBadge = '🚶 WALKING (BLOCKED)';
+        } else if (meetingActive) {
+          haloColor = 0xc084fc;
+          haloHexStr = '#c084fc';
+          statusBadge = '🚶 HEADING TO MEETING';
+        }
+
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'walking',
+          haloColor,
+          haloHexStr,
+          statusBadge,
+          isMoving: true,
+          isSitting: false,
+          handItemVisible: false,
+          activeTaskId: activeTask ? activeTask.id : undefined,
+          activeTaskTitle: activeTask ? activeTask.title : undefined,
+          taskStatus: activeTask ? activeTask.status : undefined,
+          executionStatus: activeTask ? activeTask.executionStatus : undefined,
+          blockReason: activeTask ? activeTask.blockReason : undefined,
+          progressPercent,
+          recentActivity,
+          deliverableSnippet: activeTask && activeTask.deliverable ? activeTask.deliverable.slice(0, 160) : undefined
+        };
+      }
+
+      if (meetingActive || agent.status === 'in_meeting') {
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'meeting',
+          haloColor: 0xc084fc,
+          haloHexStr: '#c084fc',
+          statusBadge: '● MEETING',
+          isMoving: false,
+          isSitting: true,
+          handItemVisible: false,
+          activeTaskId: activeTask ? activeTask.id : undefined,
+          activeTaskTitle: activeTask ? activeTask.title : undefined,
+          taskStatus: activeTask ? activeTask.status : undefined,
+          executionStatus: activeTask ? activeTask.executionStatus : undefined,
+          blockReason: activeTask ? activeTask.blockReason : undefined,
+          progressPercent,
+          recentActivity: recentActivity || 'Participating in team meeting alignment',
+          deliverableSnippet: activeTask && activeTask.deliverable ? activeTask.deliverable.slice(0, 160) : undefined
+        };
+      }
+
+      if (collabActive) {
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'collaborating',
+          haloColor: 0xc084fc,
+          haloHexStr: '#c084fc',
+          statusBadge: '● COLLABORATING',
+          isMoving: false,
+          isSitting: false,
+          handItemVisible: false,
+          activeTaskId: activeTask ? activeTask.id : undefined,
+          activeTaskTitle: activeTask ? activeTask.title : undefined,
+          taskStatus: activeTask ? activeTask.status : undefined,
+          executionStatus: activeTask ? activeTask.executionStatus : undefined,
+          blockReason: activeTask ? activeTask.blockReason : undefined,
+          progressPercent,
+          recentActivity: recentActivity || 'Cross-functional collaboration in progress',
+          deliverableSnippet: activeTask && activeTask.deliverable ? activeTask.deliverable.slice(0, 160) : undefined
+        };
+      }
+
+      if (
+        activeTask && (
+          activeTask.status === 'blocked' ||
+          activeTask.status === 'rejected' ||
+          activeTask.executionStatus === 'blocked' ||
+          activeTask.executionStatus === 'failed' ||
+          Boolean(activeTask.blockReason)
+        )
+      ) {
+        const reason = activeTask.blockReason || 'Execution blocked by dependency or validation rejection';
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'waiting',
+          haloColor: 0xef4444,
+          haloHexStr: '#ef4444',
+          statusBadge: '🛑 BLOCKED',
+          isMoving: false,
+          isSitting: true,
+          handItemVisible: false,
+          activeTaskId: activeTask.id,
+          activeTaskTitle: activeTask.title,
+          taskStatus: activeTask.status,
+          executionStatus: activeTask.executionStatus,
+          blockReason: reason,
+          progressPercent,
+          recentActivity: recentActivity || `Blocked: ${reason}`,
+          deliverableSnippet: activeTask.deliverable ? activeTask.deliverable.slice(0, 160) : undefined
+        };
+      }
+
+      if (
+        activeTask && (
+          !prereqsMet ||
+          activeTask.status === 'review' ||
+          activeTask.status === 'delegated' ||
+          activeTask.executionStatus === 'awaiting_approval' ||
+          activeTask.executionStatus === 'waiting_on_provider'
+        )
+      ) {
+        const badge = !prereqsMet
+          ? '⏳ WAITING PREREQUISITE'
+          : (activeTask.executionStatus === 'waiting_on_provider' ? '⏳ WAITING PROVIDER' : '⏳ WAITING APPROVAL');
+
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'waiting',
+          haloColor: 0xfbbf24,
+          haloHexStr: '#fbbf24',
+          statusBadge: badge,
+          isMoving: false,
+          isSitting: true,
+          handItemVisible: false,
+          activeTaskId: activeTask.id,
+          activeTaskTitle: activeTask.title,
+          taskStatus: activeTask.status,
+          executionStatus: activeTask.executionStatus,
+          blockReason: !prereqsMet ? `Waiting on dependencies: ${(activeTask.dependsOn || []).join(', ')}` : undefined,
+          progressPercent,
+          recentActivity: recentActivity || `Pending: ${badge}`,
+          deliverableSnippet: activeTask.deliverable ? activeTask.deliverable.slice(0, 160) : undefined
+        };
+      }
+
+      if (
+        activeTask && (
+          activeTask.status === 'completed' ||
+          activeTask.executionStatus === 'completed'
+        )
+      ) {
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'idle',
+          haloColor: 0x4ade80,
+          haloHexStr: '#4ade80',
+          statusBadge: '✓ COMPLETED (READY)',
+          isMoving: false,
+          isSitting: false,
+          handItemVisible: false,
+          activeTaskId: activeTask.id,
+          activeTaskTitle: activeTask.title,
+          taskStatus: 'completed',
+          executionStatus: 'completed',
+          blockReason: undefined,
+          progressPercent: 100,
+          recentActivity: recentActivity || `Delivered ${activeTask.title}`,
+          deliverableSnippet: activeTask.deliverable ? activeTask.deliverable.slice(0, 160) : undefined
+        };
+      }
+
+      if (
+        (activeTask && (activeTask.status === 'in_progress' || activeTask.executionStatus === 'running')) ||
+        (!activeTask && (agent.status === 'busy' || agent.status === 'reviewing'))
+      ) {
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'typing',
+          haloColor: 0x38bdf8,
+          haloHexStr: '#38bdf8',
+          statusBadge: '▲ WORKING',
+          isMoving: false,
+          isSitting: true,
+          handItemVisible: false,
+          activeTaskId: activeTask ? activeTask.id : undefined,
+          activeTaskTitle: activeTask ? activeTask.title : undefined,
+          taskStatus: activeTask ? activeTask.status : 'in_progress',
+          executionStatus: activeTask ? activeTask.executionStatus : 'running',
+          blockReason: undefined,
+          progressPercent: progressPercent !== undefined ? progressPercent : 50,
+          recentActivity: recentActivity || (activeTask ? `Executing ${activeTask.title}` : 'Working on initiative'),
+          deliverableSnippet: activeTask && activeTask.deliverable ? activeTask.deliverable.slice(0, 160) : undefined
+        };
+      }
+
+      if (agent.status === 'chilling') {
+        return {
+          employeeId,
+          employeeName,
+          department,
+          role,
+          model,
+          animationState: 'sitting',
+          haloColor: 0x4ade80,
+          haloHexStr: '#4ade80',
+          statusBadge: '● CHILLING',
+          isMoving: false,
+          isSitting: true,
+          handItemVisible: true,
+          activeTaskId: undefined,
+          activeTaskTitle: undefined,
+          taskStatus: undefined,
+          executionStatus: undefined,
+          blockReason: undefined,
+          progressPercent: undefined,
+          recentActivity: 'Taking a coastal rest break',
+          deliverableSnippet: undefined
+        };
+      }
+
+      return {
+        employeeId,
+        employeeName,
+        department,
+        role,
+        model,
+        animationState: 'idle',
+        haloColor: 0x4ade80,
+        haloHexStr: '#4ade80',
+        statusBadge: '● AVAILABLE',
+        isMoving: false,
+        isSitting: false,
+        handItemVisible: false,
+        activeTaskId: undefined,
+        activeTaskTitle: undefined,
+        taskStatus: undefined,
+        executionStatus: undefined,
+        blockReason: undefined,
+        progressPercent: undefined,
+        recentActivity: 'Standby for assignment',
+        deliverableSnippet: undefined
+      };
+    }
+  }
+
+  /**
    * Character Manager Singleton for browser runtime
    */
   class CharacterManager {
@@ -1220,32 +1576,50 @@
 
       if (hasBlockedTask) {
         char.setState('waiting');
+        if (typeof char.setHaloColor === 'function') char.setHaloColor(0xef4444);
         char.setHandItemVisible(false);
         return;
       }
 
       if (isInMeeting) {
         char.setState('meeting');
+        if (typeof char.setHaloColor === 'function') char.setHaloColor(0xc084fc);
         char.setHandItemVisible(false);
         return;
       }
 
       if (isInCollab) {
         char.setState('collaborating');
+        if (typeof char.setHaloColor === 'function') char.setHaloColor(0xc084fc);
         char.setHandItemVisible(false);
         return;
       }
 
       if (status === 'working' || status === 'busy') {
         char.setState('typing');
+        if (typeof char.setHaloColor === 'function') char.setHaloColor(0x38bdf8);
         char.setHandItemVisible(false);
       } else if (status === 'chilling') {
         char.setState('sitting');
+        if (typeof char.setHaloColor === 'function') char.setHaloColor(0x4ade80);
         char.setHandItemVisible(true);
       } else {
         char.setState('idle');
+        if (typeof char.setHaloColor === 'function') char.setHaloColor(0x4ade80);
         char.setHandItemVisible(false);
       }
+    }
+
+    applyEmployeeVisualState(state) {
+      if (!state || !state.employeeId) return;
+      const char = this.characters.get(state.employeeId);
+      if (!char) return;
+
+      char.setState(state.animationState);
+      if (typeof char.setHaloColor === 'function') {
+        char.setHaloColor(state.haloColor);
+      }
+      char.setHandItemVisible(state.handItemVisible);
     }
 
     update(deltaTime, elapsedTime) {
@@ -1886,7 +2260,8 @@
     manager: managerInstance,
     InteractionRegistry,
     interactionRegistry: interactionRegistryInstance,
-    FirstPersonBossController
+    FirstPersonBossController,
+    WorkforceStateMapper
   };
 
 })(window);

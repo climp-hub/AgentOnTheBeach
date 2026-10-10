@@ -278,5 +278,59 @@ src/character/
 - **Zero-Snap Camera Restoration**: `controls.update()` is called immediately following `savedPos`/`savedTarget` restoration on first-person exit and camera preset switches, preventing OrbitControls spherical desynchronization.
 - **Persistent Session Integration**: Ava voice overlay syncs with `/api/assistant/sessions/boss-primary`, restoring multi-turn dialog history seamlessly across sessions.
 
+---
 
+## 8. Phase M: Live Workforce Visualization & In-World Operations
 
+```
+src/
+├── character/
+│   ├── WorkforceStateMapper.ts # Single authoritative state mapper for employee task and visual status
+│   ├── CharacterManager.ts     # Synchronizes visual states, halo rings, and interaction targets
+│   ├── VoxelCharacter.ts       # Block character assembly, joint pivots, and halo ring rendering
+│   └── index.ts                # Module exports
+├── core/
+│   ├── CompanyStateService.ts  # Enriched telemetry: available personnel, active tasks, deliverable refs
+│   └── types.ts                # Expanded CompanyExecutiveState and ActiveTaskSummary contracts
+├── agents/
+│   └── ManagerAgent.ts         # Grounded operational query routing (blockers, deliverables, personnel)
+└── public/
+    ├── index.html              # Employee Inspector modal, desk interactables, WebSocket stream handler
+    └── voxel-characters.js     # Client-side WorkforceStateMapper and visual state synchronization
+```
+
+### 8.1 Single State-Mapping Layer (`WorkforceStateMapper`)
+`WorkforceStateMapper.computeVisualState()` maps real backend employee assignments and TaskBoard statuses into deterministic visual presentation states with strict priority ordering:
+1. **Walking**: Strictly gated by physical translation (`isTranslating === true`). Characters never play walking animations when stationary at desks or leisure spots.
+2. **Blocked / Execution Failure**: Blocked (`'blocked'`) or execution failure (`'failed'`) tasks trigger the `'waiting'` animation state, red halo (`0xef4444`), and `🛑 BLOCKED` badge.
+3. **Waiting for Approval / Prerequisites**: Tasks pending approval (`'awaiting_approval'`) or waiting on prerequisite DAG tasks trigger the `'waiting'` animation state, amber halo (`0xfbbf24`), and `⏳ WAITING APPROVAL` badge.
+4. **Completed / Ready for Reassignment**: Tasks in `'completed'` status trigger `'idle'` animation, green halo (`0x4ade80`), and `✓ COMPLETED (READY)` badge.
+5. **Meeting / Collaboration**: Multi-agent collaborative tasks or executive sessions trigger `'meeting'` / `'collaborating'` animation and purple halo (`0xc084fc`).
+6. **Typing / Active Work**: In-progress tasks (`'assigned_to_lead'`, `'delegated_to_worker'`, `'review_by_lead'`, `'review_by_manager'`, `'in_progress'`) trigger `'typing'` animation, cyan halo (`0x38bdf8`), and `⚡ WORKING` badge.
+7. **Break / Chilling**: Idle employees at the beach patio or tiki bar display `'sitting'` animation, green halo (`0x4ade80`), and `☕ ON BREAK` badge with beverage prop.
+
+### 8.2 Real-Time Event Sync & Stream Resilience
+- **WebSocket Synchronization (`/ws`)**: Subscribes to real-time TaskBoard and employee status events (`task:assigned`, `task:started`, `task:blocked`, `task:completed`, `agent:status`). Updates visual state and halo colors targeting the affected employee without destroying meshes or restarting render loops.
+- **Resilient API Polling Fallback**: Automatically activates periodic polling (`/api/company/state`) if the WebSocket connection drops, cleanly reconnecting when the server becomes reachable.
+
+### 8.3 In-World Employee Inspection
+- **Dual Access Modes**:
+  - **Third-Person & Overview**: Direct raycasting click on any voxel character opens the `#employee-inspector-modal`.
+  - **First-Person Mode**: Approaching an employee workstation surfaces a contextual prompt `[E] Inspect <Employee Name>'s Workstation`.
+- **Sanitized Telemetry Grid**:
+  - Displays employee ID, role, department, current visual status badge, and assigned model profile.
+  - Active task details: task ID, title, status, progress bar, blocker reason, and deliverable/evidence links.
+  - Attributable activity log with timestamps.
+  - Directly opens the TaskBoard drawer (`viewTaskInTaskBoard`) for deep inspection.
+- **Security & Decoupling Invariants**:
+  - All displayed metadata is sanitized via `SecretRedactor` to prevent accidental credential or API key leakage.
+  - Opening or closing the inspector modal is strictly read-only and never modifies employee assignments or business state.
+
+### 8.4 Truthful Ava Operational Query Engine
+Manager Ava's query pipeline (`ManagerAgent.computeGroundedResponse`) answers live executive questions directly grounded in backend telemetry:
+- **Workforce Status**: *"What is everyone working on?"* returns full personnel breakdown with assigned tasks.
+- **Blockers & Impediments**: *"Which tasks are blocked?"* returns explicit blocked tasks with root causes.
+- **Resource Availability**: *"Who is available?"* reports idle personnel ready for assignment.
+- **Task Lifecycle History**: *"What happened to task-XXX?"* retrieves specific task progress, delegation path, and review history.
+- **Deliverables & Evidence**: *"Show latest result/evidence for task-XXX"* returns deliverables and evidence refs.
+- **Truthful 404 Invariant**: Inquiries regarding unknown or non-existent tasks return an explicit, truthful statement that the task is not found, without hallucinations.

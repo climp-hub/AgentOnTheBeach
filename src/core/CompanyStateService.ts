@@ -273,6 +273,7 @@ export class CompanyStateService {
       activeTasks: activeTasksList.map(t => {
         const lead = t.assignedLeadId ? this.org.getAgent(t.assignedLeadId) : undefined;
         const worker = t.assignedWorkerId ? this.org.getAgent(t.assignedWorkerId) : undefined;
+        const assignee = worker ? worker.profile.name : (lead ? lead.profile.name : 'Unassigned');
         return {
           id: t.id,
           title: t.title,
@@ -281,10 +282,42 @@ export class CompanyStateService {
           status: t.status,
           assignedLeadName: lead ? lead.profile.name : undefined,
           assignedWorkerName: worker ? worker.profile.name : undefined,
+          assignedWorkerId: t.assignedWorkerId,
+          assignedLeadId: t.assignedLeadId,
+          assigneeName: assignee,
           subtaskCount: t.subtasks.length,
-          completedSubtasks: t.subtasks.filter(s => s.status === 'completed').length
+          completedSubtasks: t.subtasks.filter(s => s.status === 'completed').length,
+          blockReason: t.blockReason,
+          deliverable: t.deliverable,
+          executionStatus: t.executionStatus,
+          evidenceRefs: t.evidenceRefs
         };
       }),
+      availablePersonnel: agents
+        .filter(a => a.status === 'idle' || a.status === 'chilling' || !activeTasksList.some(t => (t.assignedWorkerId === a.id || t.assignedLeadId === a.id) && (t.status === 'in_progress' || t.status === 'blocked')))
+        .map(a => ({
+          id: a.id,
+          name: a.name,
+          department: a.department,
+          role: a.title || a.level,
+          status: a.status,
+          energy: a.vitals ? a.vitals.energy : 100,
+          model: a.model
+        })),
+      completedTasksList: tasks
+        .filter(t => t.status === 'completed')
+        .slice(-10)
+        .map(t => {
+          const worker = t.assignedWorkerId ? this.org.getAgent(t.assignedWorkerId) : undefined;
+          return {
+            id: t.id,
+            title: t.title,
+            department: t.department,
+            assignedWorkerName: worker ? worker.profile.name : undefined,
+            deliverable: t.deliverable,
+            completedAt: t.updatedAt
+          };
+        }),
       blockers,
       recentMilestones,
       recentMemories,

@@ -101,6 +101,7 @@ export interface IVoxelCharacter {
   setSelected(selected: boolean): void;
   setSpeaking(speaking: boolean, voiceState?: 'LISTENING' | 'THINKING' | 'SPEAKING'): void;
   setHandItemVisible(visible: boolean): void;
+  setHaloColor?(color: number, emissiveIntensity?: number): void;
   update(deltaTime: number, elapsedTime: number): void;
   getInteractionProximity(sourcePosition: THREE.Vector3, maxDistance: number): boolean;
   dispose(): void;

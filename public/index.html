@@ -1712,6 +1712,107 @@ https://portal.apexfin.com</textarea>
     </div>
   </div>
 
+  <!-- Phase M: In-World Employee Inspector Modal -->
+  <div class="modal" id="employee-inspector-modal">
+    <div class="modal-box" style="max-width: 620px; width: 95%;">
+      <!-- Header -->
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div id="emp-insp-avatar" style="width: 48px; height: 48px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 26px;">
+            🧑‍💻
+          </div>
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <h2 id="emp-insp-name" style="margin: 0; font-size: 18px; color: #fff;">Agent Name</h2>
+              <span id="emp-insp-dept" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 600; text-transform: uppercase;">ENGINEERING</span>
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
+              <span id="emp-insp-role">Lead Engineer</span> • <span id="emp-insp-id" style="font-family: monospace; color: rgba(255,255,255,0.6);">lead-dave</span>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span id="emp-insp-status-badge" style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8;">
+            ▲ WORKING
+          </span>
+          <button class="btn btn-glass" onclick="closeEmployeeInspector()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Body / Metadata Grid -->
+      <div style="margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px;">
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Assigned AI Engine</div>
+          <div id="emp-insp-model" style="font-weight: 600; color: #fff; margin-top: 4px; font-family: monospace;">claude-3-7-sonnet</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Stamina & Mood</div>
+          <div id="emp-insp-vitals" style="font-weight: 600; color: #4ade80; margin-top: 4px;">⚡ 95% Energy • Normal</div>
+        </div>
+      </div>
+
+      <!-- Active Task Card -->
+      <div style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Active Task Assignment
+        </div>
+        <div id="emp-insp-task-card" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px;">
+          <div id="emp-insp-task-empty" style="color: var(--text-muted); font-style: italic; font-size: 13px;">
+            No active initiative currently assigned. Specialist is available for dispatch.
+          </div>
+          <div id="emp-insp-task-content" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <div id="emp-insp-task-title" style="font-weight: 700; font-size: 14px; color: #fff;">Implement Core Feature</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                  ID: <span id="emp-insp-task-id" style="font-family: monospace;">task-12345</span> • Priority: <span id="emp-insp-task-priority" style="text-transform: uppercase; font-weight: 600;">HIGH</span>
+                </div>
+              </div>
+              <span id="emp-insp-task-status" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 600;">IN_PROGRESS</span>
+            </div>
+            
+            <!-- Progress Bar -->
+            <div style="margin-top: 10px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">
+                <span>Subtask Execution Progress</span>
+                <span id="emp-insp-task-progress-label">50%</span>
+              </div>
+              <div style="height: 6px; width: 100%; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                <div id="emp-insp-task-progress-bar" style="height: 100%; width: 50%; background: #38bdf8; border-radius: 3px; transition: width 0.3s;"></div>
+              </div>
+            </div>
+
+            <!-- Blocked Notice (conditional) -->
+            <div id="emp-insp-task-blocker-box" style="display: none; margin-top: 10px; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 6px; padding: 8px 10px; color: #fca5a5; font-size: 12px;">
+              <strong>🛑 Blocker:</strong> <span id="emp-insp-task-blocker-text">Waiting on review feedback</span>
+            </div>
+
+            <!-- Deliverable Notice (conditional) -->
+            <div id="emp-insp-task-deliverable-box" style="display: none; margin-top: 10px; background: rgba(74, 222, 128, 0.15); border: 1px solid #4ade80; border-radius: 6px; padding: 8px 10px; color: #86efac; font-size: 12px;">
+              <strong>✓ Deliverable:</strong> <span id="emp-insp-task-deliverable-text">Artifact delivered</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attributable Activity -->
+      <div style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Attributable Operational Activity
+        </div>
+        <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px; color: #e2e8f0; max-height: 80px; overflow-y: auto;">
+          <div id="emp-insp-activity">> System ready. Standing by.</div>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--glass-border); padding-top: 12px;">
+        <button id="emp-insp-view-task-btn" class="btn btn-glass" style="display: none;" onclick="viewTaskInTaskBoard()">📋 View in Task Board</button>
+        <button class="btn btn-green" onclick="closeEmployeeInspector()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Phase 9: Holographic Company Task Board Inspector Modal -->
   <div class="modal" id="task-inspector-modal">
     <div class="modal-box task-inspector-box">
@@ -3824,6 +3925,9 @@ https://portal.apexfin.com</textarea>
       `;
       }).join('');
       populateSlackDmOptions(agents);
+      if (typeof registerEmployeeInteractables === 'function') {
+        registerEmployeeInteractables();
+      }
     }
 
     function focusAgent(id) {
@@ -4174,9 +4278,15 @@ https://portal.apexfin.com</textarea>
     function connectWs() {
       ws = new WebSocket(wsUrl);
       ws.onopen = () => {
-        document.getElementById('ws-indicator').textContent = '● Live WS';
-        document.getElementById('ws-indicator').style.color = '#4ade80';
+        const ind = document.getElementById('ws-indicator');
+        if (ind) {
+          ind.textContent = '● Live WS';
+          ind.style.color = '#4ade80';
+        }
         appendFeed(new Date().toLocaleTimeString(), 'Connected to Autonomous Beach HQ.');
+        if (typeof fetchAndRefreshTaskBoard === 'function') {
+          fetchAndRefreshTaskBoard();
+        }
       };
       ws.onmessage = (e) => {
         try {
@@ -4265,20 +4375,51 @@ https://portal.apexfin.com</textarea>
               }
             }
 
-            // If task is completed, idle agents walk back to cafeteria lounge
-            if (ev.type === 'task:completed') {
-              agentMeshes.forEach((_, id) => {
-                updateHoloTerminal(id, '> tests: 100% pass', 'exit code: 0 [success]', '#4ade80');
-              });
-              setTimeout(() => {
-                agentMeshes.forEach(entry => {
-                  entry.targetPos.copy(entry.chillPos);
-                  entry.agent.status = 'chilling';
-                  if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
-                  const s = document.getElementById(`status-${entry.agent.id}`);
-                  if (s) s.textContent = '● CHILLING';
-                });
-              }, 2000);
+            // Real-time Workforce State Synchronization via WorkforceStateMapper
+            if (ev.type.startsWith('task:')) {
+              const targetAgentId = ev.agentId || ev.data?.agentId || ev.data?.assignedWorkerId;
+              if (targetAgentId && agentMeshes.has(targetAgentId)) {
+                const entry = agentMeshes.get(targetAgentId);
+                const vcs = window.VoxelCharacterSystem;
+                if (vcs && vcs.WorkforceStateMapper) {
+                  let taskStatus = 'in_progress';
+                  let recentAct = ev.message || 'Executing assigned initiative';
+                  if (ev.type === 'task:completed') {
+                    taskStatus = 'completed';
+                    entry.agent.status = 'idle';
+                    recentAct = 'Initiative delivered successfully';
+                    updateHoloTerminal(targetAgentId, '> tests: 100% pass', 'exit code: 0 [success]', '#4ade80');
+                  } else if (ev.type === 'task:rejected' || ev.type === 'task:blocked') {
+                    taskStatus = 'blocked';
+                    entry.agent.status = 'blocked';
+                    recentAct = ev.data?.reason || 'Initiative blocked';
+                    updateHoloTerminal(targetAgentId, '> execution paused', 'dependency blocked', '#ef4444');
+                  } else if (ev.type === 'task:submitted' || ev.type === 'task:reviewed') {
+                    taskStatus = 'review';
+                    recentAct = 'Awaiting executive review';
+                    updateHoloTerminal(targetAgentId, '> submitted for QA', 'review pending', '#fbbf24');
+                  }
+
+                  const vs = vcs.WorkforceStateMapper.computeVisualState({
+                    agent: entry.agent,
+                    activeTask: {
+                      id: ev.taskId || ev.data?.id || 'task-active',
+                      title: ev.data?.title || 'Active Initiative',
+                      status: taskStatus,
+                      blockReason: (taskStatus === 'blocked') ? (ev.data?.reason || 'Blocker pending review') : undefined,
+                      deliverable: ev.data?.deliverable
+                    },
+                    recentActivity: recentAct
+                  });
+                  vcs.manager.applyEmployeeVisualState(vs);
+
+                  const s = document.getElementById(`status-${targetAgentId}`);
+                  if (s) {
+                    s.textContent = vs.statusBadge;
+                    s.style.color = vs.haloHexStr;
+                  }
+                }
+              }
             }
 
             // Phase 3: Dynamic World Clock & Schedule Synchronization
@@ -4523,9 +4664,22 @@ https://portal.apexfin.com</textarea>
           }
         } catch (err) {}
       };
+      ws.onerror = () => {
+        const ind = document.getElementById('ws-indicator');
+        if (ind) {
+          ind.textContent = '✕ WS Disconnected (API Polling Fallback)';
+          ind.style.color = '#ef4444';
+        }
+      };
       ws.onclose = () => {
-        document.getElementById('ws-indicator').textContent = '○ Reconnecting...';
-        document.getElementById('ws-indicator').style.color = '#fbbf24';
+        const ind = document.getElementById('ws-indicator');
+        if (ind) {
+          ind.textContent = '○ Reconnecting (API Fallback Active)';
+          ind.style.color = '#fbbf24';
+        }
+        if (typeof fetchAndRefreshTaskBoard === 'function') {
+          fetchAndRefreshTaskBoard();
+        }
         setTimeout(connectWs, 3000);
       };
     }
@@ -6278,6 +6432,219 @@ https://portal.apexfin.com</textarea>
       }
       fetchAndRefreshTaskBoard().then(() => {
         filterAndRenderTaskInspector();
+      });
+    }
+
+    /* ==========================================================================
+       PHASE M: IN-WORLD EMPLOYEE INSPECTION SYSTEM
+       ========================================================================== */
+    let currentInspectedAgentId = null;
+    let currentInspectedTaskId = null;
+
+    async function openEmployeeInspector(agentId) {
+      if (!agentId) return;
+      currentInspectedAgentId = agentId;
+
+      const entry = agentMeshes.get(agentId);
+      const agent = entry ? entry.agent : (typeof cachedAgents !== 'undefined' && cachedAgents ? cachedAgents.find(a => a.id === agentId) : null);
+      if (!agent) return;
+
+      if (typeof onModalOpened === 'function') {
+        onModalOpened();
+      }
+
+      const modal = document.getElementById('employee-inspector-modal');
+      if (!modal) return;
+
+      // Identity & Profile
+      document.getElementById('emp-insp-name').textContent = agent.name || 'Specialist';
+      document.getElementById('emp-insp-id').textContent = agent.id || '';
+      document.getElementById('emp-insp-role').textContent = agent.title || agent.level || 'Engineer';
+
+      const deptEl = document.getElementById('emp-insp-dept');
+      if (deptEl) {
+        deptEl.textContent = (agent.department || 'GENERAL').toUpperCase();
+        if (window.VoxelCharacterSystem && window.VoxelCharacterSystem.DEPARTMENT_ACCENTS) {
+          const deptKey = (agent.department || '').toLowerCase().trim();
+          const col = window.VoxelCharacterSystem.DEPARTMENT_ACCENTS[deptKey];
+          if (col) {
+            const hex = '#' + col.toString(16).padStart(6, '0');
+            deptEl.style.color = hex;
+            deptEl.style.background = hex + '22';
+          }
+        }
+      }
+
+      // Model
+      const modelEl = document.getElementById('emp-insp-model');
+      if (modelEl) {
+        modelEl.textContent = agent.model || agent.provider || 'default-model';
+      }
+
+      // Vitals
+      const vitalsEl = document.getElementById('emp-insp-vitals');
+      if (vitalsEl) {
+        if (agent.vitals) {
+          vitalsEl.textContent = `⚡ ${Math.round(agent.vitals.energy)}% Energy • 🧘 ${Math.round(agent.vitals.stress)}% Stress • ${(agent.vitals.mood || 'Normal').toUpperCase()}`;
+        } else {
+          vitalsEl.textContent = `⚡ 100% Energy • Standby`;
+        }
+      }
+
+      // Determine active task and visual state via WorkforceStateMapper
+      let taskList = (typeof cachedTasks !== 'undefined' && Array.isArray(cachedTasks)) ? cachedTasks : [];
+      if (taskList.length === 0) {
+        try {
+          const res = await fetch('/api/tasks');
+          if (res.ok) {
+            const data = await res.json();
+            taskList = Array.isArray(data) ? data : (data.tasks || []);
+            if (typeof cachedTasks !== 'undefined') cachedTasks = taskList;
+          }
+        } catch (e) {}
+      }
+
+      const vcs = window.VoxelCharacterSystem;
+      let visualState = null;
+      if (vcs && vcs.WorkforceStateMapper) {
+        const activeTask = vcs.WorkforceStateMapper.resolveActiveTaskForEmployee(agent.id, taskList);
+        visualState = vcs.WorkforceStateMapper.computeVisualState({
+          agent,
+          activeTask,
+          allTasks: taskList,
+          meetingActive: agent.status === 'in_meeting',
+          collabActive: agent.status === 'collaborating'
+        });
+      }
+
+      // Status Badge
+      const badgeEl = document.getElementById('emp-insp-status-badge');
+      if (badgeEl) {
+        if (visualState) {
+          badgeEl.textContent = visualState.statusBadge;
+          badgeEl.style.color = visualState.haloHexStr;
+          badgeEl.style.borderColor = visualState.haloHexStr;
+          badgeEl.style.background = visualState.haloHexStr + '22';
+        } else {
+          badgeEl.textContent = agent.status ? agent.status.toUpperCase() : 'AVAILABLE';
+        }
+      }
+
+      // Task Card Details
+      const emptyEl = document.getElementById('emp-insp-task-empty');
+      const contentEl = document.getElementById('emp-insp-task-content');
+      const viewBtn = document.getElementById('emp-insp-view-task-btn');
+
+      if (visualState && visualState.activeTaskId) {
+        currentInspectedTaskId = visualState.activeTaskId;
+        if (emptyEl) emptyEl.style.display = 'none';
+        if (contentEl) contentEl.style.display = 'block';
+        if (viewBtn) viewBtn.style.display = 'inline-block';
+
+        const titleEl = document.getElementById('emp-insp-task-title');
+        if (titleEl) titleEl.textContent = visualState.activeTaskTitle || 'Initiative';
+
+        const idEl = document.getElementById('emp-insp-task-id');
+        if (idEl) idEl.textContent = visualState.activeTaskId;
+
+        const statusEl = document.getElementById('emp-insp-task-status');
+        if (statusEl) {
+          statusEl.textContent = (visualState.taskStatus || 'IN_PROGRESS').toUpperCase();
+          if (visualState.haloHexStr) {
+            statusEl.style.color = visualState.haloHexStr;
+            statusEl.style.background = visualState.haloHexStr + '22';
+          }
+        }
+
+        const priEl = document.getElementById('emp-insp-task-priority');
+        const currentTaskObj = taskList.find(t => t.id === visualState.activeTaskId);
+        if (priEl) priEl.textContent = (currentTaskObj?.priority || 'medium').toUpperCase();
+
+        const progress = visualState.progressPercent !== undefined ? visualState.progressPercent : 50;
+        const progressLabel = document.getElementById('emp-insp-task-progress-label');
+        if (progressLabel) progressLabel.textContent = `${progress}%`;
+        const progressBar = document.getElementById('emp-insp-task-progress-bar');
+        if (progressBar) {
+          progressBar.style.width = `${progress}%`;
+          progressBar.style.background = visualState.haloHexStr || '#38bdf8';
+        }
+
+        const blockerBox = document.getElementById('emp-insp-task-blocker-box');
+        const blockerText = document.getElementById('emp-insp-task-blocker-text');
+        if (visualState.blockReason) {
+          if (blockerBox) blockerBox.style.display = 'block';
+          if (blockerText) blockerText.textContent = visualState.blockReason;
+        } else if (blockerBox) {
+          blockerBox.style.display = 'none';
+        }
+
+        const delivBox = document.getElementById('emp-insp-task-deliverable-box');
+        const delivText = document.getElementById('emp-insp-task-deliverable-text');
+        if (visualState.deliverableSnippet) {
+          if (delivBox) delivBox.style.display = 'block';
+          if (delivText) delivText.textContent = visualState.deliverableSnippet;
+        } else if (delivBox) {
+          delivBox.style.display = 'none';
+        }
+      } else {
+        currentInspectedTaskId = null;
+        if (emptyEl) emptyEl.style.display = 'block';
+        if (contentEl) contentEl.style.display = 'none';
+        if (viewBtn) viewBtn.style.display = 'none';
+      }
+
+      // Attributable Activity
+      const activityEl = document.getElementById('emp-insp-activity');
+      if (activityEl) {
+        activityEl.textContent = `> ${visualState?.recentActivity || 'Specialist authorized and active on island workstation.'}`;
+      }
+
+      modal.style.display = 'flex';
+    }
+
+    function closeEmployeeInspector() {
+      const modal = document.getElementById('employee-inspector-modal');
+      if (modal) modal.style.display = 'none';
+      currentInspectedAgentId = null;
+      currentInspectedTaskId = null;
+      if (typeof onModalClosed === 'function') {
+        onModalClosed();
+      }
+    }
+
+    function viewTaskInTaskBoard() {
+      const taskId = currentInspectedTaskId;
+      closeEmployeeInspector();
+      if (typeof openTaskInspectorModal === 'function') {
+        openTaskInspectorModal();
+        if (taskId) {
+          const searchInput = document.getElementById('task-filter-search');
+          if (searchInput) {
+            searchInput.value = taskId;
+            filterAndRenderTaskInspector();
+          }
+        }
+      }
+    }
+
+    function registerEmployeeInteractables() {
+      if (!window.VoxelCharacterSystem) return;
+      const reg = window.VoxelCharacterSystem.interactionRegistry;
+      agentMeshes.forEach((entry, agentId) => {
+        if (agentId === 'mgr-ava' || agentId === 'boss-user') return;
+        const agent = entry.agent;
+        reg.register({
+          id: `interact-agent-${agentId}`,
+          name: `${agent.name} (${agent.title || agent.level || 'Specialist'})`,
+          type: 'workstation',
+          action: 'inspect_employee',
+          label: `Inspect ${agent.name} (${agent.title || agent.level || 'Specialist'})`,
+          position: entry.deskPos ? entry.deskPos.clone().add(new THREE.Vector3(0, 0, 1.2)) : entry.group.position,
+          interactionRadius: 3.5,
+          onInteract: () => {
+            openEmployeeInspector(agentId);
+          }
+        });
       });
     }
 
@@ -8462,6 +8829,11 @@ https://portal.apexfin.com</textarea>
         interactionRadius: 3.5
       });
 
+      // 6. In-World Employee Workstations
+      if (typeof registerEmployeeInteractables === 'function') {
+        registerEmployeeInteractables();
+      }
+
       const bossChar = ensureBossAvatar();
       fpController = new vcs.FirstPersonBossController(
         camera,
@@ -8694,6 +9066,8 @@ https://portal.apexfin.com</textarea>
           focusAgent(clicked.id);
           if (clicked.id === 'mgr-ava') {
             openManagerVoice();
+          } else {
+            openEmployeeInspector(clicked.id);
           }
           return;
         }

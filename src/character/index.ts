@@ -6,4 +6,5 @@ export * from './VoxelCharacter';
 export * from './CharacterManager';
 export * from './interaction';
 export * from './firstPersonController';
+export * from './WorkforceStateMapper';
 

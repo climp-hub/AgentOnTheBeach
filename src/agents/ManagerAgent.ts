@@ -239,11 +239,16 @@ INSTRUCTIONS:
           const qLower = sanitizedQuery.toLowerCase();
           const isDecisionQuery = qLower.includes('decision') || qLower.includes('decide');
           const isTimeQuery = qLower.includes('time') || qLower.includes('clock') || qLower.includes('after hours') || qLower.includes('hour');
+          const isOperationalQuery = qLower.includes('working on') || qLower.includes('available') || qLower.includes('blocked') || qLower.includes('what happened to') || qLower.includes('latest result') || qLower.includes('evidence');
           if (isDecisionQuery && !parsed.speech?.toLowerCase().includes('decision')) {
             this.setStatus('idle');
             return this.synthesizeGroundedResponse(sanitizedQuery, state);
           }
           if (isTimeQuery && !parsed.speech?.includes(state.schedule.time) && !parsed.speech?.toLowerCase().includes('ist')) {
+            this.setStatus('idle');
+            return this.synthesizeGroundedResponse(sanitizedQuery, state);
+          }
+          if (isOperationalQuery) {
             this.setStatus('idle');
             return this.synthesizeGroundedResponse(sanitizedQuery, state);
           }
@@ -299,7 +304,7 @@ INSTRUCTIONS:
       this.setStatus('idle');
       const cleanSpeech = response.replace(/^\{[\s\S]*\}$/, '').trim() || response.trim();
       const qLower = sanitizedQuery.toLowerCase();
-      const isSpecificGroundedQuery = qLower.includes('decision') || qLower.includes('decide') || qLower.includes('briefing') || qLower.includes('war room') || qLower.includes('blocker') || qLower.includes('stamina') || qLower.includes('energy') || qLower.includes('time') || qLower.includes('clock') || qLower.includes('after hours') || qLower.includes('hour') || qLower.includes('schedule');
+      const isSpecificGroundedQuery = qLower.includes('decision') || qLower.includes('decide') || qLower.includes('briefing') || qLower.includes('war room') || qLower.includes('blocker') || qLower.includes('blocked') || qLower.includes('stamina') || qLower.includes('energy') || qLower.includes('time') || qLower.includes('clock') || qLower.includes('after hours') || qLower.includes('hour') || qLower.includes('schedule') || qLower.includes('working on') || qLower.includes('available') || qLower.includes('what happened to') || qLower.includes('latest result') || qLower.includes('evidence');
 
       if (!isSpecificGroundedQuery && !cleanSpeech.includes('[EXECUTIVE REVIEW') && !cleanSpeech.includes('[MANAGEMENT DIRECTIVE') && !cleanSpeech.includes('[OpenCode]') && !cleanSpeech.includes('Provider note') && cleanSpeech.length > 15) {
         return {
@@ -490,6 +495,203 @@ INSTRUCTIONS:
         speech: `We have zero active external engagements in our intake pipeline at this moment, Boss. Intake system is standing by for new scope targets.`,
         action: null,
         reasoning: 'Empty engagement pipeline'
+      };
+    }
+
+    // 0.4 Operational Query: What is everyone working on?
+    if (q.includes('everyone working') || q.includes('team working') || (q.includes('working on') && !q.includes('what happened')) || (q.includes('who is working') && !q.includes('available'))) {
+      if (state.activeTasks.length > 0) {
+        const workItems = state.activeTasks.map(t => {
+          const assignee = t.assigneeName || t.assignedWorkerName || t.assignedLeadName || 'Unassigned';
+          return `${assignee} is on "${t.title}" [${t.department}] (${t.status})`;
+        });
+        return {
+          speech: `Workforce deployment status: ${workItems.join(', ')}. All team members are aligned with their department initiatives.`,
+          action: null,
+          reasoning: 'Grounded live active task assignments report'
+        };
+      }
+      return {
+        speech: `All personnel are currently standing by with zero active tasks in the pipeline, Boss.`,
+        action: null,
+        reasoning: 'Zero active tasks'
+      };
+    }
+
+    // 0.5 Operational Query: Which tasks are blocked?
+    if ((q.includes('which task') && q.includes('block')) || (q.includes('what task') && q.includes('block')) || q.includes('tasks are blocked') || q.includes('blocked tasks')) {
+      if (state.blockers.length > 0) {
+        const items = state.blockers.map(b => `"${b.title}" (${b.taskId} in ${b.department}): ${b.reason}`);
+        return {
+          speech: `We have ${state.blockers.length} blocked initiative${state.blockers.length > 1 ? 's' : ''}: ${items.join('; ')}. These require operational review or dependency clearance.`,
+          action: null,
+          reasoning: 'Grounded blocked tasks telemetry'
+        };
+      }
+      return {
+        speech: `Zero tasks are currently blocked across all departments, Boss. Pipelines are proceeding normally.`,
+        action: null,
+        reasoning: 'Zero blocked tasks'
+      };
+    }
+
+    // 0.6 Operational Query: Who is available for a new assignment?
+    if (q.includes('available') || q.includes('who is free') || q.includes('who is idle') || q.includes('free for assignment') || q.includes('new assignment')) {
+      const avail = state.availablePersonnel || [];
+      if (avail.length > 0) {
+        const personnelList = avail.map(a => `${a.name} (${a.role}, ${a.department} - ${a.energy}% energy)`);
+        return {
+          speech: `We have ${avail.length} specialist${avail.length > 1 ? 's' : ''} available for new assignments: ${personnelList.join(', ')}. All are rested and ready to deploy.`,
+          action: null,
+          reasoning: 'Grounded available personnel telemetry'
+        };
+      }
+      return {
+        speech: `All active personnel are fully allocated to current initiatives or meetings, Boss. No specialists are currently unassigned.`,
+        action: null,
+        reasoning: 'Zero available personnel'
+      };
+    }
+
+    // 0.7 Operational Query: What happened to a specific task?
+    if (q.includes('what happened to') || (q.includes('status of') && (q.includes('task') || q.includes('initiative')))) {
+      const cleanTarget = q.replace(/.*(what happened to|status of (task|initiative)?)/i, '').replace(/[?."'`]/g, '').trim();
+
+      const allKnownTasks: Array<{
+        id: string;
+        title: string;
+        department: string;
+        status: string;
+        priority?: string;
+        isCompleted: boolean;
+        assigneeName?: string;
+        assignedWorkerName?: string;
+        deliverable?: string;
+        blockReason?: string;
+        subtaskCount?: number;
+        completedSubtasks?: number;
+        evidenceRefs?: string[];
+      }> = [
+        ...state.activeTasks.map(t => ({
+          ...t,
+          department: t.department as string,
+          isCompleted: false,
+          assigneeName: t.assigneeName || t.assignedWorkerName || t.assignedLeadName || 'Unassigned'
+        })),
+        ...(state.completedTasksList || []).map(t => ({
+          id: t.id,
+          title: t.title,
+          department: t.department as string,
+          status: 'completed',
+          priority: 'medium',
+          isCompleted: true,
+          assigneeName: t.assignedWorkerName || 'Specialist',
+          assignedWorkerName: t.assignedWorkerName,
+          deliverable: t.deliverable,
+          subtaskCount: 0,
+          completedSubtasks: 0,
+          evidenceRefs: []
+        }))
+      ];
+
+      const found = allKnownTasks.find(t => 
+        (cleanTarget && t.id.toLowerCase().includes(cleanTarget)) ||
+        (cleanTarget && t.title.toLowerCase().includes(cleanTarget)) ||
+        (cleanTarget && cleanTarget.includes(t.id.toLowerCase())) ||
+        (cleanTarget && cleanTarget.includes(t.title.toLowerCase()))
+      );
+
+      if (found) {
+        const assignee = found.assigneeName || found.assignedWorkerName || 'Unassigned';
+        if (found.isCompleted) {
+          return {
+            speech: `Initiative "${found.title}" (${found.id}) is completed. Delivered by ${assignee}. Artifact deliverable: ${found.deliverable || 'Verified and submitted'}.`,
+            action: null,
+            reasoning: 'Grounded completed task audit'
+          };
+        }
+        if (found.status === 'blocked' || found.status === 'rejected' || found.blockReason) {
+          return {
+            speech: `Initiative "${found.title}" (${found.id}) in ${found.department} is currently blocked: ${found.blockReason || 'Dependencies or verification pending'}. Handled by ${assignee}.`,
+            action: null,
+            reasoning: 'Grounded blocked task status report'
+          };
+        }
+        return {
+          speech: `Initiative "${found.title}" (${found.id}) is ${found.status} in ${found.department}, assigned to ${assignee} with ${found.completedSubtasks || 0}/${found.subtaskCount || 0} subtasks done.`,
+          action: null,
+          reasoning: 'Grounded active task status report'
+        };
+      }
+
+      return {
+        speech: `I searched our Task Board records truthfully, Boss, but found no registered initiative matching "${cleanTarget || 'the specified query'}". It may not have been created yet or the identifier is invalid.`,
+        action: null,
+        reasoning: 'Truthful 404 for unknown task query'
+      };
+    }
+
+    // 0.8 Operational Query: Show latest result or evidence for a task
+    if (q.includes('latest result') || q.includes('evidence for') || (q.includes('show') && (q.includes('evidence') || q.includes('result')))) {
+      const cleanTarget = q.replace(/.*(latest result (of|for)|evidence (of|for)|show (the )?(latest )?(result|evidence) (of|for)?)/i, '').replace(/[?."'`]/g, '').trim();
+
+      const allKnownTasks: Array<{
+        id: string;
+        title: string;
+        department: string;
+        status: string;
+        priority?: string;
+        isCompleted: boolean;
+        assigneeName?: string;
+        assignedWorkerName?: string;
+        deliverable?: string;
+        blockReason?: string;
+        subtaskCount?: number;
+        completedSubtasks?: number;
+        evidenceRefs?: string[];
+      }> = [
+        ...state.activeTasks.map(t => ({
+          ...t,
+          department: t.department as string,
+          isCompleted: false,
+          assigneeName: t.assigneeName || t.assignedWorkerName || t.assignedLeadName || 'Unassigned'
+        })),
+        ...(state.completedTasksList || []).map(t => ({
+          id: t.id,
+          title: t.title,
+          department: t.department as string,
+          status: 'completed',
+          priority: 'medium',
+          isCompleted: true,
+          assigneeName: t.assignedWorkerName || 'Specialist',
+          assignedWorkerName: t.assignedWorkerName,
+          deliverable: t.deliverable,
+          subtaskCount: 0,
+          completedSubtasks: 0,
+          evidenceRefs: []
+        }))
+      ];
+
+      const found = allKnownTasks.find(t => 
+        (cleanTarget && t.id.toLowerCase().includes(cleanTarget)) ||
+        (cleanTarget && t.title.toLowerCase().includes(cleanTarget)) ||
+        (cleanTarget && cleanTarget.includes(t.id.toLowerCase())) ||
+        (cleanTarget && cleanTarget.includes(t.title.toLowerCase()))
+      ) || (cleanTarget === '' && allKnownTasks[0]);
+
+      if (found) {
+        const deliverable = found.deliverable || (found.evidenceRefs && found.evidenceRefs.length > 0 ? `Evidence refs: ${found.evidenceRefs.join(', ')}` : 'Execution ongoing; preliminary artifacts logged to workspace.');
+        return {
+          speech: `Latest verified result for initiative "${found.title}" (${found.id}): ${deliverable}`,
+          action: null,
+          reasoning: 'Grounded task evidence and deliverable report'
+        };
+      }
+
+      return {
+        speech: `Boss, I could not locate any recorded evidence or results for "${cleanTarget || 'this task'}" in our Task Board archives.`,
+        action: null,
+        reasoning: 'Truthful 404 for task result query'
       };
     }
 

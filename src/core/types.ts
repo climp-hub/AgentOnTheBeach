@@ -762,8 +762,32 @@ export interface CompanyExecutiveState {
     status: TaskStatus;
     assignedLeadName?: string;
     assignedWorkerName?: string;
+    assignedWorkerId?: string;
+    assignedLeadId?: string;
     subtaskCount: number;
     completedSubtasks: number;
+    assigneeName?: string;
+    blockReason?: string;
+    deliverable?: string;
+    executionStatus?: string;
+    evidenceRefs?: string[];
+  }>;
+  availablePersonnel?: Array<{
+    id: string;
+    name: string;
+    department: Department | string;
+    role: string;
+    status: string;
+    energy?: number;
+    model?: string;
+  }>;
+  completedTasksList?: Array<{
+    id: string;
+    title: string;
+    department: Department | string;
+    assignedWorkerName?: string;
+    deliverable?: string;
+    completedAt?: string;
   }>;
   blockers: Array<{
     taskId: string;
