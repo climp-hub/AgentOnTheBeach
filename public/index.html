@@ -958,6 +958,148 @@
     }
 
     /* ==========================================================================
+       PHASE N: COMMAND CENTER VISUAL REFINEMENT & 3D WORKSPACE READABILITY
+       ========================================================================== */
+
+    /* Compact Personnel Roster Card */
+    .compact-roster-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--glass-border);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .compact-roster-card:hover {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(56, 189, 248, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+    .compact-roster-card.active-selected {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .roster-status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      letter-spacing: 0.3px;
+    }
+    .status-available {
+      background: rgba(148, 163, 184, 0.15);
+      color: #94a3b8;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .status-working {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .status-chilling {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .status-blocked {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .status-meeting {
+      background: rgba(168, 85, 247, 0.15);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+    }
+    .status-collab {
+      background: rgba(45, 212, 191, 0.15);
+      color: #2dd4bf;
+      border: 1px solid rgba(45, 212, 191, 0.4);
+    }
+
+    /* Telemetry Filter Pills Bar */
+    .telemetry-filter-bar {
+      display: flex;
+      gap: 4px;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid var(--glass-border);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .tele-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .tele-pill:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    .tele-pill.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    /* More Utilities Dropdown Menu */
+    .more-menu-wrapper {
+      position: relative;
+    }
+    .more-menu-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      min-width: 210px;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 1px rgba(255,255,255,0.2);
+      padding: 6px;
+      z-index: 100;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .more-menu-dropdown.show {
+      display: flex;
+    }
+    .more-menu-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: transparent;
+      border: none;
+      border-radius: 8px;
+      color: #cbd5e1;
+      font-size: var(--font-sm);
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      width: 100%;
+    }
+    .more-menu-item:hover {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+    }
+
+    /* ==========================================================================
        RESPONSIVE BREAKPOINTS & ADAPTIVE LAYOUT
        ========================================================================== */
 
@@ -1244,23 +1386,51 @@
 
     <div class="nav-controls">
       <button class="btn btn-glass" style="border-color: rgba(251, 191, 36, 0.6); color: #fbbf24;" onclick="openManagerVoice()">👑 Talk to Ava</button>
-      <button class="btn btn-glass" style="border-color: rgba(139, 92, 246, 0.6); color: #c084fc;" onclick="openIntegrationsModal()" title="Integrations Hub & Model Routing">🔌 Integrations</button>
-      <button class="btn btn-glass" style="border-color: rgba(234, 179, 8, 0.6); color: #facc15;" onclick="openBudgetModal()" title="Usage & Budget Policy Controls">💰 Budgets</button>
       <button class="btn btn-glass" onclick="openTaskInspectorModal()" title="Mission Control Task Board">📋 Tasks</button>
       <button class="btn btn-glass" style="border-color: rgba(56, 189, 248, 0.6); color: #38bdf8;" onclick="openEngagementsModal()" title="View and Manage Cybersecurity Engagements">🛡️ Engagements</button>
       <button class="btn btn-glass" id="proposals-nav-btn" style="border-color: rgba(239, 68, 68, 0.6); color: #f87171;" onclick="openProposalsModal()" title="Review Pending Scope & Hiring Proposals">
         ⚖️ Proposals <span id="proposals-badge" style="display:none; margin-left:4px; background:#ef4444; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">0</span>
       </button>
-      <button class="btn btn-glass" style="border-color: rgba(74, 222, 128, 0.6); color: #4ade80;" onclick="openEngagementIntakeModal()" title="Formal Scope Intake & Authorization">🎯 Scope Intake</button>
-      <button class="btn btn-glass" id="agent-drawer-btn" onclick="toggleAgentDrawer()" title="Toggle Beach Personnel Drawer">👥 Agents</button>
+      <button class="btn btn-glass" id="agent-drawer-btn" onclick="toggleAgentDrawer()" title="Toggle Beach Personnel Drawer">👥 Roster</button>
       <button class="btn btn-glass" id="telemetry-drawer-btn" onclick="toggleTelemetryDrawer()" title="Toggle Live Telemetry Drawer">⚡ Stream</button>
-      <button class="btn btn-glass" onclick="openHireModal()">➕ Hire</button>
-      <button class="btn btn-glass" id="slack-toggle-btn" onclick="toggleSlackDrawer()">💬 Slack</button>
-      <button class="btn btn-glass" onclick="openMemoryModal()">🧠 Memory</button>
-      <button class="btn btn-glass" onclick="openDrinkModal()">🥥 Tiki Bar</button>
-      <button class="btn btn-glass" onclick="openWorkspaceModal()">📁 Files</button>
       <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch</button>
-      <button class="btn btn-glass" id="fullscreen-btn" onclick="toggleFullscreen()" title="Toggle Fullscreen Mode">⛶ Fullscreen</button>
+
+      <!-- Phase N: Utilities & Integrations More Dropdown Menu -->
+      <div class="more-menu-wrapper" style="position: relative;">
+        <button class="btn btn-glass" id="more-menu-btn" onclick="toggleMoreMenu(event)" title="Additional Tools & Integrations">⋯ More ▾</button>
+        <div class="more-menu-dropdown" id="more-menu-dropdown">
+          <button class="more-menu-item" onclick="openIntegrationsModal(); closeMoreMenu();">
+            <span>🔌</span> Integrations Hub
+          </button>
+          <button class="more-menu-item" onclick="openBudgetModal(); closeMoreMenu();">
+            <span>💰</span> Budgets & Usage
+          </button>
+          <button class="more-menu-item" onclick="openEngagementIntakeModal(); closeMoreMenu();">
+            <span>🎯</span> Scope Intake
+          </button>
+          <button class="more-menu-item" onclick="openHireModal(); closeMoreMenu();">
+            <span>➕</span> Hire Specialist
+          </button>
+          <button class="more-menu-item" id="slack-toggle-btn" onclick="toggleSlackDrawer(); closeMoreMenu();">
+            <span>💬</span> Slack Channel
+          </button>
+          <button class="more-menu-item" onclick="openMemoryModal(); closeMoreMenu();">
+            <span>🧠</span> Agent Memories
+          </button>
+          <button class="more-menu-item" onclick="openDrinkModal(); closeMoreMenu();">
+            <span>🥥</span> Tiki Bar Lounge
+          </button>
+          <button class="more-menu-item" onclick="openWorkspaceModal(); closeMoreMenu();">
+            <span>📁</span> Island Files
+          </button>
+          <button class="more-menu-item" onclick="toggleOceanSound(); closeMoreMenu();">
+            <span id="more-sound-icon">🔊</span> Ocean Audio
+          </button>
+          <button class="more-menu-item" id="fullscreen-btn" onclick="toggleFullscreen(); closeMoreMenu();">
+            <span>⛶</span> Fullscreen
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1269,7 +1439,7 @@
     <div class="panel-header">
       <div style="display: flex; align-items: center; gap: 8px;">
         <span>🌴 BEACH PERSONNEL</span>
-        <span style="font-size: 11px; color: var(--accent-green);">● Online</span>
+        <span id="agent-count-badge" style="font-size: 11px; color: var(--accent-green);">● Online</span>
       </div>
       <button class="btn btn-glass drawer-close-btn" onclick="toggleAgentDrawer()" title="Collapse Personnel Panel">✕</button>
     </div>
@@ -1287,6 +1457,14 @@
       </div>
       <button class="btn btn-glass drawer-close-btn" onclick="toggleTelemetryDrawer()" title="Collapse Telemetry Panel">✕</button>
     </div>
+    <!-- Phase N: Category Filter Pills -->
+    <div class="telemetry-filter-bar" id="telemetry-filter-bar">
+      <button class="tele-pill active" data-filter="all" onclick="setTelemetryFilter('all', this)">All</button>
+      <button class="tele-pill" data-filter="tasks" onclick="setTelemetryFilter('tasks', this)">Tasks</button>
+      <button class="tele-pill" data-filter="approvals" onclick="setTelemetryFilter('approvals', this)">Approvals</button>
+      <button class="tele-pill" data-filter="alerts" onclick="setTelemetryFilter('alerts', this)">Alerts</button>
+      <button class="tele-pill" data-filter="chatter" onclick="setTelemetryFilter('chatter', this)">Chatter</button>
+    </div>
     <div class="feed-container" id="feed-container">
       <div class="feed-msg">
         <div class="feed-time">[System]</div>
@@ -1297,7 +1475,8 @@
 
   <!-- Bottom Camera Preset Switcher -->
   <div class="camera-bar">
-    <button class="cam-btn active" onclick="setCameraView('overview', this)">🌴 Full Island View</button>
+    <button class="cam-btn active" id="cam-office-btn" onclick="setCameraView('office', this)">🏖️ Office View</button>
+    <button class="cam-btn" id="cam-overview-btn" onclick="setCameraView('overview', this)">🌴 Full Island View</button>
     <button class="cam-btn" id="fp-toggle-btn" onclick="toggleFirstPersonMode(this)">🎮 Boss First-Person</button>
     <button class="cam-btn" onclick="setCameraView('mission_control', this)">📋 Mission Control</button>
     <button class="cam-btn" onclick="setCameraView('manager', this)">👔 Manager Pavilion</button>
@@ -1795,6 +1974,66 @@ https://portal.apexfin.com</textarea>
         </div>
       </div>
 
+      <!-- Phase N: Detailed Vitals & Routine Dossier -->
+      <div id="emp-insp-dossier" style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Physiological Vitals & Routine
+        </div>
+        <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span id="emp-insp-mood-pill" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(74, 222, 128, 0.15); color: #4ade80; font-weight: 600;">😊 Normal</span>
+            <span id="emp-insp-pace-tag" style="font-size: 11px; color: var(--text-muted);">📈 1.0x Pace</span>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 11px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
+                <span>Energy</span>
+                <span id="emp-insp-energy-val">100%</span>
+              </div>
+              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                <div id="emp-insp-energy-bar" style="height: 100%; width: 100%; background: #4ade80; border-radius: 2px;"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
+                <span>Focus</span>
+                <span id="emp-insp-focus-val">100%</span>
+              </div>
+              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                <div id="emp-insp-focus-bar" style="height: 100%; width: 100%; background: #38bdf8; border-radius: 2px;"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
+                <span>Stress</span>
+                <span id="emp-insp-stress-val">0%</span>
+              </div>
+              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                <div id="emp-insp-stress-bar" style="height: 100%; width: 0%; background: #f87171; border-radius: 2px;"></div>
+              </div>
+            </div>
+          </div>
+          <div id="emp-insp-routine-row" style="margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+            <span id="emp-insp-routine-act">🧭 Standard Workstation Protocol</span>
+            <span id="emp-insp-routine-dest" style="color: var(--accent);">📍 Workstation</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase N: Persona & Behavioral Quirks -->
+      <div id="emp-insp-persona-card" style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Persona & Behavioral Quirks
+        </div>
+        <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span id="emp-insp-archetype" style="font-weight: 600; color: #fff;">🎭 Specialist</span>
+            <span id="emp-insp-hangout" style="font-size: 11px; color: var(--accent);">🍹 Beach Bar</span>
+          </div>
+          <div id="emp-insp-quirk" style="font-style: italic; color: #cbd5e1; margin-top: 4px; font-size: 11px;">“Focused on delivering robust systems.”</div>
+        </div>
+      </div>
+
       <!-- Attributable Activity -->
       <div style="margin-top: 14px;">
         <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
@@ -1807,6 +2046,7 @@ https://portal.apexfin.com</textarea>
 
       <!-- Footer Buttons -->
       <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--glass-border); padding-top: 12px;">
+        <button class="btn btn-glass" onclick="focusAgent(currentInspectedAgentId)" title="Focus camera on specialist workstation in 3D">🎯 Focus in 3D</button>
         <button id="emp-insp-view-task-btn" class="btn btn-glass" style="display: none;" onclick="viewTaskInTaskBoard()">📋 View in Task Board</button>
         <button class="btn btn-green" onclick="closeEmployeeInspector()">Close</button>
       </div>
@@ -2301,7 +2541,7 @@ https://portal.apexfin.com</textarea>
     scene.fog = new THREE.FogExp2(0xfdba74, 0.007);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
-    camera.position.set(40, 28, 48);
+    camera.position.set(22, 16, 26);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -2318,7 +2558,7 @@ https://portal.apexfin.com</textarea>
     controls.maxPolarAngle = Math.PI / 2.05; // Don't go below sand
     controls.minDistance = 10;
     controls.maxDistance = 120;
-    controls.target.set(0, 4, 0);
+    controls.target.set(0, 3.5, 0);
 
     // Dynamic Lighting (Warm Golden Hour Sunset)
     const hemiLight = new THREE.HemisphereLight(0xfbbf24, 0x78350f, 0.85);
@@ -3825,104 +4065,68 @@ https://portal.apexfin.com</textarea>
       changeAgentModel('mgr-ava', modelId);
     }
 
+    function selectRosterAgent(agentId) {
+      document.querySelectorAll('.compact-roster-card').forEach(c => {
+        c.classList.toggle('active-selected', c.getAttribute('data-agent-id') === agentId);
+      });
+      focusAgent(agentId);
+      if (typeof openEmployeeInspector === 'function') {
+        openEmployeeInspector(agentId);
+      }
+    }
+
     function renderAgentList(agents) {
       const list = document.getElementById('agent-list');
+      if (!list) return;
+      const countBadge = document.getElementById('agent-count-badge');
+      if (countBadge) countBadge.textContent = `● Online (${agents.length})`;
+
       list.innerHTML = agents.map(a => {
-        const p = a.personality;
         const v = a.vitals;
-        const r = a.routine;
+        const status = (a.status || 'available').toLowerCase();
+        
+        let statusClass = 'status-available';
+        let statusLabel = '● AVAILABLE';
+        if (status === 'working') {
+          statusClass = 'status-working';
+          statusLabel = '▲ WORKING';
+        } else if (status === 'chilling') {
+          statusClass = 'status-chilling';
+          statusLabel = '🍹 CHILLING';
+        } else if (status === 'blocked') {
+          statusClass = 'status-blocked';
+          statusLabel = '🛑 BLOCKED';
+        } else if (status.includes('meeting')) {
+          statusClass = 'status-meeting';
+          statusLabel = '👥 MEETING';
+        } else if (status.includes('collab')) {
+          statusClass = 'status-collab';
+          statusLabel = '🤝 COLLAB';
+        }
+
+        const vitalsSummary = v ? `⚡ ${Math.round(v.energy)}% • ${v.mood}` : `🤖 ${getModelDisplayName(a.model, a.provider)}`;
+
         return `
-        <div class="agent-card" onclick="focusAgent('${a.id}')">
-          <div class="agent-row">
-            <span style="font-weight: 600; color: #fff;">${a.avatar} ${a.name}</span>
-            <span class="agent-badge badge-${a.level.toLowerCase().replace('_', '')}">${a.level}</span>
+        <div class="agent-card compact-roster-card" data-agent-id="${a.id}" onclick="selectRosterAgent('${a.id}')" title="Click to focus in 3D & view full employee dossier">
+          <div class="agent-row" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+              <span style="font-size: 20px; line-height: 1; flex-shrink: 0;">${a.avatar || '🧑‍💻'}</span>
+              <div style="min-width: 0;">
+                <div style="font-weight: 600; color: #fff; font-size: 13px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.name}</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.title}</div>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0;">
+              <span class="agent-badge badge-${(a.level || 'specialist').toLowerCase().replace('_', '')}">${a.level || 'STAFF'}</span>
+              <span class="roster-status-pill ${statusClass}" id="status-${a.id}">${statusLabel}</span>
+            </div>
           </div>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${a.title}</div>
-          <div style="font-size: 10px; color: var(--accent); margin-top: 2px;">${a.department} • <span id="status-${a.id}">● ${a.status.toUpperCase()}</span></div>
-
-          ${v ? `
-            <div class="vitals-container">
-              <div class="vitals-header-row">
-                <span class="mood-pill mood-${v.mood}">
-                  ${v.mood === 'ecstatic' ? '🤩' : (v.mood === 'happy' ? '😊' : (v.mood === 'neutral' ? '😐' : (v.mood === 'stressed' ? '😰' : (v.mood === 'exhausted' ? '😫' : '💥'))))} ${v.mood.replace('_', ' ')}
-                </span>
-                <span class="productivity-tag">📈 ${v.productivity}x pace</span>
-              </div>
-              <div class="vital-bars-grid">
-                <div class="vital-bar-item">
-                  <div class="vital-label"><span>⚡ Energy</span><span>${Math.round(v.energy)}%</span></div>
-                  <div class="vital-gauge"><div class="vital-gauge-fill fill-energy" style="width: ${Math.round(v.energy)}%;"></div></div>
-                </div>
-                <div class="vital-bar-item">
-                  <div class="vital-label"><span>🎯 Focus</span><span>${Math.round(v.focus)}%</span></div>
-                  <div class="vital-gauge"><div class="vital-gauge-fill fill-focus" style="width: ${Math.round(v.focus)}%;"></div></div>
-                </div>
-                <div class="vital-bar-item">
-                  <div class="vital-label"><span>🧘 Stress</span><span>${Math.round(v.stress)}%</span></div>
-                  <div class="vital-gauge"><div class="vital-gauge-fill fill-stress" style="width: ${Math.round(v.stress)}%;"></div></div>
-                </div>
-              </div>
-            </div>
-          ` : ''}
-
-          ${r ? `
-            <div class="routine-banner">
-              <div class="routine-activity-tag">
-                <span>🧭 ${r.currentActivity.replace(/_/g, ' ').toUpperCase()}</span>
-                <span style="opacity: 0.8; font-size: 8px;">📍 ${r.destination.replace(/_/g, ' ').toUpperCase()}</span>
-              </div>
-              <div class="routine-reason-text">${r.activityReason}</div>
-            </div>
-          ` : ''}
-
-          ${p ? `
-            <div class="personality-archetype">🎭 ${p.archetype}</div>
-            <div class="personality-quirk">“${p.quirk}”</div>
-            <div class="personality-traits-grid">
-              <div class="trait-item">
-                <div class="trait-label-row"><span>Curiosity</span><span>${p.traits.curiosity}/10</span></div>
-                <div class="trait-meter"><div class="trait-meter-fill fill-curiosity" style="width: ${p.traits.curiosity * 10}%;"></div></div>
-              </div>
-              <div class="trait-item">
-                <div class="trait-label-row"><span>Social</span><span>${p.traits.sociability}/10</span></div>
-                <div class="trait-meter"><div class="trait-meter-fill fill-sociability" style="width: ${p.traits.sociability * 10}%;"></div></div>
-              </div>
-              <div class="trait-item">
-                <div class="trait-label-row"><span>Risk</span><span>${p.traits.riskTolerance}/10</span></div>
-                <div class="trait-meter"><div class="trait-meter-fill fill-risk" style="width: ${p.traits.riskTolerance * 10}%;"></div></div>
-              </div>
-              <div class="trait-item">
-                <div class="trait-label-row"><span>Discipline</span><span>${p.traits.discipline}/10</span></div>
-                <div class="trait-meter"><div class="trait-meter-fill fill-discipline" style="width: ${p.traits.discipline * 10}%;"></div></div>
-              </div>
-              <div class="trait-item">
-                <div class="trait-label-row"><span>Creativity</span><span>${p.traits.creativity}/10</span></div>
-                <div class="trait-meter"><div class="trait-meter-fill fill-creativity" style="width: ${p.traits.creativity * 10}%;"></div></div>
-              </div>
-              <div class="trait-item">
-                <div class="trait-label-row"><span>Patience</span><span>${p.traits.patience}/10</span></div>
-                <div class="trait-meter"><div class="trait-meter-fill fill-patience" style="width: ${p.traits.patience * 10}%;"></div></div>
-              </div>
-            </div>
-            <div class="personality-hangout-tag">
-              <span>🏖️ Spot: <strong>${p.preferredHangout.replace('_', ' ').toUpperCase()}</strong></span>
-              <span>•</span>
-              <span>🍹 <strong>${p.favoriteDrink.toUpperCase()}</strong></span>
-            </div>
-          ` : ''}
-          <div class="agent-model-selector-row" style="margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; align-items: center; gap: 6px;" onclick="event.stopPropagation()">
-            <span class="agent-badge model-badge-${getModelBadgeClass(a.model, a.provider)}" style="font-size: 10px; font-family: monospace;">
-              ${getModelDisplayName(a.model, a.provider)}
-            </span>
-            <select class="model-dropdown-select" onchange="changeAgentModel('${a.id}', this.value)" style="background: rgba(15,23,42,0.85); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.3); border-radius: 4px; font-size: 10px; padding: 2px 4px; cursor: pointer; outline: none;">
-              <option value="gemini-3.8-flash" ${isCurrentModel(a, 'gemini-3.8-flash') ? 'selected' : ''}>✨ Gemini 3.8 Flash</option>
-              <option value="claude-opus" ${isCurrentModel(a, 'claude-opus') ? 'selected' : ''}>🧠 Claude Opus</option>
-              <option value="opencode-free" ${isCurrentModel(a, 'opencode-free') ? 'selected' : ''}>💻 OpenCode (Free)</option>
-              <option value="mock-test" ${isCurrentModel(a, 'mock-test') ? 'selected' : ''}>⚡ Mock Fast</option>
-            </select>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 10px;">
+            <span style="color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;">${a.department}</span>
+            <span style="color: var(--text-muted); font-family: monospace;">${vitalsSummary}</span>
           </div>
         </div>
-      `;
+        `;
       }).join('');
       populateSlackDmOptions(agents);
       if (typeof registerEmployeeInteractables === 'function') {
@@ -4039,6 +4243,10 @@ https://portal.apexfin.com</textarea>
       if (btn) btn.classList.add('active');
 
       switch (preset) {
+        case 'office':
+          controls.target.set(0, 3.5, 0);
+          camera.position.set(22, 16, 26);
+          break;
         case 'overview':
           controls.target.set(0, 4, 0);
           camera.position.set(40, 28, 48);
@@ -4265,15 +4473,111 @@ https://portal.apexfin.com</textarea>
     const wsUrl = `${protocol}//${window.location.host}/ws`;
     let ws;
 
-    function appendFeed(time, msg, highlight = false) {
+    /* Phase N: Telemetry Event Stream Categorization, Deduplication & Filtering */
+    let currentTelemetryFilter = 'all';
+    const telemetryEvents = []; // Max 100 events: { time, msg, highlight, category }
+
+    function classifyTelemetryEvent(type, msg) {
+      const t = (type || '').toLowerCase();
+      const m = (msg || '').toLowerCase();
+      if (t.includes('error') || t.includes('fail') || t.includes('blocked') || t.includes('warn') || m.includes('blocked') || m.includes('error') || m.includes('fail')) {
+        return 'alerts';
+      }
+      if (t.includes('approved') || t.includes('rejected') || t.includes('proposal') || t.includes('auth') || m.includes('approved') || m.includes('rejected') || m.includes('proposal') || m.includes('authorized')) {
+        return 'approvals';
+      }
+      if (t.includes('chatter') || t.includes('social') || t.includes('coffee') || t.includes('beer') || m.includes('chatted') || m.includes('cheers') || m.includes('break time')) {
+        return 'chatter';
+      }
+      if (t.includes('task') || t.includes('dispatch') || t.includes('execution') || t.includes('step') || t.includes('tool') || m.includes('task') || m.includes('initiative') || m.includes('dispatch')) {
+        return 'tasks';
+      }
+      return 'general';
+    }
+
+    function setTelemetryFilter(filter, btn) {
+      currentTelemetryFilter = filter;
+      document.querySelectorAll('.tele-pill').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderFilteredTelemetry();
+    }
+
+    function renderFilteredTelemetry() {
       const feed = document.getElementById('feed-container');
-      const div = document.createElement('div');
-      div.className = 'feed-msg';
-      if (highlight) div.style.borderLeftColor = '#4ade80';
-      div.innerHTML = `<div class="feed-time">[${time}]</div><div>${msg}</div>`;
-      feed.appendChild(div);
+      if (!feed) return;
+      feed.innerHTML = '';
+      const visible = telemetryEvents.filter(ev => currentTelemetryFilter === 'all' || ev.category === currentTelemetryFilter);
+      if (visible.length === 0) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'feed-msg';
+        emptyDiv.style.opacity = '0.6';
+        emptyDiv.innerHTML = `<div class="feed-time">[Info]</div><div>No ${currentTelemetryFilter} events recorded in buffer.</div>`;
+        feed.appendChild(emptyDiv);
+        return;
+      }
+      for (const ev of visible) {
+        const div = document.createElement('div');
+        div.className = 'feed-msg';
+        if (ev.highlight) div.style.borderLeftColor = '#4ade80';
+        if (ev.category === 'alerts') div.style.borderLeftColor = '#ef4444';
+        if (ev.category === 'approvals') div.style.borderLeftColor = '#fbbf24';
+        if (ev.category === 'chatter') div.style.borderLeftColor = '#a855f7';
+        div.innerHTML = `<div class="feed-time">[${ev.time}]</div><div>${ev.msg}</div>`;
+        feed.appendChild(div);
+      }
       feed.scrollTop = feed.scrollHeight;
     }
+
+    function appendFeed(time, msg, highlight = false, category = null) {
+      if (!category) {
+        category = classifyTelemetryEvent('', msg);
+      }
+      // Deduplicate consecutive identical messages within buffer
+      const last = telemetryEvents[telemetryEvents.length - 1];
+      if (last && last.msg === msg) {
+        return;
+      }
+
+      telemetryEvents.push({ time, msg, highlight, category });
+      if (telemetryEvents.length > 100) {
+        telemetryEvents.shift();
+      }
+
+      if (currentTelemetryFilter === 'all' || currentTelemetryFilter === category) {
+        const feed = document.getElementById('feed-container');
+        if (feed) {
+          const div = document.createElement('div');
+          div.className = 'feed-msg';
+          if (highlight) div.style.borderLeftColor = '#4ade80';
+          if (category === 'alerts') div.style.borderLeftColor = '#ef4444';
+          if (category === 'approvals') div.style.borderLeftColor = '#fbbf24';
+          if (category === 'chatter') div.style.borderLeftColor = '#a855f7';
+          div.innerHTML = `<div class="feed-time">[${time}]</div><div>${msg}</div>`;
+          feed.appendChild(div);
+          while (feed.children.length > 100) {
+            feed.removeChild(feed.firstChild);
+          }
+          feed.scrollTop = feed.scrollHeight;
+        }
+      }
+    }
+
+    /* Phase N: Top Bar More Dropdown Toggle */
+    function toggleMoreMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('more-menu-dropdown');
+      if (menu) menu.classList.toggle('show');
+    }
+    function closeMoreMenu() {
+      const menu = document.getElementById('more-menu-dropdown');
+      if (menu) menu.classList.remove('show');
+    }
+    window.addEventListener('click', (e) => {
+      const wrapper = document.querySelector('.more-menu-wrapper');
+      if (wrapper && !wrapper.contains(e.target)) {
+        closeMoreMenu();
+      }
+    });
 
     function connectWs() {
       ws = new WebSocket(wsUrl);
@@ -4293,8 +4597,19 @@ https://portal.apexfin.com</textarea>
           const data = JSON.parse(e.data);
           if (data.type === 'office_event') {
             const ev = data.payload;
+
+            // Phase N: Handle high-frequency world clock tick without polluting feed
+            if (ev.type === 'schedule:tick') {
+              if (ev.data) {
+                SimulationClock.updateFromState(ev.data);
+              }
+              return;
+            }
+
             const time = new Date(ev.timestamp).toLocaleTimeString();
-            appendFeed(time, ev.message, ev.type.includes('approved') || ev.type.includes('completed') || ev.type === 'agent:chatter');
+            const category = classifyTelemetryEvent(ev.type, ev.message);
+            const isHighlight = ev.type.includes('approved') || ev.type.includes('completed') || ev.type === 'agent:chatter';
+            appendFeed(time, ev.message, isHighlight, category);
 
             // Handle Autonomous Social Chatter between Agents
             if (ev.type === 'agent:chatter') {
@@ -4840,17 +5155,17 @@ https://portal.apexfin.com</textarea>
     const EnvironmentManager = {
       // 24-hour keyframes: continuous smooth color & intensity interpolation
       keyframes: [
-        { hour: 0,   sky: 0x030611, fog: 0x060c1d, hemiSky: 0x1e293b, hemiGnd: 0x020617, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.40, starOp: 0.95, waterCol: 0x090d16, officeInt: 0.7, tikiInt: 0.9 }, // Late Night
-        { hour: 5,   sky: 0x0c1228, fog: 0x181e38, hemiSky: 0x223555, hemiGnd: 0x091024, sunCol: 0xf43f5e, sunInt: 0.1,  moonInt: 0.25, starOp: 0.70, waterCol: 0x0b1329, officeInt: 0.5, tikiInt: 0.6 }, // Early Dawn
-        { hour: 6,   sky: 0xf472b6, fog: 0xfbcfe8, hemiSky: 0xfda4af, hemiGnd: 0x4a1d24, sunCol: 0xfed7aa, sunInt: 0.85, moonInt: 0.05, starOp: 0.10, waterCol: 0x0ea5e9, officeInt: 0.2, tikiInt: 0.2 }, // Dawn Sunrise
+        { hour: 0,   sky: 0x030611, fog: 0x060c1d, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.45, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.15, tikiInt: 1.05 }, // Late Night
+        { hour: 5,   sky: 0x0c1228, fog: 0x181e38, hemiSky: 0x2a3e60, hemiGnd: 0x091024, sunCol: 0xf43f5e, sunInt: 0.1,  moonInt: 0.30, starOp: 0.70, waterCol: 0x0b1329, officeInt: 0.85, tikiInt: 0.80 }, // Early Dawn
+        { hour: 6,   sky: 0xf472b6, fog: 0xfbcfe8, hemiSky: 0xfda4af, hemiGnd: 0x4a1d24, sunCol: 0xfed7aa, sunInt: 0.85, moonInt: 0.05, starOp: 0.10, waterCol: 0x0ea5e9, officeInt: 0.3, tikiInt: 0.3 }, // Dawn Sunrise
         { hour: 8,   sky: 0x38bdf8, fog: 0xbae6fd, hemiSky: 0x7dd3fc, hemiGnd: 0x92400e, sunCol: 0xffedd5, sunInt: 1.45, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.0, tikiInt: 0.0 }, // Morning
         { hour: 12,  sky: 0x0284c7, fog: 0x7dd3fc, hemiSky: 0xb1e1ff, hemiGnd: 0xdfcc9f, sunCol: 0xfffbeb, sunInt: 1.65, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.0, tikiInt: 0.0 }, // Midday
         { hour: 16,  sky: 0x0369a1, fog: 0xa5f3fc, hemiSky: 0x93c5fd, hemiGnd: 0xb45309, sunCol: 0xfef08a, sunInt: 1.55, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.0, tikiInt: 0.0 }, // Late Afternoon
-        { hour: 17.5,sky: 0xfb923c, fog: 0xfdba74, hemiSky: 0xfbbf24, hemiGnd: 0x78350f, sunCol: 0xf59e0b, sunInt: 1.60, moonInt: 0.00, starOp: 0.00, waterCol: 0xb45309, officeInt: 0.2, tikiInt: 0.4 }, // Golden Hour
-        { hour: 19,  sky: 0x9f1239, fog: 0xc2410c, hemiSky: 0xf43f5e, hemiGnd: 0x431407, sunCol: 0xe11d48, sunInt: 0.70, moonInt: 0.15, starOp: 0.40, waterCol: 0x881337, officeInt: 0.7, tikiInt: 0.9 }, // Sunset
-        { hour: 20.5,sky: 0x0f172a, fog: 0x1e293b, hemiSky: 0x1e3a8a, hemiGnd: 0x020617, sunCol: 0x1e3a8a, sunInt: 0.05, moonInt: 0.42, starOp: 0.90, waterCol: 0x090d16, officeInt: 0.9, tikiInt: 1.0 }, // Dusk
-        { hour: 22,  sky: 0x070b19, fog: 0x0c132a, hemiSky: 0x1e3a8a, hemiGnd: 0x020617, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.45, starOp: 0.95, waterCol: 0x090d16, officeInt: 0.8, tikiInt: 1.0 }, // Night
-        { hour: 24,  sky: 0x030611, fog: 0x060c1d, hemiSky: 0x1e3a8a, hemiGnd: 0x020617, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.40, starOp: 0.95, waterCol: 0x090d16, officeInt: 0.7, tikiInt: 0.9 }  // Wrap around
+        { hour: 17.5,sky: 0xfb923c, fog: 0xfdba74, hemiSky: 0xfbbf24, hemiGnd: 0x78350f, sunCol: 0xf59e0b, sunInt: 1.60, moonInt: 0.00, starOp: 0.00, waterCol: 0xb45309, officeInt: 0.3, tikiInt: 0.5 }, // Golden Hour
+        { hour: 19,  sky: 0x9f1239, fog: 0xc2410c, hemiSky: 0xf43f5e, hemiGnd: 0x431407, sunCol: 0xe11d48, sunInt: 0.70, moonInt: 0.20, starOp: 0.40, waterCol: 0x881337, officeInt: 0.85, tikiInt: 1.0 }, // Sunset
+        { hour: 20.5,sky: 0x0f172a, fog: 0x1e293b, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.05, moonInt: 0.45, starOp: 0.90, waterCol: 0x090d16, officeInt: 1.20, tikiInt: 1.15 }, // Dusk
+        { hour: 22,  sky: 0x070b19, fog: 0x0c132a, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.48, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.20, tikiInt: 1.15 }, // Night
+        { hour: 24,  sky: 0x030611, fog: 0x060c1d, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.45, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.15, tikiInt: 1.05 }  // Wrap around
       ],
 
       _tempSky: new THREE.Color(),
@@ -6481,15 +6796,64 @@ https://portal.apexfin.com</textarea>
         modelEl.textContent = agent.model || agent.provider || 'default-model';
       }
 
-      // Vitals
+      // Vitals & Physiological Gauges
       const vitalsEl = document.getElementById('emp-insp-vitals');
+      const v = agent.vitals;
       if (vitalsEl) {
-        if (agent.vitals) {
-          vitalsEl.textContent = `⚡ ${Math.round(agent.vitals.energy)}% Energy • 🧘 ${Math.round(agent.vitals.stress)}% Stress • ${(agent.vitals.mood || 'Normal').toUpperCase()}`;
+        if (v) {
+          vitalsEl.textContent = `⚡ ${Math.round(v.energy)}% Energy • 🧘 ${Math.round(v.stress)}% Stress • ${(v.mood || 'Normal').toUpperCase()}`;
         } else {
           vitalsEl.textContent = `⚡ 100% Energy • Standby`;
         }
       }
+
+      const moodPill = document.getElementById('emp-insp-mood-pill');
+      if (moodPill) {
+        const mood = v?.mood || 'normal';
+        const moodEmoji = mood === 'ecstatic' ? '🤩' : (mood === 'happy' ? '😊' : (mood === 'neutral' ? '😐' : (mood === 'stressed' ? '😰' : (mood === 'exhausted' ? '😫' : '💥'))));
+        moodPill.textContent = `${moodEmoji} ${mood.toUpperCase()}`;
+      }
+      const paceTag = document.getElementById('emp-insp-pace-tag');
+      if (paceTag) {
+        paceTag.textContent = v?.productivity ? `📈 ${v.productivity}x Pace` : '📈 1.0x Pace';
+      }
+
+      const energyVal = document.getElementById('emp-insp-energy-val');
+      const energyBar = document.getElementById('emp-insp-energy-bar');
+      const energyNum = v ? Math.round(v.energy) : 100;
+      if (energyVal) energyVal.textContent = `${energyNum}%`;
+      if (energyBar) energyBar.style.width = `${energyNum}%`;
+
+      const focusVal = document.getElementById('emp-insp-focus-val');
+      const focusBar = document.getElementById('emp-insp-focus-bar');
+      const focusNum = v ? Math.round(v.focus) : 100;
+      if (focusVal) focusVal.textContent = `${focusNum}%`;
+      if (focusBar) focusBar.style.width = `${focusNum}%`;
+
+      const stressVal = document.getElementById('emp-insp-stress-val');
+      const stressBar = document.getElementById('emp-insp-stress-bar');
+      const stressNum = v ? Math.round(v.stress) : 0;
+      if (stressVal) stressVal.textContent = `${stressNum}%`;
+      if (stressBar) stressBar.style.width = `${stressNum}%`;
+
+      // Routine
+      const routineAct = document.getElementById('emp-insp-routine-act');
+      const routineDest = document.getElementById('emp-insp-routine-dest');
+      if (routineAct) {
+        routineAct.textContent = agent.routine ? `🧭 ${agent.routine.currentActivity.replace(/_/g, ' ').toUpperCase()}: ${agent.routine.activityReason}` : '🧭 Standard Island Operations';
+      }
+      if (routineDest) {
+        routineDest.textContent = agent.routine ? `📍 ${agent.routine.destination.replace(/_/g, ' ').toUpperCase()}` : '📍 Workstation';
+      }
+
+      // Persona & Quirks
+      const p = agent.personality;
+      const archEl = document.getElementById('emp-insp-archetype');
+      const hangoutEl = document.getElementById('emp-insp-hangout');
+      const quirkEl = document.getElementById('emp-insp-quirk');
+      if (archEl) archEl.textContent = p ? `🎭 ${p.archetype}` : `🎭 Specialist (${agent.level || 'Staff'})`;
+      if (hangoutEl) hangoutEl.textContent = p ? `🍹 ${p.preferredHangout.replace(/_/g, ' ').toUpperCase()} • ${p.favoriteDrink}` : '🍹 Beach Bar';
+      if (quirkEl) quirkEl.textContent = p ? `“${p.quirk}”` : '“Focused on mission execution.”';
 
       // Determine active task and visual state via WorkforceStateMapper
       let taskList = (typeof cachedTasks !== 'undefined' && Array.isArray(cachedTasks)) ? cachedTasks : [];
@@ -8580,10 +8944,17 @@ https://portal.apexfin.com</textarea>
       handleResize();
     });
 
-    /* Responsive Drawer & Fullscreen Controls */
-    let userExplicitDrawerToggle = false;
-    let agentDrawerOpen = window.innerWidth >= 1024;
-    let telemetryDrawerOpen = window.innerWidth >= 1280;
+    /* Phase N: Responsive Drawer & Preference Persistence Controls */
+    let savedRosterPref = null;
+    let savedTelePref = null;
+    try {
+      savedRosterPref = localStorage.getItem('beach_roster_collapsed');
+      savedTelePref = localStorage.getItem('beach_telemetry_collapsed');
+    } catch(e) {}
+
+    let userExplicitDrawerToggle = savedRosterPref !== null || savedTelePref !== null;
+    let agentDrawerOpen = savedRosterPref !== null ? savedRosterPref !== 'true' : window.innerWidth >= 1024;
+    let telemetryDrawerOpen = savedTelePref !== null ? savedTelePref !== 'true' : window.innerWidth >= 1280;
 
     function updateDrawerStates() {
       const agentDrawer = document.getElementById('agent-drawer');
@@ -8619,6 +8990,9 @@ https://portal.apexfin.com</textarea>
     function toggleAgentDrawer() {
       userExplicitDrawerToggle = true;
       agentDrawerOpen = !agentDrawerOpen;
+      try {
+        localStorage.setItem('beach_roster_collapsed', String(!agentDrawerOpen));
+      } catch (e) {}
       if (window.innerWidth < 768 && agentDrawerOpen) {
         telemetryDrawerOpen = false;
         const slack = document.getElementById('slack-drawer');
@@ -8630,6 +9004,9 @@ https://portal.apexfin.com</textarea>
     function toggleTelemetryDrawer() {
       userExplicitDrawerToggle = true;
       telemetryDrawerOpen = !telemetryDrawerOpen;
+      try {
+        localStorage.setItem('beach_telemetry_collapsed', String(!telemetryDrawerOpen));
+      } catch (e) {}
       if (window.innerWidth < 768 && telemetryDrawerOpen) {
         agentDrawerOpen = false;
         const slack = document.getElementById('slack-drawer');
@@ -8846,6 +9223,8 @@ https://portal.apexfin.com</textarea>
       }
     }
 
+    let fpSavedLayout = null;
+
     function enterFirstPersonMode(btn) {
       if (!fpController) initFirstPersonController();
       if (!fpController) return;
@@ -8861,6 +9240,18 @@ https://portal.apexfin.com</textarea>
 
       controls.enabled = false;
       fpController.enable(camera.position, controls.target);
+
+      // Phase N: First-Person Mode Cleanliness: Auto-collapse side panels & hide camera bar
+      fpSavedLayout = {
+        agentDrawerOpen: agentDrawerOpen,
+        telemetryDrawerOpen: telemetryDrawerOpen
+      };
+      if (agentDrawerOpen) agentDrawerOpen = false;
+      if (telemetryDrawerOpen) telemetryDrawerOpen = false;
+      updateDrawerStates();
+
+      const cameraBar = document.querySelector('.camera-bar');
+      if (cameraBar) cameraBar.style.display = 'none';
 
       const crosshair = document.getElementById('fp-crosshair');
       if (crosshair) crosshair.style.display = 'block';
@@ -8892,8 +9283,19 @@ https://portal.apexfin.com</textarea>
       const fpBtn = document.getElementById('fp-toggle-btn');
       if (fpBtn) fpBtn.classList.remove('active');
 
-      const overviewBtn = document.querySelector('.cam-btn');
-      if (overviewBtn) overviewBtn.classList.add('active');
+      // Phase N: Restore bottom camera bar & previous drawer layout
+      const cameraBar = document.querySelector('.camera-bar');
+      if (cameraBar) cameraBar.style.display = 'flex';
+
+      if (fpSavedLayout) {
+        agentDrawerOpen = fpSavedLayout.agentDrawerOpen;
+        telemetryDrawerOpen = fpSavedLayout.telemetryDrawerOpen;
+        updateDrawerStates();
+        fpSavedLayout = null;
+      }
+
+      const officeBtn = document.getElementById('cam-office-btn') || document.querySelector('.cam-btn');
+      if (officeBtn) officeBtn.classList.add('active');
 
       try {
         if (document.pointerLockElement) {

@@ -7,9 +7,19 @@ This document provides a concise engineering handoff and preflight checklist for
 ## 1. Verified Baseline State
 
 - **Branch**: `main`
-- **Baseline**: Phase M.1 completed — Live Workforce End-to-End Verification.
-- **Automated Tests**: 17 suites, **149 passed**, 0 failed, 0 skipped.
+- **Baseline**: Phase N completed — Command Center Visual Refinement and 3D Workspace Readability.
+- **Automated Tests**: 18 suites, **157 passed**, 0 failed, 0 skipped.
 - **Build**: TypeScript `tsc` compiles with 0 errors.
+- **Command Center & 3D Workspace Readability** ([`public/index.html`](../public/index.html)):
+  - Closer, immersive office default camera `(22, 16, 26)` targeting `(0, 3.5, 0)` providing ~2x closer framing of voxel workers and deck desks.
+  - Full Island View (`overview` at `(40, 28, 48)` targeting `(0, 4, 0)`) preserved as dedicated preset, with all existing departmental camera presets fully intact.
+  - Crisp nocturnal lighting contrast in `EnvironmentManager.keyframes` (`hemiSky: 0x243552`, `officeInt: 1.20`) illuminating character silhouettes and desks without blowing out tropical night aesthetics.
+  - High-frequency clock tick noise (`schedule:tick`) excluded from `recentEvents` in [`src/core/OfficeEngine.ts`](../src/core/OfficeEngine.ts) and early-returned in browser WebSocket handler, preserving the real-time IST clock while protecting the live feed from 1-second spam.
+  - Telemetry event categorization (`All`, `Tasks`, `Approvals`, `Alerts`, `Chatter`) with interactive filter pills, consecutive deduplication, and 100-event bounded history.
+  - Two-level personnel hierarchy: compact roster cards in `#agent-drawer` (avatar, name, level badge, department, title, truthful status pill) delegating deep employee inspection (physiological vitals, mood/pace, routine, persona quirks, 3D focus) to `#employee-inspector-modal`.
+  - Responsive top navigation bar organizing primary actions (`👑 Talk to Ava`, `📋 Tasks`, `🛡️ Engagements`, `⚖️ Proposals`, `👥 Roster`, `⚡ Stream`, `🚀 Dispatch`) directly and moving secondary utilities into a styled `⋯ More ▾` glass dropdown menu, eliminating badge crowding.
+  - First-Person Boss Mode cleanliness: auto-collapses side drawers and hides camera bar on enter, cleanly restoring previous layout on exit.
+  - Persistent drawer preference memory (`localStorage.getItem('beach_roster_collapsed')` and `'beach_telemetry_collapsed'`).
 - **Workforce State Mapper & In-World Operations** ([`src/character/WorkforceStateMapper.ts`](../src/character/WorkforceStateMapper.ts)):
   - Authoritative `WorkforceStateMapper.computeVisualState()` maps real backend tasks and employee states into 7 visual representations with halo rings and status badges.
   - Real-time WebSocket (`/ws`) event sync for task assignments, completions, and blockers without tearing down character models.

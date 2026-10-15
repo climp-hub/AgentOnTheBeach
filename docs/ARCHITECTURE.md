@@ -334,3 +334,35 @@ Manager Ava's query pipeline (`ManagerAgent.computeGroundedResponse`) answers li
 - **Task Lifecycle History**: *"What happened to task-XXX?"* retrieves specific task progress, delegation path, and review history.
 - **Deliverables & Evidence**: *"Show latest result/evidence for task-XXX"* returns deliverables and evidence refs.
 - **Truthful 404 Invariant**: Inquiries regarding unknown or non-existent tasks return an explicit, truthful statement that the task is not found, without hallucinations.
+
+---
+
+## 9. Phase N: Command Center Visual Refinement & 3D Workspace Readability
+
+```
+public/
+├── index.html              # Closer default office camera, telemetry filter pills, compact roster cards, More dropdown
+└── voxel-characters.js     # Character and environment synchronization
+src/
+└── core/
+    └── OfficeEngine.ts     # Excludes schedule:tick from recentEvents buffer
+```
+
+### 9.1 3D Workspace Framing & Atmosphere Contrast
+- **Closer Office Default Camera**: Initial camera sets position `(22, 16, 26)` targeting `(0, 3.5, 0)` (~36.8m distance), improving character and workstation visibility by ~2x compared to the distant overhead view (~67.1m) without perspective distortion.
+- **Dedicated Full Island Preset**: Preset `'overview'` is preserved at `(40, 28, 48)` targeting `(0, 4, 0)` with all existing departmental presets (`mission_control`, `manager`, `engineering`, `research`, `qa`, etc.) intact.
+- **Enhanced Nocturnal Lighting Contrast**: Calibrated `EnvironmentManager.keyframes` night values (`hemiSky: 0x243552`, `officeInt: 1.20`, `tikiInt: 1.15`) illuminating character silhouettes, deck furniture, and computer monitors with crisp contrast while preserving the tropical night atmosphere.
+
+### 9.2 Noise-Free Telemetry Feed & Categorization
+- **High-Frequency Tick Noise Elimination**: `src/core/WorkdayScheduler.ts` emits `schedule:tick` every second to drive the real-time IST clock. `OfficeEngine.ts` filters out `schedule:tick` from `recentEvents` so meaningful operational activity is never crowded out. In `public/index.html`, `ws.onmessage` updates `SimulationClock` on tick and early-returns, completely silencing 1-second feed spam.
+- **Category Filter Pills**: Five interactive category filters (`All`, `Tasks`, `Approvals`, `Alerts`, `Chatter`) allowing executive filtering.
+- **Deduplication & Bounded Buffer**: Consecutive identical messages within the buffer are deduplicated, and client memory is bounded to at most 100 historical events.
+
+### 9.3 Two-Level Personnel Roster Hierarchy
+- **Compact Roster Cards**: The left drawer (`#agent-drawer`) displays a clean directory of compact cards (avatar, name, level badge, department, role, truthful status pill).
+- **Deep Inspector Modal Delegation**: Clicking any card highlights the employee, focuses the 3D camera (`focusAgent`), and opens `#employee-inspector-modal` with physiological vitals (energy, focus, stress gauges, pace, mood), routine activity/destination, persona quirks, active task progress, and attributable logs.
+- **Persistent Preferences**: Roster and telemetry drawer collapse preferences persist across sessions via `localStorage` (`beach_roster_collapsed`, `beach_telemetry_collapsed`).
+
+### 9.4 Navigation Bar Hierarchy & First-Person Cleanliness
+- **Primary vs. Utility Grouping**: Top navigation bar groups essential actions (`👑 Talk to Ava`, `📋 Tasks`, `🛡️ Engagements`, `⚖️ Proposals`, `👥 Roster`, `⚡ Stream`, `🚀 Dispatch`) directly in the header, while secondary tools (Integrations, Budgets, Scope Intake, Hire, Slack, Memories, Tiki Bar, Files, Sound, Fullscreen) are organized into a responsive `⋯ More ▾` glass dropdown menu.
+- **Clean First-Person Boss Mode**: Entering First-Person Boss Mode automatically collapses open drawers and hides the camera bar for an immersive walk experience. Exiting first-person mode seamlessly restores the previous drawer state and camera switcher.

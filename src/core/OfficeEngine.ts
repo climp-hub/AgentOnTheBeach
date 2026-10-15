@@ -76,6 +76,11 @@ export class OfficeEngine {
     this.conversationManager = new ConversationManager();
 
     this.bus.on('office_event', (event: OfficeEvent) => {
+      // Exclude high-frequency schedule ticks from the persistent event buffer
+      // to ensure meaningful operational events are not crowded out
+      if (event.type === 'schedule:tick') {
+        return;
+      }
       this.recentEvents.push(event);
       if (this.recentEvents.length > this.maxStoredEvents) {
         this.recentEvents.shift();

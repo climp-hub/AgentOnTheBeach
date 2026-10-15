@@ -28,6 +28,7 @@ This document provides an objective status matrix of all capabilities implemente
 | **Visual QA & First-Person Polish** | Phase L2.1 | Implemented | ✅ Automated Tests (11 tests) + Live Browser QA | Verified 10 workflows: camera modes, pointer lock safety, collision bounds, Ava face-to-face orientation lock, dialogue session persistence, modal immunity, zero camera jumps. |
 | **Live Workforce Visualization & In-World Operations** | Phase M | Implemented | ✅ Automated Tests (9 tests) + Live 3D | Authoritative WorkforceStateMapper, 7 visual states, WebSocket event handling, desk interactable and raycasting modal inspection, grounded Ava operational questions, truthful 404s. |
 | **Live Workforce End-to-End Verification** | Phase M.1 | Implemented | ✅ Automated Tests (9 tests) + Live API/WS | End-to-end task creation lifecycle, persisted state reflection, secret-redacted inspection, live Ava status/404 queries, WS disconnect/resync, test isolation. |
+| **Command Center Visual Refinement & 3D Readability** | Phase N | Implemented | ✅ Automated Tests (8 tests) + Live 3D UI | Closer immersive default camera (22, 16, 26), Full Island preset preservation, noise-free telemetry feed with categorization & deduplication, two-level compact roster hierarchy, responsive More dropdown nav, FP layout cleanliness, localStorage drawer memory. |
 | **Live Cloud LLM Inference (Gemini / Anthropic)** | Phase J–L | Integrated | ⚠️ Requires Real API Keys | Tested via `MockProvider` in automated CI. Live cloud providers integrated in `ProviderFactory`. |
 | **Live Docker Sandbox Isolation for Tools** | Future | Planned | ⏳ Not Yet Implemented | Currently tools execute in-process with Node.js/OS child processes and scope checks. |
 | **Autonomous Night Shift / Off-Hours Operations** | Future | Planned | ⏳ Not Yet Implemented | Real IST time enforces after-hours rest state; autonomous patrol planned. |
@@ -49,8 +50,8 @@ This document provides an objective status matrix of all capabilities implemente
 ## 3. Verification Categorization
 
 ### A. Verified by Automated Tests (CI-Ready)
-- All 17 test suites (`tests/phaseA_org.test.ts` through `tests/phaseM1_live_verification.test.ts`).
-- **149 tests passing with 0 failures** (100% pass rate).
+- All 18 test suites (`tests/phaseA_org.test.ts` through `tests/phaseN_visual_refinement.test.ts`).
+- **157 tests passing with 0 failures** (100% pass rate).
 - Zero test data mutation (ephemeral tmp directory sandbox pattern).
 - TypeScript compile (`tsc`) with 0 errors.
 
