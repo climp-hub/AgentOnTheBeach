@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import { IVoxelCharacter } from './types';
 import { InteractionRegistry, IInteractable } from './interaction';
+import {
+  PhysicsWorld,
+  CollisionManager,
+  GroundDetector,
+  EnvironmentBoundaryManager,
+  KinematicCharacterController,
+  CollisionLayer,
+  BoxCollider
+} from '../physics';
 
 export interface BoxObstacle {
   id: string;
@@ -16,6 +25,7 @@ export interface FirstPersonControllerOptions {
   eyeHeight?: number;
   playerRadius?: number;
   interactionDistance?: number;
+  physicsWorld?: PhysicsWorld;
 }
 
 export class FirstPersonBossController {
@@ -24,6 +34,13 @@ export class FirstPersonBossController {
   private domElement: any;
   private bossCharacter: IVoxelCharacter | null = null;
   private interactionRegistry: InteractionRegistry;
+
+  // Physics Architecture Subsystems
+  public physicsWorld: PhysicsWorld;
+  public collisionManager: CollisionManager;
+  public groundDetector: GroundDetector;
+  public boundaryManager: EnvironmentBoundaryManager;
+  public kinematicController: KinematicCharacterController;
 
   // Configuration
   public walkSpeed: number;
@@ -55,7 +72,7 @@ export class FirstPersonBossController {
     sprint: false
   };
 
-  // Obstacle AABBs
+  // Obstacle AABBs (preserved for backwards-compatibility)
   private obstacles: BoxObstacle[] = [];
 
   // Previous camera state for seamless return
@@ -87,6 +104,36 @@ export class FirstPersonBossController {
     this.playerRadius = options?.playerRadius ?? 0.45;
     this.interactionDistance = options?.interactionDistance ?? 3.5;
 
+    // Initialize Physics Subsystems
+    this.collisionManager = new CollisionManager();
+    this.groundDetector = new GroundDetector();
+    this.boundaryManager = new EnvironmentBoundaryManager();
+    this.physicsWorld = options?.physicsWorld || new PhysicsWorld(
+      this.collisionManager,
+      this.groundDetector,
+      this.boundaryManager
+    );
+
+    this.kinematicController = new KinematicCharacterController(
+      this.collisionManager,
+      this.groundDetector,
+      this.boundaryManager,
+      this.position,
+      {
+        walkSpeed: this.walkSpeed,
+        sprintSpeed: this.sprintSpeed,
+        acceleration: 200.0,
+        deceleration: 120.0,
+        gravity: -18.0,
+        terminalVelocity: -24.0,
+        capsuleRadius: this.playerRadius,
+        capsuleHeight: 1.80,
+        stepUpHeight: 0.45,
+        slopeLimitDeg: 45.0
+      }
+    );
+
+    this.physicsWorld.registerCharacterController(this.kinematicController);
     this.initDefaultObstacles();
   }
 
@@ -94,6 +141,7 @@ export class FirstPersonBossController {
     this.bossCharacter = char;
     if (char) {
       this.position.copy(char.group.position);
+      this.kinematicController.teleport(char.group.position, char.group.rotation.y);
       this.yaw = char.group.rotation.y;
       if (this.enabled && char.joints?.headPivot) {
         char.joints.headPivot.visible = false;
@@ -106,58 +154,41 @@ export class FirstPersonBossController {
   }
 
   private initDefaultObstacles(): void {
-    // Standard beach office desk obstacles
-    const deskPositions = [
-      { id: 'desk-mgr-ava', x: 0, z: -6 },
-      { id: 'desk-lead-alex', x: -10, z: -6 },
-      { id: 'desk-dev-devon', x: -10, z: 0 },
-      { id: 'desk-ops-mira', x: -10, z: 6 },
-      { id: 'desk-lead-elena', x: 10, z: -6 },
-      { id: 'desk-res-leo', x: 10, z: 0 },
-      { id: 'desk-res-zara', x: 10, z: 6 },
-      { id: 'desk-lead-marcus', x: -4, z: 4 },
-      { id: 'desk-qa-chloe', x: 4, z: 4 }
-    ];
-
-    for (const d of deskPositions) {
-      this.obstacles.push({
-        id: d.id,
-        minX: d.x - 1.3,
-        maxX: d.x + 1.3,
-        minZ: d.z - 0.9,
-        maxZ: d.z + 0.9
-      });
+    // Populate legacy obstacles array from collisionManager colliders for backwards compatibility
+    for (const c of this.collisionManager.getAllColliders()) {
+      if (c.shape === 'box') {
+        this.obstacles.push({
+          id: c.id,
+          minX: c.minX,
+          maxX: c.maxX,
+          minZ: c.minZ,
+          maxZ: c.maxZ
+        });
+      }
     }
-
-    // Tiki Bar counter obstacle
-    this.obstacles.push({
-      id: 'obstacle-tiki-counter',
-      minX: 19.5,
-      maxX: 26.5,
-      minZ: 3.0,
-      maxZ: 5.0
-    });
-
-    // Holographic Mission Control Board
-    this.obstacles.push({
-      id: 'obstacle-task-board',
-      minX: -4.5,
-      maxX: 4.5,
-      minZ: -11.2,
-      maxZ: -10.0
-    });
   }
 
   public addObstacle(obstacle: BoxObstacle): void {
     this.obstacles.push(obstacle);
+    this.collisionManager.addCollider({
+      id: obstacle.id,
+      shape: 'box',
+      layer: CollisionLayer.FURNITURE,
+      minX: obstacle.minX,
+      maxX: obstacle.maxX,
+      minZ: obstacle.minZ,
+      maxZ: obstacle.maxZ
+    });
   }
 
   public clearObstacles(): void {
     this.obstacles = [];
+    this.collisionManager.clearColliders();
   }
 
   public setPosition(pos: THREE.Vector3, yaw?: number): void {
     this.position.copy(pos);
+    this.kinematicController.teleport(pos, yaw);
     if (yaw !== undefined) {
       this.yaw = yaw;
     }
@@ -182,6 +213,7 @@ export class FirstPersonBossController {
 
     if (this.bossCharacter) {
       this.position.copy(this.bossCharacter.group.position);
+      this.kinematicController.teleport(this.bossCharacter.group.position, this.bossCharacter.group.rotation.y);
       this.yaw = this.bossCharacter.group.rotation.y;
       // Hide Boss head to prevent camera clipping inside the avatar's own geometry
       if (this.bossCharacter.joints?.headPivot) {
@@ -241,6 +273,7 @@ export class FirstPersonBossController {
     this.keys.left = false;
     this.keys.right = false;
     this.keys.sprint = false;
+    this.kinematicController.setMoveInput(0, 0, false);
   }
 
   public getLookDirection(target: THREE.Vector3 = new THREE.Vector3()): THREE.Vector3 {
@@ -256,46 +289,27 @@ export class FirstPersonBossController {
    * Determines the ground Y coordinate for any given (x, z) on the island.
    */
   public getGroundHeightAt(x: number, z: number): number {
-    // 1. Main Office Wooden Deck
-    if (x >= -16.5 && x <= 16.5 && z >= -12.5 && z <= 12.5) {
-      return 2.8;
-    }
-    // 2. South Boardwalk Pier / Standup circle
-    if (x >= -4.5 && x <= 4.5 && z >= 12.0 && z <= 30.0) {
-      return 3.2;
-    }
-    // 3. East Cafeteria & Tiki Lounge Deck
-    if (x >= 12.5 && x <= 29.5 && z >= 0.5 && z <= 15.5) {
-      return 2.2;
-    }
-    // 4. Natural Beach Sand Island
-    return 1.4;
+    return this.groundDetector.getGroundHeightAt(x, z);
   }
 
   /**
    * Checks collision against world boundaries and bounding box obstacles.
    */
   public checkCollision(testPos: THREE.Vector3): boolean {
-    const r = this.playerRadius;
-
-    // Island World Boundaries
-    if (testPos.x < -36.0 || testPos.x > 36.0 || testPos.z < -24.0 || testPos.z > 36.0) {
+    // 1. Island World Boundaries
+    if (!this.boundaryManager.isWithinNavigableZone(testPos.x, testPos.z)) {
       return true;
     }
 
-    // Obstacle AABBs
-    for (const obs of this.obstacles) {
-      if (
-        testPos.x + r > obs.minX &&
-        testPos.x - r < obs.maxX &&
-        testPos.z + r > obs.minZ &&
-        testPos.z - r < obs.maxZ
-      ) {
-        return true;
-      }
-    }
+    // 2. Comprehensive Colliders Query
+    const hit = this.collisionManager.checkCollision(
+      testPos,
+      this.playerRadius,
+      1.80,
+      CollisionLayer.FURNITURE | CollisionLayer.BOUNDARY | CollisionLayer.INTERACTIVE
+    );
 
-    return false;
+    return hit.hasCollision;
   }
 
   /**
@@ -374,6 +388,7 @@ export class FirstPersonBossController {
 
     // Snap Boss to seat position
     this.position.set(seat.position.x, seat.position.y, seat.position.z);
+    this.kinematicController.teleport(this.position, seat.orientation);
     if (seat.orientation !== undefined) {
       this.yaw = seat.orientation;
     }
@@ -403,7 +418,6 @@ export class FirstPersonBossController {
     if (this.bossCharacter) {
       this.bossCharacter.setState('interacting');
       this.bossCharacter.setHandItemVisible(true);
-      // Raise right arm in drinking posture
       if (this.bossCharacter.joints?.rightShoulderPivot) {
         this.bossCharacter.joints.rightShoulderPivot.rotation.x = -1.2;
       }
@@ -420,7 +434,6 @@ export class FirstPersonBossController {
 
     if (this.bossCharacter) {
       this.bossCharacter.setState('interacting');
-      // Subtle hand-to-mouth gesture
       if (this.bossCharacter.joints?.rightShoulderPivot) {
         this.bossCharacter.joints.rightShoulderPivot.rotation.x = -1.1;
       }
@@ -441,7 +454,6 @@ export class FirstPersonBossController {
       } else {
         this.bossCharacter.setState('sitting');
       }
-      // Reset shoulder/elbow rotations
       if (this.bossCharacter.joints?.rightShoulderPivot) {
         this.bossCharacter.joints.rightShoulderPivot.rotation.set(0, 0, 0);
       }
@@ -506,7 +518,6 @@ export class FirstPersonBossController {
         posArr[i * 3 + 1] = 0;
         posArr[i * 3 + 2] = -0.3 + (Math.random() - 0.5) * 0.1;
       } else {
-        // Particles drift upward and disperse slightly
         posArr[i * 3 + 0] += (Math.random() - 0.45) * 0.05 * delta;
         posArr[i * 3 + 1] += 0.65 * delta;
         posArr[i * 3 + 2] += (Math.random() - 0.5) * 0.05 * delta;
@@ -517,8 +528,7 @@ export class FirstPersonBossController {
   }
 
   /**
-   * Main per-frame update loop called from existing Three.js animate() function.
-   * Zero duplicate requestAnimationFrame loops.
+   * Main per-frame update loop with deterministic fixed-timestep physics.
    */
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.enabled) return;
@@ -547,57 +557,45 @@ export class FirstPersonBossController {
     // Calculate movement vector in player orientation space
     const moveX = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
     const moveZ = (this.keys.backward ? 1 : 0) - (this.keys.forward ? 1 : 0);
-
     const isMoving = moveX !== 0 || moveZ !== 0;
 
     if (isMoving) {
-      // Moving automatically cancels active leisure actions
       if (this.isDrinking || this.isSmoking) {
         this.cancelLeisure();
       }
 
-      const speed = this.keys.sprint ? this.sprintSpeed : this.walkSpeed;
       const angle = this.yaw;
-
-      // Forward direction vector in XZ plane
       const fwdX = -Math.sin(angle);
       const fwdZ = -Math.cos(angle);
-      // Right direction vector in XZ plane
       const rightX = Math.cos(angle);
       const rightZ = -Math.sin(angle);
 
-      let deltaX = (fwdX * (-moveZ) + rightX * moveX);
-      let deltaZ = (fwdZ * (-moveZ) + rightZ * moveX);
+      const worldDirX = fwdX * (-moveZ) + rightX * moveX;
+      const worldDirZ = fwdZ * (-moveZ) + rightZ * moveX;
 
-      const len = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
-      if (len > 0.0001) {
-        deltaX = (deltaX / len) * speed * deltaTime;
-        deltaZ = (deltaZ / len) * speed * deltaTime;
-      }
+      this.kinematicController.setDesiredWorldDirection(
+        new THREE.Vector3(worldDirX, 0, worldDirZ),
+        this.keys.sprint
+      );
+    } else {
+      this.kinematicController.setMoveInput(0, 0, false);
+    }
 
-      // Axis-separated collision response for smooth sliding along obstacles
-      const nextPosX = new THREE.Vector3(this.position.x + deltaX, this.position.y, this.position.z);
-      if (!this.checkCollision(nextPosX)) {
-        this.position.x += deltaX;
-      }
+    // Step physics world with accumulator
+    this.physicsWorld.step(deltaTime);
 
-      const nextPosZ = new THREE.Vector3(this.position.x, this.position.y, this.position.z + deltaZ);
-      if (!this.checkCollision(nextPosZ)) {
-        this.position.z += deltaZ;
-      }
+    // Sync kinematic controller transform to this controller
+    this.position.copy(this.kinematicController.position);
+    this.velocity.copy(this.kinematicController.velocity);
 
-      // Smooth ground height transition
-      const targetGroundY = this.getGroundHeightAt(this.position.x, this.position.z);
-      this.position.y += (targetGroundY - this.position.y) * Math.min(1.0, deltaTime * 12.0);
-
-      // Sync Boss character state & orientation
-      if (this.bossCharacter) {
+    if (isMoving) {
+      if (this.bossCharacter && !this.isDrinking && !this.isSmoking) {
         this.bossCharacter.group.position.copy(this.position);
         this.bossCharacter.group.rotation.y = this.yaw;
         this.bossCharacter.setState('walking');
       }
     } else {
-      if (this.bossCharacter && !this.isDrinking && !this.isSmoking) {
+      if (this.bossCharacter && !this.isDrinking && !this.isSmoking && !this.isSitting) {
         this.bossCharacter.setState('idle');
       }
     }
@@ -606,19 +604,17 @@ export class FirstPersonBossController {
   }
 
   private updateCameraTransform(): void {
-    // Camera is positioned at the Boss eye height
     this.camera.position.set(
       this.position.x,
       this.position.y + this.eyeHeight,
       this.position.z
     );
-
-    // Camera rotation matches mouse-look pitch & yaw
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 
   public dispose(): void {
     this.disable();
+    this.physicsWorld.unregisterCharacterController(this.kinematicController);
     if (this.smokeParticles) {
       if (this.smokeParticles.geometry) this.smokeParticles.geometry.dispose();
       if (this.smokeParticles.material) {
