@@ -366,3 +366,75 @@ src/
 ### 9.4 Navigation Bar Hierarchy & First-Person Cleanliness
 - **Primary vs. Utility Grouping**: Top navigation bar groups essential actions (`👑 Talk to Ava`, `📋 Tasks`, `🛡️ Engagements`, `⚖️ Proposals`, `👥 Roster`, `⚡ Stream`, `🚀 Dispatch`) directly in the header, while secondary tools (Integrations, Budgets, Scope Intake, Hire, Slack, Memories, Tiki Bar, Files, Sound, Fullscreen) are organized into a responsive `⋯ More ▾` glass dropdown menu.
 - **Clean First-Person Boss Mode**: Entering First-Person Boss Mode automatically collapses open drawers and hides the camera bar for an immersive walk experience. Exiting first-person mode seamlessly restores the previous drawer state and camera switcher.
+
+---
+
+## 10. Phase N.1: Deployment Preparation & Production Readiness
+
+```
+src/
+├── cli/
+│   └── commands.ts         # Honors PORT, HOST, and autostarts in non-interactive / container runtimes
+└── server/
+    └── server.ts           # Resilient static asset path fallback and requireAdminAuth production middleware
+```
+
+### 10.1 Port & Host Binding in Container Runtimes
+- **Dynamic Port & Host**: In [`src/cli/commands.ts`](../src/cli/commands.ts), the default CLI action and `server` command check `process.env.PORT || '3000'` and `process.env.HOST || '0.0.0.0'`. This allows dynamic port binding in Google Cloud Run, AI Studio container environments, and PaaS hosts without hardcoded `localhost:3000`.
+- **Non-Interactive Autostart**: If `process.env.PORT` is set, `NODE_ENV === 'production'`, or `!process.stdin.isTTY`, the CLI avoids starting an interactive prompt and instead automatically starts the HTTP and WebSocket server.
+
+### 10.2 Resilient Static Asset Delivery
+- **Fallback Resolution**: In [`src/server/server.ts`](../src/server/server.ts), static asset directory resolution checks `path.join(process.cwd(), 'public')` first, falling back to `path.resolve(__dirname, '../../public')` if the current working directory differs from the repository root (e.g., when launched from nested directories or container entrypoints).
+- **Dynamic Origin WebSocket**: Frontend client (`public/index.html`) derives WebSocket URL from `window.location.host` (`ws://${window.location.host}/ws` or `wss://${window.location.host}/ws`), eliminating hardcoded loopback addresses.
+
+### 10.3 Production Administrative Security Boundaries
+- **Production Guard (`requireAdminAuth`)**: In [`src/server/server.ts`](../src/server/server.ts), sensitive endpoints (`/api/tools/execute`, `/api/engagements/:id/authorize`, `/api/integrations/:id/config`) require an authorized `ADMIN_API_KEY` passed via `Authorization: Bearer <key>` or `X-Admin-Key: <key>` when `NODE_ENV === 'production'` and `ADMIN_API_KEY` is configured.
+- **Local Dev & CI Compatibility**: In test suites and local development (`NODE_ENV !== 'production'` or when `ADMIN_API_KEY` is unset), endpoints execute without mandatory bearer tokens, preserving automated test isolation.
+
+### 10.4 Persistence & Secret Invariants for Cloud Deployments
+- **State Isolation & Storage**: Persistent company records (`tasks.json`, `org.json`, `engagements.json`, `credentials.enc.json`) reside in `data/` by default or under the directory specified by `AGENT_DATA_DIR`. In ephemeral container sandboxes (e.g., Cloud Run), `AGENT_DATA_DIR` must point to a mounted persistent volume or Cloud Storage fuse mount to survive instance restarts.
+- **Master Encryption Key**: Encrypted credentials in `data/credentials.enc.json` require `INTEGRATION_SECRET_KEY` or `AGENT_CREDENTIAL_KEY` set in the environment to unlock integration credentials upon restart. If unset, it falls back to the deterministic local dev key.
+
+---
+
+## 11. Phase Q & Q.1: Headcount-Based Skill Registry & Governance
+
+```
+src/skills/
+├── types.ts              # SkillDefinition, SkillTrigger, ParameterSchema, SkillEvaluationResult
+├── SkillRegistry.ts      # Singleton registry, trigger scoring, subtask decomposition & boundary guards
+├── defaultSkills.ts      # 12 foundational company skills across Security, Engineering, Research & QA
+└── parser.ts             # Markdown SKILL.md specification parser
+```
+
+### 11.1 Native Skill Specification & Contracts
+- **Standardized Schema**: Native company skills define `id`, `name`, `department`, `description` (>= 80 chars), `triggers` (intent, keywords, regex patterns), `parameters`, `allowedTools`, `riskLevel`, `outputContract`, and `subtasks`.
+- **Reviewer-Class Invariants**: Reviewer-class agents are strictly read-only and prohibited from executing active testing tools, running shell commands (`command_runner`), or performing mutating filesystem/git operations.
+- **Independence Enforcement**: Task creators and assigned workers are prohibited from peer-reviewing or certifying their own deliverables.
+
+---
+
+## 12. Phase Q.2: Secure Ephemeral Execution Runtime & Trusted Executive Authorization
+
+```
+src/core/
+├── SecureExecutionRuntime.ts  # Ephemeral Docker container isolation, capability dropping & resource limits
+└── TrustedExecutiveAuth.ts    # HMAC-SHA256 signed executive grants, replay protection & identity separation
+```
+
+### 12.1 Ephemeral Container Execution Sandbox
+- **Non-Root & Dropped Capabilities**: Shell commands executed via `CommandRunnerTool` run in ephemeral containers (`alpine:latest`, `node:20-alpine`) with `--user 1000:1000`, `--cap-drop=ALL`, and `--security-opt=no-new-privileges`.
+- **Read-Only Root Filesystem**: Rootfs is read-only (`--read-only`), with memory-backed tmpfs (`/tmp:rw,noexec,nosuid,size=64m`).
+- **Resource Quotas**: Hard limits of `--cpus=1.0`, `--memory=512m`, `--pids-limit=64`, and execution timeouts with immediate container cleanup (`--rm`, `--stop-timeout=1`, and forced SIGKILL).
+- **Default-Deny Network Gating**: Network access is disabled by default (`--network=none`). Escalation to `--network=bridge` is strictly conditioned on both `allowNetwork === true` and `isAuthorizedActiveTesting === true`.
+- **Workspace Boundary Enforcement**: Filesystem mounts are confined to task-specific workspaces under `workspace/task-<id>`. Direct mounts to host root directories, repository root (`process.cwd()`), or `/var/run/docker.sock` throw immediate security violations.
+
+### 12.2 Cryptographic Executive Authorization
+- **HMAC-SHA256 Signed Grants**: Resolving blocking reviewer findings requires a cryptographically signed `ExecutiveGrant` bound to the exact `taskId` and `action` (`complete_task` or `unblock_task`).
+- **Untrusted Caller String Rejection**: Plain string tokens (e.g. `verifiedBy: 'mgr-ava'`) or unverified caller objects are completely rejected.
+- **Anti-Replay Nonce Cache**: In-memory nonce cache ensures grants cannot be replayed or reused.
+- **Separation of Principals**:
+  - `HUMAN_BOSS` (`boss-user`): Requires authenticated admin API credentials (`x-admin-key`).
+  - `AI_EXECUTIVE_MANAGER` (`mgr-ava`): Minted during autonomous executive review in `OfficeEngine`.
+
+

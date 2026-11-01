@@ -15,3 +15,11 @@ Mandatory rules for all coding sessions:
 5. **Keep Graph & Docs Current**: Update documentation in `docs/` and run `graphify update .` (deterministic AST-only, zero token cost) after meaningful architectural or code changes.
 6. **Source Code is Ground Truth**: Never trust an outdated knowledge graph over the actual source code. If discrepancies arise, verify against source files.
 7. **Preserve User Changes & Invariants**: Preserve existing user edits, persistent database records in `data/`, test data isolation, and security controls (`ScopeValidator`, `AvaResponseValidator`, independent QA constraints).
+8. **Open-Source Discovery & Adoption Workflow**:
+   - **Graphify First**: Query Graphify to understand internal architecture and locate integration points before evaluating external tools.
+   - **Authoritative Discovery**: Use GitHub, official maintainer repositories, and release notes to identify candidate solutions.
+   - **REA-Focused Analysis**: Use REA (`morluto/rea` MCP tools and CLI) for focused architectural and static target analysis of external packages, formats, and bundles.
+   - **Direct Source Inspection**: Inspect ground-truth source code, exports, and test suites directly rather than assuming behavior.
+   - **License & Security Review**: Perform rigorous license compatibility checks (distinguishing permissive vs copyleft/reciprocal obligations) and ensure no sensitive data or credentials leave the local environment.
+   - **Keep Docs & Graph Current**: Update `docs/OPEN_SOURCE_ADOPTION_PLAN.md` and run `graphify update .` after architectural changes.
+

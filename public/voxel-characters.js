@@ -346,17 +346,54 @@
     }
 
     update(joints, deltaTime, elapsedTime, isMoving) {
-      const effectiveState = isMoving ? 'walking' : this.currentState;
+      if (this.currentState === 'sitting_down' || this.currentState === 'standing_up') {
+        this.transitionTimer = (this.transitionTimer || 0) + deltaTime;
+      } else {
+        this.transitionTimer = 0;
+      }
+
+      // Seated states must NEVER auto-transition to walking
+      const isSeatedState = (
+        this.currentState === 'sitting' ||
+        this.currentState === 'typing' ||
+        this.currentState === 'using_laptop' ||
+        this.currentState === 'reading' ||
+        this.currentState === 'thinking' ||
+        this.currentState === 'sitting_down' ||
+        this.currentState === 'meeting' ||
+        this.currentState === 'coffee_break'
+      );
+      const effectiveState = (isMoving && !isSeatedState)
+        ? (this.currentState === 'running' ? 'running' : 'walking')
+        : this.currentState;
 
       switch (effectiveState) {
+        case 'running':
+          this.applyRunning(joints, elapsedTime);
+          break;
         case 'walking':
           this.applyWalking(joints, elapsedTime);
           break;
         case 'sitting':
           this.applySitting(joints, elapsedTime);
           break;
+        case 'sitting_down':
+          this.applySittingDown(joints, this.transitionTimer);
+          break;
+        case 'standing_up':
+          this.applyStandingUp(joints, this.transitionTimer);
+          break;
         case 'typing':
           this.applyTyping(joints, elapsedTime);
+          break;
+        case 'using_laptop':
+          this.applyUsingLaptop(joints, elapsedTime);
+          break;
+        case 'reading':
+          this.applyReading(joints, elapsedTime);
+          break;
+        case 'thinking':
+          this.applyThinking(joints, elapsedTime);
           break;
         case 'talking':
           this.applyTalking(joints, elapsedTime);
@@ -366,6 +403,9 @@
           break;
         case 'meeting':
           this.applyMeeting(joints, elapsedTime);
+          break;
+        case 'coffee_break':
+          this.applyCoffeeBreak(joints, elapsedTime);
           break;
         case 'waiting':
           this.applyWaiting(joints, elapsedTime);
@@ -424,6 +464,28 @@
       joints.rightKneePivot.rotation.set(legSwing > 0 ? legSwing * 0.85 : 0.05, 0, 0);
     }
 
+    applyRunning(joints, t) {
+      const phase = t * 12.0;
+      const legSwing = Math.sin(phase) * 1.1;
+      const armSwing = Math.sin(phase) * 1.0;
+      const bob = Math.abs(Math.sin(phase)) * 0.18;
+
+      joints.pelvis.position.y = 0.85 + bob;
+      joints.pelvis.rotation.y = Math.sin(phase) * 0.12;
+      joints.torso.rotation.set(0.22, 0, 0);
+      joints.headPivot.rotation.set(-0.12, 0, 0);
+
+      joints.leftShoulderPivot.rotation.set(armSwing * 1.1, 0, 0.08);
+      joints.leftElbowPivot.rotation.set(1.4, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-armSwing * 1.1, 0, -0.08);
+      joints.rightElbowPivot.rotation.set(1.4, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-legSwing, 0, 0);
+      joints.leftKneePivot.rotation.set(legSwing < 0 ? -legSwing * 1.25 : 0.1, 0, 0);
+      joints.rightHipPivot.rotation.set(legSwing, 0, 0);
+      joints.rightKneePivot.rotation.set(legSwing > 0 ? legSwing * 1.25 : 0.1, 0, 0);
+    }
+
     applySitting(joints, t) {
       const breath = Math.sin(t * 2.0) * 0.015;
       joints.pelvis.position.y = 0.52 + breath;
@@ -440,6 +502,45 @@
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
       joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applySittingDown(joints, stateTime) {
+      const progress = Math.min(1.0, Math.max(0.0, stateTime / 0.6));
+      const smooth = progress * progress * (3 - 2 * progress);
+      joints.pelvis.position.y = 0.85 - (0.85 - 0.52) * smooth;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(0.18 * Math.sin(smooth * Math.PI), 0, 0);
+      joints.headPivot.rotation.set(0.05, 0, 0);
+
+      joints.leftShoulderPivot.rotation.set(-0.55 * smooth, 0, 0.1);
+      joints.leftElbowPivot.rotation.set(0.95 * smooth, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.55 * smooth, 0, -0.1);
+      joints.rightElbowPivot.rotation.set(0.95 * smooth, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57 * smooth, 0, 0.08);
+      joints.leftKneePivot.rotation.set(1.57 * smooth, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57 * smooth, 0, -0.08);
+      joints.rightKneePivot.rotation.set(1.57 * smooth, 0, 0);
+    }
+
+    applyStandingUp(joints, stateTime) {
+      const progress = Math.min(1.0, Math.max(0.0, stateTime / 0.6));
+      const smooth = progress * progress * (3 - 2 * progress);
+      const inv = 1.0 - smooth;
+      joints.pelvis.position.y = 0.52 + (0.85 - 0.52) * smooth;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(0.20 * Math.sin(inv * Math.PI), 0, 0);
+      joints.headPivot.rotation.set(0.02, 0, 0);
+
+      joints.leftShoulderPivot.rotation.set(-0.55 * inv, 0, 0.05);
+      joints.leftElbowPivot.rotation.set(0.95 * inv, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.55 * inv, 0, -0.05);
+      joints.rightElbowPivot.rotation.set(0.95 * inv, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57 * inv, 0, 0.04);
+      joints.leftKneePivot.rotation.set(1.57 * inv, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57 * inv, 0, -0.04);
+      joints.rightKneePivot.rotation.set(1.57 * inv, 0, 0);
     }
 
     applyTyping(joints, t) {
@@ -459,6 +560,86 @@
       joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
       joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applyUsingLaptop(joints, t) {
+      joints.pelvis.position.y = 0.52;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(0.14, 0, 0);
+      joints.headPivot.rotation.set(0.26, Math.sin(t * 1.8) * 0.03, 0);
+
+      const tapL = Math.sin(t * (this.typingSpeed * 0.9)) * 0.05;
+      const tapR = Math.cos(t * (this.typingSpeed * 0.9)) * 0.05;
+
+      joints.leftShoulderPivot.rotation.set(-0.72 + tapL, 0.22, 0.08);
+      joints.leftElbowPivot.rotation.set(1.25 + tapL, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.72 + tapR, -0.22, -0.08);
+      joints.rightElbowPivot.rotation.set(1.25 + tapR, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftKneePivot.rotation.set(1.57, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applyReading(joints, t) {
+      joints.pelvis.position.y = 0.52;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(-0.04, 0, 0);
+      const scan = Math.sin(t * 0.8) * 0.12;
+      joints.headPivot.rotation.set(0.24, scan, 0);
+
+      joints.leftShoulderPivot.rotation.set(-0.45, 0.1, 0.1);
+      joints.leftElbowPivot.rotation.set(0.85, 0, 0);
+      joints.rightShoulderPivot.rotation.set(-0.48, -0.08, -0.1);
+      joints.rightElbowPivot.rotation.set(0.9, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftKneePivot.rotation.set(1.57, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applyThinking(joints, t) {
+      joints.pelvis.position.y = 0.52;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(-0.06, Math.sin(t * 0.5) * 0.04, 0);
+      joints.headPivot.rotation.set(-0.14, 0.16 + Math.sin(t * 0.7) * 0.05, 0.08);
+
+      joints.rightShoulderPivot.rotation.set(-1.15, -0.25, -0.2);
+      joints.rightElbowPivot.rotation.set(1.65, 0, 0);
+      joints.leftShoulderPivot.rotation.set(-0.4, 0.3, 0.15);
+      joints.leftElbowPivot.rotation.set(1.1, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftKneePivot.rotation.set(1.57, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightKneePivot.rotation.set(1.57, 0, 0);
+    }
+
+    applyCoffeeBreak(joints, t) {
+      joints.pelvis.position.y = 0.52;
+      joints.pelvis.rotation.set(0, 0, 0);
+      joints.torso.rotation.set(-0.08, 0, 0);
+      joints.headPivot.rotation.set(0.02, Math.sin(t * 0.6) * 0.12, 0);
+
+      const sipCycle = Math.sin(t * 1.2);
+      if (sipCycle > 0.4) {
+        const sipT = (sipCycle - 0.4) / 0.6;
+        joints.rightShoulderPivot.rotation.set(-0.8 - sipT * 0.4, 0.1, -0.15);
+        joints.rightElbowPivot.rotation.set(1.2 + sipT * 0.4, 0, 0);
+      } else {
+        joints.rightShoulderPivot.rotation.set(-0.5, 0, -0.12);
+        joints.rightElbowPivot.rotation.set(0.9, 0, 0);
+      }
+
+      joints.leftShoulderPivot.rotation.set(-0.35, 0, 0.15);
+      joints.leftElbowPivot.rotation.set(0.7, 0, 0);
+
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.08);
+      joints.leftKneePivot.rotation.set(1.57, 0, 0);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -1811,6 +1992,15 @@
         minZ: -11.2,
         maxZ: -10.0
       });
+
+      // Meeting Room Tables & Railings
+      this.obstacles.push({ id: 'table-room-exec', minX: 18 - 1.8, maxX: 18 + 1.8, minZ: -12 - 0.8, maxZ: -12 + 0.8 });
+      this.obstacles.push({ id: 'table-room-1on1', minX: -6 - 0.9, maxX: -6 + 0.9, minZ: -11 - 0.9, maxZ: -11 + 0.9 });
+      this.obstacles.push({ id: 'table-room-security', minX: -20 - 0.8, maxX: -20 + 0.8, minZ: -4 - 1.6, maxZ: -4 + 1.6 });
+      this.obstacles.push({ id: 'table-room-eng', minX: -20 - 1.7, maxX: -20 + 1.7, minZ: -12 - 0.8, maxZ: -12 + 0.8 });
+      this.obstacles.push({ id: 'table-room-research', minX: 20 - 1.4, maxX: 20 + 1.4, minZ: -4 - 1.4, maxZ: -4 + 1.4 });
+      this.obstacles.push({ id: 'table-room-premium-review', minX: -1.3, maxX: 1.3, minZ: -15 - 1.3, maxZ: -15 + 1.3 });
+      this.obstacles.push({ id: 'railing-back-deck', minX: -16.0, maxX: 16.0, minZ: -12.1, maxZ: -11.7 });
     }
 
     addObstacle(obstacle) {
@@ -1918,6 +2108,13 @@
       if (x >= 12.5 && x <= 29.5 && z >= 0.5 && z <= 15.5) {
         return 2.2;
       }
+      // Meeting Room Terraces
+      if (x >= 13.0 && x <= 23.0 && z >= -16.0 && z <= -8.0) return 2.8; // Exec
+      if (x >= -9.0 && x <= -3.0 && z >= -14.0 && z <= -8.0) return 2.8; // 1on1
+      if (x >= -24.0 && x <= -16.0 && z >= -8.0 && z <= 0.0) return 2.8; // Security War Room
+      if (x >= -24.0 && x <= -16.0 && z >= -16.0 && z <= -8.0) return 2.8; // Eng
+      if (x >= 16.0 && x <= 24.0 && z >= -8.0 && z <= 0.0) return 2.8; // Research
+      if (x >= -4.0 && x <= 4.0 && z >= -19.0 && z <= -11.0) return 2.8; // Premium Review
       return 1.4;
     }
 

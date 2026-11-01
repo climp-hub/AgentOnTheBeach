@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agent Office on the Beach — 3D Autonomous HQ</title>
-  <!-- Three.js and OrbitControls -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Three.js and OrbitControls (Local Bundled Assets) -->
+  <script src="/vendor/three.min.js"></script>
+  <script src="/vendor/OrbitControls.js"></script>
   <!-- Original Voxel Character System -->
   <script src="/voxel-characters.js"></script>
   <style>
@@ -29,6 +29,38 @@
       --font-sm: clamp(11px, 0.78vw, 12px);
       --font-base: clamp(12px, 0.85vw, 14px);
       --font-lg: clamp(14px, 1.1vw, 18px);
+
+      /* =========================================================================
+         Enterprise Design Tokens (shadcn & Tremor inspired)
+         ========================================================================= */
+      --bg-deep: #09090b;
+      --bg-card: rgba(24, 24, 27, 0.95);
+      --bg-card-hover: rgba(39, 39, 42, 0.95);
+      --bg-popover: rgba(18, 18, 20, 0.98);
+      --bg-muted: rgba(39, 39, 42, 0.65);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-default: rgba(255, 255, 255, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.24);
+      --text-primary: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+
+      --color-primary: #38bdf8;
+      --color-success: #10b981;
+      --color-warning: #f59e0b;
+      --color-destructive: #ef4444;
+      --color-executive: #818cf8;
+      --color-ring: #38bdf8;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --radius-xl: 12px;
+      --radius-full: 9999px;
+
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.7), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body, html { width: 100%; height: 100%; overflow: hidden; background: #000; color: var(--text); }
@@ -1279,6 +1311,253 @@
       border-color: rgba(192, 132, 252, 0.4);
       border-left-color: #c084fc;
     }
+
+    /* =========================================================================
+       Enterprise Component System (Buttons, Badges, KPI Cards, Decision Cards)
+       ========================================================================= */
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: none !important;
+      box-shadow: 0 0 0 2px var(--bg-deep), 0 0 0 4px var(--color-ring) !important;
+    }
+
+    .lucide-icon {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+      width: 14px;
+      height: 14px;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke: currentColor;
+      fill: none;
+    }
+    .lucide-icon-lg { width: 18px; height: 18px; }
+
+    .btn-enterprise {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+      white-space: nowrap;
+      user-select: none;
+      text-decoration: none;
+    }
+    .btn-enterprise.btn-primary {
+      background: #38bdf8;
+      color: #09090b;
+      font-weight: 600;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .btn-enterprise.btn-primary:hover {
+      background: #0ea5e9;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
+    }
+    .btn-enterprise.btn-secondary {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      border-color: var(--border-default);
+    }
+    .btn-enterprise.btn-secondary:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+    .btn-enterprise.btn-outline {
+      background: transparent;
+      color: var(--text-secondary);
+      border-color: var(--border-default);
+    }
+    .btn-enterprise.btn-outline:hover {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-enterprise.btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border-color: transparent;
+      padding: 4px 8px;
+    }
+    .btn-enterprise.btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+    .btn-enterprise.btn-destructive {
+      background: rgba(239, 68, 68, 0.14);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .btn-enterprise.btn-destructive:hover {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+
+    .badge-enterprise {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      border: 1px solid transparent;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .badge-enterprise.badge-default { background: rgba(255, 255, 255, 0.08); color: var(--text-secondary); border-color: var(--border-subtle); }
+    .badge-enterprise.badge-primary { background: rgba(56, 189, 248, 0.12); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
+    .badge-enterprise.badge-success { background: rgba(16, 185, 129, 0.12); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+    .badge-enterprise.badge-warning { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
+    .badge-enterprise.badge-destructive { background: rgba(239, 68, 68, 0.12); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+    .badge-enterprise.badge-purple { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.3); }
+
+    .enterprise-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 640px) {
+      .enterprise-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+      transition: border-color 0.15s ease;
+    }
+    .kpi-card:hover { border-color: var(--border-default); }
+    .kpi-card .kpi-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-card .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      margin: 2px 0 1px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .kpi-card .kpi-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .decision-card {
+      background: rgba(24, 24, 27, 0.85);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: all 0.15s ease-in-out;
+      box-shadow: var(--shadow-sm);
+    }
+    .decision-card:hover {
+      background: rgba(30, 30, 36, 0.95);
+      border-color: var(--border-strong);
+    }
+    .decision-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .decision-card-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .decision-card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      letter-spacing: -0.01em;
+    }
+    .decision-card-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .decision-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .decision-justification {
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      line-height: 1.5;
+    }
+    .decision-skills-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .decision-consequences-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 11px;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      line-height: 1.4;
+    }
+    .decision-consequences-box svg { flex-shrink: 0; margin-top: 2px; }
+    .decision-card-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+      margin-top: 2px;
+    }
+
+    .enterprise-error-banner {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .modal-breadcrumb {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-primary);
+      margin-bottom: 2px;
+    }
     
     .deliverable-view {
       background: #020617;
@@ -1302,6 +1581,482 @@
     .deliverable-view pre { background: #0b1120; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); overflow-x: auto; margin: 10px 0; }
     .deliverable-view pre code { background: none; padding: 0; color: #f1f5f9; }
     .deliverable-view hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 16px 0; }
+
+    /* =========================================================================
+       Phase UI Modernization: Centralized Settings Center & Command Palette
+       ========================================================================= */
+    /* 1. Workspace Switcher & Search Pill */
+    .nav-workspace-switcher {
+      display: flex;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 2px 4px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .nav-workspace-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-workspace-tab:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .nav-workspace-tab.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .nav-search-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-search-btn:hover {
+      background: rgba(30, 41, 59, 0.8);
+      border-color: var(--color-primary);
+      color: #fff;
+    }
+    .kbd-shortcut {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-family: monospace;
+      color: #cbd5e1;
+    }
+
+    /* 2. Centralized Settings Center Modal */
+    .settings-modal-box {
+      width: 1080px;
+      max-width: 96vw;
+      height: 740px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .settings-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(10, 15, 30, 0.6);
+    }
+    .settings-header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .settings-header-title h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings-header-subtitle {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .settings-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    /* Left Sidebar: Obsidian Style */
+    .settings-sidebar {
+      width: 230px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border-subtle);
+      background: rgba(10, 15, 26, 0.5);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .settings-sidebar-filter {
+      padding: 12px 14px 8px;
+    }
+    .settings-filter-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: #fff;
+      outline: none;
+      box-sizing: border-box;
+      transition: border-color 0.15s ease;
+    }
+    .settings-filter-input:focus {
+      border-color: var(--color-primary);
+    }
+    .settings-nav-group {
+      padding: 8px 10px;
+    }
+    .settings-nav-header {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 4px 8px;
+    }
+    .settings-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      margin-bottom: 2px;
+      user-select: none;
+    }
+    .settings-nav-item:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .settings-nav-item.active {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      font-weight: 600;
+    }
+    .settings-nav-item-icon {
+      font-size: 14px;
+      width: 18px;
+      text-align: center;
+    }
+
+    /* Main Settings Content Pane */
+    .settings-main-pane {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .settings-section-view {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .settings-section-view.active {
+      display: flex;
+    }
+    .settings-section-header {
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+      margin-bottom: 4px;
+    }
+    .settings-section-header h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings-section-header p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .settings-card {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .settings-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 6px;
+    }
+    .settings-field-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .settings-field-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .settings-field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .settings-field-help {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .settings-field-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .settings-select {
+      background: #0f172a;
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #fff;
+      outline: none;
+      min-width: 140px;
+    }
+    .settings-select:focus {
+      border-color: var(--color-primary);
+    }
+    .settings-switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      cursor: pointer;
+    }
+    .settings-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .settings-slider {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: rgba(255, 255, 255, 0.15);
+      transition: .2s;
+      border-radius: 22px;
+    }
+    .settings-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+    }
+    .settings-switch input:checked + .settings-slider {
+      background-color: var(--color-primary);
+    }
+    .settings-switch input:checked + .settings-slider:before {
+      transform: translateX(18px);
+    }
+
+    /* Right Contextual Rail: Obsidian / Linear Inspector */
+    .settings-context-rail {
+      width: 240px;
+      flex-shrink: 0;
+      border-left: 1px solid var(--border-subtle);
+      background: rgba(10, 15, 26, 0.4);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .settings-context-card {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .settings-context-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-primary);
+      margin-bottom: 6px;
+    }
+    .settings-context-body {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    /* Footer Action Bar */
+    .settings-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(10, 15, 30, 0.8);
+    }
+    .settings-footer-note {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .settings-footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 3. Global Command Palette Modal */
+    .cmd-palette-box {
+      width: 640px;
+      max-width: 92vw;
+      max-height: 480px;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      margin-top: 10vh;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .cmd-input-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(10, 15, 30, 0.6);
+    }
+    .cmd-search-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 14px;
+      color: #fff;
+    }
+    .cmd-search-input::placeholder {
+      color: var(--text-muted);
+    }
+    .cmd-palette-results {
+      flex: 1;
+      min-height: 200px;
+      max-height: 340px;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cmd-group-header {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 8px 10px 4px;
+    }
+    .cmd-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.1s ease;
+      color: #cbd5e1;
+    }
+    .cmd-item:hover, .cmd-item.active-item {
+      background: rgba(56, 189, 248, 0.15);
+      color: #fff;
+    }
+    .cmd-item-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cmd-item-icon {
+      font-size: 15px;
+      width: 20px;
+      text-align: center;
+    }
+    .cmd-item-title {
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .cmd-item-badge {
+      font-size: 10px;
+      font-family: monospace;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      padding: 2px 6px;
+      color: var(--text-secondary);
+    }
+    .cmd-palette-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 16px;
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(10, 15, 30, 0.5);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .cmd-palette-footer kbd {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 10px;
+      color: #cbd5e1;
+    }
   </style>
 </head>
 <body>
@@ -1356,6 +2111,14 @@
       <span id="sound-btn" class="sound-toggle" onclick="toggleOceanSound()" title="Toggle Ocean Waves Ambient Audio">🔊 Ocean Audio: Off</span>
     </div>
 
+    <!-- Linear-style Workspace Switcher -->
+    <div class="nav-workspace-switcher" id="workspace-switcher" role="tablist">
+      <button class="nav-workspace-tab active" id="tab-ws-office" onclick="switchWorkspaceTab('office')" role="tab" aria-selected="true" title="3D Office & Beach World">🏝️ Office</button>
+      <button class="nav-workspace-tab" id="tab-ws-workspace" onclick="switchWorkspaceTab('workspace')" role="tab" aria-selected="false" title="Tasks & Engagements">📋 Workspace</button>
+      <button class="nav-workspace-tab" id="tab-ws-workforce" onclick="switchWorkspaceTab('workforce')" role="tab" aria-selected="false" title="Personnel & Specialists">👥 Workforce</button>
+      <button class="nav-workspace-tab" id="tab-ws-intelligence" onclick="switchWorkspaceTab('intelligence')" role="tab" aria-selected="false" title="Learning & Live Stream">🧠 Intelligence</button>
+    </div>
+
     <!-- Central Real-Time IST Workday Schedule HUD -->
     <div class="schedule-widget" id="schedule-widget">
       <div class="clock-display-group">
@@ -1385,6 +2148,11 @@
     </div>
 
     <div class="nav-controls">
+      <button class="btn btn-glass nav-search-btn" id="global-search-btn" onclick="openCommandPalette()" title="Global Command Palette (Cmd+K / Ctrl+K)">
+        <span>🔍</span>
+        <span class="search-label">Search...</span>
+        <kbd class="kbd-shortcut">⌘K</kbd>
+      </button>
       <button class="btn btn-glass" style="border-color: rgba(251, 191, 36, 0.6); color: #fbbf24;" onclick="openManagerVoice()">👑 Talk to Ava</button>
       <button class="btn btn-glass" onclick="openTaskInspectorModal()" title="Mission Control Task Board">📋 Tasks</button>
       <button class="btn btn-glass" style="border-color: rgba(56, 189, 248, 0.6); color: #38bdf8;" onclick="openEngagementsModal()" title="View and Manage Cybersecurity Engagements">🛡️ Engagements</button>
@@ -1393,12 +2161,19 @@
       </button>
       <button class="btn btn-glass" id="agent-drawer-btn" onclick="toggleAgentDrawer()" title="Toggle Beach Personnel Drawer">👥 Roster</button>
       <button class="btn btn-glass" id="telemetry-drawer-btn" onclick="toggleTelemetryDrawer()" title="Toggle Live Telemetry Drawer">⚡ Stream</button>
+      <button class="btn btn-glass" id="settings-center-btn" onclick="openSettingsCenter()" title="Centralized Settings Center (Cmd+, / Ctrl+,)" style="display: flex; align-items: center; gap: 5px; border-color: rgba(148, 163, 184, 0.4);">
+        <span>⚙️</span>
+        <span>Settings</span>
+      </button>
       <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch</button>
 
       <!-- Phase N: Utilities & Integrations More Dropdown Menu -->
       <div class="more-menu-wrapper" style="position: relative;">
         <button class="btn btn-glass" id="more-menu-btn" onclick="toggleMoreMenu(event)" title="Additional Tools & Integrations">⋯ More ▾</button>
         <div class="more-menu-dropdown" id="more-menu-dropdown">
+          <button class="more-menu-item" onclick="openSettingsCenter(); closeMoreMenu();">
+            <span>⚙️</span> Settings Center
+          </button>
           <button class="more-menu-item" onclick="openIntegrationsModal(); closeMoreMenu();">
             <span>🔌</span> Integrations Hub
           </button>
@@ -1661,47 +2436,61 @@ https://portal.apexfin.com</textarea>
   </div>
 
   <!-- Proposals & Executive Approvals Dashboard Modal -->
-  <div class="modal" id="proposals-modal">
-    <div class="modal-box" style="width: 800px; max-width: 95vw; max-height: 88vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 20px;">⚖️</span>
-          <div>
-            <h2 style="margin: 0; font-size: 18px; color: #fff;">Executive Proposals & Approvals</h2>
-            <div style="font-size: 11px; color: var(--accent-orange);">Boss Executive Authority • Scope Approvals & Recruitment Decisions</div>
+  <div class="modal" id="proposals-modal" role="dialog" aria-modal="true" aria-labelledby="proposals-modal-title">
+    <div class="modal-box" style="width: 760px; max-width: 94vw; max-height: 82vh; display: flex; flex-direction: column;">
+      <!-- Modern Enterprise Header -->
+      <div style="margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+        <div class="modal-breadcrumb">Executive Governance & Workforce Operations</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <svg class="lucide-icon text-primary" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
+            <div>
+              <h2 id="proposals-modal-title" style="margin: 0; font-size: 16px; font-weight: 600; color: #fff;">Executive Proposals & Approvals</h2>
+              <div style="font-size: 11px; color: var(--text-secondary);">Autonomous Workforce Governance • Scope Approvals & Recruitment Decisions</div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button class="btn-enterprise btn-outline" onclick="loadProposalsData()" style="padding: 4px 10px; font-size: 11px;">
+              <svg class="lucide-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+              Sync Queue
+            </button>
+            <button class="btn-enterprise btn-ghost" onclick="closeProposalsModal()" aria-label="Close dialog" style="padding: 4px 8px;">
+              <svg class="lucide-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
           </div>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-glass" onclick="loadProposalsData()" style="padding: 5px 10px; font-size: 11px;">🔄 Refresh</button>
-          <button class="btn btn-glass" onclick="closeProposalsModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+
+      <!-- Compact Tremor-Style KPI Summary Row -->
+      <div id="proposals-kpi-bar" class="enterprise-kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Pending Scope</div>
+          <div id="kpi-pending-scope" class="kpi-value" style="color: #fbbf24;">0</div>
+          <div class="kpi-hint">Authorizations required</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Recruitment Req</div>
+          <div id="kpi-pending-hires" class="kpi-value" style="color: #c084fc;">0</div>
+          <div class="kpi-hint">Requisitions in queue</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Active Engagements</div>
+          <div id="kpi-active-eng" class="kpi-value" style="color: #38bdf8;">0</div>
+          <div class="kpi-hint">In security testing</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Active Headcount</div>
+          <div id="kpi-headcount" class="kpi-value" style="color: #34d399;">0</div>
+          <div class="kpi-hint">Voxel agents active</div>
         </div>
       </div>
 
-      <!-- Summary KPI Row -->
-      <div id="proposals-kpi-bar" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
-        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Pending Scope</div>
-          <div id="kpi-pending-scope" style="font-size: 18px; font-weight: 700; color: #fbbf24; margin-top: 2px;">0</div>
-        </div>
-        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Recruitment Req</div>
-          <div id="kpi-pending-hires" style="font-size: 18px; font-weight: 700; color: #c084fc; margin-top: 2px;">0</div>
-        </div>
-        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Active Engagements</div>
-          <div id="kpi-active-eng" style="font-size: 18px; font-weight: 700; color: #38bdf8; margin-top: 2px;">0</div>
-        </div>
-        <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Active Headcount</div>
-          <div id="kpi-headcount" style="font-size: 18px; font-weight: 700; color: #4ade80; margin-top: 2px;">0</div>
-        </div>
-      </div>
-
-      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
+      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 4px;">
         <!-- Section A: Pending Scope Authorizations -->
         <div>
-          <div style="font-size: 12px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-            <span>🛡️</span> Pending Engagement Scope Authorizations
+          <div style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Pending Engagement Scope Authorizations
           </div>
           <div id="proposals-scope-list" style="display: flex; flex-direction: column; gap: 8px;">
             <!-- Populated via loadProposalsData() -->
@@ -1710,13 +2499,70 @@ https://portal.apexfin.com</textarea>
 
         <!-- Section B: Hiring Requisitions & Recruitment Recommendations -->
         <div>
-          <div style="font-size: 12px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-            <span>👥</span> Staffing Requisitions & Recruitment Recommendations
+          <div style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Staffing Requisitions & Recruitment Recommendations
           </div>
-          <div id="proposals-recruitment-list" style="display: flex; flex-direction: column; gap: 8px;">
+          <div id="proposals-recruitment-list" style="display: flex; flex-direction: column; gap: 10px;">
             <!-- Populated via loadProposalsData() -->
           </div>
         </div>
+
+        <!-- Section C: Continuous Learning Telemetry & Adaptation Status -->
+        <div>
+          <div style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Continuous Learning & Workforce Adaptation Telemetry
+          </div>
+          <div id="learning-telemetry-container">
+            <!-- Dynamically populated via fetchLearningTelemetry() -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Executive Confirmation Modal Dialog for Consequential Actions -->
+  <div class="modal" id="confirm-hire-modal" role="dialog" aria-modal="true" aria-labelledby="cfm-title" style="z-index: 120;">
+    <div class="modal-box" style="width: 500px; max-width: 92vw;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg class="lucide-icon text-warning" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+          <div>
+            <h3 id="cfm-title" style="margin: 0; font-size: 15px; color: #fff;">Confirm Personnel Onboarding</h3>
+            <div style="font-size: 10px; color: var(--text-secondary);">Executive Authorization Gate • Physical Workstation Construction</div>
+          </div>
+        </div>
+        <button class="btn-enterprise btn-ghost" onclick="closeConfirmHireModal()" aria-label="Cancel">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12px; color: #cbd5e1;">
+        <div style="background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 10px 12px;">
+          <div style="font-weight: 600; color: #fff; font-size: 13px;" id="cfm-role-title">Security Specialist</div>
+          <div style="color: var(--text-secondary); font-size: 11px; margin-top: 2px;">
+            Department: <b id="cfm-department" style="color: #c084fc;">Security Operations</b> • Seniority: <span id="cfm-seniority" style="color: #38bdf8;">SENIOR</span>
+          </div>
+        </div>
+
+        <div class="decision-consequences-box">
+          <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <div>
+            <b>Consequences of Approval:</b>
+            <ul style="margin: 4px 0 0 16px; padding: 0;">
+              <li>Procedurally builds a physical desk & computer terminal on the beach deck.</li>
+              <li>Spawns a persistent voxel character with vitals and task capacity.</li>
+              <li>Allocates LLM token quota and increases active organizational payroll by +1 headcount.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+        <button class="btn-enterprise btn-outline" onclick="closeConfirmHireModal()">Cancel</button>
+        <button class="btn-enterprise btn-primary" id="cfm-confirm-btn" onclick="executeConfirmedHire()">
+          <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Confirm Onboarding & Build Workstation
+        </button>
       </div>
     </div>
   </div>
@@ -1927,6 +2773,16 @@ https://portal.apexfin.com</textarea>
         <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
           <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Stamina & Mood</div>
           <div id="emp-insp-vitals" style="font-weight: 600; color: #4ade80; margin-top: 4px;">⚡ 95% Energy • Normal</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Assigned Workstation</div>
+          <div id="emp-insp-workstation" style="font-weight: 600; color: #38bdf8; margin-top: 4px; font-family: monospace;">ws-lead-dave</div>
+          <div id="emp-insp-zone" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Engineering & Systems Lab</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Workplace Status & Posture</div>
+          <div id="emp-insp-posture" style="font-weight: 600; color: #4ade80; margin-top: 4px;">🪑 Seated at Desk</div>
+          <div id="emp-insp-activity" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Typing / Reviewing</div>
         </div>
       </div>
 
@@ -2306,6 +3162,23 @@ https://portal.apexfin.com</textarea>
       </div>
 
       <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
+        <!-- Phase S.0: Unified AI Provider Account Connection & Authentication Center -->
+        <div id="ai-connections-section" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 18px;">🔐</span>
+              <div>
+                <div style="font-size: 14px; font-weight: 700; color: #fff;">AI Provider Account Connections & Authentication</div>
+                <div style="font-size: 10px; color: #38bdf8;">Unified runtime authentication & model access for Google Antigravity, Claude Code, and OpenCode</div>
+              </div>
+            </div>
+            <button class="btn btn-glass" onclick="loadConnectionsData()" style="padding: 3px 8px; font-size: 10px;">↻ Sync Accounts</button>
+          </div>
+          <div id="ai-connections-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">
+            <!-- Dynamically populated via loadConnectionsData() -->
+          </div>
+        </div>
+
         <!-- Adapter Cards Grid -->
         <div class="integration-grid" id="integrations-cards-grid">
           <!-- Dynamically populated via loadIntegrationsData() -->
@@ -2342,6 +3215,44 @@ https://portal.apexfin.com</textarea>
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase S.0: Connect Provider Modal Dialog -->
+  <div class="modal" id="connect-provider-modal" style="z-index: 105;">
+    <div class="modal-box" style="width: 520px; max-width: 94vw;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span id="cpm-icon" style="font-size: 20px;">🔐</span>
+          <div>
+            <h3 id="cpm-title" style="margin: 0; font-size: 15px; color: #fff;">Connect AI Provider</h3>
+            <div id="cpm-subtitle" style="font-size: 11px; color: #38bdf8;">Configure authentication credentials</div>
+          </div>
+        </div>
+        <button class="btn btn-glass" onclick="closeConnectProviderModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px; font-size: 12px;">
+        <input type="hidden" id="cpm-provider-id" value="">
+
+        <div id="cpm-oauth-box" style="display: none; background: rgba(0,0,0,0.35); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 8px; padding: 10px;">
+          <div style="font-weight: 600; color: #fbbf24; margin-bottom: 4px;">Terminal OAuth Instructions</div>
+          <div id="cpm-oauth-instructions" style="color: #cbd5e1; font-size: 11px; line-height: 1.5; white-space: pre-line;"></div>
+        </div>
+
+        <div id="cpm-api-key-box" style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="font-weight: 600; color: #cbd5e1;" id="cpm-api-key-label">API Key / Token:</label>
+          <input type="password" id="cpm-api-key-input" placeholder="Paste credential (encrypted with AES-256-GCM)..." style="padding: 8px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 12px; outline: none;">
+          <div style="font-size: 10px; color: #94a3b8;">Credentials are stored in a protected server vault with AES-256-GCM encryption and never exposed in browser logs.</div>
+        </div>
+
+        <div id="cpm-feedback" style="display: none; padding: 8px; border-radius: 6px; font-size: 11px;"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+          <button class="btn btn-glass" onclick="closeConnectProviderModal()">Cancel</button>
+          <button class="btn btn-green" id="cpm-submit-btn" onclick="submitConnectProvider()">Connect Account</button>
         </div>
       </div>
     </div>
@@ -2531,6 +3442,675 @@ https://portal.apexfin.com</textarea>
     </div>
   </div>
 
+  <!-- Centralized Settings Center Modal (Obsidian / Antigravity Inspired) -->
+  <div class="modal" id="settings-center-modal" role="dialog" aria-modal="true" aria-labelledby="settings-center-title">
+    <div class="settings-modal-box">
+      <!-- Header -->
+      <div class="settings-header">
+        <div class="settings-header-title">
+          <span style="font-size: 20px;">⚙️</span>
+          <div>
+            <h2 id="settings-center-title">Settings Center</h2>
+            <div class="settings-header-subtitle">System Preferences, AI Governance & Workspace Policies</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <kbd class="kbd-shortcut" title="Keyboard Shortcut">⌘,</kbd>
+          <button class="btn btn-glass" onclick="closeSettingsCenter()" title="Close Settings (Esc)" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Body: 3-Column Obsidian Layout -->
+      <div class="settings-body">
+        <!-- 1. Left Sidebar Navigation -->
+        <div class="settings-sidebar">
+          <div class="settings-sidebar-filter">
+            <input type="text" id="settings-nav-filter" class="settings-filter-input" placeholder="Filter settings..." oninput="filterSettingsCategories(this.value)">
+          </div>
+
+          <div class="settings-nav-group">
+            <div class="settings-nav-header">Preferences</div>
+            <div class="settings-nav-item active" id="tab-setting-general" onclick="selectSettingsCategory('general')">
+              <span class="settings-nav-item-icon">⚙️</span>
+              <span>General</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-appearance" onclick="selectSettingsCategory('appearance')">
+              <span class="settings-nav-item-icon">🎨</span>
+              <span>Appearance</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-workspace" onclick="selectSettingsCategory('workspace')">
+              <span class="settings-nav-item-icon">🏝️</span>
+              <span>Workspace</span>
+            </div>
+
+            <div class="settings-nav-header" style="margin-top: 8px;">AI & Workforce</div>
+            <div class="settings-nav-item" id="tab-setting-providers" onclick="selectSettingsCategory('providers')">
+              <span class="settings-nav-item-icon">🔌</span>
+              <span>AI Providers</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-models" onclick="selectSettingsCategory('models')">
+              <span class="settings-nav-item-icon">🌐</span>
+              <span>Model Routing</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-workforce" onclick="selectSettingsCategory('workforce')">
+              <span class="settings-nav-item-icon">👥</span>
+              <span>Agents & Workforce</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-voice" onclick="selectSettingsCategory('voice')">
+              <span class="settings-nav-item-icon">🎙️</span>
+              <span>Voice Interface</span>
+            </div>
+
+            <div class="settings-nav-header" style="margin-top: 8px;">Platform & Governance</div>
+            <div class="settings-nav-item" id="tab-setting-security" onclick="selectSettingsCategory('security')">
+              <span class="settings-nav-item-icon">🛡️</span>
+              <span>Security & Auth</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-integrations" onclick="selectSettingsCategory('integrations')">
+              <span class="settings-nav-item-icon">⚡</span>
+              <span>Integrations Hub</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-learning" onclick="selectSettingsCategory('learning')">
+              <span class="settings-nav-item-icon">🧠</span>
+              <span>Memory & Learning</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-usage" onclick="selectSettingsCategory('usage')">
+              <span class="settings-nav-item-icon">💰</span>
+              <span>Usage & Budgets</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-developer" onclick="selectSettingsCategory('developer')">
+              <span class="settings-nav-item-icon">🔧</span>
+              <span>Developer & Diagnostics</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Main Content Canvas -->
+        <div class="settings-main-pane" id="settings-main-pane">
+          <!-- Category 1: General -->
+          <div class="settings-section-view active" id="settings-section-general">
+            <div class="settings-section-header">
+              <h3>⚙️ General Preferences</h3>
+              <p>Configure regional localization, system clock formatting, and browser alert behavior.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Localization & Clock</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">System Timezone</div>
+                  <div class="settings-field-help">Autonomous Office standard operating timezone.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-timezone" onchange="applySettingChange('timezone', this.value)">
+                    <option value="Asia/Kolkata" selected>Asia/Kolkata (IST Standard)</option>
+                    <option value="UTC">UTC (Universal Time)</option>
+                    <option value="America/New_York">America/New_York (EST)</option>
+                    <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Time Display Format</div>
+                  <div class="settings-field-help">Clock rendering format across top navigation and logs.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-time-format" onchange="applySettingChange('timeFormat', this.value)">
+                    <option value="12h" selected>12-hour (09:00 AM)</option>
+                    <option value="24h">24-hour (09:00)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Live Telemetry Cadence</div>
+                  <div class="settings-field-help">Background polling and health synchronization interval.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-refresh" onchange="applySettingChange('autoRefreshIntervalSec', this.value)">
+                    <option value="5">5 seconds (High Frequency)</option>
+                    <option value="10" selected>10 seconds (Standard)</option>
+                    <option value="30">30 seconds (Low Bandwidth)</option>
+                    <option value="60">60 seconds (Minimal)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-title">Notifications & Signals</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Desktop Notifications</div>
+                  <div class="settings-field-help">Display system notifications for task completions and blockers.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-desktop-notif" onchange="applySettingChange('desktopNotifications', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Audio Chimes</div>
+                  <div class="settings-field-help">Play subtle chime when proposals arrive or critical alerts trigger.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-sound-alerts" checked onchange="applySettingChange('soundAlerts', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 2: Appearance -->
+          <div class="settings-section-view" id="settings-section-appearance">
+            <div class="settings-section-header">
+              <h3>🎨 Appearance & Visual Styling</h3>
+              <p>Customize dashboard theme tokens, UI density, accent colors, and animations.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Theme & Palette</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Color Theme</div>
+                  <div class="settings-field-help">Enterprise glassmorphic dark palette with optimized contrast.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-theme" onchange="applySettingChange('theme', this.value)">
+                    <option value="dark" selected>Deep Cyan Dark (Default)</option>
+                    <option value="slate">Midnight Slate</option>
+                    <option value="sunset">Warm Sunset Amber</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Interface Density</div>
+                  <div class="settings-field-help">Padding and compact scaling for navigation, lists, and drawers.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-density" onchange="applySettingChange('density', this.value)">
+                    <option value="compact">Compact (High-Density)</option>
+                    <option value="comfortable" selected>Comfortable (Balanced)</option>
+                    <option value="spacious">Spacious (Accessible)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Reduced Motion</div>
+                  <div class="settings-field-help">Disable intense 3D camera sweeps and visual pulse effects.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-reduced-motion" onchange="applySettingChange('reducedMotion', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 3: Workspace -->
+          <div class="settings-section-view" id="settings-section-workspace">
+            <div class="settings-section-header">
+              <h3>🏝️ Workspace & Audio Environment</h3>
+              <p>Configure 3D camera defaults, ocean waves soundscape, and panel states.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">3D Scene & Camera</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Default Camera View</div>
+                  <div class="settings-field-help">Initial viewport when loading or resetting the workspace.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-camera" onchange="applySettingChange('defaultCameraPreset', this.value)">
+                    <option value="office" selected>Office View (Focused)</option>
+                    <option value="overview">Full Island Overview</option>
+                    <option value="mission_control">Mission Control HUD</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Drawer State Memory</div>
+                  <div class="settings-field-help">Remember collapsed/expanded states of Roster and Stream panels.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-drawer-memory" checked onchange="applySettingChange('drawerMemory', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-title">Ocean Waves Soundscape</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Ambient Audio Volume</div>
+                  <div class="settings-field-help">Procedural synthesized ocean waves ambiance.</div>
+                </div>
+                <div class="settings-field-control" style="width: 140px;">
+                  <input type="range" id="setting-opt-volume" min="0" max="100" value="35" style="width: 100%;" oninput="applySettingChange('ambientAudioVolume', this.value / 100)">
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Autoplay Ocean Sound</div>
+                  <div class="settings-field-help">Automatically start ocean waves when user interacts with page.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-audio-autoplay" onchange="applySettingChange('ambientAudioAutoPlay', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 4: AI Providers -->
+          <div class="settings-section-view" id="settings-section-providers">
+            <div class="settings-section-header">
+              <h3>🔌 AI Provider Connections</h3>
+              <p>Manage authenticated AI runtime providers, API keys, and connection health.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Connected Providers</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 600; color: #fff;">⚡ Google Gemini</span>
+                    <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">READY</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Gemini 3.8 Flash • Interactions API</div>
+                </div>
+                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 600; color: #fff;">🧠 Claude Code</span>
+                    <span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8;">CONFIGURED</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Claude Opus / Sonnet • Anthropic CLI</div>
+                </div>
+                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 600; color: #fff;">💻 OpenCode CLI</span>
+                    <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">READY</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Free Open-Source Local / Bounded CLI</div>
+                </div>
+                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 600; color: #fff;">🌐 OmniRouter</span>
+                    <span class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8;">STANDBY</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Multi-Provider Fallback Gateway</div>
+                </div>
+              </div>
+              <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
+                <button class="btn btn-glass" onclick="closeSettingsCenter(); openIntegrationsModal();" style="font-size: 11px;">Manage in Integrations Hub ↗</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 5: Model Routing -->
+          <div class="settings-section-view" id="settings-section-models">
+            <div class="settings-section-header">
+              <h3>🌐 Model Routing & Tiering</h3>
+              <p>Assign default models to executive, lead, and worker roles with failover policies.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Default Model Allocation</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Executive Manager (Ava Stone)</div>
+                  <div class="settings-field-help">Primary high-reasoning intelligence runtime.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-model-exec">
+                    <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (High Speed)</option>
+                    <option value="claude-opus">Claude Opus (Deep Reasoning)</option>
+                    <option value="opencode-free">OpenCode (Free Local)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Failover Fallback Policy</div>
+                  <div class="settings-field-help">Behavior when primary provider experiences rate limits or timeout.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-failover">
+                    <option value="free_only" selected>Fallback to Free Models Only</option>
+                    <option value="prompt_user">Pause & Prompt User</option>
+                    <option value="fail_fast">Fail-Fast Honest Error</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 6: Agents & Workforce -->
+          <div class="settings-section-view" id="settings-section-workforce">
+            <div class="settings-section-header">
+              <h3>👥 Agents & Workforce Operations</h3>
+              <p>Configure agent autonomy limits, workday shifts, and department capacity.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Operational Policies</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Autonomous Workday Hours</div>
+                  <div class="settings-field-help">Standard operating hours: 09:00 - 18:00 IST.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">09:00 - 18:00 IST</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Specialist Delegation Threshold</div>
+                  <div class="settings-field-help">Complexity threshold for spawning specialized subtasks.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-delegation">
+                    <option value="conservative">Conservative (Team Lead Review)</option>
+                    <option value="balanced" selected>Balanced (Standard)</option>
+                    <option value="autonomous">Fully Autonomous</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Beach Chatter & Social Ambiance</div>
+                  <div class="settings-field-help">Frequency of spontaneous colleague check-ins and banter.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-chatter">
+                    <option value="low">Low (Focused Work)</option>
+                    <option value="normal" selected>Normal (Warm Beach Vibe)</option>
+                    <option value="lively">Lively (Frequent)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 7: Voice Interface -->
+          <div class="settings-section-view" id="settings-section-voice">
+            <div class="settings-section-header">
+              <h3>🎙️ Voice Interface & Audio Synthesis</h3>
+              <p>Configure Ava's speech synthesizer, microphone noise gating, and transcription.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Speech Synthesizer</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Executive Voice Persona</div>
+                  <div class="settings-field-help">Neural speech model for Ava Stone vocal briefings.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-voice-persona">
+                    <option value="ava_executive" selected>Ava Stone (Crisp Executive)</option>
+                    <option value="ava_warm">Ava Stone (Warm Collaborative)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Live Speech Transcription</div>
+                  <div class="settings-field-help">Show real-time streaming text as Boss speaks into microphone.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-voice-transcript" checked>
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 8: Security & Auth -->
+          <div class="settings-section-view" id="settings-section-security">
+            <div class="settings-section-header">
+              <h3>🛡️ Security, Governance & Audit</h3>
+              <p>Strict controls for ScopeValidator, Executive Grants, and Docker execution isolation.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Boundary Enforcement</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">ScopeValidator Active Testing Gate</div>
+                  <div class="settings-field-help">Active tests strictly require verified Executive Engagement approval.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ENFORCED</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Independent QA Review Requirement</div>
+                  <div class="settings-field-help">Prevents authors from reviewing their own deliverables.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ENFORCED</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Docker Sandbox Command Isolation</div>
+                  <div class="settings-field-help">Development tools run in isolated ephemeral containers with no-new-privileges.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ACTIVE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 9: Integrations Hub -->
+          <div class="settings-section-view" id="settings-section-integrations">
+            <div class="settings-section-header">
+              <h3>⚡ External Integrations & Tool Bridges</h3>
+              <p>Configure Slack notifications, GitHub webhooks, and reverse engineering bridges.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Connected Tool Bridges</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Slack Notification Bridge</div>
+                  <div class="settings-field-help">Real-time alerts broadcast to configured Slack workspace.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">CONFIGURED</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">REA Reverse Engineering Tools</div>
+                  <div class="settings-field-help">Native, managed, and web artifact decompilation bridge.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">AVAILABLE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 10: Memory & Learning -->
+          <div class="settings-section-view" id="settings-section-learning">
+            <div class="settings-section-header">
+              <h3>🧠 Continuous Learning & Memory</h3>
+              <p>Configure three-layer memory retention and governed self-improvement sweeps.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Continuous Learning Engine</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Scheduled Sweep Cadence</div>
+                  <div class="settings-field-help">Autonomous knowledge acquisition and proposal evaluation schedule.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa;">DAILY AT 18:00 IST</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Three-Layer Memory Retention</div>
+                  <div class="settings-field-help">Working (in-memory), Episodic (conversations), Procedural (verified skills).</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ACTIVE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 11: Usage & Budgets -->
+          <div class="settings-section-view" id="settings-section-usage">
+            <div class="settings-section-header">
+              <h3>💰 Usage, Budgets & Spend Caps</h3>
+              <p>Financial guardrails to prevent unexpected inference and API billing.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Spend Limits</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Monthly Spend Cap</div>
+                  <div class="settings-field-help">Hard financial ceiling for all AI inferences.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span style="font-weight: 700; color: #38bdf8;">$25.00 USD</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Per-Task Maximum Cap</div>
+                  <div class="settings-field-help">Tasks exceeding this require explicit Human Boss approval.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span style="font-weight: 700; color: #a78bfa;">$2.00 USD</span>
+                </div>
+              </div>
+              <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
+                <button class="btn btn-glass" onclick="closeSettingsCenter(); openBudgetModal();" style="font-size: 11px;">Configure in Budget Modal ↗</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 12: Developer & Diagnostics -->
+          <div class="settings-section-view" id="settings-section-developer">
+            <div class="settings-section-header">
+              <h3>🔧 Developer Tools & Diagnostics</h3>
+              <p>Inspect internal state, export telemetry bundles, and sync Graphify knowledge graph.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">System Diagnostics</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Graphify Architecture Graph</div>
+                  <div class="settings-field-help">Deterministic AST-level dependency map of Agent Office.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">UP TO DATE</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Client Cache & LocalStorage</div>
+                  <div class="settings-field-help">Reset all browser preferences without altering server records.</div>
+                </div>
+                <div class="settings-field-control">
+                  <button class="btn btn-glass" onclick="resetSettingsDefaults()" style="font-size: 11px; color: #f87171;">Clear Client Cache</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Right Contextual Inspector Rail -->
+        <div class="settings-context-rail">
+          <div class="settings-context-card">
+            <div class="settings-context-title" id="settings-context-title">General Preferences</div>
+            <div class="settings-context-body" id="settings-context-desc">Configure system localization, timezone handling, and browser notifications.</div>
+          </div>
+
+          <div class="settings-context-card">
+            <div class="settings-context-title">Service Health</div>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 11px;">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-muted);">WebSocket:</span>
+                <span style="color: #4ade80; font-weight: 600;">● Connected</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-muted);">Runtime:</span>
+                <span style="color: #38bdf8; font-weight: 600;">Node.js 20</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-muted);">Timezone:</span>
+                <span style="color: #fbbf24; font-weight: 600;">IST (+05:30)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-context-card">
+            <div class="settings-context-title">Governance Note</div>
+            <div class="settings-context-body">
+              Client visual preferences are stored safely in browser localStorage. Security, budget, and learning policies are governed by Executive Grants.
+            </div>
+          </div>
+
+          <div class="settings-context-card">
+            <div class="settings-context-title">Keyboard Shortcuts</div>
+            <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px;">
+              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">⌘,</kbd> <span>Settings</span></div>
+              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">⌘K</kbd> <span>Command Palette</span></div>
+              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">Esc</kbd> <span>Close</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Action Bar -->
+      <div class="settings-footer">
+        <div class="settings-footer-note" id="settings-footer-note">Client preferences take effect immediately.</div>
+        <div class="settings-footer-actions">
+          <button class="btn btn-glass" onclick="resetSettingsDefaults()" style="padding: 6px 14px; font-size: 12px;">↺ Reset Defaults</button>
+          <button class="btn btn-green" onclick="saveSettingsCenter()" style="padding: 6px 16px; font-size: 12px;">💾 Save All</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Command Palette Modal (Linear / Raycast Inspired) -->
+  <div class="modal" id="command-palette-modal" role="dialog" aria-modal="true" aria-labelledby="cmd-palette-input">
+    <div class="cmd-palette-box">
+      <div class="cmd-input-container">
+        <span style="font-size: 16px; color: var(--color-primary);">🔍</span>
+        <input type="text" id="cmd-palette-input" class="cmd-search-input" placeholder="Type a command, page, agent, or setting... (Esc to exit)" autocomplete="off" spellcheck="false" oninput="filterCommandPalette(this.value)" onkeydown="handleCommandPaletteKeydown(event)">
+        <kbd class="kbd-shortcut" onclick="closeCommandPalette()" style="cursor: pointer;">ESC</kbd>
+      </div>
+
+      <div id="cmd-palette-results" class="cmd-palette-results">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div class="cmd-palette-footer">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> to navigate</span>
+        <span><kbd>↵</kbd> to select</span>
+        <span><kbd>esc</kbd> to dismiss</span>
+      </div>
+    </div>
+  </div>
+
   <script>
     /* ==========================================================================
        THREE.JS 3D BEACH OFFICE ENVIRONMENT (GOLDEN HOUR DEFAULT)
@@ -2615,9 +4195,38 @@ https://portal.apexfin.com</textarea>
     scene.add(starField);
 
     /* 0D. Artificial Nocturnal Office & Beach Lighting */
-    const officeLight = new THREE.PointLight(0xfef08a, 0.0, 36);
+    const officeLight = new THREE.PointLight(0xfef08a, 0.75, 36);
     officeLight.position.set(0, 5.2, 0);
     scene.add(officeLight);
+
+    // Warm architectural department zone pendant downlights (Phase F.1)
+    const officeDownlights = [];
+    const downlightPositions = [
+      { id: 'dl-exec', x: 0, y: 5.2, z: -6, color: 0xfef08a, dist: 24 },
+      { id: 'dl-eng', x: -10, y: 5.2, z: 0, color: 0xbae6fd, dist: 26 },
+      { id: 'dl-threat', x: 10, y: 5.2, z: 0, color: 0xe0e7ff, dist: 26 },
+      { id: 'dl-secops', x: 0, y: 5.2, z: 4, color: 0xdcfce7, dist: 24 },
+      { id: 'dl-boardroom', x: 18, y: 5.2, z: -12, color: 0xfef08a, dist: 26 }
+    ];
+    downlightPositions.forEach(dl => {
+      const pLight = new THREE.PointLight(dl.color, 0.85, dl.dist, 1.3);
+      pLight.position.set(dl.x, dl.y, dl.z);
+      scene.add(pLight);
+      officeDownlights.push(pLight);
+
+      // Subtle warm pendant fixture on ceiling beam
+      const fixtureGeo = new THREE.CylinderGeometry(0.18, 0.28, 0.22, 8);
+      const fixtureMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 });
+      const fixtureMesh = new THREE.Mesh(fixtureGeo, fixtureMat);
+      fixtureMesh.position.set(dl.x, dl.y + 0.1, dl.z);
+      scene.add(fixtureMesh);
+
+      const bulbGeo = new THREE.SphereGeometry(0.12, 8, 8);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: dl.color });
+      const bulbMesh = new THREE.Mesh(bulbGeo, bulbMat);
+      bulbMesh.position.set(dl.x, dl.y - 0.05, dl.z);
+      scene.add(bulbMesh);
+    });
 
     const tikiLight = new THREE.PointLight(0xf59e0b, 0.0, 28);
     tikiLight.position.set(-18, 3.5, 18);
@@ -3145,6 +4754,171 @@ https://portal.apexfin.com</textarea>
 
     buildPhysicalMeetingRooms();
 
+    /* Phase F: Modular Workplace Furniture & Storage Components */
+    function buildWorkplaceModularFurniture() {
+      const furnGroup = new THREE.Group();
+      furnGroup.name = 'workplace_modular_furniture';
+
+      const teakMat = new THREE.MeshStandardMaterial({ color: 0x824b27, roughness: 0.6 });
+      const slateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+      const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 });
+      const sofaBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.8 });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.4,
+        roughness: 0.1,
+        transmission: 0.9
+      });
+      const whiteboardMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.1 });
+
+      // 1. Reception Desk near Boardwalk Entrance (0, 2.8, -13.5)
+      const recGroup = new THREE.Group();
+      recGroup.position.set(0, 2.8, -13.5);
+
+      const recFacade = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.15, 0.15), slateMat);
+      recFacade.position.set(0, 0.575, -0.6);
+      recFacade.castShadow = true;
+      recGroup.add(recFacade);
+
+      const recLedge = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 0.35), teakMat);
+      recLedge.position.set(0, 1.15, -0.6);
+      recGroup.add(recLedge);
+
+      const recWork = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.08, 0.85), slateMat);
+      recWork.position.set(0, 0.74, -0.15);
+      recWork.castShadow = true;
+      recGroup.add(recWork);
+
+      furnGroup.add(recGroup);
+
+      // 2. Bookshelves along Pavilion Perimeter
+      const shelfPositions = [
+        { x: -13.8, z: -4, rot: Math.PI / 2 },
+        { x: 13.8, z: -4, rot: -Math.PI / 2 }
+      ];
+
+      for (const sp of shelfPositions) {
+        const shelfGroup = new THREE.Group();
+        shelfGroup.position.set(sp.x, 2.8, sp.z);
+        shelfGroup.rotation.y = sp.rot;
+
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.1, 0.45), teakMat);
+        frame.position.y = 1.05;
+        frame.castShadow = true;
+        shelfGroup.add(frame);
+
+        for (let sy of [0.4, 0.8, 1.2, 1.6]) {
+          const s = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.04, 0.43), slateMat);
+          s.position.y = sy;
+          shelfGroup.add(s);
+        }
+
+        furnGroup.add(shelfGroup);
+      }
+
+      // 3. Storage Credenzas
+      const credPositions = [
+        { x: -13.8, z: 4, rot: Math.PI / 2 },
+        { x: 13.8, z: 4, rot: -Math.PI / 2 }
+      ];
+
+      for (const cp of credPositions) {
+        const credGroup = new THREE.Group();
+        credGroup.position.set(cp.x, 2.8, cp.z);
+        credGroup.rotation.y = cp.rot;
+
+        const cred = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.5), slateMat);
+        cred.position.y = 0.45;
+        cred.castShadow = true;
+        credGroup.add(cred);
+
+        furnGroup.add(credGroup);
+      }
+
+      // 4. Magnetic Glass Whiteboards near Team Pods
+      const wbPositions = [
+        { x: -6.5, z: -2.5, rot: 0.15 },
+        { x: 6.5, z: -2.5, rot: -0.15 }
+      ];
+
+      for (const wp of wbPositions) {
+        const wbGroup = new THREE.Group();
+        wbGroup.position.set(wp.x, 2.8, wp.z);
+        wbGroup.rotation.y = wp.rot;
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.5), darkSteelMat);
+        base.position.y = 0.08;
+        wbGroup.add(base);
+
+        for (let px of [-1.1, 1.1]) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 8), darkSteelMat);
+          pole.position.set(px, 0.98, 0);
+          wbGroup.add(pole);
+        }
+
+        const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 0.04), whiteboardMat);
+        board.position.set(0, 1.25, 0);
+        board.castShadow = true;
+        wbGroup.add(board);
+
+        furnGroup.add(wbGroup);
+      }
+
+      // 5. Lounge Sofas & Coffee Tables in Cafeteria Terrace
+      const sofaPositions = [
+        { x: 19.5, y: 2.2, z: 9.5, rot: -Math.PI / 2 },
+        { x: 23.5, y: 2.2, z: 13.5, rot: 0 }
+      ];
+
+      for (const sp of sofaPositions) {
+        const sofaGroup = new THREE.Group();
+        sofaGroup.position.set(sp.x, sp.y, sp.z);
+        sofaGroup.rotation.y = sp.rot;
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 0.95), teakMat);
+        base.position.y = 0.18;
+        sofaGroup.add(base);
+
+        const cushion = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.22, 0.82), sofaBlueMat);
+        cushion.position.set(0, 0.44, 0.05);
+        cushion.castShadow = true;
+        sofaGroup.add(cushion);
+
+        const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.22), sofaBlueMat);
+        back.position.set(0, 0.68, -0.36);
+        back.castShadow = true;
+        sofaGroup.add(back);
+
+        furnGroup.add(sofaGroup);
+      }
+
+      // Coffee Tables
+      const ctPositions = [
+        { x: 19.5, y: 2.2, z: 11.2 },
+        { x: 23.5, y: 2.2, z: 11.8 }
+      ];
+
+      for (const cp of ctPositions) {
+        const ctGroup = new THREE.Group();
+        ctGroup.position.set(cp.x, cp.y, cp.z);
+
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.65), teakMat);
+        top.position.y = 0.38;
+        ctGroup.add(top);
+
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.02, 0.61), glassMat);
+        glass.position.y = 0.41;
+        ctGroup.add(glass);
+
+        furnGroup.add(ctGroup);
+      }
+
+      scene.add(furnGroup);
+    }
+
+    buildWorkplaceModularFurniture();
+
     /* 4. Beachfront Meeting Circle (Standup Circle on water pier) */
     const pierGeo = new THREE.CylinderGeometry(6, 6, 0.6, 32);
     const pier = new THREE.Mesh(pierGeo, deckMat);
@@ -3624,6 +5398,7 @@ https://portal.apexfin.com</textarea>
 
     /* 8. Agent 3D Avatars & Workstations */
     const agentMeshes = new Map(); // id -> { group, avatar, halo, data }
+    window.agentMeshes = agentMeshes;
 
     function createWorkstation(x, z, rotY = 0) {
       const g = new THREE.Group();
@@ -3694,12 +5469,81 @@ https://portal.apexfin.com</textarea>
       holoBillboard.position.set(0, 2.7, -0.3);
       g.add(holoBillboard);
 
-      // Keyboard & Mug
       // Keyboard & Personalized Coffee Mug
       const kbGeo = new THREE.BoxGeometry(1.0, 0.04, 0.4);
       const kb = new THREE.Mesh(kbGeo, new THREE.MeshStandardMaterial({ color: 0x0f172a }));
       kb.position.set(0, 1.1, 0.2);
       g.add(kb);
+
+      // Mousepad & Optical Mouse (Phase F)
+      const padGeo = new THREE.BoxGeometry(0.85, 0.005, 0.38);
+      const pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({ color: 0x020617 }));
+      pad.position.set(0.1, 1.08, 0.2);
+      g.add(pad);
+
+      const mouseGeo = new THREE.BoxGeometry(0.08, 0.035, 0.13);
+      const mouse = new THREE.Mesh(mouseGeo, new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3 }));
+      mouse.position.set(0.72, 1.10, 0.2);
+      g.add(mouse);
+
+      // Developer Laptop (Phase F)
+      const laptopGroup = new THREE.Group();
+      laptopGroup.position.set(-1.15, 1.08, 0.2);
+      laptopGroup.rotation.y = 0.25;
+
+      const lapMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.2 });
+      const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.015, 0.25), lapMat);
+      laptopGroup.add(lapBase);
+
+      const lapScreen = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.012), lapMat);
+      lapScreen.position.set(0, 0.11, -0.12);
+      lapScreen.rotation.x = 0.42;
+      laptopGroup.add(lapScreen);
+
+      const lapGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.34, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x10b981, emissiveIntensity: 0.5 })
+      );
+      lapGlow.position.set(0, 0.11, -0.113);
+      lapGlow.rotation.x = 0.42;
+      laptopGroup.add(lapGlow);
+      g.add(laptopGroup);
+
+      // Ergonomic Office Chair (Phase F)
+      const chairGroup = new THREE.Group();
+      chairGroup.position.set(0, 0, 0.85);
+
+      const chairCushionMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.7 });
+      const chairFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7 });
+
+      const baseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.08, 8), chairFrameMat);
+      baseMesh.position.y = 0.08;
+      chairGroup.add(baseMesh);
+
+      const pistonMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 8), chairFrameMat);
+      pistonMesh.position.y = 0.28;
+      chairGroup.add(pistonMesh);
+
+      const seatMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.5), chairCushionMat);
+      seatMesh.position.y = 0.48;
+      seatMesh.castShadow = true;
+      chairGroup.add(seatMesh);
+
+      const backMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.06), chairCushionMat);
+      backMesh.position.set(0, 0.78, 0.22);
+      backMesh.rotation.x = 0.1;
+      backMesh.castShadow = true;
+      chairGroup.add(backMesh);
+
+      for (let sx of [-0.28, 0.28]) {
+        const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.24), chairFrameMat);
+        armMesh.position.set(sx, 0.66, 0.02);
+        chairGroup.add(armMesh);
+        const supMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), chairFrameMat);
+        supMesh.position.set(sx, 0.57, -0.04);
+        chairGroup.add(supMesh);
+      }
+      g.add(chairGroup);
 
       let mugColor = 0x38bdf8;
       if (rotY && typeof rotY === 'string') {
@@ -3711,7 +5555,18 @@ https://portal.apexfin.com</textarea>
       g.add(mug);
 
       scene.add(g);
-      return { group: g, screenMat, holoBillboard, holoCanvas, holoCtx, holoTex, mug };
+      return {
+        group: g,
+        screenMat,
+        holoBillboard,
+        holoCanvas,
+        holoCtx,
+        holoTex,
+        mug,
+        chairGroup,
+        chairPos: new THREE.Vector3(x + Math.sin(rotY) * 0.85, 2.8, z + Math.cos(rotY) * 0.85),
+        approachPos: new THREE.Vector3(x + Math.sin(rotY) * 1.45, 2.8, z + Math.cos(rotY) * 1.45)
+      };
     }
 
     function createAgentAvatar(agent, x, z, deskRot = 0, spawnPos = null) {
@@ -3736,11 +5591,18 @@ https://portal.apexfin.com</textarea>
       let halo = null;
       let haloMat = null;
 
+      const chairPos = station.chairPos ? station.chairPos.clone() : new THREE.Vector3(x + Math.sin(deskRot) * 0.85, 2.8, z + Math.cos(deskRot) * 0.85);
+      const deskFacing = (deskRot !== undefined ? deskRot : 0) + Math.PI;
+      const initialSpawn = spawnPos ? spawnPos.clone() : chairPos;
+      const initialRot = spawnPos ? deskRot : deskFacing;
+
       if (window.VoxelCharacterSystem) {
         const charMgr = window.VoxelCharacterSystem.manager;
         charMgr.setScene(scene);
-        const spawnVector = spawnPos ? spawnPos.clone() : new THREE.Vector3(x, 2.8, z + 0.8 * Math.cos(deskRot));
-        voxelChar = charMgr.createOrUpdateCharacter(agent, spawnVector, deskRot);
+        voxelChar = charMgr.createOrUpdateCharacter(agent, initialSpawn, initialRot);
+        if (!spawnPos && agent.status !== 'chilling') {
+          voxelChar.setState(agent.status === 'busy' || agent.status === 'working' ? 'typing' : 'sitting');
+        }
         agentGroup = voxelChar.group;
         head = voxelChar.joints.headPivot;
         leftArmPivot = voxelChar.joints.leftShoulderPivot;
@@ -3750,12 +5612,8 @@ https://portal.apexfin.com</textarea>
         haloMat = voxelChar.haloMaterial;
       } else {
         agentGroup = new THREE.Group();
-        if (spawnPos) {
-          agentGroup.position.copy(spawnPos);
-        } else {
-          agentGroup.position.set(x, 2.8, z + 0.8 * Math.cos(deskRot));
-        }
-        agentGroup.rotation.y = deskRot;
+        agentGroup.position.copy(initialSpawn);
+        agentGroup.rotation.y = initialRot;
 
         // Legacy Fallback Figure
         let bodyColor = 0x38bdf8;
@@ -3828,6 +5686,8 @@ https://portal.apexfin.com</textarea>
 
       const layout = agentLayout.find(l => l.id === agent.id) || { x, z, rot: deskRot, chillX: x + 15, chillZ: z + 10, chillY: 2.2 };
       const deskVector = new THREE.Vector3(x, 2.8, z);
+      const chairVector = station.chairPos ? station.chairPos.clone() : new THREE.Vector3(x + Math.sin(deskRot) * 0.85, 2.8, z + Math.cos(deskRot) * 0.85);
+      const approachVector = station.approachPos ? station.approachPos.clone() : new THREE.Vector3(x + Math.sin(deskRot) * 1.45, 2.8, z + Math.cos(deskRot) * 1.45);
       const chillVector = new THREE.Vector3(layout.chillX, layout.chillY || 2.2, layout.chillZ);
 
       const entry = {
@@ -3842,8 +5702,13 @@ https://portal.apexfin.com</textarea>
         agent,
         voxelChar,
         deskPos: deskVector,
+        chairPos: chairVector,
+        approachPos: approachVector,
         chillPos: chillVector,
-        targetPos: (agent.status === 'chilling') ? chillVector.clone() : deskVector.clone()
+        targetPos: (agent.status === 'chilling') ? chillVector.clone() : chairVector.clone(),
+        deskRot: deskRot,
+        isSeated: (agent.status !== 'chilling' && !spawnPos),
+        sittingTimer: 0
       };
 
       agentMeshes.set(agent.id, entry);
@@ -4149,8 +6014,13 @@ https://portal.apexfin.com</textarea>
         ? (p ? `Chilling at the ${p.preferredHangout.replace('_', ' ')} with a ${p.favoriteDrink}! Quirk: ${p.quirk}${vitalsText}${routineText}` : (chillQuotes[id] || `Enjoying the beach cafeteria breeze!${vitalsText}${routineText}`))
         : (p ? `[${p.archetype}] "${p.quirk}"${vitalsText}${routineText}` : `${entry.agent.title} (${entry.agent.department})${vitalsText}${routineText}`);
       showSpeechBubble(entry.agent.name, quote, entry.group.position);
-      controls.target.copy(entry.group.position);
-      camera.position.set(entry.group.position.x + 6, entry.group.position.y + 5, entry.group.position.z + 8);
+      // Cinematic Framing: if employee inspector modal is open, offset target slightly to the left
+      // so the specialist workstation, dual monitors, and sitting agent are fully visible beside the modal
+      const modalEl = document.getElementById('employee-inspector-modal');
+      const isModalOpen = modalEl && (modalEl.style.display === 'flex' || (typeof window !== 'undefined' && window.getComputedStyle(modalEl).display === 'flex'));
+      const offsetX = isModalOpen ? -1.8 : 0;
+      controls.target.set(entry.group.position.x + offsetX, entry.group.position.y + 1.1, entry.group.position.z);
+      camera.position.set(entry.group.position.x + offsetX + 3.4, entry.group.position.y + 3.0, entry.group.position.z + 5.2);
     }
 
     function showSpeechBubble(author, text, worldPos) {
@@ -4175,7 +6045,7 @@ https://portal.apexfin.com</textarea>
 
     // Phase 7: Purposeful Routine Destinations & Autonomous Navigation
     const routineDestinations = {
-      workstation: (entry) => entry.deskPos,
+      workstation: (entry) => entry.chairPos || entry.deskPos,
       pier_standup: (entry) => {
         if (entry.agent.id === 'mgr-ava') return new THREE.Vector3(0, 3.2, 14.8);
         const pierCenter = new THREE.Vector3(0, 3.2, 18);
@@ -4244,48 +6114,48 @@ https://portal.apexfin.com</textarea>
 
       switch (preset) {
         case 'office':
-          controls.target.set(0, 3.5, 0);
-          camera.position.set(22, 16, 26);
+          controls.target.set(0, 3.2, 0);
+          camera.position.set(20, 15, 20);
           break;
         case 'overview':
-          controls.target.set(0, 4, 0);
-          camera.position.set(40, 28, 48);
+          controls.target.set(0, 3.2, 0);
+          camera.position.set(28, 25, 34);
           break;
         case 'mission_control':
-          controls.target.set(0, 5.2, -10.4);
-          camera.position.set(0, 5.2, -3.2);
+          controls.target.set(0, 4.8, -10.4);
+          camera.position.set(0, 4.8, -2.5);
           break;
         case 'manager':
-          controls.target.set(0, 4, -6);
-          camera.position.set(0, 6, 4);
+          controls.target.set(0, 3.2, -6);
+          camera.position.set(0, 5.4, 1.8);
           break;
         case 'engineering':
-          controls.target.set(-10, 4, 0);
-          camera.position.set(-3, 8, 12);
+          controls.target.set(-10, 3.2, 0);
+          camera.position.set(-3.5, 6.8, 8.5);
           break;
         case 'research':
-          controls.target.set(10, 4, 0);
-          camera.position.set(3, 8, 12);
+          controls.target.set(10, 3.2, 0);
+          camera.position.set(3.5, 6.8, 8.5);
           break;
         case 'qa':
-          controls.target.set(0, 4, 4);
-          camera.position.set(0, 7, 14);
+          controls.target.set(0, 3.2, 4);
+          camera.position.set(0, 6.2, 11.5);
           break;
         case 'standup':
           controls.target.set(0, 3.5, 18);
-          camera.position.set(0, 8, 30);
+          camera.position.set(0, 8, 28);
           break;
         case 'cafeteria':
-          controls.target.set(21, 3.5, 10);
-          camera.position.set(21, 10, 28);
+          controls.target.set(21, 3.2, 10);
+          camera.position.set(27, 7.5, 19);
           break;
         case 'volleyball':
           controls.target.set(-24, 2.0, 22);
-          camera.position.set(-24, 8, 38);
+          camera.position.set(-24, 7.5, 34);
           break;
         case 'boardroom':
           controls.target.set(18, 3.2, -12);
-          camera.position.set(18, 7.5, -5.5);
+          camera.position.set(18, 8.2, -5.2);
           break;
         case 'war_room':
           controls.target.set(-20, 3.2, -4);
@@ -4343,7 +6213,7 @@ https://portal.apexfin.com</textarea>
 
         agentMeshes.forEach(entry => {
           entry.agent.status = 'idle';
-          entry.targetPos.copy(entry.deskPos);
+          entry.targetPos.copy(entry.chairPos || entry.deskPos);
           entry.haloMat.color.set(0x4ade80);
           entry.haloMat.emissive.set(0x4ade80);
           if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
@@ -4653,7 +6523,7 @@ https://portal.apexfin.com</textarea>
             if (ev.type === 'task:created' || ev.type === 'task:delegated') {
               agentMeshes.forEach(entry => {
                 if (ev.data?.assignedWorkerId === entry.agent.id || ev.agentId === entry.agent.id) {
-                  entry.targetPos.copy(entry.deskPos);
+                  entry.targetPos.copy(entry.chairPos || entry.deskPos);
                   entry.agent.status = 'busy';
                   if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
                   const s = document.getElementById(`status-${entry.agent.id}`);
@@ -4900,7 +6770,7 @@ https://portal.apexfin.com</textarea>
                   if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
                   showSpeechBubble(entry.agent.name, `Heading to the beach lounge for a quick stamina break...`, entry.group.position);
                 } else if (ev.data?.action === 'autonomous_resume') {
-                  entry.targetPos.copy(entry.deskPos);
+                  entry.targetPos.copy(entry.chairPos || entry.deskPos);
                   if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
                   showSpeechBubble(entry.agent.name, `Energy restored! Resuming workstation sprint.`, entry.group.position);
                 }
@@ -4965,7 +6835,7 @@ https://portal.apexfin.com</textarea>
                 agentMeshes.forEach(entry => {
                   if (entry.agent.status === 'in_meeting') {
                     entry.agent.status = 'idle';
-                    entry.targetPos.copy(entry.deskPos);
+                    entry.targetPos.copy(entry.chairPos || entry.deskPos);
                   }
                 });
                 if (typeof fetchAndRefreshMeetingRooms === 'function') {
@@ -5155,17 +7025,17 @@ https://portal.apexfin.com</textarea>
     const EnvironmentManager = {
       // 24-hour keyframes: continuous smooth color & intensity interpolation
       keyframes: [
-        { hour: 0,   sky: 0x030611, fog: 0x060c1d, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.45, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.15, tikiInt: 1.05 }, // Late Night
-        { hour: 5,   sky: 0x0c1228, fog: 0x181e38, hemiSky: 0x2a3e60, hemiGnd: 0x091024, sunCol: 0xf43f5e, sunInt: 0.1,  moonInt: 0.30, starOp: 0.70, waterCol: 0x0b1329, officeInt: 0.85, tikiInt: 0.80 }, // Early Dawn
-        { hour: 6,   sky: 0xf472b6, fog: 0xfbcfe8, hemiSky: 0xfda4af, hemiGnd: 0x4a1d24, sunCol: 0xfed7aa, sunInt: 0.85, moonInt: 0.05, starOp: 0.10, waterCol: 0x0ea5e9, officeInt: 0.3, tikiInt: 0.3 }, // Dawn Sunrise
-        { hour: 8,   sky: 0x38bdf8, fog: 0xbae6fd, hemiSky: 0x7dd3fc, hemiGnd: 0x92400e, sunCol: 0xffedd5, sunInt: 1.45, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.0, tikiInt: 0.0 }, // Morning
-        { hour: 12,  sky: 0x0284c7, fog: 0x7dd3fc, hemiSky: 0xb1e1ff, hemiGnd: 0xdfcc9f, sunCol: 0xfffbeb, sunInt: 1.65, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.0, tikiInt: 0.0 }, // Midday
-        { hour: 16,  sky: 0x0369a1, fog: 0xa5f3fc, hemiSky: 0x93c5fd, hemiGnd: 0xb45309, sunCol: 0xfef08a, sunInt: 1.55, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.0, tikiInt: 0.0 }, // Late Afternoon
-        { hour: 17.5,sky: 0xfb923c, fog: 0xfdba74, hemiSky: 0xfbbf24, hemiGnd: 0x78350f, sunCol: 0xf59e0b, sunInt: 1.60, moonInt: 0.00, starOp: 0.00, waterCol: 0xb45309, officeInt: 0.3, tikiInt: 0.5 }, // Golden Hour
-        { hour: 19,  sky: 0x9f1239, fog: 0xc2410c, hemiSky: 0xf43f5e, hemiGnd: 0x431407, sunCol: 0xe11d48, sunInt: 0.70, moonInt: 0.20, starOp: 0.40, waterCol: 0x881337, officeInt: 0.85, tikiInt: 1.0 }, // Sunset
-        { hour: 20.5,sky: 0x0f172a, fog: 0x1e293b, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.05, moonInt: 0.45, starOp: 0.90, waterCol: 0x090d16, officeInt: 1.20, tikiInt: 1.15 }, // Dusk
-        { hour: 22,  sky: 0x070b19, fog: 0x0c132a, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.48, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.20, tikiInt: 1.15 }, // Night
-        { hour: 24,  sky: 0x030611, fog: 0x060c1d, hemiSky: 0x243552, hemiGnd: 0x060f1e, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.45, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.15, tikiInt: 1.05 }  // Wrap around
+        { hour: 0,   sky: 0x030611, fog: 0x060c1d, hemiSky: 0x334e68, hemiGnd: 0x141a26, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.55, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.25, tikiInt: 1.15 }, // Late Night
+        { hour: 5,   sky: 0x0c1228, fog: 0x181e38, hemiSky: 0x385579, hemiGnd: 0x182030, sunCol: 0xf43f5e, sunInt: 0.15, moonInt: 0.40, starOp: 0.70, waterCol: 0x0b1329, officeInt: 1.10, tikiInt: 1.00 }, // Early Dawn
+        { hour: 6,   sky: 0xf472b6, fog: 0xfbcfe8, hemiSky: 0xfda4af, hemiGnd: 0x4a1d24, sunCol: 0xfed7aa, sunInt: 0.95, moonInt: 0.10, starOp: 0.10, waterCol: 0x0ea5e9, officeInt: 0.75, tikiInt: 0.65 }, // Dawn Sunrise
+        { hour: 8,   sky: 0x38bdf8, fog: 0xbae6fd, hemiSky: 0x7dd3fc, hemiGnd: 0x92400e, sunCol: 0xffedd5, sunInt: 1.55, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.55, tikiInt: 0.45 }, // Morning
+        { hour: 12,  sky: 0x0284c7, fog: 0x7dd3fc, hemiSky: 0xb1e1ff, hemiGnd: 0xdfcc9f, sunCol: 0xfffbeb, sunInt: 1.70, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.60, tikiInt: 0.50 }, // Midday
+        { hour: 16,  sky: 0x0369a1, fog: 0xa5f3fc, hemiSky: 0x93c5fd, hemiGnd: 0xb45309, sunCol: 0xfef08a, sunInt: 1.60, moonInt: 0.00, starOp: 0.00, waterCol: 0x0284c7, officeInt: 0.65, tikiInt: 0.55 }, // Late Afternoon
+        { hour: 17.5,sky: 0xfb923c, fog: 0xfdba74, hemiSky: 0xfbbf24, hemiGnd: 0x78350f, sunCol: 0xf59e0b, sunInt: 1.65, moonInt: 0.00, starOp: 0.00, waterCol: 0xb45309, officeInt: 0.85, tikiInt: 0.85 }, // Golden Hour
+        { hour: 19,  sky: 0x9f1239, fog: 0xc2410c, hemiSky: 0xf43f5e, hemiGnd: 0x431407, sunCol: 0xe11d48, sunInt: 0.85, moonInt: 0.25, starOp: 0.40, waterCol: 0x881337, officeInt: 1.15, tikiInt: 1.15 }, // Sunset
+        { hour: 20.5,sky: 0x0f172a, fog: 0x1e293b, hemiSky: 0x334e68, hemiGnd: 0x141a26, sunCol: 0x1e3a8a, sunInt: 0.10, moonInt: 0.55, starOp: 0.90, waterCol: 0x090d16, officeInt: 1.30, tikiInt: 1.25 }, // Dusk
+        { hour: 22,  sky: 0x070b19, fog: 0x0c132a, hemiSky: 0x334e68, hemiGnd: 0x141a26, sunCol: 0x1e3a8a, sunInt: 0.05, moonInt: 0.58, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.30, tikiInt: 1.25 }, // Night
+        { hour: 24,  sky: 0x030611, fog: 0x060c1d, hemiSky: 0x334e68, hemiGnd: 0x141a26, sunCol: 0x1e3a8a, sunInt: 0.0,  moonInt: 0.55, starOp: 0.95, waterCol: 0x090d16, officeInt: 1.25, tikiInt: 1.15 }  // Wrap around
       ],
 
       _tempSky: new THREE.Color(),
@@ -5229,6 +7099,10 @@ https://portal.apexfin.com</textarea>
         }
         if (typeof officeLight !== 'undefined') {
           officeLight.intensity = kA.officeInt + (kB.officeInt - kA.officeInt) * alpha;
+        }
+        if (typeof officeDownlights !== 'undefined' && Array.isArray(officeDownlights)) {
+          const dlInt = (kA.officeInt + (kB.officeInt - kA.officeInt) * alpha) * 0.85;
+          officeDownlights.forEach(dl => { dl.intensity = dlInt; });
         }
         if (typeof tikiLight !== 'undefined') {
           tikiLight.intensity = kA.tikiInt + (kB.tikiInt - kA.tikiInt) * alpha;
@@ -5393,7 +7267,7 @@ https://portal.apexfin.com</textarea>
         setCameraView('standup');
       } else if (phase === 'DEEP_FOCUS') {
         agentsArray.forEach(entry => {
-          entry.targetPos.copy(entry.deskPos);
+          entry.targetPos.copy(entry.chairPos || entry.deskPos);
           if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
           entry.haloMat.color.set(0x4ade80);
           entry.haloMat.emissive.set(0x4ade80);
@@ -5416,7 +7290,7 @@ https://portal.apexfin.com</textarea>
             entry.haloMat.emissive.set(0xc084fc);
             if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
           } else {
-            entry.targetPos.copy(entry.deskPos);
+            entry.targetPos.copy(entry.chairPos || entry.deskPos);
             entry.haloMat.color.set(0x4ade80);
             entry.haloMat.emissive.set(0x4ade80);
             if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
@@ -6894,6 +8768,50 @@ https://portal.apexfin.com</textarea>
         }
       }
 
+      // Workstation & Posture Details (Phase F)
+      const wsEl = document.getElementById('emp-insp-workstation');
+      const zoneEl = document.getElementById('emp-insp-zone');
+      const postureEl = document.getElementById('emp-insp-posture');
+      const activityEl = document.getElementById('emp-insp-activity');
+
+      const wsId = `ws-${agent.id}`;
+      let zoneName = 'Central Teak Deck';
+      const deptLower = (agent.department || '').toLowerCase();
+      if (deptLower.includes('sec') || deptLower.includes('qa')) zoneName = 'SecOps Red-Team Enclave';
+      else if (deptLower.includes('eng') || deptLower.includes('it') || deptLower.includes('ops')) zoneName = 'Systems & Architecture Lab';
+      else if (deptLower.includes('research') || deptLower.includes('threat')) zoneName = 'Threat Intelligence East Wing';
+      else if (deptLower.includes('exec')) zoneName = 'Executive Command Suite';
+
+      if (wsEl) wsEl.textContent = wsId;
+      if (zoneEl) zoneEl.textContent = zoneName;
+
+      let postureText = '🪑 Seated at Ergonomic Chair';
+      let activityText = 'Focused on keyboard & terminal';
+      if (visualState) {
+        if (visualState.isMoving) {
+          postureText = '🚶 Walking to Destination';
+          activityText = 'Navigating across beach deck';
+        } else if (visualState.animationState === 'meeting') {
+          postureText = '👥 Seated in Conference Room';
+          activityText = 'Attending team sync alignment';
+        } else if (visualState.animationState === 'sitting' || agent.status === 'chilling') {
+          postureText = '🌴 Relaxing on Lounge Sofa / Tiki Bar';
+          activityText = 'Taking a coastal rest break';
+        } else if (visualState.animationState === 'typing' || visualState.animationState === 'using_laptop') {
+          postureText = '🪑 Seated at Ergonomic Chair';
+          activityText = 'Active typing & task execution';
+        } else if (visualState.animationState === 'reading' || visualState.animationState === 'thinking') {
+          postureText = '📖 Seated at Ergonomic Chair';
+          activityText = 'Reviewing architecture & documentation';
+        } else if (visualState.animationState === 'waiting') {
+          postureText = '🧍 Standing at Workstation';
+          activityText = 'Waiting for task assignment';
+        }
+      }
+
+      if (postureEl) postureEl.textContent = postureText;
+      if (activityEl) activityEl.textContent = activityText;
+
       // Task Card Details
       const emptyEl = document.getElementById('emp-insp-task-empty');
       const contentEl = document.getElementById('emp-insp-task-content');
@@ -6958,7 +8876,6 @@ https://portal.apexfin.com</textarea>
       }
 
       // Attributable Activity
-      const activityEl = document.getElementById('emp-insp-activity');
       if (activityEl) {
         activityEl.textContent = `> ${visualState?.recentActivity || 'Specialist authorized and active on island workstation.'}`;
       }
@@ -7601,6 +9518,8 @@ https://portal.apexfin.com</textarea>
     }
 
     // 3. Executive Proposals & Approvals Dashboard Modal
+    let pendingHireDetails = null;
+
     function openProposalsModal() {
       const modal = document.getElementById('proposals-modal');
       if (modal) {
@@ -7612,6 +9531,112 @@ https://portal.apexfin.com</textarea>
     function closeProposalsModal() {
       const modal = document.getElementById('proposals-modal');
       if (modal) modal.style.display = 'none';
+    }
+
+    function initiateHireConfirmation(reqId, department, roleTitle, seniority) {
+      pendingHireDetails = { reqId, department, roleTitle, seniority };
+      const roleEl = document.getElementById('cfm-role-title');
+      const deptEl = document.getElementById('cfm-department');
+      const senEl = document.getElementById('cfm-seniority');
+      if (roleEl) roleEl.textContent = roleTitle || 'Security Specialist';
+      if (deptEl) deptEl.textContent = department || 'Security Operations';
+      if (senEl) senEl.textContent = seniority || 'SENIOR';
+
+      const cfmModal = document.getElementById('confirm-hire-modal');
+      if (cfmModal) cfmModal.style.display = 'flex';
+    }
+
+    function closeConfirmHireModal() {
+      const cfmModal = document.getElementById('confirm-hire-modal');
+      if (cfmModal) cfmModal.style.display = 'none';
+      pendingHireDetails = null;
+    }
+
+    async function executeConfirmedHire() {
+      if (!pendingHireDetails) return;
+      const { reqId, department, roleTitle } = pendingHireDetails;
+      closeConfirmHireModal();
+      await approveRecruitmentProposal(reqId, department, roleTitle);
+    }
+
+    function deferRecruitmentProposal(reqId, roleTitle) {
+      appendFeed(new Date().toLocaleTimeString(), `Decision deferred for recruitment proposal: ${roleTitle}.`);
+      alert(`Recruitment proposal for "${roleTitle}" deferred. The requisition remains available for future review.`);
+    }
+
+    function safeFormatTime(ts) {
+      if (!ts) return '--:--';
+      const d = new Date(ts);
+      return isNaN(d.getTime()) ? '--:--' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    async function fetchLearningTelemetry() {
+      const container = document.getElementById('learning-telemetry-container');
+      if (!container) return;
+      try {
+        const res = await fetch('/api/learning/status');
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        const data = await res.json();
+        if (!data.success || !data.status) throw new Error('Invalid status payload');
+        const st = data.status;
+
+        const nextSweepStr = st.schedule?.nextSweepAt ? safeFormatTime(st.schedule.nextSweepAt) : '30m';
+        const lastSweepStr = st.schedule?.lastSweepAt ? safeFormatTime(st.schedule.lastSweepAt) : 'Recently';
+
+        container.innerHTML = `
+          <div class="decision-card" style="padding: 12px 14px; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="badge-enterprise ${st.isRunning ? 'badge-success' : 'badge-warning'}">
+                  ${st.isRunning ? '● ACTIVE SWEEP ENGINE' : '○ ENGINE IDLE'}
+                </span>
+                <span style="font-size: 11px; color: var(--text-secondary);">Cycle: <b>${st.schedule?.sweepIntervalMinutes || 30}m</b></span>
+              </div>
+              <span style="font-size: 10px; color: var(--text-muted);">Last: ${lastSweepStr} • Next: ${nextSweepStr}</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 2px;">
+              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
+                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Sources</div>
+                <div style="font-size: 14px; font-weight: 700; color: #38bdf8;">${st.sourcesCount}</div>
+              </div>
+              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
+                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Patterns</div>
+                <div style="font-size: 14px; font-weight: 700; color: #fbbf24;">${st.patternsCount}</div>
+              </div>
+              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
+                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Proposals</div>
+                <div style="font-size: 14px; font-weight: 700; color: #c084fc;">${st.proposalsCount}</div>
+              </div>
+              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
+                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Promoted</div>
+                <div style="font-size: 14px; font-weight: 700; color: #34d399;">${st.promotedProposalsCount}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        const correlationId = `ERR-TEL-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+        container.innerHTML = `
+          <div class="enterprise-error-banner" role="alert">
+            <div style="display: flex; align-items: flex-start; gap: 10px;">
+              <svg class="lucide-icon" style="color: #fbbf24; margin-top: 2px;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <div style="flex: 1;">
+                <div style="font-weight: 600; font-size: 12px; color: #f4f4f5;">Learning Telemetry Stream Degraded</div>
+                <div style="font-size: 11px; color: #a1a1aa; margin-top: 2px;">
+                  Autonomous learning engine running in local cached mode. Background scheduled sweeps remain active.
+                </div>
+                <div style="font-size: 10px; color: #71717a; margin-top: 4px; font-family: monospace;">
+                  Diagnostic Correlation ID: ${correlationId}
+                </div>
+              </div>
+              <button class="btn-enterprise btn-outline" onclick="fetchLearningTelemetry()" style="padding: 3px 8px; font-size: 10px;">
+                <svg class="lucide-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+                Retry
+              </button>
+            </div>
+          </div>
+        `;
+      }
     }
 
     async function loadProposalsData() {
@@ -7666,27 +9691,41 @@ https://portal.apexfin.com</textarea>
         // Render Scope Authorizations
         if (scopeList) {
           if (draftedEngagements.length === 0) {
-            scopeList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px;">✓ No pending engagement scopes requiring authorization. All active engagements are fully approved.</div>';
+            scopeList.innerHTML = `
+              <div class="decision-card" style="text-align: center; padding: 16px; color: var(--text-muted); align-items: center;">
+                <svg class="lucide-icon" style="color: #34d399;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <div style="font-weight: 500; font-size: 12px; color: var(--text-primary); margin-top: 4px;">All Scopes Fully Authorized</div>
+                <div style="font-size: 11px; color: var(--text-secondary);">No pending client engagement scopes require executive approval.</div>
+              </div>
+            `;
           } else {
             scopeList.innerHTML = draftedEngagements.map(eng => `
-              <div class="proposal-card urgent">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                  <div>
-                    <span class="cyber-tag cyber-tag-draft">REQUIRES EXECUTIVE AUTHORIZATION</span>
-                    <div style="font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px;">${eng.name}</div>
-                    <div style="font-size: 11px; color: var(--accent);">Client: <b>${eng.clientName}</b> • ${eng.workType}</div>
+              <div class="decision-card" style="border-left: 3px solid #fbbf24;">
+                <div class="decision-card-header">
+                  <div class="decision-card-title-group">
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                      <span class="badge-enterprise badge-warning">Scope Authorization</span>
+                      <span class="badge-enterprise badge-default">${(eng.priority || 'HIGH').toUpperCase()} PRIORITY</span>
+                    </div>
+                    <h3 class="decision-card-title" style="margin-top: 4px;">${eng.name}</h3>
+                    <div class="decision-card-meta">
+                      <span>Client: <b>${eng.clientName}</b></span>
+                      <span>Work Type: <b>${eng.workType}</b></span>
+                    </div>
                   </div>
-                  <span class="agent-badge priority-badge-${eng.priority || 'high'}">${(eng.priority || 'HIGH').toUpperCase()}</span>
                 </div>
-                <div style="font-size: 11px; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 6px 10px; border-radius: 6px;">
-                  <b>In-Scope Targets:</b> ${(eng.scope?.targets || []).join(', ')}
+                <div class="decision-card-body">
+                  <div class="decision-justification">
+                    <span style="color: var(--text-secondary); font-weight: 600;">In-Scope Targets:</span> ${(eng.scope?.targets || []).join(', ')}
+                  </div>
                 </div>
-                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
-                  <button class="btn btn-glass" onclick="authorizeEngagementScope('${eng.id}', false); loadProposalsData();" style="padding: 4px 10px; font-size: 11px;">
+                <div class="decision-card-actions">
+                  <button class="btn-enterprise btn-outline" onclick="authorizeEngagementScope('${eng.id}', false); loadProposalsData();">
                     Passive Scope Only
                   </button>
-                  <button class="btn btn-green" onclick="authorizeEngagementScope('${eng.id}', true); loadProposalsData();" style="padding: 4px 10px; font-size: 11px;">
-                    ⚡ Authorize Full Scope & Active Testing
+                  <button class="btn-enterprise btn-primary" onclick="authorizeEngagementScope('${eng.id}', true); loadProposalsData();">
+                    <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                    Authorize Active Testing
                   </button>
                 </div>
               </div>
@@ -7702,31 +9741,72 @@ https://portal.apexfin.com</textarea>
           ];
 
           if (allHires.length === 0) {
-            recList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px;">✓ No active recruitment proposals. Department capacity is balanced across all security initiatives.</div>';
-          } else {
-            recList.innerHTML = allHires.map((hire, idx) => `
-              <div class="proposal-card recruitment">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                  <div>
-                    <span class="cyber-tag cyber-tag-review">${hire.isRec ? 'RECRUITMENT RECOMMENDATION' : 'HIRING REQUISITION'}</span>
-                    <div style="font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px;">${hire.roleTitle || hire.title || 'Security Specialist'}</div>
-                    <div style="font-size: 11px; color: var(--accent-purple);">Department: <b>${hire.department || 'Security Operations'}</b> • Seniority: ${hire.seniority || 'SENIOR'}</div>
-                  </div>
-                  <span class="agent-badge badge-lead">HEADCOUNT +1</span>
-                </div>
-                <div style="font-size: 11px; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 6px 10px; border-radius: 6px;">
-                  <b>Justification / Workload:</b> ${hire.justification || hire.reason || 'Capacity demand exceeds current department headcount.'}
-                  ${hire.requiredSkills ? `<br><b>Required Skills:</b> ${Array.isArray(hire.requiredSkills) ? hire.requiredSkills.join(', ') : hire.requiredSkills}` : ''}
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
-                  <button class="btn btn-green" onclick="approveRecruitmentProposal('${hire.id || hire.requisitionId || idx}', '${hire.department || 'Security Operations'}', '${hire.roleTitle || hire.title || 'Specialist'}')" style="padding: 4px 12px; font-size: 11px;">
-                    ✅ Approve Hire & Build Workstation
-                  </button>
-                </div>
+            recList.innerHTML = `
+              <div class="decision-card" style="text-align: center; padding: 16px; color: var(--text-muted); align-items: center;">
+                <svg class="lucide-icon" style="color: #34d399;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <div style="font-weight: 500; font-size: 12px; color: var(--text-primary); margin-top: 4px;">Department Staffing Balanced</div>
+                <div style="font-size: 11px; color: var(--text-secondary);">No active recruitment requisitions pending executive sign-off.</div>
               </div>
-            `).join('');
+            `;
+          } else {
+            recList.innerHTML = allHires.map((hire, idx) => {
+              const hireId = hire.id || hire.requisitionId || `req-${idx}`;
+              const skillsArray = Array.isArray(hire.requiredSkills) ? hire.requiredSkills : (hire.requiredSkills ? [hire.requiredSkills] : ['Security Recon', 'Vulnerability Assessment', 'Audit']);
+              const skillsHtml = skillsArray.map(s => `<span class="badge-enterprise badge-default">${s}</span>`).join('');
+
+              return `
+                <div class="decision-card" style="border-left: 3px solid #c084fc;">
+                  <div class="decision-card-header">
+                    <div class="decision-card-title-group">
+                      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span class="badge-enterprise badge-purple">${hire.isRec ? 'RECRUITMENT RECOMMENDATION' : 'HIRING REQUISITION'}</span>
+                        <span class="badge-enterprise badge-default">SENIORITY: ${hire.seniority || 'SENIOR'}</span>
+                      </div>
+                      <h3 class="decision-card-title" style="margin-top: 4px;">${hire.roleTitle || hire.title || 'Security Specialist'}</h3>
+                      <div class="decision-card-meta">
+                        <span>Department: <b style="color: #c084fc;">${hire.department || 'Security Operations'}</b></span>
+                      </div>
+                    </div>
+                    <span class="badge-enterprise badge-warning">+1 Headcount</span>
+                  </div>
+
+                  <div class="decision-card-body">
+                    <div class="decision-justification">
+                      <span style="color: var(--text-secondary); font-weight: 600;">Operational Need:</span>
+                      ${hire.justification || hire.reason || 'Capacity demand exceeds current department headcount.'}
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary);">
+                      <span style="font-weight: 600;">Core Competencies:</span>
+                      <div class="decision-skills-row">${skillsHtml}</div>
+                    </div>
+
+                    <div class="decision-consequences-box">
+                      <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                      <div>
+                        <b>Operational Impact:</b> Approval provisions a workstation on the beach deck, allocates background LLM inference capacity, and increments organizational headcount by 1 seat.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="decision-card-actions">
+                    <button class="btn-enterprise btn-outline" onclick="deferRecruitmentProposal('${hireId}', '${hire.roleTitle || hire.title || 'Specialist'}')">
+                      <svg class="lucide-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                      Defer / Review Later
+                    </button>
+                    <button class="btn-enterprise btn-primary" onclick="initiateHireConfirmation('${hireId}', '${hire.department || 'Security Operations'}', '${hire.roleTitle || hire.title || 'Specialist'}', '${hire.seniority || 'SENIOR'}')">
+                      <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                      Approve Hire & Provision Workstation
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('');
           }
         }
+
+        // Fetch continuous learning telemetry
+        fetchLearningTelemetry();
       } catch (err) {
         if (scopeList) scopeList.innerHTML = `<div style="color:#f87171; font-size:12px;">Error: ${err.message}</div>`;
       }
@@ -7995,11 +10075,13 @@ https://portal.apexfin.com</textarea>
       // Room Icon & Name
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(`${rDef.icon} ${rDef.name.toUpperCase()}`, 28, 44);
+      const iconStr = rDef.icon ? `${rDef.icon} ` : '';
+      ctx.fillText(`${iconStr}${rDef.name.toUpperCase()}`, 28, 44);
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 11px monospace';
-      ctx.fillText(`PHYSICAL 3D MEETING ROOM • CAPACITY: ${rDef.capacity} SEATS • ${rDef.type.toUpperCase()}`, 28, 64);
+      const capacity = rDef.capacity || (rDef.seats ? rDef.seats.length : 6);
+      ctx.fillText(`PHYSICAL 3D MEETING ROOM • CAPACITY: ${capacity} SEATS • ${rDef.type.toUpperCase()}`, 28, 64);
 
       // Synchronized IST World Clock in Header Center
       const meetTimeStr = (SimulationClock && SimulationClock.timeString) ? SimulationClock.timeString : '09:00 AM';
@@ -8654,6 +10736,7 @@ https://portal.apexfin.com</textarea>
     function animate() {
       requestAnimationFrame(animate);
       const time = clock.getElapsedTime();
+      const delta = Math.min(0.1, clock.getDelta());
 
       // Gentle Ocean Wave displacement animation
       const pos = waterGeo.attributes.position;
@@ -8674,6 +10757,11 @@ https://portal.apexfin.com</textarea>
         if (entry.voxelChar) {
           entry.voxelChar.setTargetPosition(entry.targetPos);
           if (entry.agent.id === 'mgr-ava' && isManagerVoiceOpen) {
+            if (entry.chairPos && entry.group.position.distanceTo(entry.chairPos) < 1.0) {
+              entry.isSeated = true;
+              entry.group.position.copy(entry.chairPos);
+              entry.voxelChar.setState('sitting');
+            }
             entry.voxelChar.setSpeaking(true, managerVoiceState);
             const lookTarget = (typeof fpController !== 'undefined' && fpController && fpController.enabled)
               ? fpController.position
@@ -8683,23 +10771,58 @@ https://portal.apexfin.com</textarea>
             } else {
               const dx = lookTarget.x - entry.group.position.x;
               const dz = lookTarget.z - entry.group.position.z;
-              entry.voxelChar.setTargetRotation(Math.atan2(dx, dz));
+              const targetAngle = Math.atan2(dx, dz);
+              entry.voxelChar.setTargetRotation(targetAngle);
+              entry.group.rotation.y = targetAngle;
             }
           } else {
             entry.voxelChar.setSpeaking(false);
             if (isMoving) {
+              entry.isSeated = false;
               entry.voxelChar.setState('walking');
-            } else if (entry.agent.status === 'busy' || entry.agent.status === 'working') {
-              entry.voxelChar.setState('typing');
-            } else if (entry.agent.status === 'chilling') {
-              entry.voxelChar.setState('sitting');
-              entry.voxelChar.setHandItemVisible(true);
             } else {
-              entry.voxelChar.setState('idle');
-              entry.voxelChar.setHandItemVisible(false);
+              // Stationary Workplace Behavior & Seating (Phase F)
+              if (entry.agent.status === 'in_meeting') {
+                entry.isSeated = true;
+                entry.voxelChar.setState('meeting');
+                entry.voxelChar.setHandItemVisible(false);
+              } else if (entry.agent.status === 'chilling') {
+                entry.isSeated = true;
+                entry.voxelChar.setState('coffee_break');
+                entry.voxelChar.setHandItemVisible(true);
+              } else if (entry.agent.status === 'busy' || entry.agent.status === 'working') {
+                entry.isSeated = true;
+                // Face the desk and align to chair
+                const targetFacing = entry.deskRot !== undefined ? entry.deskRot + Math.PI : Math.PI;
+                entry.voxelChar.setTargetRotation(targetFacing);
+                entry.group.rotation.y = targetFacing;
+                if (entry.chairPos) entry.group.position.copy(entry.chairPos);
+
+                // Varied workplace activities: typing, using laptop, reading, thinking
+                const actSeed = Math.floor(time * 0.15 + entry.group.position.x * 2.5) % 4;
+                if (actSeed === 0) entry.voxelChar.setState('typing');
+                else if (actSeed === 1) entry.voxelChar.setState('using_laptop');
+                else if (actSeed === 2) entry.voxelChar.setState('reading');
+                else entry.voxelChar.setState('thinking');
+                entry.voxelChar.setHandItemVisible(false);
+              } else {
+                // Available / Waiting at workstation: seated facing desk
+                entry.isSeated = true;
+                const targetFacing = entry.deskRot !== undefined ? entry.deskRot + Math.PI : Math.PI;
+                entry.voxelChar.setTargetRotation(targetFacing);
+                entry.group.rotation.y = targetFacing;
+                if (entry.chairPos) entry.group.position.copy(entry.chairPos);
+
+                // Variety of seated desk activities: reading, using laptop, or sitting
+                const actSeed = Math.floor(time * 0.1 + entry.group.position.x * 3.1) % 3;
+                if (actSeed === 0) entry.voxelChar.setState('reading');
+                else if (actSeed === 1) entry.voxelChar.setState('using_laptop');
+                else entry.voxelChar.setState('sitting');
+                entry.voxelChar.setHandItemVisible(false);
+              }
             }
           }
-          entry.voxelChar.update(0.016, time);
+          entry.voxelChar.update(delta, time);
         } else {
           entry.group.position.lerp(entry.targetPos, 0.05);
 
@@ -8865,7 +10988,7 @@ https://portal.apexfin.com</textarea>
       }
 
       if (typeof fpController !== 'undefined' && fpController && fpController.enabled) {
-        fpController.update(0.016, time);
+        fpController.update(delta, time);
         const active = fpController.getActiveInteractable();
         const hud = document.getElementById('fp-interaction-hud');
         const label = document.getElementById('fp-interaction-label');
@@ -9360,6 +11483,11 @@ https://portal.apexfin.com</textarea>
       }
 
       if (e.key === 'Escape') {
+        const cfm = document.getElementById('confirm-hire-modal');
+        if (cfm && cfm.style.display === 'flex') {
+          closeConfirmHireModal();
+          return;
+        }
         if (typeof isManagerVoiceOpen !== 'undefined' && isManagerVoiceOpen) {
           closeManagerVoice();
           return;
@@ -9496,6 +11624,7 @@ https://portal.apexfin.com</textarea>
       if (modal) {
         modal.style.display = 'flex';
         loadIntegrationsData();
+        loadConnectionsData();
       }
     }
 
@@ -9506,6 +11635,7 @@ https://portal.apexfin.com</textarea>
 
     async function loadIntegrationsData() {
       try {
+        loadConnectionsData();
         const [intRes, catRes] = await Promise.all([
           fetch('/api/integrations'),
           fetch('/api/models/catalog')
@@ -9724,6 +11854,210 @@ https://portal.apexfin.com</textarea>
         }
       } catch (err) {
         alert(`Disconnect failed: ${err.message}`);
+      }
+    }
+
+    /* ==========================================================================
+       PHASE S.0: AI PROVIDER ACCOUNT CONNECTION & AUTHENTICATION CONTROLLER
+       ========================================================================== */
+    let cachedConnections = [];
+
+    async function loadConnectionsData() {
+      const grid = document.getElementById('ai-connections-grid');
+      if (!grid) return;
+      try {
+        const res = await fetch('/api/connections');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.connections)) {
+          cachedConnections = data.connections;
+          renderConnectionCards(cachedConnections);
+        }
+      } catch (err) {
+        console.warn('Failed to load AI connections:', err);
+      }
+    }
+
+    function renderConnectionCards(connections) {
+      const grid = document.getElementById('ai-connections-grid');
+      if (!grid) return;
+
+      const icons = {
+        'antigravity': '⚡',
+        'claude_code': '🧠',
+        'opencode': '💻'
+      };
+
+      const statusColors = {
+        'connected': { border: '#4ade80', bg: 'rgba(74, 222, 128, 0.1)', text: '#4ade80', label: 'CONNECTED' },
+        'auth_required': { border: '#fbbf24', bg: 'rgba(251, 191, 36, 0.1)', text: '#fbbf24', label: 'AUTH REQUIRED' },
+        'not_installed': { border: '#94a3b8', bg: 'rgba(148, 163, 184, 0.1)', text: '#94a3b8', label: 'NOT INSTALLED' },
+        'not_connected': { border: '#38bdf8', bg: 'rgba(56, 189, 248, 0.1)', text: '#38bdf8', label: 'NOT CONNECTED' },
+        'connecting': { border: '#a78bfa', bg: 'rgba(167, 139, 250, 0.1)', text: '#a78bfa', label: 'CONNECTING' },
+        'connection_failed': { border: '#ef4444', bg: 'rgba(239, 68, 68, 0.1)', text: '#ef4444', label: 'CONNECTION FAILED' },
+        'unavailable': { border: '#f87171', bg: 'rgba(248, 113, 113, 0.1)', text: '#f87171', label: 'UNAVAILABLE' }
+      };
+
+      grid.innerHTML = connections.map(conn => {
+        const icon = icons[conn.providerId] || '🤖';
+        const st = statusColors[conn.status] || { border: '#94a3b8', bg: 'rgba(0,0,0,0.3)', text: '#94a3b8', label: conn.status.toUpperCase() };
+        const isConn = conn.status === 'connected';
+
+        const caps = conn.capabilities || {};
+        const capBadges = [
+          caps.coding ? '<span class="pill-badge" style="background:rgba(56,189,248,0.2);color:#38bdf8;">Code</span>' : '',
+          caps.reasoning ? '<span class="pill-badge" style="background:rgba(167,139,250,0.2);color:#a78bfa;">Reason</span>' : '',
+          caps.toolCalling ? '<span class="pill-badge" style="background:rgba(74,222,128,0.2);color:#4ade80;">Tools</span>' : '',
+          caps.subagentExecution ? '<span class="pill-badge" style="background:rgba(251,191,36,0.2);color:#fbbf24;">Subagents</span>' : '',
+          caps.vision ? '<span class="pill-badge" style="background:rgba(236,72,153,0.2);color:#ec4899;">Vision</span>' : '',
+          caps.costAccounting ? '<span class="pill-badge" style="background:rgba(34,197,94,0.2);color:#22c55e;">Cost</span>' : ''
+        ].filter(Boolean).join(' ');
+
+        return `
+          <div class="ai-conn-card" style="background: rgba(10, 15, 30, 0.85); border: 1px solid ${isConn ? 'rgba(74, 222, 128, 0.4)' : 'rgba(255,255,255,0.08)'}; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 20px;">${icon}</span>
+                <div>
+                  <div style="font-weight: 700; color: #fff; font-size: 13px;">${conn.displayName}</div>
+                  <div style="font-size: 10px; color: var(--text-muted); font-family: monospace;">v${conn.version || 'unknown'}</div>
+                </div>
+              </div>
+              <span style="font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 4px; border: 1px solid ${st.border}; color: ${st.text}; background: ${st.bg};">
+                ${st.label}
+              </span>
+            </div>
+
+            <div style="font-size: 10px; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: 6px;">
+              <div><b>Account:</b> ${conn.accountIdentifier || (conn.authenticated ? 'Connected' : 'None')}</div>
+              <div style="margin-top: 2px; color: var(--text-muted); font-size: 9px;">${conn.runtimeVsProviderNote || conn.description}</div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 9px;">
+              ${capBadges}
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--text-muted); border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
+              <span>Models: <b style="color: #fff;">${conn.modelCount || 0}</b></span>
+              <span>Validated: <b style="color: ${conn.lastValidationResult?.success ? '#4ade80' : '#cbd5e1'};">${conn.lastValidationResult ? (conn.lastValidationResult.success ? 'PASS (' + conn.lastValidationResult.latencyMs + 'ms)' : 'FAIL') : 'Pending'}</b></span>
+            </div>
+
+            <div style="display: flex; gap: 6px; margin-top: 4px;">
+              ${!conn.authenticated ? `
+                <button class="btn btn-glass" onclick="openConnectProviderModal('${conn.providerId}')" style="flex: 1; padding: 3px 6px; font-size: 10px; border-color: rgba(56,189,248,0.5); color: #38bdf8;">
+                  Connect
+                </button>
+              ` : `
+                <button class="btn btn-glass" onclick="disconnectProviderUI('${conn.providerId}')" style="flex: 1; padding: 3px 6px; font-size: 10px; border-color: rgba(239,68,68,0.4); color: #f87171;">
+                  Disconnect
+                </button>
+              `}
+              <button class="btn btn-glass" onclick="validateProviderUI('${conn.providerId}')" style="padding: 3px 8px; font-size: 10px; color: #4ade80;">
+                Validate
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function closeConnectProviderModal() {
+      const modal = document.getElementById('connect-provider-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function openConnectProviderModal(providerId) {
+      const conn = cachedConnections.find(c => c.providerId === providerId);
+      const modal = document.getElementById('connect-provider-modal');
+      if (!modal) return;
+
+      document.getElementById('cpm-provider-id').value = providerId;
+      document.getElementById('cpm-title').textContent = `Connect ${conn ? conn.displayName : providerId}`;
+      document.getElementById('cpm-api-key-input').value = '';
+      document.getElementById('cpm-feedback').style.display = 'none';
+
+      const oauthBox = document.getElementById('cpm-oauth-box');
+      const oauthInstructions = document.getElementById('cpm-oauth-instructions');
+      if (conn?.manualOAuthInstructions) {
+        oauthBox.style.display = 'block';
+        oauthInstructions.textContent = conn.manualOAuthInstructions;
+      } else {
+        oauthBox.style.display = 'none';
+      }
+
+      modal.style.display = 'flex';
+    }
+
+    async function submitConnectProvider() {
+      const providerId = document.getElementById('cpm-provider-id').value;
+      const apiKey = document.getElementById('cpm-api-key-input').value.trim();
+      const feedback = document.getElementById('cpm-feedback');
+
+      feedback.style.display = 'block';
+      feedback.style.background = 'rgba(56, 189, 248, 0.15)';
+      feedback.style.color = '#38bdf8';
+      feedback.textContent = 'Authenticating provider...';
+
+      try {
+        const res = await fetch(`/api/connections/${providerId}/connect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey: apiKey || undefined })
+        });
+        const data = await res.json();
+        if (data.success) {
+          feedback.style.background = 'rgba(74, 222, 128, 0.15)';
+          feedback.style.color = '#4ade80';
+          feedback.textContent = `Success: ${data.message}`;
+          setTimeout(() => {
+            closeModal('connect-provider-modal');
+            loadConnectionsData();
+          }, 1200);
+        } else {
+          feedback.style.background = 'rgba(239, 68, 68, 0.15)';
+          feedback.style.color = '#f87171';
+          feedback.textContent = `Error: ${data.error || data.message}`;
+        }
+      } catch (err) {
+        feedback.style.background = 'rgba(239, 68, 68, 0.15)';
+        feedback.style.color = '#f87171';
+        feedback.textContent = `Request failed: ${err.message}`;
+      }
+    }
+
+    async function validateProviderUI(providerId) {
+      try {
+        const res = await fetch(`/api/connections/${providerId}/validate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ live: false })
+        });
+        const data = await res.json();
+        alert(`Validation Result for ${providerId}:\nStatus: ${data.success ? 'SUCCESS (PASS)' : 'FAILED'}\nMessage: ${data.validation?.message || data.error}\nLatency: ${data.validation?.latencyMs || '--'}ms`);
+        loadConnectionsData();
+      } catch (err) {
+        alert(`Validation error: ${err.message}`);
+      }
+    }
+
+    async function disconnectProviderUI(providerId) {
+      if (!confirm(`Are you sure you want to disconnect ${providerId}? This will remove active credentials.`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`/api/connections/${providerId}/disconnect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmRevoke: true })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`Disconnected: ${data.message}`);
+          loadConnectionsData();
+        } else {
+          alert(`Disconnect failed: ${data.error}`);
+        }
+      } catch (err) {
+        alert(`Error: ${err.message}`);
       }
     }
 
@@ -9966,8 +12300,443 @@ https://portal.apexfin.com</textarea>
       }, 30000);
     }
 
+    /* =========================================================================
+       Phase UI Modernization: Settings Center & Command Palette Controllers
+       ========================================================================= */
+
+    // 1. Workspace Switcher Controller
+    function switchWorkspaceTab(tabId) {
+      document.querySelectorAll('.nav-workspace-tab').forEach(t => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
+      const activeTab = document.getElementById('tab-ws-' + tabId);
+      if (activeTab) {
+        activeTab.classList.add('active');
+        activeTab.setAttribute('aria-selected', 'true');
+      }
+
+      if (tabId === 'office') {
+        // Return to 3D beach view, close open modal overlays
+        document.querySelectorAll('.modal').forEach(m => {
+          if (m.id !== 'confirm-hire-modal') m.style.display = 'none';
+        });
+        setCameraView('office');
+      } else if (tabId === 'workspace') {
+        openTaskInspectorModal();
+      } else if (tabId === 'workforce') {
+        const drawer = document.getElementById('agent-drawer');
+        if (drawer && !drawer.classList.contains('open')) {
+          toggleAgentDrawer();
+        }
+      } else if (tabId === 'intelligence') {
+        const drawer = document.getElementById('telemetry-drawer');
+        if (drawer && !drawer.classList.contains('open')) {
+          toggleTelemetryDrawer();
+        }
+      }
+    }
+
+    // 2. Centralized Settings Center Controller
+    const SETTINGS_CATEGORIES_METADATA = {
+      general: { title: 'General Preferences', desc: 'Configure system localization, timezone handling, and browser notifications.' },
+      appearance: { title: 'Appearance & Theme', desc: 'Customize dashboard dark palette tokens, UI density, and animations.' },
+      workspace: { title: 'Workspace & Audio', desc: 'Configure 3D camera defaults, ocean waves soundscape, and drawer persistence.' },
+      providers: { title: 'AI Providers', desc: 'Manage authenticated AI runtime providers, API keys, and connection health.' },
+      models: { title: 'Model Routing', desc: 'Assign default models to executive, lead, and worker roles with failover policies.' },
+      workforce: { title: 'Agents & Workforce', desc: 'Configure agent autonomy limits, workday shifts, and department capacity.' },
+      voice: { title: 'Voice Interface', desc: "Configure Ava Stone's speech synthesizer, microphone gating, and transcriptions." },
+      security: { title: 'Security & Auth', desc: 'Strict controls for ScopeValidator, Executive Grants, and Docker execution isolation.' },
+      integrations: { title: 'Integrations Hub', desc: 'Configure Slack notifications, GitHub webhooks, and reverse engineering bridges.' },
+      learning: { title: 'Memory & Learning', desc: 'Configure three-layer memory retention and governed continuous learning sweeps.' },
+      usage: { title: 'Usage & Budgets', desc: 'Financial guardrails and per-task spend limits to prevent unexpected billing.' },
+      developer: { title: 'Developer & Diagnostics', desc: 'Inspect internal state, export telemetry bundles, and sync Graphify knowledge graph.' }
+    };
+
+    const SettingsManager = {
+      currentCategory: 'general',
+
+      open(category) {
+        const modal = document.getElementById('settings-center-modal');
+        if (!modal) return;
+        modal.style.display = 'flex';
+        this.selectCategory(category || this.currentCategory || 'general');
+      },
+
+      close() {
+        const modal = document.getElementById('settings-center-modal');
+        if (modal) modal.style.display = 'none';
+      },
+
+      selectCategory(categoryId) {
+        if (!SETTINGS_CATEGORIES_METADATA[categoryId]) categoryId = 'general';
+        this.currentCategory = categoryId;
+
+        // Update nav items
+        document.querySelectorAll('.settings-nav-item').forEach(item => {
+          item.classList.remove('active');
+        });
+        const activeNav = document.getElementById('tab-setting-' + categoryId);
+        if (activeNav) activeNav.classList.add('active');
+
+        // Update section views
+        document.querySelectorAll('.settings-section-view').forEach(view => {
+          view.classList.remove('active');
+        });
+        const activeSection = document.getElementById('settings-section-' + categoryId);
+        if (activeSection) activeSection.classList.add('active');
+
+        // Update Contextual Rail
+        const titleEl = document.getElementById('settings-context-title');
+        const descEl = document.getElementById('settings-context-desc');
+        const meta = SETTINGS_CATEGORIES_METADATA[categoryId];
+        if (titleEl && meta) titleEl.textContent = meta.title;
+        if (descEl && meta) descEl.textContent = meta.desc;
+      },
+
+      filterCategories(query) {
+        const q = (query || '').toLowerCase().trim();
+        document.querySelectorAll('.settings-nav-item').forEach(item => {
+          const text = item.textContent.toLowerCase();
+          const match = !q || text.includes(q);
+          item.style.display = match ? 'flex' : 'none';
+        });
+
+        // Also search section labels if query present
+        if (q) {
+          document.querySelectorAll('.settings-section-view').forEach(view => {
+            const hasMatch = view.textContent.toLowerCase().includes(q);
+            if (hasMatch) {
+              const cat = view.id.replace('settings-section-', '');
+              this.selectCategory(cat);
+            }
+          });
+        }
+      },
+
+      applyChange(key, value) {
+        try {
+          localStorage.setItem('beach_settings_' + key, String(value));
+        } catch(e) {}
+
+        // Reactive handlers
+        if (key === 'ambientAudioVolume') {
+          if (typeof oceanGainNode !== 'undefined' && oceanGainNode) {
+            oceanGainNode.gain.value = parseFloat(value);
+          }
+        } else if (key === 'defaultCameraPreset') {
+          if (typeof setCameraView === 'function') {
+            setCameraView(value);
+          }
+        } else if (key === 'density') {
+          if (value === 'compact') {
+            document.documentElement.style.setProperty('--nav-pad-y', '4px');
+            document.documentElement.style.setProperty('--font-base', '12px');
+          } else {
+            document.documentElement.style.removeProperty('--nav-pad-y');
+            document.documentElement.style.removeProperty('--font-base');
+          }
+        }
+
+        window.dispatchEvent(new CustomEvent('beach:setting_changed', {
+          detail: { key, value }
+        }));
+
+        const note = document.getElementById('settings-footer-note');
+        if (note) {
+          note.textContent = `Preference "${key}" updated successfully.`;
+          setTimeout(() => {
+            if (note) note.textContent = 'Client preferences take effect immediately.';
+          }, 2500);
+        }
+      },
+
+      loadPreferences() {
+        try {
+          const timezone = localStorage.getItem('beach_settings_timezone');
+          if (timezone) {
+            const el = document.getElementById('setting-opt-timezone');
+            if (el) el.value = timezone;
+          }
+          const timeFormat = localStorage.getItem('beach_settings_timeFormat');
+          if (timeFormat) {
+            const el = document.getElementById('setting-opt-time-format');
+            if (el) el.value = timeFormat;
+          }
+          const refresh = localStorage.getItem('beach_settings_autoRefreshIntervalSec');
+          if (refresh) {
+            const el = document.getElementById('setting-opt-refresh');
+            if (el) el.value = refresh;
+          }
+          const theme = localStorage.getItem('beach_settings_theme');
+          if (theme) {
+            const el = document.getElementById('setting-opt-theme');
+            if (el) el.value = theme;
+          }
+          const density = localStorage.getItem('beach_settings_density');
+          if (density) {
+            const el = document.getElementById('setting-opt-density');
+            if (el) el.value = density;
+            if (density === 'compact') {
+              document.documentElement.style.setProperty('--nav-pad-y', '4px');
+              document.documentElement.style.setProperty('--font-base', '12px');
+            }
+          }
+          const cam = localStorage.getItem('beach_settings_defaultCameraPreset');
+          if (cam) {
+            const el = document.getElementById('setting-opt-camera');
+            if (el) el.value = cam;
+          }
+          const vol = localStorage.getItem('beach_settings_ambientAudioVolume');
+          if (vol !== null) {
+            const el = document.getElementById('setting-opt-volume');
+            if (el) el.value = Math.round(parseFloat(vol) * 100);
+          }
+        } catch(e) {}
+      },
+
+      save() {
+        const note = document.getElementById('settings-footer-note');
+        if (note) {
+          note.textContent = '✓ All configuration preferences and policies saved successfully.';
+          setTimeout(() => {
+            if (note) note.textContent = 'Client preferences take effect immediately.';
+          }, 3000);
+        }
+      },
+
+      resetDefaults() {
+        try {
+          const keys = ['timezone', 'timeFormat', 'autoRefreshIntervalSec', 'theme', 'density', 'defaultCameraPreset', 'ambientAudioVolume', 'ambientAudioAutoPlay', 'drawerMemory', 'soundAlerts', 'desktopNotifications', 'reducedMotion'];
+          keys.forEach(k => localStorage.removeItem('beach_settings_' + k));
+        } catch(e) {}
+        this.loadPreferences();
+        const note = document.getElementById('settings-footer-note');
+        if (note) {
+          note.textContent = '↺ Settings reset to factory defaults.';
+          setTimeout(() => {
+            if (note) note.textContent = 'Client preferences take effect immediately.';
+          }, 2500);
+        }
+      }
+    };
+
+    // Global Wrapper Functions for HTML Onclick Handlers
+    function openSettingsCenter(cat) { SettingsManager.open(cat); }
+    function closeSettingsCenter() { SettingsManager.close(); }
+    function selectSettingsCategory(cat) { SettingsManager.selectCategory(cat); }
+    function filterSettingsCategories(q) { SettingsManager.filterCategories(q); }
+    function applySettingChange(k, v) { SettingsManager.applyChange(k, v); }
+    function saveSettingsCenter() { SettingsManager.save(); }
+    function resetSettingsDefaults() { SettingsManager.resetDefaults(); }
+
+    // 3. Global Command Palette Controller (Cmd+K / Ctrl+K)
+    const COMMAND_REGISTRY = [
+      // Navigation
+      { id: 'nav-office', title: 'Office View', category: 'Navigation', icon: '🏝️', badge: '1', action: () => { setCameraView('office'); } },
+      { id: 'nav-overview', title: 'Full Island Overview', category: 'Navigation', icon: '🌊', badge: '2', action: () => { setCameraView('overview'); } },
+      { id: 'nav-mission-control', title: 'Mission Control HUD', category: 'Navigation', icon: '🎮', badge: '3', action: () => { setCameraView('mission_control'); } },
+      { id: 'nav-fp', title: 'First-Person Boss Mode', category: 'Navigation', icon: '🚶', badge: 'FP', action: () => { enterFirstPersonMode(); } },
+      { id: 'nav-tasks', title: 'Task Inspector & Mission Board', category: 'Navigation', icon: '📋', badge: 'T', action: () => { openTaskInspectorModal(); } },
+      { id: 'nav-engagements', title: 'Cybersecurity Engagements', category: 'Navigation', icon: '🛡️', badge: 'E', action: () => { openEngagementsModal(); } },
+      { id: 'nav-proposals', title: 'Executive Proposals & Approvals', category: 'Navigation', icon: '⚖️', badge: 'P', action: () => { openProposalsModal(); } },
+      { id: 'nav-roster', title: 'Personnel Directory Drawer', category: 'Navigation', icon: '👥', badge: 'R', action: () => { toggleAgentDrawer(); } },
+      { id: 'nav-stream', title: 'Live Telemetry & Tasks Stream', category: 'Navigation', icon: '⚡', badge: 'S', action: () => { toggleTelemetryDrawer(); } },
+      { id: 'nav-tiki', title: 'Tiki Bar Lounge', category: 'Navigation', icon: '🥥', badge: 'Bar', action: () => { openDrinkModal(); } },
+      { id: 'nav-files', title: 'Island Files & Workspace', category: 'Navigation', icon: '📁', badge: 'Files', action: () => { openWorkspaceModal(); } },
+
+      // Settings Categories
+      { id: 'set-general', title: 'Settings: General Preferences', category: 'Settings', icon: '⚙️', action: () => { openSettingsCenter('general'); } },
+      { id: 'set-appearance', title: 'Settings: Appearance & Theme', category: 'Settings', icon: '🎨', action: () => { openSettingsCenter('appearance'); } },
+      { id: 'set-workspace', title: 'Settings: Workspace & Audio', category: 'Settings', icon: '🏝️', action: () => { openSettingsCenter('workspace'); } },
+      { id: 'set-providers', title: 'Settings: AI Providers', category: 'Settings', icon: '🔌', action: () => { openSettingsCenter('providers'); } },
+      { id: 'set-models', title: 'Settings: Model Routing', category: 'Settings', icon: '🌐', action: () => { openSettingsCenter('models'); } },
+      { id: 'set-workforce', title: 'Settings: Agents & Workforce', category: 'Settings', icon: '👥', action: () => { openSettingsCenter('workforce'); } },
+      { id: 'set-voice', title: 'Settings: Voice Interface', category: 'Settings', icon: '🎙️', action: () => { openSettingsCenter('voice'); } },
+      { id: 'set-security', title: 'Settings: Security & Governance', category: 'Settings', icon: '🛡️', action: () => { openSettingsCenter('security'); } },
+      { id: 'set-integrations', title: 'Settings: Integrations Hub', category: 'Settings', icon: '⚡', action: () => { openSettingsCenter('integrations'); } },
+      { id: 'set-learning', title: 'Settings: Memory & Learning', category: 'Settings', icon: '🧠', action: () => { openSettingsCenter('learning'); } },
+      { id: 'set-usage', title: 'Settings: Usage & Budgets', category: 'Settings', icon: '💰', action: () => { openSettingsCenter('usage'); } },
+      { id: 'set-developer', title: 'Settings: Developer & Diagnostics', category: 'Settings', icon: '🔧', action: () => { openSettingsCenter('developer'); } },
+
+      // Actions
+      { id: 'act-ava', title: 'Talk to Ava Stone (Executive Voice)', category: 'Actions', icon: '👑', badge: 'Enter', action: () => { openManagerVoice(); } },
+      { id: 'act-dispatch', title: 'Dispatch New Autonomous Task', category: 'Actions', icon: '🚀', action: () => { openDispatchModal(); } },
+      { id: 'act-intake', title: 'Intake New Cybersecurity Scope', category: 'Actions', icon: '🎯', action: () => { openEngagementIntakeModal(); } },
+      { id: 'act-hire', title: 'Hire Specialist Agent', category: 'Actions', icon: '➕', action: () => { openHireModal(); } },
+      { id: 'act-sound', title: 'Toggle Ocean Waves Ambient Audio', category: 'Actions', icon: '🔊', action: () => { toggleOceanSound(); } },
+      { id: 'act-slack', title: 'Toggle Slack Communications Drawer', category: 'Actions', icon: '💬', action: () => { toggleSlackDrawer(); } },
+      { id: 'act-fullscreen', title: 'Toggle Fullscreen Mode', category: 'Actions', icon: '⛶', action: () => { toggleFullscreen(); } },
+
+      // Workforce Personnel
+      { id: 'agent-ava', title: 'Ava Stone (Executive Chief Operating Officer)', category: 'Workforce', icon: '👑', action: () => { openManagerVoice(); } },
+      { id: 'agent-marcus', title: 'Marcus Brody (Lead AppSec Engineer)', category: 'Workforce', icon: '👨‍💼', action: () => { openEmployeeInspectorModal('marcus-brody'); } },
+      { id: 'agent-alex', title: 'Alex Chen (Senior Fullstack Developer)', category: 'Workforce', icon: '💻', action: () => { openEmployeeInspectorModal('alex-chen'); } },
+      { id: 'agent-devon', title: 'Devon Vance (Lead Security Auditor)', category: 'Workforce', icon: '🔍', action: () => { openEmployeeInspectorModal('devon-vance'); } },
+      { id: 'agent-maya', title: 'Maya Patel (Chief Architect)', category: 'Workforce', icon: '📐', action: () => { openEmployeeInspectorModal('maya-patel'); } }
+    ];
+
+    const CommandPalette = {
+      isOpen: false,
+      selectedIndex: 0,
+      filteredResults: [],
+
+      open() {
+        const modal = document.getElementById('command-palette-modal');
+        const input = document.getElementById('cmd-palette-input');
+        if (!modal || !input) return;
+
+        this.isOpen = true;
+        modal.style.display = 'flex';
+        input.value = '';
+        input.focus();
+        this.filter('');
+      },
+
+      close() {
+        const modal = document.getElementById('command-palette-modal');
+        if (modal) modal.style.display = 'none';
+        this.isOpen = false;
+      },
+
+      filter(query) {
+        const q = (query || '').toLowerCase().trim();
+        if (!q) {
+          this.filteredResults = [...COMMAND_REGISTRY];
+        } else {
+          this.filteredResults = COMMAND_REGISTRY.filter(item => {
+            return item.title.toLowerCase().includes(q) ||
+                   item.category.toLowerCase().includes(q) ||
+                   item.id.toLowerCase().includes(q);
+          });
+        }
+        this.selectedIndex = 0;
+        this.render();
+      },
+
+      render() {
+        const container = document.getElementById('cmd-palette-results');
+        if (!container) return;
+
+        if (this.filteredResults.length === 0) {
+          container.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">No commands or settings found matching query.</div>';
+          return;
+        }
+
+        // Group by category
+        const groups = {};
+        this.filteredResults.forEach((item, idx) => {
+          if (!groups[item.category]) groups[item.category] = [];
+          groups[item.category].push({ item, idx });
+        });
+
+        let html = '';
+        Object.keys(groups).forEach(cat => {
+          html += `<div class="cmd-group-header">${cat}</div>`;
+          groups[cat].forEach(({ item, idx }) => {
+            const isActive = idx === this.selectedIndex;
+            html += `
+              <div class="cmd-item ${isActive ? 'active-item' : ''}" data-index="${idx}" onclick="CommandPalette.execute(${idx})">
+                <div class="cmd-item-main">
+                  <span class="cmd-item-icon">${item.icon || '⚡'}</span>
+                  <span class="cmd-item-title">${item.title}</span>
+                </div>
+                ${item.badge ? `<kbd class="cmd-item-badge">${item.badge}</kbd>` : ''}
+              </div>
+            `;
+          });
+        });
+
+        container.innerHTML = html;
+
+        // Auto scroll active item into view
+        const activeEl = container.querySelector('.cmd-item.active-item');
+        if (activeEl) {
+          activeEl.scrollIntoView({ block: 'nearest' });
+        }
+      },
+
+      handleKeydown(e) {
+        if (!this.isOpen) return;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (this.filteredResults.length > 0) {
+            this.selectedIndex = (this.selectedIndex + 1) % this.filteredResults.length;
+            this.render();
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (this.filteredResults.length > 0) {
+            this.selectedIndex = (this.selectedIndex - 1 + this.filteredResults.length) % this.filteredResults.length;
+            this.render();
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (this.filteredResults[this.selectedIndex]) {
+            this.execute(this.selectedIndex);
+          }
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          this.close();
+        }
+      },
+
+      execute(index) {
+        const item = this.filteredResults[index];
+        if (item && typeof item.action === 'function') {
+          this.close();
+          try {
+            item.action();
+          } catch(err) {
+            console.error('Command execution failed:', err);
+          }
+        }
+      }
+    };
+
+    function openCommandPalette() { CommandPalette.open(); }
+    function closeCommandPalette() { CommandPalette.close(); }
+    function filterCommandPalette(q) { CommandPalette.filter(q); }
+    function handleCommandPaletteKeydown(e) { CommandPalette.handleKeydown(e); }
+
+    function initSettingsCenter() {
+      SettingsManager.loadPreferences();
+    }
+
+    function initCommandPalette() {
+      // Global shortcut listener for Cmd+K, Ctrl+K, Cmd+, and /
+      window.addEventListener('keydown', (e) => {
+        const isCmdK = (e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K');
+        const isCmdComma = (e.metaKey || e.ctrlKey) && e.key === ',';
+        const isSlash = e.key === '/' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'SELECT';
+
+        if (isCmdK) {
+          e.preventDefault();
+          if (CommandPalette.isOpen) {
+            CommandPalette.close();
+          } else {
+            CommandPalette.open();
+          }
+        } else if (isCmdComma) {
+          e.preventDefault();
+          const modal = document.getElementById('settings-center-modal');
+          if (modal && modal.style.display === 'flex') {
+            closeSettingsCenter();
+          } else {
+            openSettingsCenter();
+          }
+        } else if (isSlash) {
+          e.preventDefault();
+          CommandPalette.open();
+        }
+      });
+    }
+
     // Start
     try { VoiceService.init(); } catch (e) { console.warn('VoiceService init error:', e); }
+    initSettingsCenter();
+    initCommandPalette();
     updateDrawerStates();
     initSchedule();
     initAgents();
@@ -9976,6 +12745,45 @@ https://portal.apexfin.com</textarea>
     initFirstPersonController();
     fetchAndRefreshTaskBoard();
     fetchAndRefreshMeetingRooms();
+    // Development-Only Physics Wireframe Debug Mode
+    let physicsDebugGroup = null;
+    window.__togglePhysicsDebug = function() {
+      if (!physicsDebugGroup) {
+        physicsDebugGroup = new THREE.Group();
+        physicsDebugGroup.name = 'physics_debug_group';
+        const wireMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+        const boundMat = new THREE.LineBasicMaterial({ color: 0xfbbf24 });
+
+        // Add wireframe boxes for obstacles
+        if (typeof fpController !== 'undefined' && fpController && fpController.obstacles) {
+          fpController.obstacles.forEach(obs => {
+            const w = obs.maxX - obs.minX;
+            const d = obs.maxZ - obs.minZ;
+            const h = 1.6;
+            const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d));
+            const line = new THREE.LineSegments(geo, wireMat);
+            line.position.set(obs.minX + w / 2, 2.8 + h / 2, obs.minZ + d / 2);
+            physicsDebugGroup.add(line);
+          });
+        }
+
+        // Add boundary perimeter box
+        const bGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(72, 3, 60));
+        const bLine = new THREE.LineSegments(bGeo, boundMat);
+        bLine.position.set(0, 2.8, 6);
+        physicsDebugGroup.add(bLine);
+
+        scene.add(physicsDebugGroup);
+        physicsDebugGroup.visible = true;
+        console.log('[PhysicsDebug] Wireframe colliders enabled');
+        return true;
+      } else {
+        physicsDebugGroup.visible = !physicsDebugGroup.visible;
+        console.log('[PhysicsDebug] Wireframe colliders visible:', physicsDebugGroup.visible);
+        return physicsDebugGroup.visible;
+      }
+    };
+
     connectWs();
     animate();
   </script>
