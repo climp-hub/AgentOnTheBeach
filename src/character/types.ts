@@ -26,11 +26,18 @@ export type AccessoryType =
 export type CharacterAnimationState = 
   | 'idle'
   | 'walking'
+  | 'running'
   | 'sitting'
   | 'typing'
+  | 'using_laptop'
+  | 'reading'
+  | 'thinking'
+  | 'sitting_down'
+  | 'standing_up'
   | 'talking'
   | 'collaborating'
   | 'meeting'
+  | 'coffee_break'
   | 'waiting'
   | 'interacting';
 

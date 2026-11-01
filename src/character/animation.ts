@@ -47,24 +47,54 @@ export class CharacterAnimationStateMachine {
    * Evaluates kinematics for joints at current elapsedTime.
    * Completely allocation-free.
    */
-  public update(joints: CharacterJoints, deltaTime: number, elapsedTime: number, isMoving: boolean): void {
+  public update(joints: CharacterJoints, deltaTime: number, elapsedTime: number, isMoving: boolean, groundSpeed?: number): void {
     this.stateTime += deltaTime;
     if (this.transitionAlpha < 1.0) {
       this.transitionAlpha = Math.min(1.0, this.transitionAlpha + deltaTime * 5.0);
     }
 
-    // Auto-transition to walking when character is translating
-    const effectiveState = isMoving ? 'walking' : this.currentState;
+    // Seated states must NEVER auto-transition to walking
+    const isSeatedState = (
+      this.currentState === 'sitting' ||
+      this.currentState === 'typing' ||
+      this.currentState === 'using_laptop' ||
+      this.currentState === 'reading' ||
+      this.currentState === 'thinking' ||
+      this.currentState === 'sitting_down' ||
+      this.currentState === 'meeting' ||
+      this.currentState === 'coffee_break'
+    );
+    const effectiveState = (isMoving && !isSeatedState)
+      ? (this.currentState === 'running' ? 'running' : 'walking')
+      : this.currentState;
 
     switch (effectiveState) {
+      case 'running':
+        this.applyRunning(joints, elapsedTime, groundSpeed);
+        break;
       case 'walking':
-        this.applyWalking(joints, elapsedTime);
+        this.applyWalking(joints, elapsedTime, groundSpeed);
         break;
       case 'sitting':
         this.applySitting(joints, elapsedTime);
         break;
+      case 'sitting_down':
+        this.applySittingDown(joints, this.stateTime);
+        break;
+      case 'standing_up':
+        this.applyStandingUp(joints, this.stateTime);
+        break;
       case 'typing':
         this.applyTyping(joints, elapsedTime);
+        break;
+      case 'using_laptop':
+        this.applyUsingLaptop(joints, elapsedTime);
+        break;
+      case 'reading':
+        this.applyReading(joints, elapsedTime);
+        break;
+      case 'thinking':
+        this.applyThinking(joints, elapsedTime);
         break;
       case 'talking':
         this.applyTalking(joints, elapsedTime);
@@ -74,6 +104,9 @@ export class CharacterAnimationStateMachine {
         break;
       case 'meeting':
         this.applyMeeting(joints, elapsedTime);
+        break;
+      case 'coffee_break':
+        this.applyCoffeeBreak(joints, elapsedTime);
         break;
       case 'waiting':
         this.applyWaiting(joints, elapsedTime);
@@ -120,8 +153,11 @@ export class CharacterAnimationStateMachine {
     joints.rightKneePivot.rotation.set(0, 0, 0);
   }
 
-  private applyWalking(joints: CharacterJoints, t: number): void {
-    const phase = t * this.config.walkSpeed;
+  private applyWalking(joints: CharacterJoints, t: number, groundSpeed?: number): void {
+    const effectiveWalkSpeed = (groundSpeed !== undefined && groundSpeed > 0.05)
+      ? Math.min(14.0, Math.max(3.0, this.config.walkSpeed * (groundSpeed / 3.2)))
+      : this.config.walkSpeed;
+    const phase = t * effectiveWalkSpeed;
     const legSwing = Math.sin(phase) * 0.65;
     const armSwing = Math.sin(phase) * 0.65;
     const bob = Math.abs(Math.sin(phase)) * this.config.bobIntensity;
@@ -146,6 +182,35 @@ export class CharacterAnimationStateMachine {
 
     joints.rightHipPivot.rotation.set(legSwing, 0, 0);
     joints.rightKneePivot.rotation.set(legSwing > 0 ? legSwing * 0.85 : 0.05, 0, 0);
+  }
+
+  private applyRunning(joints: CharacterJoints, t: number, groundSpeed?: number): void {
+    const runSpeed = 12.0;
+    const phase = t * runSpeed;
+    const legSwing = Math.sin(phase) * 1.1;
+    const armSwing = Math.sin(phase) * 1.0;
+    const bob = Math.abs(Math.sin(phase)) * 0.18;
+
+    joints.pelvis.position.y = 0.85 + bob;
+    joints.pelvis.rotation.y = Math.sin(phase) * 0.12;
+
+    // Pronounced forward athletic sprint lean
+    joints.torso.rotation.set(0.22, 0, 0);
+    joints.headPivot.rotation.set(-0.12, 0, 0);
+
+    // Dynamic 90-degree bent arm pumping
+    joints.leftShoulderPivot.rotation.set(armSwing * 1.1, 0, 0.08);
+    joints.leftElbowPivot.rotation.set(1.4, 0, 0);
+
+    joints.rightShoulderPivot.rotation.set(-armSwing * 1.1, 0, -0.08);
+    joints.rightElbowPivot.rotation.set(1.4, 0, 0);
+
+    // Deep knee tucks & leg extension
+    joints.leftHipPivot.rotation.set(-legSwing, 0, 0);
+    joints.leftKneePivot.rotation.set(legSwing < 0 ? -legSwing * 1.25 : 0.1, 0, 0);
+
+    joints.rightHipPivot.rotation.set(legSwing, 0, 0);
+    joints.rightKneePivot.rotation.set(legSwing > 0 ? legSwing * 1.25 : 0.1, 0, 0);
   }
 
   private applySitting(joints: CharacterJoints, t: number): void {
@@ -173,6 +238,57 @@ export class CharacterAnimationStateMachine {
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 
+  private applySittingDown(joints: CharacterJoints, stateTime: number): void {
+    const progress = Math.min(1.0, Math.max(0.0, stateTime / 0.6));
+    const smoothProgress = progress * progress * (3 - 2 * progress); // smoothstep
+    
+    // Smooth transition from standing 0.85m to seated 0.52m
+    joints.pelvis.position.y = 0.85 - (0.85 - 0.52) * smoothProgress;
+    joints.pelvis.rotation.set(0, 0, 0);
+
+    // Torso balances center of mass
+    joints.torso.rotation.set(0.18 * Math.sin(smoothProgress * Math.PI), 0, 0);
+    joints.headPivot.rotation.set(0.05, 0, 0);
+
+    // Arms guide downward toward chair arms
+    joints.leftShoulderPivot.rotation.set(-0.55 * smoothProgress, 0, 0.1);
+    joints.leftElbowPivot.rotation.set(0.95 * smoothProgress, 0, 0);
+    joints.rightShoulderPivot.rotation.set(-0.55 * smoothProgress, 0, -0.1);
+    joints.rightElbowPivot.rotation.set(0.95 * smoothProgress, 0, 0);
+
+    // Hips & knees bend into 90 degrees
+    joints.leftHipPivot.rotation.set(-1.57 * smoothProgress, 0, 0.08);
+    joints.leftKneePivot.rotation.set(1.57 * smoothProgress, 0, 0);
+    joints.rightHipPivot.rotation.set(-1.57 * smoothProgress, 0, -0.08);
+    joints.rightKneePivot.rotation.set(1.57 * smoothProgress, 0, 0);
+  }
+
+  private applyStandingUp(joints: CharacterJoints, stateTime: number): void {
+    const progress = Math.min(1.0, Math.max(0.0, stateTime / 0.6));
+    const smoothProgress = progress * progress * (3 - 2 * progress); // smoothstep
+    const invProgress = 1.0 - smoothProgress;
+
+    // Smooth transition from seated 0.52m to standing 0.85m
+    joints.pelvis.position.y = 0.52 + (0.85 - 0.52) * smoothProgress;
+    joints.pelvis.rotation.set(0, 0, 0);
+
+    // Torso push-off impulse
+    joints.torso.rotation.set(0.20 * Math.sin(invProgress * Math.PI), 0, 0);
+    joints.headPivot.rotation.set(0.02, 0, 0);
+
+    // Arms push off chair armrests
+    joints.leftShoulderPivot.rotation.set(-0.55 * invProgress, 0, 0.05);
+    joints.leftElbowPivot.rotation.set(0.95 * invProgress, 0, 0);
+    joints.rightShoulderPivot.rotation.set(-0.55 * invProgress, 0, -0.05);
+    joints.rightElbowPivot.rotation.set(0.95 * invProgress, 0, 0);
+
+    // Hips & knees extend to straight standing
+    joints.leftHipPivot.rotation.set(-1.57 * invProgress, 0, 0.04);
+    joints.leftKneePivot.rotation.set(1.57 * invProgress, 0, 0);
+    joints.rightHipPivot.rotation.set(-1.57 * invProgress, 0, -0.04);
+    joints.rightKneePivot.rotation.set(1.57 * invProgress, 0, 0);
+  }
+
   private applyTyping(joints: CharacterJoints, t: number): void {
     // Seated posture at workstation
     joints.pelvis.position.y = 0.52;
@@ -196,6 +312,106 @@ export class CharacterAnimationStateMachine {
     joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
     joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightKneePivot.rotation.set(1.57, 0, 0);
+  }
+
+  private applyUsingLaptop(joints: CharacterJoints, t: number): void {
+    joints.pelvis.position.y = 0.52;
+    joints.pelvis.rotation.set(0, 0, 0);
+
+    // Torso leaned forward focused on compact laptop
+    joints.torso.rotation.set(0.14, 0, 0);
+    joints.headPivot.rotation.set(0.26, Math.sin(t * 1.8) * 0.03, 0);
+
+    // Hands positioned closer together over laptop trackpad and compact keys
+    const tapL = Math.sin(t * (this.config.typingSpeed * 0.9)) * 0.05;
+    const tapR = Math.cos(t * (this.config.typingSpeed * 0.9)) * 0.05;
+
+    joints.leftShoulderPivot.rotation.set(-0.72 + tapL, 0.22, 0.08);
+    joints.leftElbowPivot.rotation.set(1.25 + tapL, 0, 0);
+
+    joints.rightShoulderPivot.rotation.set(-0.72 + tapR, -0.22, -0.08);
+    joints.rightElbowPivot.rotation.set(1.25 + tapR, 0, 0);
+
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+    joints.leftKneePivot.rotation.set(1.57, 0, 0);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightKneePivot.rotation.set(1.57, 0, 0);
+  }
+
+  private applyReading(joints: CharacterJoints, t: number): void {
+    joints.pelvis.position.y = 0.52;
+    joints.pelvis.rotation.set(0, 0, 0);
+
+    // Relaxed seated posture against chair backrest
+    joints.torso.rotation.set(-0.04, 0, 0);
+    // Head scans document left-to-right
+    const scan = Math.sin(t * 0.8) * 0.12;
+    joints.headPivot.rotation.set(0.24, scan, 0);
+
+    // Left arm rests casually on desk, right arm rests on mouse / desk corner
+    joints.leftShoulderPivot.rotation.set(-0.45, 0.1, 0.1);
+    joints.leftElbowPivot.rotation.set(0.85, 0, 0);
+
+    joints.rightShoulderPivot.rotation.set(-0.48, -0.08, -0.1);
+    joints.rightElbowPivot.rotation.set(0.9, 0, 0);
+
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+    joints.leftKneePivot.rotation.set(1.57, 0, 0);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightKneePivot.rotation.set(1.57, 0, 0);
+  }
+
+  private applyThinking(joints: CharacterJoints, t: number): void {
+    joints.pelvis.position.y = 0.52;
+    joints.pelvis.rotation.set(0, 0, 0);
+
+    // Contemplative posture: torso tilted slightly back
+    joints.torso.rotation.set(-0.06, Math.sin(t * 0.5) * 0.04, 0);
+    // Head tilted up and sideways
+    joints.headPivot.rotation.set(-0.14, 0.16 + Math.sin(t * 0.7) * 0.05, 0.08);
+
+    // Right arm raised with hand to chin/temple
+    joints.rightShoulderPivot.rotation.set(-1.15, -0.25, -0.2);
+    joints.rightElbowPivot.rotation.set(1.65, 0, 0);
+
+    // Left arm resting across abdomen / armrest
+    joints.leftShoulderPivot.rotation.set(-0.4, 0.3, 0.15);
+    joints.leftElbowPivot.rotation.set(1.1, 0, 0);
+
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+    joints.leftKneePivot.rotation.set(1.57, 0, 0);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightKneePivot.rotation.set(1.57, 0, 0);
+  }
+
+  private applyCoffeeBreak(joints: CharacterJoints, t: number): void {
+    joints.pelvis.position.y = 0.52;
+    joints.pelvis.rotation.set(0, 0, 0);
+
+    // Relaxed lounge posture
+    const breath = Math.sin(t * 1.8) * 0.015;
+    joints.torso.rotation.set(-0.08, 0, 0);
+    joints.headPivot.rotation.set(0.02, Math.sin(t * 0.6) * 0.12, 0);
+
+    // Right hand brings coffee mug up to sip periodically
+    const sipCycle = Math.sin(t * 1.2);
+    if (sipCycle > 0.4) {
+      const sipT = (sipCycle - 0.4) / 0.6;
+      joints.rightShoulderPivot.rotation.set(-0.8 - sipT * 0.4, 0.1, -0.15);
+      joints.rightElbowPivot.rotation.set(1.2 + sipT * 0.4, 0, 0);
+    } else {
+      joints.rightShoulderPivot.rotation.set(-0.5, 0, -0.12);
+      joints.rightElbowPivot.rotation.set(0.9, 0, 0);
+    }
+
+    // Left arm resting comfortably on sofa / table
+    joints.leftShoulderPivot.rotation.set(-0.35, 0, 0.15);
+    joints.leftElbowPivot.rotation.set(0.7, 0, 0);
+
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.08);
+    joints.leftKneePivot.rotation.set(1.57, 0, 0);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 

@@ -587,6 +587,9 @@ export class VoxelCharacter implements IVoxelCharacter {
     const dist = this.group.position.distanceTo(this.targetPosition);
     const isMoving = dist > 0.25;
 
+    const prevX = this.group.position.x;
+    const prevZ = this.group.position.z;
+
     if (isMoving) {
       this.group.position.lerp(this.targetPosition, Math.min(1.0, deltaTime * 4.0));
       // Face motion direction
@@ -605,8 +608,12 @@ export class VoxelCharacter implements IVoxelCharacter {
       this.group.rotation.y += diff * Math.min(1.0, deltaTime * 6.0);
     }
 
-    // 2. Animate Joints via state machine
-    this.animStateMachine.update(this.joints, deltaTime, elapsedTime, isMoving);
+    const actualGroundSpeed = isMoving
+      ? Math.sqrt((this.group.position.x - prevX) ** 2 + (this.group.position.z - prevZ) ** 2) / Math.max(0.0001, deltaTime)
+      : 0;
+
+    // 2. Animate Joints via state machine with synchronized ground speed
+    this.animStateMachine.update(this.joints, deltaTime, elapsedTime, isMoving, actualGroundSpeed);
 
     // 3. Overhead Halo animation
     this.haloMesh.rotation.z += deltaTime * 1.5;

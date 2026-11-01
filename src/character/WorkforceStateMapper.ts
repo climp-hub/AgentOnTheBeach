@@ -1,4 +1,4 @@
-import { AgentProfile, Task } from '../core/types';
+import { AgentProfile, EvidenceVerdict, Task } from '../core/types';
 import { CharacterAnimationState } from './types';
 
 export interface EmployeeVisualState {
@@ -22,6 +22,7 @@ export interface EmployeeVisualState {
   progressPercent?: number;
   recentActivity?: string;
   deliverableSnippet?: string;
+  evidenceVerdict?: EvidenceVerdict; // Phase P: Evidence verification verdict
 }
 
 export class WorkforceStateMapper {
@@ -319,6 +320,42 @@ export class WorkforceStateMapper {
         activeTask.executionStatus === 'completed'
       )
     ) {
+      let verdict = activeTask.evidence?.verdict || activeTask.evidenceVerdict;
+
+      const hasSubstantiveDeliverable = Boolean(
+        activeTask.deliverable && 
+        activeTask.deliverable.trim().length > 10 && 
+        !/^(done|completed|ok|finished|exit 0)\s*$/i.test(activeTask.deliverable.trim())
+      );
+
+      // If deliverable was subsequently supplied on an unproven task created without deliverable
+      if (hasSubstantiveDeliverable && verdict === 'unproven' && activeTask.evidence?.proofSummary?.includes('without verified deliverable')) {
+        verdict = 'proven';
+      }
+
+      let haloColor = 0x4ade80; // Green default
+      let haloHexStr = '#4ade80';
+      let statusBadge = '✓ COMPLETED (READY)';
+
+      if (verdict === 'proven') {
+        haloColor = 0x4ade80;
+        haloHexStr = '#4ade80';
+        statusBadge = '✓ COMPLETED (PROVEN)';
+      } else if (verdict === 'unproven') {
+        haloColor = 0xfbbf24; // Amber warning
+        haloHexStr = '#fbbf24';
+        statusBadge = '⚠️ COMPLETED (UNPROVEN)';
+      } else if (verdict === 'open') {
+        haloColor = 0x38bdf8; // Cyan / Verifying
+        haloHexStr = '#38bdf8';
+        statusBadge = '⏳ COMPLETED (VERIFYING)';
+      } else {
+        // Legacy completed task without explicit evidence record
+        haloColor = 0x4ade80;
+        haloHexStr = '#4ade80';
+        statusBadge = '✓ COMPLETED (READY)';
+      }
+
       return {
         employeeId,
         employeeName,
@@ -326,9 +363,9 @@ export class WorkforceStateMapper {
         role,
         model,
         animationState: 'idle',
-        haloColor: 0x4ade80, // Green
-        haloHexStr: '#4ade80',
-        statusBadge: '✓ COMPLETED (READY)',
+        haloColor,
+        haloHexStr,
+        statusBadge,
         isMoving: false,
         isSitting: false,
         handItemVisible: false,
@@ -339,7 +376,8 @@ export class WorkforceStateMapper {
         blockReason: undefined,
         progressPercent: 100,
         recentActivity: recentActivity || `Delivered ${activeTask.title}`,
-        deliverableSnippet: activeTask.deliverable?.slice(0, 160)
+        deliverableSnippet: activeTask.deliverable?.slice(0, 160),
+        evidenceVerdict: verdict
       };
     }
 
