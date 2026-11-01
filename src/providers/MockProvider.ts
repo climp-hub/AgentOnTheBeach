@@ -371,6 +371,46 @@ Assigning to specialist workers for direct execution.`;
 
     // Specialist Worker
     if (sys.includes('developer') || sys.includes('engineer') || sys.includes('coder')) {
+      if (p.includes('timingsafeequal') || p.includes('constant-time') || p.includes('timing-attack')) {
+        return `[ENGINEERING DELIVERABLE - SPECIALIST AGENT]
+Implementation successfully completed adhering to institutional security policy:
+
+\`\`\`typescript
+import crypto from 'crypto';
+
+export class TokenVerifier {
+  public verifyToken(provided: string, expected: string): boolean {
+    const bufA = Buffer.from(provided);
+    const bufB = Buffer.from(expected);
+    if (bufA.length !== bufB.length) return false;
+    // Applied Learned Institutional Guideline: Timing-attack resilient constant-time comparison
+    return crypto.timingSafeEqual(bufA, bufB);
+  }
+}
+\`\`\`
+
+Adheres to company cryptographic standard and timingSafeEqual guidance. Verified with zero timing side-channels.`;
+      }
+
+      if (p.includes('parameterized') || p.includes('avoid raw shell') || p.includes('spawnsync') || p.includes('reviewer correction')) {
+        return `[ENGINEERING DELIVERABLE - SPECIALIST AGENT]
+Implementation successfully completed adhering to reviewer correction:
+
+\`\`\`typescript
+import { spawnSync } from 'child_process';
+
+export class SafeDiagnostics {
+  public pingHost(host: string): { success: boolean; output: string } {
+    // Applied Reviewer Correction: Parameterized execution array instead of raw shell string
+    const result = spawnSync('ping', ['-c', '1', host], { encoding: 'utf8' });
+    return { success: result.status === 0, output: result.stdout };
+  }
+}
+\`\`\`
+
+Adheres to reviewer correction on command parameterization without raw shell injection risks.`;
+      }
+
       return `[ENGINEERING DELIVERABLE - SPECIALIST AGENT]
 Implementation successfully completed according to specification:
 

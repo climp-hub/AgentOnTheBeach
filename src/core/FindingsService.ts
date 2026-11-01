@@ -10,7 +10,8 @@ import {
   FindingSeverity, 
   FindingReviewStatus, 
   EngagementDeliverableRef,
-  SecurityEngagement
+  SecurityEngagement,
+  FindingVerdict
 } from './types';
 
 export class FindingsService {
@@ -53,6 +54,8 @@ export class FindingsService {
   public createFinding(params: {
     engagementId: string;
     taskId?: string;
+    hypothesisId?: string; // Phase P: Link to tested SecurityHypothesis
+    verdict?: FindingVerdict;
     title: string;
     severity?: FindingSeverity;
     cvssScore?: number;
@@ -69,6 +72,23 @@ export class FindingsService {
       throw new Error(`Engagement "${params.engagementId}" not found.`);
     }
 
+    // Phase P: Verifiable proof validation - do not treat an empty log or exit code 0 alone as proof
+    const poc = (params.proofOfConcept || '').trim();
+    if (!poc || /^(exit 0|success|ok|passed|\s*)$/i.test(poc)) {
+      throw new Error('Verifiable Proof Violation: A process exit 0 or generic confirmation alone does not constitute proof of a security finding.');
+    }
+
+    // Phase P: If hypothesisId is provided, verify it exists and belongs to this engagement
+    if (params.hypothesisId) {
+      const hyp = this.engagements.getHypothesis(params.hypothesisId);
+      if (!hyp) {
+        throw new Error(`Hypothesis with ID "${params.hypothesisId}" not found.`);
+      }
+      if (hyp.engagementId !== params.engagementId) {
+        throw new Error(`Hypothesis "${params.hypothesisId}" belongs to engagement "${hyp.engagementId}", not "${params.engagementId}".`);
+      }
+    }
+
     // Scope Compliance: affectedAsset must be in approved engagement scope
     const scopeCheck = ScopeValidator.validate(params.affectedAsset, engagement.scope, false);
     if (!scopeCheck.allowed) {
@@ -78,6 +98,11 @@ export class FindingsService {
     const author = this.org.getAgent(params.authorId);
     if (!author) {
       throw new Error(`Author agent "${params.authorId}" not found in organization.`);
+    }
+
+    // Phase Q.1: Reviewer-class agents cannot author findings (independent QA / review role only)
+    if (author.profile.isReviewerClass || author.profile.agentClass === 'reviewer') {
+      throw new Error(`Reviewer Class Invariant: Reviewer agent "${author.profile.name}" (${author.profile.id}) cannot author findings; reviewer agents conduct independent review only.`);
     }
 
     // Determine CVSS and severity
@@ -91,6 +116,8 @@ export class FindingsService {
       id,
       engagementId: params.engagementId,
       taskId: params.taskId,
+      hypothesisId: params.hypothesisId,
+      verdict: params.verdict || (severity as FindingVerdict),
       title: params.title,
       severity,
       cvssScore: cvss,
@@ -109,6 +136,13 @@ export class FindingsService {
 
     this.findings.set(id, finding);
     this.engagements.linkFinding(params.engagementId, id);
+    if (params.hypothesisId) {
+      this.engagements.linkHypothesisFinding(params.hypothesisId, id);
+      // Link hypothesis to the drafted finding and keep state in 'testing' pending independent QA review
+      this.engagements.updateHypothesisState(params.hypothesisId, 'testing', {
+        findingId: id
+      });
+    }
     this.persist();
 
     this.bus.emit('office_event', {
@@ -143,10 +177,16 @@ export class FindingsService {
     feedback: string;
     adjustedCvssScore?: number;
     adjustedSeverity?: FindingSeverity;
+    callerAuth?: { authenticatedAgentId?: string };
   }): SecurityFinding {
     const finding = this.findings.get(params.findingId);
     if (!finding) {
       throw new Error(`Security Finding "${params.findingId}" not found.`);
+    }
+
+    // Phase Q.1: Reviewer Impersonation Guard
+    if (params.callerAuth?.authenticatedAgentId && params.callerAuth.authenticatedAgentId !== params.reviewerId) {
+      throw new Error(`Reviewer Impersonation Violation: Caller identity "${params.callerAuth.authenticatedAgentId}" cannot review finding as "${params.reviewerId}".`);
     }
 
     // Strict Independent QA Constraint: Author CANNOT be the reviewer!
@@ -179,6 +219,24 @@ export class FindingsService {
 
     finding.updatedAt = new Date().toISOString();
     this.persist();
+
+    // Phase P: Update linked hypothesis state strictly upon QA decision
+    if (finding.hypothesisId) {
+      if (params.decision === 'approved') {
+        this.engagements.updateHypothesisState(finding.hypothesisId, 'confirmed', {
+          findingId: finding.id,
+          verdict: finding.verdict || (finding.severity as FindingVerdict)
+        });
+      } else if (params.decision === 'rejected') {
+        this.engagements.updateHypothesisState(finding.hypothesisId, 'inconclusive', {
+          blockerReason: `Finding rejected in peer review: ${params.feedback}`
+        });
+      } else if (params.decision === 'changes_requested') {
+        this.engagements.updateHypothesisState(finding.hypothesisId, 'needs_info', {
+          blockerReason: `Changes requested in peer review: ${params.feedback}`
+        });
+      }
+    }
 
     this.bus.emit('office_event', {
       id: Math.random().toString(36).substring(2, 9),

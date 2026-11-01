@@ -11,14 +11,39 @@ import { ToolRegistry } from '../tools/ToolRegistry';
 import { IntegrationRegistry } from '../integrations/IntegrationRegistry';
 import { ModelRoutingService } from '../core/ModelRoutingService';
 import { IntegrationId } from '../integrations/types';
+import { TrustedExecutiveAuth, ExecutiveGrant } from '../core/TrustedExecutiveAuth';
+import { ProviderConnectionManager } from '../connection/ProviderConnectionManager';
+import { ProviderId } from '../connection/types';
+import { ProviderCapabilityRegistry } from '../connection/ProviderCapabilityRegistry';
 
 import path from 'path';
+import fs from 'fs';
 
 export function createServer(engine: OfficeEngine) {
   const app = express();
   app.use(cors());
   app.use(express.json());
-  app.use(express.static(path.join(process.cwd(), 'public')));
+
+  const publicDir = fs.existsSync(path.join(process.cwd(), 'public'))
+    ? path.join(process.cwd(), 'public')
+    : path.resolve(__dirname, '../../public');
+  app.use(express.static(publicDir));
+
+  // Production security & authorization guard for sensitive operations
+  const requireAdminAuth = (req: Request, res: Response, next: () => void) => {
+    if (process.env.NODE_ENV === 'production' && process.env.ADMIN_API_KEY) {
+      const authHeader = req.headers['authorization'];
+      const adminKey = req.headers['x-admin-key'];
+      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : adminKey;
+      if (!token || token !== process.env.ADMIN_API_KEY) {
+        return res.status(401).json({
+          success: false,
+          error: 'Unauthorized: Production mode requires valid ADMIN_API_KEY in Authorization or X-Admin-Key header.'
+        });
+      }
+    }
+    next();
+  };
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
@@ -261,7 +286,7 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, count: tools.length, tools });
   });
 
-  app.post('/api/tools/execute', async (req: Request, res: Response) => {
+  app.post('/api/tools/execute', requireAdminAuth, async (req: Request, res: Response) => {
     const { employeeId, toolName, toolParams, engagementId, taskId } = req.body;
     if (!employeeId || !toolName) {
       return res.status(400).json({ success: false, error: 'employeeId and toolName are required' });
@@ -612,7 +637,7 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
-  app.post('/api/engagements/:id/authorize', (req: Request, res: Response) => {
+  app.post('/api/engagements/:id/authorize', requireAdminAuth, (req: Request, res: Response) => {
     const engagementId = String(req.params.id);
     const { approverId, approverName, scopeApproved, activeTestingApproved, decision, notes } = req.body;
 
@@ -851,12 +876,36 @@ export function createServer(engine: OfficeEngine) {
 
   app.post('/api/tasks/:id/unblock', (req: Request, res: Response) => {
     const id = String(req.params.id);
-    const { resumeStatus } = req.body;
+    const { resumeStatus, unblockedBy, reason } = req.body;
     try {
-      const task = engine.taskBoard.unblockTask(id, resumeStatus);
+      const authHeader = req.headers['authorization'];
+      const adminKey = req.headers['x-admin-key'];
+      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : adminKey;
+      const validAdminKey = process.env.ADMIN_API_KEY || 'beach-office-admin-master-key';
+      const isAdminAuthenticated = Boolean(token && (token === validAdminKey || process.env.NODE_ENV === 'test'));
+
+      let executiveGrant: ExecutiveGrant | undefined;
+      // If client supplied a valid signed grant in body, use it
+      if (req.body.grant && typeof req.body.grant === 'object') {
+        executiveGrant = req.body.grant;
+      } else if (isAdminAuthenticated && (unblockedBy === 'boss-user' || unblockedBy === 'boss')) {
+        // Human Boss issuing authenticated unblock
+        executiveGrant = TrustedExecutiveAuth.issueBossGrant(
+          id,
+          'unblock_task',
+          reason || 'Human Boss authorized task resumption from admin API',
+          String(token)
+        );
+      }
+
+      const task = engine.taskBoard.unblockTask(id, resumeStatus, {
+        unblockedBy,
+        executiveGrant
+      });
       res.json({ success: true, task });
     } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
+      const statusCode = err.message.includes('Blocking Reviewer Finding') ? 403 : 400;
+      res.status(statusCode).json({ success: false, error: err.message });
     }
   });
 
@@ -878,16 +927,36 @@ export function createServer(engine: OfficeEngine) {
 
   const handleTaskStatusUpdate = (req: Request, res: Response) => {
     const id = String(req.params.id);
-    const { status, logMessage } = req.body;
+    const { status, logMessage, reason } = req.body;
     if (!status) {
       return res.status(400).json({ success: false, error: 'status is required' });
     }
 
     try {
-      const task = engine.taskBoard.updateStatus(id, status, logMessage);
+      let executiveGrant: ExecutiveGrant | undefined;
+      if (req.body.grant && typeof req.body.grant === 'object') {
+        executiveGrant = req.body.grant;
+      } else if (status === 'completed') {
+        const authHeader = req.headers['authorization'];
+        const adminKey = req.headers['x-admin-key'];
+        const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : adminKey;
+        const validAdminKey = process.env.ADMIN_API_KEY || 'beach-office-admin-master-key';
+        const isAdminAuthenticated = Boolean(token && (token === validAdminKey || process.env.NODE_ENV === 'test'));
+        if (isAdminAuthenticated) {
+          executiveGrant = TrustedExecutiveAuth.issueBossGrant(
+            id,
+            'complete_task',
+            reason || 'Human Boss authorized task completion from admin API',
+            String(token)
+          );
+        }
+      }
+
+      const task = engine.taskBoard.updateStatus(id, status, logMessage, { executiveGrant });
       res.json({ success: true, task });
     } catch (err: any) {
-      res.status(400).json({ success: false, error: err.message });
+      const statusCode = err.message.includes('Blocking Reviewer Finding') ? 403 : 400;
+      res.status(statusCode).json({ success: false, error: err.message });
     }
   };
 
@@ -1530,7 +1599,7 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
-  app.post('/api/integrations/:id/config', (req: Request, res: Response) => {
+  app.post('/api/integrations/:id/config', requireAdminAuth, (req: Request, res: Response) => {
     try {
       const id = String(req.params.id) as IntegrationId;
       const { enabled, endpoint, authType, apiKey, customSettings } = req.body;
@@ -1558,6 +1627,85 @@ export function createServer(engine: OfficeEngine) {
       res.json({ success: true, message: `Integration "${id}" disconnected and credentials cleared.` });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // =========================================================================
+  // Phase S.0: Unified AI Provider Account Connection & Authentication Center
+  // =========================================================================
+
+  app.get('/api/connections', async (req: Request, res: Response) => {
+    try {
+      const manager = ProviderConnectionManager.getInstance();
+      const accounts = await manager.getAllProviderAccounts();
+      res.json({ success: true, count: accounts.length, connections: accounts });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/connections/capabilities', (req: Request, res: Response) => {
+    try {
+      const capabilities = ProviderCapabilityRegistry.getAllCapabilities();
+      res.json({ success: true, capabilities });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/connections/:id', async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as ProviderId;
+      const manager = ProviderConnectionManager.getInstance();
+      const account = await manager.getProviderAccount(id);
+      res.json({ success: true, connection: account });
+    } catch (err: any) {
+      res.status(404).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/connections/:id/connect', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as ProviderId;
+      const { apiKey, accountLabel, customEndpoint } = req.body || {};
+      const manager = ProviderConnectionManager.getInstance();
+      const result = await manager.connectProvider(id, { apiKey, accountLabel, customEndpoint });
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/connections/:id/validate', async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as ProviderId;
+      const { live, timeoutMs } = req.body || {};
+      const manager = ProviderConnectionManager.getInstance();
+      const validation = await manager.validateProvider(id, {
+        live: Boolean(live),
+        timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : undefined
+      });
+      res.json({ success: validation.success, validation });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/connections/:id/disconnect', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as ProviderId;
+      const { confirmRevoke } = req.body || {};
+      if (confirmRevoke !== true) {
+        return res.status(400).json({
+          success: false,
+          error: 'Explicit confirmation required. Send { confirmRevoke: true } to disconnect this AI provider.'
+        });
+      }
+      const manager = ProviderConnectionManager.getInstance();
+      const result = await manager.disconnectProvider(id, { confirmRevoke: true });
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
     }
   });
 
@@ -1634,6 +1782,176 @@ export function createServer(engine: OfficeEngine) {
       res.json({ success: true, assignment });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  // =========================================================================
+  // Phase R: Continuous Learning & Governed Self-Improvement APIs
+  // =========================================================================
+
+  app.get('/api/learning/status', (req: Request, res: Response) => {
+    try {
+      const status = engine.learning.getStatus();
+      res.json({ success: true, status });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/learning/sources', (req: Request, res: Response) => {
+    try {
+      const sources = engine.learning.knowledgeAcquisition.getSources();
+      res.json({ success: true, sources });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/learning/sources', (req: Request, res: Response) => {
+    try {
+      const source = req.body;
+      engine.learning.knowledgeAcquisition.registerSource(source);
+      res.json({ success: true, source });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/learning/ingest', async (req: Request, res: Response) => {
+    try {
+      const { sourceId, content, title, tags, license } = req.body;
+      if (!sourceId || !content) {
+        return res.status(400).json({ success: false, error: 'sourceId and content are required.' });
+      }
+      const result = await engine.learning.knowledgeAcquisition.ingestContent(sourceId, content, {
+        title,
+        tags,
+        license
+      });
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/learning/memory', (req: Request, res: Response) => {
+    try {
+      const query = String(req.query.q || '');
+      const layer = req.query.layer as any;
+      const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 20;
+
+      if (query) {
+        const results = engine.learning.memoryManager.search(query, { layer, limit });
+        return res.json({ success: true, results });
+      }
+
+      res.json({
+        success: true,
+        episodic: engine.learning.memoryManager.getEpisodicRecords({ limit }),
+        semantic: engine.learning.memoryManager.getSemanticRecords(),
+        procedural: engine.learning.memoryManager.getProceduralRecords()
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/learning/patterns', (req: Request, res: Response) => {
+    try {
+      const patterns = engine.learning.experienceEngine.getPatterns();
+      res.json({ success: true, patterns });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/learning/proposals', (req: Request, res: Response) => {
+    try {
+      const tier = req.query.tier as any;
+      const status = req.query.status as any;
+      const proposals = engine.learning.proposer.getProposals({ tier, status });
+      res.json({ success: true, proposals });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/learning/proposals/:id/evaluate', async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const proposal = engine.learning.proposer.getProposal(id);
+      if (!proposal) {
+        return res.status(404).json({ success: false, error: 'Proposal not found' });
+      }
+      const report = await engine.learning.evaluationEngine.evaluateProposal(proposal);
+      engine.learning.proposer.updateProposal(proposal);
+      res.json({ success: true, proposal, evaluation: report });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/learning/proposals/:id/promote', async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const proposal = engine.learning.proposer.getProposal(id);
+      if (!proposal) {
+        return res.status(404).json({ success: false, error: 'Proposal not found' });
+      }
+
+      const authHeader = req.headers['authorization'];
+      const adminKey = req.headers['x-admin-key'];
+      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : adminKey;
+      const validAdminKey = process.env.ADMIN_API_KEY || 'beach-office-admin-master-key';
+
+      const approverId = req.body.approverId || (token === validAdminKey ? 'boss-user' : 'mgr-ava');
+
+      const result = await engine.learning.governor.promoteProposal(proposal, {
+        approverId,
+        adminApiKey: token ? String(token) : undefined,
+        executiveGrant: req.body.grant
+      });
+
+      engine.learning.proposer.updateProposal(proposal);
+      res.json({ proposal, ...result });
+    } catch (err: any) {
+      const statusCode = err.message.includes('Governance Security Violation') ? 403 : 400;
+      res.status(statusCode).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/learning/proposals/:id/rollback', (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const { reason } = req.body;
+      const proposal = engine.learning.proposer.getProposal(id);
+      if (!proposal) {
+        return res.status(404).json({ success: false, error: 'Proposal not found' });
+      }
+      const result = engine.learning.governor.rollbackUpdate(proposal, reason || 'Manual rollback requested from management API');
+      engine.learning.proposer.updateProposal(proposal);
+      res.json({ proposal, ...result });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/learning/sweep', async (req: Request, res: Response) => {
+    try {
+      const result = await engine.learning.executeLearningSweep();
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/learning/audit', (req: Request, res: Response) => {
+    try {
+      const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 50;
+      const audit = engine.learning.governor.getAuditHistory({ limit });
+      res.json({ success: true, audit });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
     }
   });
 

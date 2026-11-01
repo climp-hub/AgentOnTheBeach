@@ -1,13 +1,39 @@
 import { EventEmitter } from 'events';
-import { Department, SubTask, Task, TaskPriority, TaskReview, TaskStatus } from './types';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+import { Department, EvidenceVerdict, SubTask, Task, TaskEvidence, TaskEvidenceRecord, TaskPriority, TaskReview, TaskStatus } from './types';
 import { TaskPersistence } from './TaskPersistence';
+import { PersistenceConfig } from './PersistenceConfig';
+import { EvidenceValidator } from './EvidenceValidator';
+import { TrustedExecutiveAuth, ExecutiveGrant } from './TrustedExecutiveAuth';
 
 export class TaskBoard {
   private tasks: Map<string, Task> = new Map();
   private bus: EventEmitter;
+  private evidenceValidator: EvidenceValidator = new EvidenceValidator();
 
-  constructor(bus: EventEmitter) {
+  /**
+   * Validates that an artifact path resolves within approved filesystem storage boundaries
+   * and does not escape via symbolic links.
+   */
+  public static isApprovedArtifactPath(filePath: string): boolean {
+    return EvidenceValidator.isApprovedArtifactPath(filePath);
+  }
+
+  public setEvidenceValidator(validator: EvidenceValidator): void {
+    this.evidenceValidator = validator;
+  }
+
+  public getEvidenceValidator(): EvidenceValidator {
+    return this.evidenceValidator;
+  }
+
+  constructor(bus: EventEmitter, evidenceValidator?: EvidenceValidator) {
     this.bus = bus;
+    if (evidenceValidator) {
+      this.evidenceValidator = evidenceValidator;
+    }
 
     const persisted = TaskPersistence.load();
     if (persisted.tasks && persisted.tasks.length > 0) {
@@ -41,6 +67,8 @@ export class TaskBoard {
       assignedManagerId?: string;
       assignedLeadId?: string;
       assignedWorkerId?: string;
+      requiredSkillId?: string;
+      requiredCapabilities?: string[];
     }
   ): Task {
     const id = `task-${Date.now().toString().slice(-6)}-${Math.random().toString(36).substring(2, 5)}`;
@@ -60,6 +88,8 @@ export class TaskBoard {
       assignedManagerId: options?.assignedManagerId,
       assignedLeadId: options?.assignedLeadId,
       assignedWorkerId: options?.assignedWorkerId,
+      requiredSkillId: options?.requiredSkillId,
+      requiredCapabilities: options?.requiredCapabilities,
       delegationPath: options?.assignedManagerId ? [options.assignedManagerId] : [],
       subtasks: [],
       reviews: [],
@@ -131,7 +161,14 @@ export class TaskBoard {
     };
   }
 
-  public updateStatus(id: string, status: TaskStatus, logMessage?: string): Task {
+  public updateStatus(
+    id: string, 
+    status: TaskStatus, 
+    logMessage?: string,
+    options?: {
+      executiveGrant?: ExecutiveGrant;
+    }
+  ): Task {
     const task = this.tasks.get(id);
     if (!task) throw new Error(`Task with ID ${id} not found.`);
 
@@ -159,9 +196,61 @@ export class TaskBoard {
     task.status = status;
     task.updatedAt = new Date().toISOString();
     if (status === 'completed') {
+      // Phase Q & Q.2: Check for unresolved blocking reviewer findings
+      const blockingReview = task.reviews.find(r => r.isReviewerClass && r.status === 'rejected' && r.isBlocking !== false);
+      if (blockingReview) {
+        const verification = TrustedExecutiveAuth.verifyAndConsumeGrant(options?.executiveGrant, task.id, 'complete_task');
+        if (!verification.valid || !verification.grant) {
+          throw new Error(
+            `Blocking Reviewer Finding: Initiative "${task.title}" cannot transition to completed while blocking findings from independent reviewer "${blockingReview.reviewerName}" remain unresolved. Requires trusted server-side executive authorization (${verification.error || 'No valid grant provided'}).`
+          );
+        }
+        blockingReview.isBlocking = false;
+        blockingReview.feedback += `\n[EXECUTIVE RISK ACCEPTED]: Formally resolved and signed off by ${verification.identityType} (${verification.principalId}) - Reason: ${verification.grant.reason} [Grant: ${verification.grant.grantId}].`;
+      }
       task.blockReason = undefined;
+      // Phase P: Evidence verification guard - completion claim alone defaults to unproven if no evidence attached
+      if (!task.evidence) {
+        task.evidence = {
+          verdict: 'unproven',
+          proofSummary: 'Task completed without verified deliverable, execution artifact, or proof.',
+          verifiedAt: task.updatedAt
+        };
+        task.evidenceVerdict = 'unproven';
+      } else if (task.evidence.verdict === 'proven') {
+        const valRes = this.evidenceValidator.validate(task, {
+          deliverable: task.deliverable,
+          evidence: task.evidence,
+          verifiedBy: task.evidence.verifiedBy
+        });
+        if (valRes.verdict !== 'proven') {
+          task.evidence.verdict = 'unproven';
+          task.evidenceVerdict = 'unproven';
+          task.evidence.proofSummary = valRes.proofSummary || 'Unsupported completion claim demoted to unproven: lacks independent review, verified artifact, or execution proof.';
+        }
+      }
       // Evaluate downstream dependent tasks for unblocking
       this.evaluateDownstreamTasks(task.id);
+    } else if (status === 'in_progress' || status === 'backlog') {
+      // Reopened or retried task: cannot retain proven completion evidence
+      if (task.evidence?.verdict === 'proven') {
+        task.evidence.verdict = 'open';
+        task.evidenceVerdict = 'open';
+        task.evidence.proofSummary = 'Task reopened for active work; previous evidence verification held open.';
+      }
+    } else if (status === 'rejected' || status === 'blocked') {
+      if (!task.evidence) {
+        task.evidence = {
+          verdict: 'unproven',
+          proofSummary: logMessage || `Task marked as ${status}.`,
+          verifiedAt: task.updatedAt
+        };
+        task.evidenceVerdict = 'unproven';
+      } else if (task.evidence.verdict === 'proven') {
+        task.evidence.verdict = 'unproven';
+        task.evidenceVerdict = 'unproven';
+        task.evidence.proofSummary = logMessage || `Task transitioned to ${status}; previous completion evidence invalidated.`;
+      }
     }
 
     this.persist();
@@ -232,22 +321,232 @@ export class TaskBoard {
     this.persist();
   }
 
-  public addEvidence(taskId: string, evidenceRef: string): void {
+  public addEvidence(
+    taskId: string, 
+    evidenceRef: string,
+    metadata?: { executionId?: string; artifactPath?: string; verdict?: EvidenceVerdict }
+  ): void {
     const task = this.tasks.get(taskId);
     if (task) {
       if (!task.evidenceRefs) task.evidenceRefs = [];
       task.evidenceRefs.push(evidenceRef);
+      if (metadata) {
+        if (!task.evidence) {
+          task.evidence = {
+            verdict: metadata.verdict || 'open',
+            executionId: metadata.executionId,
+            artifactPath: metadata.artifactPath,
+            proofSummary: evidenceRef,
+            verifiedAt: new Date().toISOString()
+          };
+          task.evidenceVerdict = metadata.verdict || 'open';
+        } else {
+          if (metadata.executionId) task.evidence.executionId = metadata.executionId;
+          if (metadata.artifactPath) task.evidence.artifactPath = metadata.artifactPath;
+          if (metadata.verdict) {
+            task.evidence.verdict = metadata.verdict;
+            task.evidenceVerdict = metadata.verdict;
+          }
+        }
+      }
       task.updatedAt = new Date().toISOString();
       this.persist();
     }
   }
 
-  public addReview(taskId: string, review: TaskReview): void {
+  /**
+   * Phase P: Complete a task with formal evidence evaluation (Hermes Virtual Office pattern).
+   * Distinguishes 'proven' (substantive proof), 'unproven' (claim without proof), and 'open' (pending review).
+   */
+  public completeTask(
+    id: string,
+    deliverable?: string,
+    options?: {
+      evidence?: Partial<TaskEvidence>;
+      reviewerId?: string;
+      verifiedBy?: string;
+      executiveGrant?: ExecutiveGrant;
+      executiveAuth?: {
+        authenticated: boolean;
+        agentId: string;
+      };
+    }
+  ): Task {
+    const task = this.tasks.get(id);
+    if (!task) throw new Error(`Task with ID ${id} not found.`);
+
+    if (deliverable) {
+      task.deliverable = deliverable;
+    }
+
+    const verifiedBy = options?.verifiedBy || options?.reviewerId;
+
+    // Strict Reviewer Independence: Author/Worker cannot verify their own work if reviewer signoff is claimed
+    if (verifiedBy && (verifiedBy === task.createdBy || (task.assignedWorkerId && verifiedBy === task.assignedWorkerId))) {
+      throw new Error(`Reviewer Independence Violation: Task creator/worker (${verifiedBy}) cannot verify their own evidence.`);
+    }
+
+    // Phase Q & Q.1 & Q.2: Check for unresolved blocking reviewer findings
+    const blockingReview = task.reviews.find(r => r.isReviewerClass && r.status === 'rejected' && r.isBlocking !== false);
+    if (blockingReview) {
+      const verification = TrustedExecutiveAuth.verifyAndConsumeGrant(options?.executiveGrant, task.id, 'complete_task');
+      if (!verification.valid || !verification.grant) {
+        throw new Error(
+          `Blocking Reviewer Finding: Initiative "${task.title}" cannot be completed while blocking findings from independent reviewer "${blockingReview.reviewerName}" remain unresolved. Requires trusted server-side executive authorization (${verification.error || 'No valid grant provided'}).`
+        );
+      }
+
+      blockingReview.isBlocking = false;
+      blockingReview.feedback += `\n[EXECUTIVE RISK ACCEPTED]: Formally resolved and signed off by ${verification.identityType} (${verification.principalId}) - Reason: ${verification.grant.reason} [Grant: ${verification.grant.grantId}].`;
+    }
+
+    // Phase P.3: Validate evidence references against real records and boundaries via EvidenceValidator
+    const validation = this.evidenceValidator.validate(task, {
+      deliverable,
+      evidence: options?.evidence,
+      reviewerId: options?.reviewerId,
+      verifiedBy: options?.verifiedBy
+    });
+
+    const verdict = validation.verdict;
+    const proofSummary = validation.proofSummary;
+    const artifactPath = options?.evidence?.artifactPath;
+    const executionId = options?.evidence?.executionId;
+    const findingIds = options?.evidence?.findingIds;
+
+    const evidenceRecord: TaskEvidence = {
+      verdict,
+      proofSummary,
+      artifactPath,
+      findingIds,
+      executionId,
+      verifiedAt: new Date().toISOString(),
+      verifiedBy,
+      records: options?.evidence?.records || [
+        {
+          id: `ev-${Date.now().toString().slice(-6)}-${Math.random().toString(36).substring(2, 5)}`,
+          taskId: id,
+          verdict,
+          executionId,
+          artifactPath,
+          proofSummary,
+          verifiedBy,
+          verifiedAt: new Date().toISOString()
+        }
+      ]
+    };
+
+    task.evidence = evidenceRecord;
+    task.evidenceVerdict = verdict;
+
+    return this.updateStatus(id, 'completed', `✔ Task "${task.title}" completed [Evidence: ${verdict.toUpperCase()}]`, {
+      executiveGrant: options?.executiveGrant
+    });
+  }
+
+  /**
+   * Phase P: Independent evidence verification signoff (enforces author !== reviewer).
+   */
+  public verifyEvidence(
+    taskId: string,
+    verification: {
+      verdict: EvidenceVerdict;
+      proofSummary?: string;
+      verifiedBy: string;
+      artifactPath?: string;
+      notes?: string;
+    }
+  ): Task {
+    const task = this.tasks.get(taskId);
+    if (!task) throw new Error(`Task with ID ${taskId} not found.`);
+
+    // Strict Reviewer Independence: Author/Worker cannot peer-review or verify their own work
+    if (verification.verifiedBy === task.createdBy || (task.assignedWorkerId && verification.verifiedBy === task.assignedWorkerId)) {
+      throw new Error(`Reviewer Independence Violation: Agent "${verification.verifiedBy}" cannot verify evidence for their own initiative.`);
+    }
+
+    let verdict = verification.verdict;
+    let proofSummary = verification.proofSummary || '';
+
+    // If an artifact path is provided, validate containment, symlinks, and existence
+    if (verification.artifactPath) {
+      const artRes = this.evidenceValidator.validateArtifact(task, verification.artifactPath, verification.verifiedBy);
+      if (!artRes.valid) {
+        verdict = 'unproven';
+        proofSummary = artRes.reason || 'Artifact validation failed.';
+      }
+    }
+
+    if (!proofSummary) {
+      proofSummary = verdict === 'proven' 
+        ? `Evidence verified by ${verification.verifiedBy}` 
+        : `Evidence marked ${verdict} by ${verification.verifiedBy}`;
+    }
+
+    const rec: TaskEvidenceRecord = {
+      id: `ev-${Date.now().toString().slice(-6)}-${Math.random().toString(36).substring(2, 5)}`,
+      taskId,
+      verdict,
+      artifactPath: verification.artifactPath,
+      proofSummary,
+      verifiedBy: verification.verifiedBy,
+      verifiedAt: new Date().toISOString(),
+      notes: verification.notes
+    };
+
+    const existingRecords = task.evidence?.records || [];
+    task.evidence = {
+      verdict,
+      proofSummary,
+      artifactPath: verification.artifactPath || task.evidence?.artifactPath,
+      findingIds: task.evidence?.findingIds,
+      executionId: task.evidence?.executionId,
+      verifiedAt: new Date().toISOString(),
+      verifiedBy: verification.verifiedBy,
+      records: [...existingRecords, rec]
+    };
+    task.evidenceVerdict = verdict;
+    task.updatedAt = new Date().toISOString();
+    this.persist();
+
+    this.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'task:progress',
+      timestamp: task.updatedAt,
+      taskId,
+      message: `🔍 Evidence Signoff for "${task.title}": [${verdict.toUpperCase()}] signed by ${verification.verifiedBy}`
+    });
+
+    return task;
+  }
+
+  public addReview(
+    taskId: string, 
+    review: TaskReview,
+    callerAuth?: { authenticatedAgentId?: string }
+  ): void {
     const task = this.tasks.get(taskId);
     if (!task) return;
 
+    // Strict Anti-Impersonation: Caller identity must match claimed reviewer ID
+    if (callerAuth?.authenticatedAgentId && callerAuth.authenticatedAgentId !== review.reviewerId) {
+      throw new Error(`Reviewer Impersonation Violation: Caller "${callerAuth.authenticatedAgentId}" cannot submit review claiming identity of "${review.reviewerId}".`);
+    }
+
+    // Strict Reviewer Independence: Author/worker cannot review their own initiative
+    if (review.reviewerId === task.createdBy || (task.assignedWorkerId && review.reviewerId === task.assignedWorkerId)) {
+      throw new Error(`Reviewer Independence Violation: Agent "${review.reviewerName}" cannot review their own initiative.`);
+    }
+
     task.reviews.push(review);
     task.updatedAt = new Date().toISOString();
+
+    // Phase Q: Reviewer-class blocking findings transition task to blocked
+    if (review.isReviewerClass && review.status === 'rejected') {
+      task.status = 'blocked';
+      task.blockReason = `Blocking finding from independent reviewer ${review.reviewerName}: ${review.feedback}`;
+    }
+
     this.persist();
   }
 
@@ -271,9 +570,34 @@ export class TaskBoard {
     return task;
   }
 
-  public unblockTask(id: string, resumeStatus: TaskStatus = 'in_progress'): Task {
+  public unblockTask(
+    id: string, 
+    resumeStatus: TaskStatus = 'in_progress',
+    options?: {
+      unblockedBy?: string;
+      executiveGrant?: ExecutiveGrant;
+      executiveAuth?: {
+        authenticated: boolean;
+        agentId: string;
+      };
+    }
+  ): Task {
     const task = this.tasks.get(id);
     if (!task) throw new Error(`Task with ID ${id} not found.`);
+
+    // Phase Q.1 & Q.2: Enforce that blocking reviewer findings cannot be bypassed via unblockTask without Chief Executive authorization
+    const blockingReview = task.reviews.find(r => r.isReviewerClass && r.status === 'rejected' && r.isBlocking !== false);
+    if (blockingReview) {
+      const verification = TrustedExecutiveAuth.verifyAndConsumeGrant(options?.executiveGrant, task.id, 'unblock_task');
+      if (!verification.valid || !verification.grant) {
+        throw new Error(
+          `Blocking Reviewer Finding: Initiative "${task.title}" cannot be unblocked while blocking findings from independent reviewer "${blockingReview.reviewerName}" remain unresolved. Chief Executive authorization required (${verification.error || 'No valid grant provided'}).`
+        );
+      }
+
+      blockingReview.isBlocking = false;
+      blockingReview.feedback += `\n[EXECUTIVE OVERRIDE]: Unblocked and resumed by ${verification.identityType} (${verification.principalId}) - Reason: ${verification.grant.reason} [Grant: ${verification.grant.grantId}].`;
+    }
 
     task.status = resumeStatus;
     task.blockReason = undefined;

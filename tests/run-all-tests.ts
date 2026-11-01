@@ -21,7 +21,17 @@ const testSuites = [
   'tests/phaseL2_1_visual_qa.test.ts',
   'tests/phaseM_workforce_operations.test.ts',
   'tests/phaseM1_live_verification.test.ts',
-  'tests/phaseN_visual_refinement.test.ts'
+  'tests/phaseN_visual_refinement.test.ts',
+  'tests/phaseP_workflow_intelligence.test.ts',
+  'tests/phaseQ_headcount_skills.test.ts',
+  'tests/phaseQ1_security_governance.test.ts',
+  'tests/phaseQ2_secure_runtime_auth.test.ts',
+  'tests/phaseR_continuous_learning.test.ts',
+  'tests/phaseR1_learning_verification.test.ts',
+  'tests/phaseS0_provider_connection.test.ts',
+  'tests/phaseUI_settings_center.test.ts',
+  'tests/phaseE_environment_physics.test.ts',
+  'tests/phaseF_workplace_behaviour.test.ts'
 ];
 
 console.log('🏖️  Running Agent Office on the Beach Full Test & Readiness Suite...');

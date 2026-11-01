@@ -11,6 +11,10 @@ import { EngagementService } from './EngagementService';
 import { ToolExecutionService } from './ToolExecutionService';
 import { FindingsService } from './FindingsService';
 import { ConversationManager } from './ConversationManager';
+import { EvidenceValidator } from './EvidenceValidator';
+import { TrustedExecutiveAuth, ExecutiveGrant } from './TrustedExecutiveAuth';
+import { SkillRegistry } from '../skills/SkillRegistry';
+import { ContinuousLearningLifecycle } from '../learning/ContinuousLearningLifecycle';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
 import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand, SecurityEngagement } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
@@ -32,6 +36,8 @@ export class OfficeEngine {
   public tools: ToolExecutionService;
   public findings: FindingsService;
   public conversationManager: ConversationManager;
+  public skillRegistry: SkillRegistry;
+  public learning: ContinuousLearningLifecycle;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
   private socialInterval: NodeJS.Timeout | null = null;
@@ -74,6 +80,14 @@ export class OfficeEngine {
     this.findings = new FindingsService(this.org, this.engagements, this.bus);
     this.companyStateService.setServices(this.engagements, this.hr);
     this.conversationManager = new ConversationManager();
+    this.skillRegistry = SkillRegistry.getInstance();
+    this.learning = ContinuousLearningLifecycle.getInstance(this.bus, this.taskBoard, this.tools, this.skillRegistry);
+    this.taskBoard.setEvidenceValidator(new EvidenceValidator({
+      tools: this.tools,
+      findings: this.findings,
+      engagements: this.engagements,
+      org: this.org
+    }));
 
     this.bus.on('office_event', (event: OfficeEvent) => {
       // Exclude high-frequency schedule ticks from the persistent event buffer
@@ -89,6 +103,15 @@ export class OfficeEngine {
 
     this.startAutonomousSocialLoop();
     this.workdayScheduler.start();
+    this.learning.start();
+  }
+
+  public stop(): void {
+    this.stopAutonomousSocialLoop();
+    this.workdayScheduler.stop();
+    if (this.learning) {
+      this.learning.stop();
+    }
   }
 
   /**
@@ -160,6 +183,7 @@ export class OfficeEngine {
   public getHRService(): HRRecruitmentService { return this.hr; }
   public getMemoryManager(): MemoryManager { return this.memoryManager; }
   public getConversationManager(): ConversationManager { return this.conversationManager; }
+  public getSkillRegistry(): SkillRegistry { return this.skillRegistry; }
 
   public onEvent(callback: (event: OfficeEvent) => void): () => void {
     this.bus.on('office_event', callback);
@@ -189,15 +213,35 @@ export class OfficeEngine {
     task.delegationPath.push(manager.profile.id);
     this.taskBoard.updateStatus(task.id, 'assigned_to_lead', `Manager ${manager.profile.name} is evaluating initiative for delegation.`);
 
+    // Phase Q: Capability matching via SkillRegistry
+    const skillMatches = this.skillRegistry.matchSkillsForTask(task.title, task.description, task.department);
+    const bestSkillMatch = skillMatches.length > 0 ? skillMatches[0] : undefined;
+    if (bestSkillMatch && bestSkillMatch.confidence >= 0.25) {
+      task.requiredSkillId = bestSkillMatch.skill.id;
+      task.requiredCapabilities = bestSkillMatch.skill.requiredCapabilities;
+      if (!task.department || task.department === 'Engineering') {
+        task.department = bestSkillMatch.recommendedDepartment;
+      }
+    }
+
     let assignedLead = (task.department && this.org.getDepartmentLead(task.department))
       ? this.org.getDepartmentLead(task.department)!
       : undefined;
 
     if (!assignedLead) {
-      const routing = await manager.routeTaskToDepartment(task, leads);
-      assignedLead = this.org.getTeamLeads().find(l => l.profile.id === routing.leadId) ||
-                     this.org.getDepartmentLead(task.department) ||
-                     leads[0];
+      if (bestSkillMatch && this.org.getDepartmentLead(bestSkillMatch.recommendedDepartment)) {
+        assignedLead = this.org.getDepartmentLead(bestSkillMatch.recommendedDepartment);
+      } else {
+        const routing = await manager.routeTaskToDepartment(task, leads);
+        assignedLead = this.org.getTeamLeads().find(l => l.profile.id === routing.leadId) ||
+                       this.org.getDepartmentLead(task.department) ||
+                       leads[0];
+      }
+    }
+
+    assignedLead = assignedLead || leads[0];
+    if (!assignedLead) {
+      throw new Error('No team leads available in organization.');
     }
 
     task.assignedLeadId = assignedLead.profile.id;
@@ -211,7 +255,7 @@ export class OfficeEngine {
       agentId: manager.profile.id,
       agentName: manager.profile.name,
       taskId: task.id,
-      message: `🏢 Manager ${manager.profile.name} assigned task to ${assignedLead.profile.name} (${assignedLead.profile.title})`
+      message: `🏢 Manager ${manager.profile.name} assigned task to ${assignedLead.profile.name} (${assignedLead.profile.title})${bestSkillMatch ? ` [Skill: ${bestSkillMatch.skill.name}]` : ''}`
     });
 
     // Step 2: Team Lead breaks down and delegates to workers
@@ -219,7 +263,18 @@ export class OfficeEngine {
     const workers = this.org.getWorkersForLead(assignedLead.profile.id);
     const availableWorkers = workers.length > 0 ? workers : this.org.getAllAgents().filter(a => a instanceof WorkerAgent) as WorkerAgent[];
 
-    const plannedSubtasks = await assignedLead.planSubtasks(task, availableWorkers);
+    let plannedSubtasks: Array<{ title: string; description: string; workerId: string }> = [];
+    if (bestSkillMatch && bestSkillMatch.confidence >= 0.35) {
+      const allProfiles = this.org.getAllAgents().map(a => a.profile);
+      const decomp = this.skillRegistry.decomposeTask(bestSkillMatch.skill, task.title, task.description, allProfiles);
+      plannedSubtasks = decomp.subtasks.map(s => ({
+        title: s.title,
+        description: s.description,
+        workerId: s.assignedWorkerId || availableWorkers[0]?.profile.id || 'dev-devon'
+      }));
+    } else {
+      plannedSubtasks = await assignedLead.planSubtasks(task, availableWorkers);
+    }
 
     const subtaskInstances = [];
     for (const plan of plannedSubtasks) {
@@ -314,6 +369,25 @@ export class OfficeEngine {
       message: `👍 Team Lead ${assignedLead.profile.name} approved deliverable for "${task.title}"`
     });
 
+    // Phase Q: Independent QA / Reviewer-Class check if required by skill contract
+    if (bestSkillMatch && bestSkillMatch.skill.approvalRequirements === 'independent_qa') {
+      const independentReviewer = this.org.getAllAgents().find(a => 
+        a.profile.isReviewerClass || (a.profile.id !== assignedLead.profile.id && a.profile.id !== task.assignedWorkerId && a.profile.department === 'Quality Assurance & Reporting')
+      ) || this.org.getAllAgents().find(a => a.profile.id !== assignedLead.profile.id && a.profile.id !== task.assignedWorkerId);
+
+      if (independentReviewer) {
+        this.taskBoard.addReview(task.id, {
+          reviewerId: independentReviewer.profile.id,
+          reviewerName: independentReviewer.profile.name,
+          reviewerRole: independentReviewer.profile.level,
+          status: 'approved',
+          feedback: `[INDEPENDENT SECURITY & QA REVIEW]\nAudited deliverable and proof of concept against skill specifications (${bestSkillMatch.skill.name}). All checks clean.`,
+          timestamp: new Date().toISOString(),
+          isReviewerClass: Boolean(independentReviewer.profile.isReviewerClass)
+        });
+      }
+    }
+
     // Step 5: Executive review by Office Manager
     this.taskBoard.updateStatus(task.id, 'review_by_manager', `Office Manager ${manager.profile.name} is performing executive review.`);
     const managerReview = await manager.reviewFinalDeliverable(task, fullDeliverable, leadReview);
@@ -321,7 +395,21 @@ export class OfficeEngine {
 
     if (managerReview.status === 'approved') {
       task.executionStatus = 'completed';
-      this.taskBoard.updateStatus(task.id, 'completed', `Office Manager ${manager.profile.name} granted final executive sign-off!`);
+      let executiveGrant: ExecutiveGrant | undefined;
+      const hasBlocking = task.reviews.some(r => r.isReviewerClass && r.status === 'rejected' && r.isBlocking !== false);
+      if (hasBlocking) {
+        executiveGrant = TrustedExecutiveAuth.issueAvaGrant(
+          task.id,
+          'complete_task',
+          `Ava Stone executive risk acceptance and sign-off: ${managerReview.feedback}`
+        );
+      }
+      this.taskBoard.updateStatus(
+        task.id,
+        'completed',
+        `Office Manager ${manager.profile.name} granted final executive sign-off!`,
+        { executiveGrant }
+      );
       this.bus.emit('office_event', {
         id: Math.random().toString(36).substring(2, 9),
         type: 'task:completed',

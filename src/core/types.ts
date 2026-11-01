@@ -164,6 +164,9 @@ export interface AgentRoutineState {
   targetPartnerId?: string;
 }
 
+export type AgentClass = 'builder' | 'reviewer' | 'orchestrator';
+export type AgentAuthority = 'autonomous' | 'proposes' | 'escalates';
+
 export interface AgentProfile {
   id: string;
   name: string;
@@ -187,6 +190,11 @@ export interface AgentProfile {
   performanceHistory?: PerformanceRecord[];
   onboardingRecord?: OnboardingRecord;
   availability?: 'available' | 'assigned' | 'in_meeting' | 'on_break' | 'offline';
+  // Phase Q: Headcount organizational classifications
+  agentClass?: AgentClass;
+  authority?: AgentAuthority;
+  isReviewerClass?: boolean;
+  capabilities?: string[];
   createdAt?: string;
   departureAt?: string;
 }
@@ -198,6 +206,9 @@ export interface TaskReview {
   status: 'approved' | 'changes_requested' | 'rejected';
   feedback: string;
   timestamp: string;
+  // Phase Q: Reviewer-class governance
+  isReviewerClass?: boolean;
+  isBlocking?: boolean;
 }
 
 export interface SubTask {
@@ -208,6 +219,33 @@ export interface SubTask {
   status: 'pending' | 'in_progress' | 'completed';
   result?: string;
   completedAt?: string;
+}
+
+// Phase P: Evidence Verification Model (Hermes Virtual Office pattern)
+export type EvidenceVerdict = 'proven' | 'unproven' | 'open';
+
+export interface TaskEvidenceRecord {
+  id: string;
+  taskId: string;
+  verdict: EvidenceVerdict;
+  executionId?: string;
+  artifactPath?: string;
+  proofSummary?: string;
+  findingIds?: string[];
+  verifiedBy?: string;
+  verifiedAt: string;
+  notes?: string;
+}
+
+export interface TaskEvidence {
+  verdict: EvidenceVerdict;
+  proofSummary?: string;
+  artifactPath?: string;
+  findingIds?: string[];
+  executionId?: string;
+  verifiedAt: string;
+  verifiedBy?: string;
+  records?: TaskEvidenceRecord[];
 }
 
 export interface Task {
@@ -231,6 +269,12 @@ export interface Task {
   deliverable?: string;
   reviews: TaskReview[];
   blockReason?: string;
+  // Phase P: Evidence verification status
+  evidence?: TaskEvidence;
+  evidenceVerdict?: EvidenceVerdict;
+  // Phase Q: Headcount skill and capability matching
+  requiredSkillId?: string;
+  requiredCapabilities?: string[];
   // Phase K: Model routing & execution tracking
   assignedIntegration?: string;
   assignedModel?: string;
@@ -646,8 +690,10 @@ export interface SecurityFinding {
   id: string;
   engagementId: string;
   taskId?: string;
+  hypothesisId?: string; // Phase P: Link to tested SecurityHypothesis
   title: string;
   severity: FindingSeverity;
+  verdict?: FindingVerdict; // Phase P: Hypothesis-driven verdict
   cvssScore: number;
   cwe: string;
   description: string;
@@ -681,6 +727,7 @@ export interface SecurityEngagement {
   taskIds: string[];
   findingIds: string[];
   reportIds: string[];
+  hypotheses?: SecurityHypothesis[]; // Phase P: Hypothesis-driven assessment tracking
   deliverables: EngagementDeliverableRef[];
   approvals: EngagementApprovalRecord[];
   deadline?: string;
@@ -833,6 +880,7 @@ export interface ToolExecutionRecord {
   employeeName: string;
   taskId?: string;
   engagementId?: string;
+  hypothesisId?: string; // Phase P: Link to originating SecurityHypothesis
   target?: string;
   isActiveTesting?: boolean;
   params: Record<string, any>;
@@ -992,5 +1040,61 @@ export interface ConversationSession {
   };
 }
 
+// Phase P: WebSocket Event Resumption & Epoch Recovery Protocol (Staffroom pattern)
+export interface WebSocketHelloMessage {
+  type: 'hello' | 'resume';
+  resumeFrom: number;
+  epoch?: string;
+}
 
+export interface WebSocketResyncMessage {
+  type: 'resync_required';
+  reason: 'epoch_mismatch' | 'buffer_overflow' | 'invalid_sequence';
+  oldestAvailableSeq?: number;
+  currentSeq: number;
+  serverEpoch: string;
+}
 
+export interface WebSocketResumedMessage {
+  type: 'resumed';
+  replayedCount: number;
+  resumedFrom?: number;
+  currentSeq: number;
+  epoch: string;
+}
+
+// Phase P: Hypothesis-Driven Security Assessment Workflow (Fennec pattern)
+export type HypothesisState =
+  | 'formulated'
+  | 'testing'
+  | 'needs_info'
+  | 'confirmed'
+  | 'safe'
+  | 'inconclusive'
+  | 'dead_end';
+
+export type FindingVerdict =
+  | 'critical'
+  | 'high'
+  | 'medium'
+  | 'low'
+  | 'info'
+  | 'safe'
+  | 'inconclusive';
+
+export interface SecurityHypothesis {
+  id: string;
+  engagementId: string;
+  taskId?: string;
+  title: string;
+  description: string;
+  target: string;
+  state: HypothesisState;
+  blockerReason?: string; // Populates when state === 'needs_info'
+  verdict?: FindingVerdict;
+  executionIds: string[];
+  findingId?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}

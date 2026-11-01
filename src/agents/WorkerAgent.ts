@@ -3,6 +3,7 @@ import path from 'path';
 import { BaseAgent } from './BaseAgent';
 import { AgentProfile, SubTask, Task } from '../core/types';
 import { ToolRegistry } from '../tools/ToolRegistry';
+import { ThreeLayerMemoryManager } from '../learning/ThreeLayerMemoryManager';
 
 export class WorkerAgent extends BaseAgent {
   constructor(profile: AgentProfile, bus: EventEmitter) {
@@ -26,11 +27,48 @@ export class WorkerAgent extends BaseAgent {
       }
     }
 
+    // Institutional Memory & Learned Knowledge Lookup
+    let memoryContext = '';
+    try {
+      const memoryManager = ThreeLayerMemoryManager.getInstance();
+      const memQuery = `${task.title} ${subtask.title} ${subtask.description}`;
+      const memResults = memoryManager.search(memQuery, {
+        limit: 3,
+        employeeId: this.profile.id,
+        department: this.profile.department
+      });
+
+      const relevantKnowledge: string[] = [];
+      // 1. Verified Semantic Knowledge & Security Policies
+      for (const sem of memResults.semantic) {
+        if (sem.verificationStatus === 'verified' && sem.score >= 0.2) {
+          relevantKnowledge.push(`• [Verified Institutional Policy / ${sem.concept}]: ${sem.summary}\n  Details: ${sem.content}\n  Provenance: ${sem.provenanceSource}`);
+        }
+      }
+      // 2. Active Procedural Playbooks
+      for (const proc of memResults.procedural) {
+        if (!proc.isDeprecated && proc.score >= 0.2) {
+          relevantKnowledge.push(`• [Procedural Standard / ${proc.name}]: ${proc.codeOrInstructions}`);
+        }
+      }
+      // 3. Relevant Episodic Corrections / Reviewer Findings
+      for (const ep of memResults.episodic) {
+        if (ep.score >= 0.2 && (ep.outcome === 'failure' || ep.category === 'reviewer_finding')) {
+          relevantKnowledge.push(`• [Previous Defect / Reviewer Correction]: ${ep.summary} - Avoid: ${ep.details}`);
+        }
+      }
+
+      if (relevantKnowledge.length > 0) {
+        memoryContext = `\n\n[Institutional Memory, Learned Guidelines & Compliance Standards]:\n` + relevantKnowledge.join('\n\n');
+        toolLogs.push(`🧠 [Memory] Retrieved ${relevantKnowledge.length} institutional guidelines from organizational memory.`);
+      }
+    } catch {}
+
     const prompt = `You are assigned a specific subtask within project: "${task.title}".
 Department: ${task.department}
 Subtask Title: ${subtask.title}
 Subtask Instructions: ${subtask.description}
-Parent Task Description: ${task.description}${searchContext}
+Parent Task Description: ${task.description}${searchContext}${memoryContext}
 
 Provide your detailed, production-quality implementation, findings, or test results. Include runnable code blocks, structured data, or reports where relevant.`;
 

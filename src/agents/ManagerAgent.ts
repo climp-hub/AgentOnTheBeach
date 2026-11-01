@@ -15,10 +15,42 @@ import {
 import { SecretRedactor } from '../core/SecretRedactor';
 import { AvaResponseValidator } from '../core/AvaResponseValidator';
 import { TeamLeadAgent } from './TeamLeadAgent';
+import { SkillRegistry } from '../skills/SkillRegistry';
+import { SkillDefinition } from '../skills/types';
 
 export class ManagerAgent extends BaseAgent {
   constructor(profile: AgentProfile, bus: EventEmitter) {
     super(profile, bus);
+  }
+
+  /**
+   * Phase Q: Headcount capability-based routing.
+   * Deterministically matches task requirements against the registered skill catalog
+   * before falling back to LLM inference or default lead.
+   */
+  public routeTaskByCapabilities(
+    task: Task,
+    availableLeads: TeamLeadAgent[],
+    skillRegistry: SkillRegistry = SkillRegistry.getInstance()
+  ): { department: Department; leadId: string; matchedSkill?: SkillDefinition } {
+    const matches = skillRegistry.matchSkillsForTask(task.title, task.description, task.department);
+    if (matches.length > 0 && matches[0].confidence >= 0.25) {
+      const best = matches[0];
+      const matchingLead = availableLeads.find(l => l.profile.department === best.recommendedDepartment);
+      if (matchingLead) {
+        return {
+          department: best.recommendedDepartment,
+          leadId: matchingLead.profile.id,
+          matchedSkill: best.skill
+        };
+      }
+    }
+
+    const fallbackLead = availableLeads[0];
+    return {
+      department: fallbackLead ? fallbackLead.profile.department : 'Engineering',
+      leadId: fallbackLead ? fallbackLead.profile.id : 'lead-eng'
+    };
   }
 
   public async routeTaskToDepartment(task: Task, availableLeads: TeamLeadAgent[]): Promise<{ department: Department; leadId: string }> {

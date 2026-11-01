@@ -7,7 +7,10 @@ import {
   EngagementApprovalRecord, 
   EngagementDeliverableRef, 
   TaskPriority, 
-  Department 
+  Department,
+  SecurityHypothesis,
+  HypothesisState,
+  FindingVerdict
 } from './types';
 import { EngagementPersistence } from './EngagementPersistence';
 import { ScopeValidator, ScopeValidationResult } from './ScopeValidator';
@@ -143,7 +146,13 @@ export class EngagementService {
 
     // Verify approver permissions
     const approver = this.org.getAgent(params.approverId);
-    const isBoss = params.approverId === 'boss-user' || params.approverId.toLowerCase().includes('boss');
+    const isBoss = params.approverId === 'boss-user' || params.approverId === 'boss';
+
+    // Phase Q.1: Reviewer-class agents cannot authorize security engagements
+    if (approver && (approver.profile.isReviewerClass || approver.profile.agentClass === 'reviewer')) {
+      throw new Error(`Reviewer Class Invariant: Reviewer agent "${approver.profile.name}" cannot authorize engagements; engagement authorization requires executive management.`);
+    }
+
     const isExecutive = approver ? (approver.profile.permissions?.canAuthorizeEngagements || approver.profile.level === 'MANAGER') : false;
 
     if (!isBoss && !isExecutive) {
@@ -320,6 +329,167 @@ export class EngagementService {
 
       default:
         return 'Security Operations';
+    }
+  }
+
+  /**
+   * Phase P: Create a security hypothesis within an authorized engagement (Fennec pattern).
+   * Verifies that the target complies with the engagement scope.
+   */
+  public createHypothesis(params: {
+    engagementId: string;
+    title: string;
+    description: string;
+    target: string;
+    taskId?: string;
+    createdBy?: string;
+  }): SecurityHypothesis {
+    const engagement = this.getEngagement(params.engagementId);
+    if (!engagement) {
+      throw new Error(`Engagement "${params.engagementId}" not found.`);
+    }
+
+    // Target must comply with engagement scope
+    const normalizedTarget = ScopeValidator.normalizeTarget(params.target);
+    const scopeCheck = ScopeValidator.validate(normalizedTarget, engagement.scope, false);
+    if (!scopeCheck.allowed) {
+      throw new Error(`Scope Violation: Target "${params.target}" is outside authorized engagement scope: ${scopeCheck.reason}`);
+    }
+
+    const id = `hyp-${Date.now().toString().slice(-6)}-${Math.random().toString(36).substring(2, 5)}`;
+    const now = new Date().toISOString();
+
+    const hypothesis: SecurityHypothesis = {
+      id,
+      engagementId: params.engagementId,
+      taskId: params.taskId,
+      title: params.title,
+      description: params.description,
+      target: normalizedTarget,
+      state: 'formulated',
+      executionIds: [],
+      createdBy: params.createdBy || 'Security Specialist',
+      createdAt: now,
+      updatedAt: now
+    };
+
+    if (!engagement.hypotheses) {
+      engagement.hypotheses = [];
+    }
+    engagement.hypotheses.push(hypothesis);
+    engagement.updatedAt = now;
+    this.persist();
+
+    this.bus.emit('office_event', {
+      id: Math.random().toString(36).substring(2, 9),
+      type: 'engagement:hypothesis_created' as any,
+      timestamp: now,
+      taskId: params.taskId,
+      message: `🔬 Hypothesis Formulated: "${hypothesis.title}" on target ${hypothesis.target} [${engagement.name}]`,
+      data: hypothesis
+    });
+
+    return hypothesis;
+  }
+
+  public getHypotheses(engagementId?: string): SecurityHypothesis[] {
+    const all: SecurityHypothesis[] = [];
+    for (const eng of this.engagements.values()) {
+      if (!engagementId || eng.id === engagementId) {
+        if (eng.hypotheses) {
+          all.push(...eng.hypotheses);
+        }
+      }
+    }
+    return all;
+  }
+
+  public getHypothesis(id: string): SecurityHypothesis | undefined {
+    for (const eng of this.engagements.values()) {
+      if (eng.hypotheses) {
+        const found = eng.hypotheses.find(h => h.id === id);
+        if (found) return found;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Phase P: Update hypothesis lifecycle state and record blockers or verdicts.
+   * Distinguishes formulated, testing, needs_info (prerequisite blocked), confirmed, safe (dead end), inconclusive.
+   */
+  public updateHypothesisState(
+    id: string,
+    state: HypothesisState,
+    details?: {
+      blockerReason?: string;
+      verdict?: FindingVerdict;
+      findingId?: string;
+    }
+  ): SecurityHypothesis {
+    for (const eng of this.engagements.values()) {
+      if (eng.hypotheses) {
+        const hyp = eng.hypotheses.find(h => h.id === id);
+        if (hyp) {
+          // A hypothesis cannot be confirmed without an attached finding ID
+          if (state === 'confirmed' && !details?.findingId && !hyp.findingId) {
+            throw new Error(`Invalid Hypothesis Transition: Hypothesis "${id}" cannot transition to "confirmed" without an attached verified findingId.`);
+          }
+
+          hyp.state = state;
+          hyp.updatedAt = new Date().toISOString();
+
+          if (state === 'needs_info') {
+            hyp.blockerReason = details?.blockerReason || 'Prerequisite information or authorization required';
+          } else if (state === 'confirmed') {
+            hyp.verdict = details?.verdict || 'high';
+            hyp.findingId = details?.findingId || hyp.findingId;
+            hyp.blockerReason = undefined;
+          } else if (state === 'safe' || state === 'dead_end') {
+            hyp.verdict = 'safe';
+            hyp.blockerReason = undefined;
+          } else if (state === 'inconclusive') {
+            hyp.verdict = 'inconclusive';
+            if (details?.blockerReason) hyp.blockerReason = details.blockerReason;
+          } else if (state === 'testing') {
+            hyp.blockerReason = undefined;
+            if (details?.findingId) hyp.findingId = details.findingId;
+          }
+
+          eng.updatedAt = hyp.updatedAt;
+          this.persist();
+
+          this.bus.emit('office_event', {
+            id: Math.random().toString(36).substring(2, 9),
+            type: 'engagement:hypothesis_updated' as any,
+            timestamp: hyp.updatedAt,
+            message: `🔬 Hypothesis "${hyp.title}" transitioned to [${state.toUpperCase()}]${hyp.blockerReason ? `: ${hyp.blockerReason}` : ''}`,
+            data: hyp
+          });
+
+          return hyp;
+        }
+      }
+    }
+    throw new Error(`Security Hypothesis with ID "${id}" not found.`);
+  }
+
+  public linkHypothesisExecution(hypothesisId: string, executionId: string): void {
+    const hyp = this.getHypothesis(hypothesisId);
+    if (hyp && !hyp.executionIds.includes(executionId)) {
+      hyp.executionIds.push(executionId);
+      hyp.updatedAt = new Date().toISOString();
+      this.persist();
+    }
+  }
+
+  public linkHypothesisFinding(hypothesisId: string, findingId: string): void {
+    const hyp = this.getHypothesis(hypothesisId);
+    if (hyp) {
+      hyp.findingId = findingId;
+      hyp.state = 'confirmed';
+      hyp.updatedAt = new Date().toISOString();
+      this.persist();
     }
   }
 }

@@ -13,9 +13,20 @@ export function setupCommands(engine: OfficeEngine): Command {
     .description('Autonomous Agent Office Orchestrator: Multi-tiered Manager, Leads & Workers')
     .version('1.0.0');
 
-  // Default action: Interactive CLI
+  // Default action: Interactive CLI when interactive TTY, server when PORT or non-interactive
   program
     .action(async () => {
+      if (process.env.PORT || process.env.NODE_ENV === 'production' || !process.stdin.isTTY) {
+        const port = parseInt(process.env.PORT || '3000', 10);
+        const host = process.env.HOST || '0.0.0.0';
+        const { server } = createServer(engine);
+        server.listen(port, host, () => {
+          console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://${host}:${port}`));
+          console.log(chalk.cyan(`   REST API:      http://${host}:${port}/api/status`));
+          console.log(chalk.cyan(`   WebSocket:     ws://${host}:${port}/ws\n`));
+        });
+        return;
+      }
       const cli = new InteractiveCLI(engine);
       await cli.start();
     });
@@ -68,16 +79,17 @@ export function setupCommands(engine: OfficeEngine): Command {
   program
     .command('server')
     .description('Start the REST & WebSocket API Server')
-    .option('-p, --port <port>', 'Port number', '3000')
+    .option('-p, --port <port>', 'Port number', process.env.PORT || '3000')
     .action((options) => {
-      const port = parseInt(options.port, 10) || 3000;
+      const port = parseInt(options.port, 10) || parseInt(process.env.PORT || '3000', 10);
+      const host = process.env.HOST || '0.0.0.0';
       const { server } = createServer(engine);
-      server.listen(port, () => {
-        console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://localhost:${port}`));
-        console.log(chalk.cyan(`   REST API:      http://localhost:${port}/api/status`));
-        console.log(chalk.cyan(`   Org Hierarchy: http://localhost:${port}/api/org`));
-        console.log(chalk.cyan(`   Task Board:    http://localhost:${port}/api/tasks`));
-        console.log(chalk.cyan(`   WebSocket:     ws://localhost:${port}/ws\n`));
+      server.listen(port, host, () => {
+        console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://${host}:${port}`));
+        console.log(chalk.cyan(`   REST API:      http://${host}:${port}/api/status`));
+        console.log(chalk.cyan(`   Org Hierarchy: http://${host}:${port}/api/org`));
+        console.log(chalk.cyan(`   Task Board:    http://${host}:${port}/api/tasks`));
+        console.log(chalk.cyan(`   WebSocket:     ws://${host}:${port}/ws\n`));
       });
     });
 
