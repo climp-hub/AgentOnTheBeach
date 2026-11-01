@@ -1,10 +1,22 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 .DS_Store
 *.log
 workspace/
 scratch/
-graphify-out/cache/
-graphify-out/.*
+
+# Visual QA artifacts
+UI_VISUAL_QA_BEFORE/
+UI_VISUAL_QA_DURING/
+UI_VISUAL_QA_AFTER/
+
+# Generated Graphify analysis outputs
+graphify-out/
+
+# Runtime state, operational records, and encrypted credentials
+data/
+
 
