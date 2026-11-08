@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { SecureExecutionRuntime } from '../core/SecureExecutionRuntime';
+import { PersistenceConfig } from '../core/PersistenceConfig';
 import { ImprovementProposal } from './types';
 
 export interface WorkspaceTestResult {
@@ -22,17 +23,23 @@ export interface ReviewerAssessment {
 
 export class ImprovementWorkspaceManager {
   private static instance: ImprovementWorkspaceManager;
-  private baseWorkspaceDir: string;
+  private readonly explicitBaseDir?: string;
   private runtime: SecureExecutionRuntime;
 
   constructor(baseDir?: string, runtime?: SecureExecutionRuntime) {
-    this.baseWorkspaceDir = baseDir || path.join(process.cwd(), 'workspace', 'improvements');
+    this.explicitBaseDir = baseDir;
     this.runtime = runtime || SecureExecutionRuntime.getInstance();
-    if (!fs.existsSync(this.baseWorkspaceDir)) {
+  }
+
+  /** Explicit base dir, else <configured workspace root>/improvements (default <cwd>/workspace/improvements); created on first use. */
+  private get baseWorkspaceDir(): string {
+    const dir = this.explicitBaseDir || path.join(PersistenceConfig.getWorkspaceDir(), 'improvements');
+    if (!fs.existsSync(dir)) {
       try {
-        fs.mkdirSync(this.baseWorkspaceDir, { recursive: true });
+        fs.mkdirSync(dir, { recursive: true });
       } catch {}
     }
+    return dir;
   }
 
   public static getInstance(): ImprovementWorkspaceManager {

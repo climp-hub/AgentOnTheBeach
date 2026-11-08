@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';

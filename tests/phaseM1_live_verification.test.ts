@@ -1,3 +1,5 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { createIsolatedDataDir } from './helpers/testDataIsolation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'os';
@@ -7,15 +9,7 @@ import * as THREE from 'three';
 import WebSocket from 'ws';
 
 // Ensure complete test data isolation so persistent data/*.json is never touched
-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-m1-'));
-const repoDataDir = path.resolve(process.cwd(), 'data');
-if (fs.existsSync(repoDataDir)) {
-  for (const f of fs.readdirSync(repoDataDir)) {
-    if (f.endsWith('.json')) {
-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
-    }
-  }
-}
+const testDataDir = createIsolatedDataDir('beach-office-m1'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
 process.env.AGENT_DATA_DIR = testDataDir;
 process.env.INTEGRATION_SECRET_KEY = process.env.INTEGRATION_SECRET_KEY || 'test-secret-key-m1-sandbox-32chars!';
 
@@ -196,10 +190,10 @@ test('Phase M.1: Live Workforce End-to-End Verification', async (t) => {
   });
 
   await t.test('7. Real-time WebSocket connection, event broadcast, disconnect, and state resync', async () => {
-    const { server, wsManager } = createServer(engine);
+    const { server, wsManager, sessionToken } = createServer(engine);
     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
     const port = (server.address() as any).port;
-    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+    const wsUrl = `ws://127.0.0.1:${port}/ws?token=${encodeURIComponent(sessionToken)}`;
     const httpUrl = `http://127.0.0.1:${port}`;
 
     try {

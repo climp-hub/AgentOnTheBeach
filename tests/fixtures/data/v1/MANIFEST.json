@@ -1,0 +1,12 @@
+{
+  "fixtureVersion": "v1",
+  "epoch": "2026-01-01T00:00:00.000Z",
+  "generator": "tests/fixtures/data/generate.ts",
+  "source": "src/presets/defaultOffice.ts (DEFAULT_DEPARTMENTS, DEFAULT_OFFICE_AGENTS, DEFAULT_COMPANY_POLICY)",
+  "files": {
+    "company_org.json": {
+      "sha256": "baec3173950e57af0924be9b6247b4ca9a3ea35636bacab814b820ae9b8712ad",
+      "bytes": 28880
+    }
+  }
+}

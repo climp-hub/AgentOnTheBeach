@@ -1,3 +1,5 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { PersistenceConfig } from '../src/core/PersistenceConfig';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'events';
@@ -9,7 +11,7 @@ import { ModelPersistence } from '../src/core/ModelPersistence';
 
 test('Phase A: Organizational Foundation & Persistent Cybersecurity Structure', async (t) => {
   const bus = new EventEmitter();
-  const testOrgFile = path.resolve(process.cwd(), 'data', 'company_org.json');
+  const testOrgFile = PersistenceConfig.getFilePath('company_org.json'); // isolated test store (M0 WS-6), not live data/
 
   await t.test('1. OrgPersistence initializes and saves default cybersecurity firm organization', () => {
     const loaded = OrgPersistence.load();

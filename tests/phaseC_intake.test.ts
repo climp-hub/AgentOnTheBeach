@@ -1,3 +1,5 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { PersistenceConfig } from '../src/core/PersistenceConfig';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'events';
@@ -10,7 +12,7 @@ import { EngagementPersistence } from '../src/core/EngagementPersistence';
 
 test('Phase C: Formal Engagement Work Intake & Scope Authorization', async (t) => {
   const bus = new EventEmitter();
-  const testEngFile = path.resolve(process.cwd(), 'data', 'engagements.json');
+  const testEngFile = PersistenceConfig.getFilePath('engagements.json'); // isolated test store (M0 WS-6), not live data/
 
   await t.test('1. Work intake creates engagement with formal scope, default passive status', () => {
     const org = new OrgChart(bus);
@@ -33,7 +35,7 @@ test('Phase C: Formal Engagement Work Intake & Scope Authorization', async (t) =
     assert.equal(eng.assignedDepartment, 'Security Operations', 'Web/API pentest must route to Security Operations');
     assert.equal(eng.scope.targets.length, 2);
     assert.equal(eng.scope.exclusions.length, 2);
-    assert.ok(fs.existsSync(testEngFile), 'data/engagements.json must exist');
+    assert.ok(fs.existsSync(testEngFile), 'engagements.json must exist in the isolated test store');
   });
 
   await t.test('2. Backend ScopeValidator strictly enforces approved targets, exclusions, and active testing flags', () => {

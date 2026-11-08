@@ -1,6 +1,7 @@
 import path from 'path';
 import { ITool, ToolResult } from './ITool';
 import { SecureExecutionRuntime, ExecutionPolicy } from '../core/SecureExecutionRuntime';
+import { PersistenceConfig } from '../core/PersistenceConfig';
 
 export interface CommandRunnerParams extends ExecutionPolicy {
   command: string;
@@ -14,10 +15,15 @@ export interface CommandRunnerParams extends ExecutionPolicy {
 export class CommandRunnerTool implements ITool {
   public name = 'command_runner';
   public description = 'Execute shell and testing commands in an isolated ephemeral container sandbox.';
-  private defaultCwd: string;
+  private readonly explicitDefaultCwd?: string;
+
+  /** Explicit default cwd, else the configured workspace root (default <cwd>/workspace). */
+  public get defaultCwd(): string {
+    return this.explicitDefaultCwd || PersistenceConfig.getWorkspaceDir();
+  }
 
   constructor(defaultCwd?: string) {
-    this.defaultCwd = defaultCwd || path.join(process.cwd(), 'workspace');
+    this.explicitDefaultCwd = defaultCwd;
   }
 
   async execute(params: CommandRunnerParams): Promise<ToolResult> {

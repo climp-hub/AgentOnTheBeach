@@ -1,3 +1,5 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { createIsolatedDataDir } from './helpers/testDataIsolation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'os';
@@ -7,15 +9,7 @@ import * as THREE from 'three';
 import { PersistenceConfig } from '../src/core/PersistenceConfig';
 
 // Ensure complete test data isolation so persistent data/*.json is never touched
-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-m-'));
-const repoDataDir = path.resolve(process.cwd(), 'data');
-if (fs.existsSync(repoDataDir)) {
-  for (const f of fs.readdirSync(repoDataDir)) {
-    if (f.endsWith('.json')) {
-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
-    }
-  }
-}
+const testDataDir = createIsolatedDataDir('beach-office-m'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
 process.env.AGENT_DATA_DIR = process.env.AGENT_DATA_DIR || testDataDir;
 PersistenceConfig.setDataDir(process.env.AGENT_DATA_DIR);
 

@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { ITool, ToolResult } from './ITool';
+import { PersistenceConfig } from '../core/PersistenceConfig';
 
 export interface CodeVulnerability {
   ruleId: string;
@@ -16,10 +17,15 @@ export class CodeAuditTool implements ITool {
   public name = 'code_audit';
   public description = 'Perform static application security testing (SAST) on source code for common security vulnerabilities.';
   public isActiveTesting = false;
-  private baseDir: string;
+  private readonly explicitBaseDir?: string;
+
+  /** Explicit base dir, else the configured workspace root (default <cwd>/workspace). */
+  private get baseDir(): string {
+    return this.explicitBaseDir || PersistenceConfig.getWorkspaceDir();
+  }
 
   constructor(baseDir?: string) {
-    this.baseDir = baseDir || path.join(process.cwd(), 'workspace');
+    this.explicitBaseDir = baseDir;
   }
 
   async execute(params: { filePath?: string; sourceCode?: string }): Promise<ToolResult> {

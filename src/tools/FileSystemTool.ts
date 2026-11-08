@@ -1,14 +1,20 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { ITool, ToolResult } from './ITool';
+import { PersistenceConfig } from '../core/PersistenceConfig';
 
 export class FileSystemTool implements ITool {
   public name = 'file_system';
   public description = 'Read, write, and inspect project source files on disk.';
-  private baseDir: string;
+  private readonly explicitBaseDir?: string;
 
   constructor(baseDir?: string) {
-    this.baseDir = baseDir || path.join(process.cwd(), 'workspace');
+    this.explicitBaseDir = baseDir;
+  }
+
+  /** Explicit base dir, else the configured workspace root (default <cwd>/workspace). */
+  private get baseDir(): string {
+    return this.explicitBaseDir || PersistenceConfig.getWorkspaceDir();
   }
 
   async execute(params: { action: 'write' | 'read' | 'list'; filePath?: string; content?: string }): Promise<ToolResult> {

@@ -1,3 +1,5 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { PersistenceConfig } from '../src/core/PersistenceConfig';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'events';
@@ -9,7 +11,7 @@ import { HRPersistence } from '../src/core/HRPersistence';
 
 test('Phase B: HR & Dynamic Recruitment Workflow', async (t) => {
   const bus = new EventEmitter();
-  const testHrFile = path.resolve(process.cwd(), 'data', 'hiring_records.json');
+  const testHrFile = PersistenceConfig.getFilePath('hiring_records.json'); // isolated test store (M0 WS-6), not live data/
 
   await t.test('1. Creates hiring requisition with explicit role, skills, and justification', () => {
     const org = new OrgChart(bus);

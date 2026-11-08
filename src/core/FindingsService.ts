@@ -1,6 +1,7 @@
 import { EventEmitter } from 'events';
 import fs from 'fs/promises';
 import path from 'path';
+import { PersistenceConfig } from './PersistenceConfig';
 import { OrgChart } from './OrgChart';
 import { EngagementService } from './EngagementService';
 import { ScopeValidator } from './ScopeValidator';
@@ -388,7 +389,7 @@ export class FindingsService {
     const markdown = reportLines.join('\n');
 
     // Write deliverable to disk: workspace/<engagementId>/deliverable.md
-    const workspaceDir = path.resolve(process.cwd(), 'workspace', engagement.id);
+    const workspaceDir = path.resolve(PersistenceConfig.getWorkspaceDir(), engagement.id);
     await fs.mkdir(workspaceDir, { recursive: true });
     const filePath = path.join(workspaceDir, 'deliverable.md');
     await fs.writeFile(filePath, markdown, 'utf8');

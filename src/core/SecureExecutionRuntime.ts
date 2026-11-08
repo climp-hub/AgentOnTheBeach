@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import { PersistenceConfig } from './PersistenceConfig';
 
 export interface ExecutionPolicy {
   allowNetwork?: boolean;
@@ -46,16 +47,24 @@ export interface ExecutionResult {
 
 export class SecureExecutionRuntime {
   private static instance: SecureExecutionRuntime;
-  private defaultWorkspaceRoot: string;
+  private readonly explicitWorkspaceRoot?: string;
   private dockerAvailable: boolean | null = null;
 
   constructor(workspaceRoot?: string) {
-    this.defaultWorkspaceRoot = workspaceRoot || path.join(process.cwd(), 'workspace');
-    if (!fs.existsSync(this.defaultWorkspaceRoot)) {
+    this.explicitWorkspaceRoot = workspaceRoot;
+    // The root is created on first use (see defaultWorkspaceRoot), so constructing the runtime
+    // never writes into a directory that a later configuration change would not use.
+  }
+
+  /** Explicit root, else the configured workspace root (default <cwd>/workspace); created if missing. */
+  private get defaultWorkspaceRoot(): string {
+    const root = this.explicitWorkspaceRoot || PersistenceConfig.getWorkspaceDir();
+    if (!fs.existsSync(root)) {
       try {
-        fs.mkdirSync(this.defaultWorkspaceRoot, { recursive: true });
+        fs.mkdirSync(root, { recursive: true });
       } catch {}
     }
+    return root;
   }
 
   public static getInstance(): SecureExecutionRuntime {

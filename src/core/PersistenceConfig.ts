@@ -29,4 +29,29 @@ export class PersistenceConfig {
   public static resetDataDir(): void {
     this.customDataDir = null;
   }
+
+  /**
+   * Root directory for generated workspace artifacts (task outputs, engagement deliverables,
+   * improvement staging, sandbox mounts). Default: `<cwd>/workspace` (unchanged production
+   * behavior). Override with AGENT_WORKSPACE_DIR (used by tests to keep artifacts in a
+   * per-suite temporary directory). Resolved on every call so the override is always honored.
+   */
+  public static getWorkspaceDir(): string {
+    if (process.env.AGENT_WORKSPACE_DIR) {
+      return path.resolve(process.env.AGENT_WORKSPACE_DIR);
+    }
+    return path.resolve(process.cwd(), 'workspace');
+  }
+
+  /**
+   * Destination of the human-readable design decisions log. Default:
+   * `<cwd>/docs/DESIGN_DECISIONS.md` (unchanged production behavior). Override with
+   * DESIGN_DECISIONS_DOC_PATH; DesignIntelligenceService also accepts an explicit path.
+   */
+  public static getDesignDecisionsDocPath(): string {
+    if (process.env.DESIGN_DECISIONS_DOC_PATH) {
+      return path.resolve(process.env.DESIGN_DECISIONS_DOC_PATH);
+    }
+    return path.resolve(process.cwd(), 'docs', 'DESIGN_DECISIONS.md');
+  }
 }

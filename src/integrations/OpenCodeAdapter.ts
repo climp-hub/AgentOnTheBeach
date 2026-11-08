@@ -2,6 +2,7 @@ import { exec, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import fs from 'fs';
+import { PersistenceConfig } from '../core/PersistenceConfig';
 import {
   IIntegrationAdapter,
   IntegrationId,
@@ -129,11 +130,11 @@ export class OpenCodeAdapter implements IIntegrationAdapter {
     // Bounded workspace directory validation with strict boundary restrictions
     const targetDir = options.workspaceDir
       ? path.resolve(options.workspaceDir)
-      : path.resolve(process.cwd(), 'workspace', options.taskId || 'adhoc');
+      : path.resolve(PersistenceConfig.getWorkspaceDir(), options.taskId || 'adhoc');
 
     const relative = path.relative(process.cwd(), targetDir);
     const isInsideProject = !relative.startsWith('..') && !path.isAbsolute(relative);
-    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(path.resolve(process.cwd(), 'workspace'));
+    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(PersistenceConfig.getWorkspaceDir());
 
     if (!isInsideProject && !isInsideTmp) {
       return {
