@@ -2,6 +2,7 @@ import inquirer from 'inquirer';
 import chalk from 'chalk';
 import Table from 'cli-table3';
 import { OfficeEngine } from '../core/OfficeEngine';
+import { resolveBindHost } from '../server/security';
 import { BANNER, formatBadge, formatStatus } from './ascii';
 import { Department, TaskPriority } from '../core/types';
 
@@ -318,8 +319,9 @@ export class InteractiveCLI {
 
     const { server } = createServer(this.engine);
     const p = parseInt(port, 10) || 3000;
+    const { host } = resolveBindHost(process.env);
 
-    server.listen(p, () => {
+    server.listen(p, host, () => {
       console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://localhost:${p}`));
       console.log(chalk.cyan(`   REST API:      http://localhost:${p}/api/status`));
       console.log(chalk.cyan(`   Org Hierarchy: http://localhost:${p}/api/org`));

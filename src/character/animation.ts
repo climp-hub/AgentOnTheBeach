@@ -53,7 +53,7 @@ export class CharacterAnimationStateMachine {
       this.transitionAlpha = Math.min(1.0, this.transitionAlpha + deltaTime * 5.0);
     }
 
-    // Seated states must NEVER auto-transition to walking
+    // Seated and sit/stand transition states must NEVER auto-transition to walking prematurely
     const isSeatedState = (
       this.currentState === 'sitting' ||
       this.currentState === 'typing' ||
@@ -62,11 +62,19 @@ export class CharacterAnimationStateMachine {
       this.currentState === 'thinking' ||
       this.currentState === 'sitting_down' ||
       this.currentState === 'meeting' ||
-      this.currentState === 'coffee_break'
+      this.currentState === 'coffee_break' ||
+      (this.currentState === 'standing_up' && this.stateTime < 0.6)
     );
-    const effectiveState = (isMoving && !isSeatedState)
-      ? (this.currentState === 'running' ? 'running' : 'walking')
-      : this.currentState;
+    let effectiveState: CharacterAnimationState = this.currentState;
+    if (this.currentState === 'standing_up' && this.stateTime >= 0.6) {
+      effectiveState = isMoving ? 'walking' : 'idle';
+      this.currentState = effectiveState;
+    } else if (isMoving && !isSeatedState) {
+      effectiveState = (this.currentState === 'running') ? 'running' : 'walking';
+    } else if (!isMoving && (this.currentState === 'walking' || this.currentState === 'running')) {
+      // Invariant: Stationary characters must stop walking and be idle
+      effectiveState = 'idle';
+    }
 
     switch (effectiveState) {
       case 'running':
@@ -231,10 +239,10 @@ export class CharacterAnimationStateMachine {
     joints.rightElbowPivot.rotation.set(0.95, 0, 0);
 
     // Hips 90 deg forward, knees 90 deg down
-    joints.leftHipPivot.rotation.set(-1.57, 0, 0.08);
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.04);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
 
-    joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.04);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 
@@ -257,9 +265,9 @@ export class CharacterAnimationStateMachine {
     joints.rightElbowPivot.rotation.set(0.95 * smoothProgress, 0, 0);
 
     // Hips & knees bend into 90 degrees
-    joints.leftHipPivot.rotation.set(-1.57 * smoothProgress, 0, 0.08);
+    joints.leftHipPivot.rotation.set(-1.57 * smoothProgress, 0, 0.04 * smoothProgress);
     joints.leftKneePivot.rotation.set(1.57 * smoothProgress, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57 * smoothProgress, 0, -0.08);
+    joints.rightHipPivot.rotation.set(-1.57 * smoothProgress, 0, -0.04 * smoothProgress);
     joints.rightKneePivot.rotation.set(1.57 * smoothProgress, 0, 0);
   }
 
@@ -283,9 +291,9 @@ export class CharacterAnimationStateMachine {
     joints.rightElbowPivot.rotation.set(0.95 * invProgress, 0, 0);
 
     // Hips & knees extend to straight standing
-    joints.leftHipPivot.rotation.set(-1.57 * invProgress, 0, 0.04);
+    joints.leftHipPivot.rotation.set(-1.57 * invProgress, 0, 0.04 * invProgress);
     joints.leftKneePivot.rotation.set(1.57 * invProgress, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57 * invProgress, 0, -0.04);
+    joints.rightHipPivot.rotation.set(-1.57 * invProgress, 0, -0.04 * invProgress);
     joints.rightKneePivot.rotation.set(1.57 * invProgress, 0, 0);
   }
 
@@ -309,9 +317,9 @@ export class CharacterAnimationStateMachine {
     joints.rightElbowPivot.rotation.set(1.1 + typeR, 0, 0);
 
     // Seated legs
-    joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 
@@ -333,9 +341,9 @@ export class CharacterAnimationStateMachine {
     joints.rightShoulderPivot.rotation.set(-0.72 + tapR, -0.22, -0.08);
     joints.rightElbowPivot.rotation.set(1.25 + tapR, 0, 0);
 
-    joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 
@@ -356,9 +364,9 @@ export class CharacterAnimationStateMachine {
     joints.rightShoulderPivot.rotation.set(-0.48, -0.08, -0.1);
     joints.rightElbowPivot.rotation.set(0.9, 0, 0);
 
-    joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 
@@ -379,9 +387,9 @@ export class CharacterAnimationStateMachine {
     joints.leftShoulderPivot.rotation.set(-0.4, 0.3, 0.15);
     joints.leftElbowPivot.rotation.set(1.1, 0, 0);
 
-    joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 
@@ -409,9 +417,9 @@ export class CharacterAnimationStateMachine {
     joints.leftShoulderPivot.rotation.set(-0.35, 0, 0.15);
     joints.leftElbowPivot.rotation.set(0.7, 0, 0);
 
-    joints.leftHipPivot.rotation.set(-1.57, 0, 0.08);
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.04);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.04);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 
@@ -480,9 +488,9 @@ export class CharacterAnimationStateMachine {
     joints.rightElbowPivot.rotation.set(1.2, 0, 0);
 
     // Seated legs
-    joints.leftHipPivot.rotation.set(-1.57, 0, 0.05);
+    joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
     joints.leftKneePivot.rotation.set(1.57, 0, 0);
-    joints.rightHipPivot.rotation.set(-1.57, 0, -0.05);
+    joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
     joints.rightKneePivot.rotation.set(1.57, 0, 0);
   }
 

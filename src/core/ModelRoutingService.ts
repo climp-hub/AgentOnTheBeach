@@ -1,8 +1,56 @@
 import fs from 'fs';
-import { DiscoveredModel, ModelTier, BudgetConfig } from '../integrations/types';
+import { DiscoveredModel, ModelTier, BudgetConfig, BillingMode, ProviderUsageReport } from '../integrations/types';
 import { IntegrationRegistry } from '../integrations/IntegrationRegistry';
 import { PersistenceConfig } from './PersistenceConfig';
 import { MODEL_CATALOG } from './models';
+import { isRetiredClaudeModel, usdToWholeCentsCeil } from '../integrations/ClaudeModelCatalog';
+
+/**
+ * Internal budget accounting (never Anthropic billing).
+ *
+ * Lifecycle: evaluateModelExecutionAuthorization -> reserveBudget (preflight; rejects when the
+ * remaining budget cannot cover the reservation) -> provider request -> settleReservation.
+ *
+ * Commit policy (settleReservation):
+ *  - provider reported an estimate  -> commit that estimate, rounded up to whole cents;
+ *  - request never started          -> commit 0 and release;
+ *  - usage unknown (interrupted / no metadata) -> commit the full reservation (conservative
+ *    internal allocation, labelled as such; no cost is fabricated).
+ * A single request can exceed its reservation because Claude Code only reports usage after
+ * completion and its --max-budget-usd is checked after a turn; the excess is recorded as overrunCents.
+ */
+export type CommitBasis =
+  | 'provider_reported_estimate'
+  | 'reservation_fallback_usage_unknown'
+  | 'released_not_started'
+  | 'internal_flat_allocation';
+
+export interface BudgetLedgerEntry {
+  id: string;
+  at: string;
+  reservationId?: string;
+  taskId?: string;
+  providerId?: string;
+  requestedModel?: string;
+  executedModel?: string;
+  outcome: 'completed' | 'failed' | 'interrupted' | 'not_started' | 'allocated';
+  reservedCents: number;
+  committedCents: number;
+  commitBasis: CommitBasis;
+  /** Provider-reported estimate (Claude Code total_cost_usd); list-price equivalent, not a charge. */
+  estimatedCostUsd?: number;
+  billingMode?: BillingMode;
+  /** Actual provider invoice amounts are never observable here. */
+  isActualProviderCharge: false;
+  overrunCents: number;
+  note: string;
+}
+
+/**
+ * Documented internal allocation for OfficeEngine premium pipeline tasks. That pipeline does not
+ * measure provider usage, so it commits this flat internal amount (labelled internal_flat_allocation).
+ */
+export const INTERNAL_PREMIUM_TASK_ALLOCATION_CENTS = 15;
 
 export type ModelProfileType = 'free_economy' | 'premium';
 
@@ -20,6 +68,7 @@ export interface RoutingPolicy {
   defaultProfile: ModelProfileType;
   departmentAssignments: Record<string, ModelAssignment>;
   employeeAssignments: Record<string, ModelAssignment>;
+  usageLedger?: BudgetLedgerEntry[];
 }
 
 export class ModelRoutingService {
@@ -127,6 +176,30 @@ export class ModelRoutingService {
     for (const m of catalogModels) mergedMap.set(m.modelId, m);
     for (const m of discovered) mergedMap.set(m.modelId, m);
 
+    // Propagate authentic provider connection status to ensure only available models are selectable
+    try {
+      const { ProviderConnectionManager } = await import('../connection/ProviderConnectionManager');
+      const connectionAccounts = await ProviderConnectionManager.getInstance().getAllProviderAccounts();
+      const authByProvider = new Map<string, boolean>();
+      for (const acc of connectionAccounts) {
+        authByProvider.set(acc.providerId.toLowerCase(), acc.authenticated);
+        if (acc.providerId === 'antigravity') authByProvider.set('gemini', acc.authenticated);
+        // The direct Anthropic API provider needs an API key; a claude.ai subscription session does not grant it.
+        if (acc.providerId === 'claude_code') authByProvider.set('anthropic', acc.authenticated && acc.authMethod === 'anthropic_api_key');
+      }
+
+      for (const [_, model] of mergedMap.entries()) {
+        const prov = model.providerId.toLowerCase();
+        if (isRetiredClaudeModel(model.modelId)) {
+          model.available = false;
+        } else if (prov === 'mock' || prov === 'ollama' || model.modelId.includes('free') || model.modelId.includes('mimo')) {
+          model.available = true;
+        } else if (authByProvider.has(prov)) {
+          model.available = authByProvider.get(prov) === true;
+        }
+      }
+    } catch {}
+
     return Array.from(mergedMap.values());
   }
 
@@ -232,6 +305,105 @@ export class ModelRoutingService {
     this.activeReservations.delete(reservationId);
   }
 
+  public getUsageLedger(): BudgetLedgerEntry[] {
+    return [...(this.policy.usageLedger || [])];
+  }
+
+  private appendLedger(entry: Omit<BudgetLedgerEntry, 'id' | 'at' | 'isActualProviderCharge'>): BudgetLedgerEntry {
+    const full: BudgetLedgerEntry = {
+      id: `ledger-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      at: new Date().toISOString(),
+      isActualProviderCharge: false,
+      ...entry
+    };
+    const ledger = this.policy.usageLedger || (this.policy.usageLedger = []);
+    ledger.push(full);
+    if (ledger.length > 500) ledger.splice(0, ledger.length - 500);
+    return full;
+  }
+
+  /**
+   * Settles a reservation from provider usage metadata (see commit policy above).
+   * Throws if the reservation was already settled, preventing double commits.
+   */
+  public settleReservation(
+    reservationId: string,
+    params: {
+      outcome: 'completed' | 'failed' | 'interrupted' | 'not_started';
+      usage?: ProviderUsageReport;
+      providerId?: string;
+      taskId?: string;
+    }
+  ): BudgetLedgerEntry {
+    if ((this.policy.usageLedger || []).some(e => e.reservationId === reservationId)) {
+      throw new Error(`Reservation "${reservationId}" has already been settled.`);
+    }
+    const reservedCents = this.activeReservations.get(reservationId)?.cents ?? 0;
+    this.activeReservations.delete(reservationId);
+
+    const estimatedCostUsd = params.usage?.estimate.totalCostUsd;
+    let committedCents: number;
+    let commitBasis: CommitBasis;
+    let note: string;
+    if (estimatedCostUsd !== undefined) {
+      committedCents = usdToWholeCentsCeil(estimatedCostUsd);
+      commitBasis = 'provider_reported_estimate';
+      note = `Committed provider-reported estimate $${estimatedCostUsd} rounded up to whole cents.`;
+    } else if (params.outcome === 'not_started') {
+      committedCents = 0;
+      commitBasis = 'released_not_started';
+      note = 'Request never reached the provider; reservation released.';
+    } else {
+      committedCents = reservedCents;
+      commitBasis = 'reservation_fallback_usage_unknown';
+      note = 'Provider usage unknown; full reservation committed as a conservative internal allocation (not a provider cost).';
+    }
+    if (reservedCents === 0 && commitBasis !== 'released_not_started') {
+      note += ' No active reservation existed for this request.';
+    }
+    const overrunCents = Math.max(0, committedCents - reservedCents);
+    if (overrunCents > 0) {
+      note += ` Exceeded reservation by ${overrunCents} cent(s): usage is only known after completion.`;
+    }
+
+    if (committedCents > 0) this.policy.budget.spentMonthToDateCents += committedCents;
+    const entry = this.appendLedger({
+      reservationId,
+      taskId: params.taskId,
+      providerId: params.providerId,
+      requestedModel: params.usage?.requestedModel,
+      executedModel: params.usage?.executedModel,
+      outcome: params.outcome,
+      reservedCents,
+      committedCents,
+      commitBasis,
+      estimatedCostUsd,
+      billingMode: params.usage?.billing.mode,
+      overrunCents,
+      note
+    });
+    this.savePolicy();
+    return entry;
+  }
+
+  /** Records the documented flat internal allocation for pipelines that do not measure provider usage. */
+  public recordInternalAllocation(params: { taskId: string; model?: string; cents: number }): BudgetLedgerEntry {
+    const cents = Math.max(0, Math.round(params.cents));
+    this.policy.budget.spentMonthToDateCents += cents;
+    const entry = this.appendLedger({
+      taskId: params.taskId,
+      requestedModel: params.model,
+      outcome: 'allocated',
+      reservedCents: 0,
+      committedCents: cents,
+      commitBasis: 'internal_flat_allocation',
+      overrunCents: 0,
+      note: 'Flat internal allocation per documented policy; provider usage was not measured for this pipeline.'
+    });
+    this.savePolicy();
+    return entry;
+  }
+
   /**
    * Pre-execution budget and tier safety evaluation.
    * Strictly enforces:
@@ -254,6 +426,14 @@ export class ModelRoutingService {
         allowed: false,
         requiresBossApproval: true,
         reason: `Premium/paid model (${modelId}) requested but premium tier is disabled in Model Routing settings.`
+      };
+    }
+
+    if (isRetiredClaudeModel(modelId)) {
+      return {
+        allowed: false,
+        requiresBossApproval: false,
+        reason: `Claude model "${modelId}" is retired and rejected by the Claude Code CLI. Reassign to a current model (e.g. "sonnet" or "opus").`
       };
     }
 

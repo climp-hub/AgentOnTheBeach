@@ -11,14 +11,23 @@ import {
   ProviderId,
   ProviderAccountInfo,
   ProviderConnectionStatus,
+  CanonicalProviderStatus,
   ProviderCapabilities,
   ProviderValidationResult,
+  ProviderInstallInstructions,
   InitiateAuthOptions,
   InitiateAuthResult
 } from '../types';
 import { ProviderCapabilityRegistry } from '../ProviderCapabilityRegistry';
 import { CredentialVault } from '../CredentialVault';
-import { DiscoveredModel } from '../../integrations/types';
+import { BillingMode, DiscoveredModel } from '../../integrations/types';
+import {
+  buildClaudeCliCatalog,
+  buildClaudeUsageReport,
+  parseClaudeCliJson,
+  validateClaudeModelSelection
+} from '../../integrations/ClaudeModelCatalog';
+import { AuthTerminalService } from '../AuthTerminalService';
 
 const execAsync = promisify(exec);
 
@@ -88,53 +97,115 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
     }
   }
 
+  public getInstallInstructions(): ProviderInstallInstructions {
+    return {
+      linuxMac: 'npm install -g @anthropic-ai/claude-code',
+      windows: 'npm install -g @anthropic-ai/claude-code',
+      docsUrl: 'https://code.claude.com/docs/en/overview'
+    };
+  }
+
   public async checkAuthStatus(): Promise<{
     authenticated: boolean;
+    canonicalStatus?: CanonicalProviderStatus;
+    installationStatus?: 'INSTALLED' | 'NOT_INSTALLED';
+    authenticationStatus?: 'AUTHENTICATED' | 'NOT_AUTHENTICATED';
     authMethod?: string;
     accountIdentifier?: string;
+    accountIdentity?: string;
+    organization?: string;
+    activeAuthSessionId?: string;
     message?: string;
   }> {
-    // 1. Check CredentialVault or environment for ANTHROPIC_API_KEY
-    const hasApiKey = CredentialVault.hasCredential(this.id) || Boolean(process.env.ANTHROPIC_API_KEY);
-    if (hasApiKey) {
-      const masked = CredentialVault.getMaskedCredential(this.id) || 'env-configured';
-      return {
-        authenticated: true,
-        authMethod: 'anthropic_api_key',
-        accountIdentifier: masked,
-        message: 'Authenticated via Anthropic API Key in CredentialVault'
-      };
-    }
-
-    // 2. Query `claude auth status`
-    const execPath = await this.getExecutablePath();
-    if (!execPath) {
+    // 0. Check installation
+    const install = await this.detectInstallation();
+    if (!install.installed) {
       return {
         authenticated: false,
+        canonicalStatus: 'NOT_INSTALLED',
+        installationStatus: 'NOT_INSTALLED',
+        authenticationStatus: 'NOT_AUTHENTICATED',
+        authMethod: 'none',
         message: 'Claude Code CLI is not installed.'
       };
     }
 
-    try {
-      const { stdout } = await execAsync(`"${execPath}" auth status`, { timeout: 3500 });
-      const jsonMatch = stdout.trim().match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const authData = JSON.parse(jsonMatch[0]);
-        if (authData.loggedIn === true) {
-          return {
-            authenticated: true,
-            authMethod: authData.authMethod || 'claude_subscription',
-            accountIdentifier: authData.accountEmail || 'claude-ai-subscription',
-            message: `Authenticated via Claude subscription (${authData.authMethod || 'claude.ai'})`
-          };
+    // 1. Option B: Check CredentialVault or environment for ANTHROPIC_API_KEY
+    const hasApiKey = CredentialVault.hasCredential(this.id) || Boolean(process.env.ANTHROPIC_API_KEY);
+    if (hasApiKey) {
+      const masked = CredentialVault.getMaskedCredential(this.id) || 'sk-ant-configured';
+      return {
+        authenticated: true,
+        canonicalStatus: 'CONNECTED',
+        installationStatus: 'INSTALLED',
+        authenticationStatus: 'AUTHENTICATED',
+        authMethod: 'anthropic_api_key',
+        accountIdentifier: masked,
+        accountIdentity: masked,
+        message: 'Authenticated via Anthropic API Key in CredentialVault (Option B)'
+      };
+    }
+
+    // 2. Check if there is an active interactive authentication terminal session
+    const activeSession = AuthTerminalService.getInstance().getActiveSessionForProvider(this.id);
+    if (activeSession) {
+      const status: CanonicalProviderStatus = activeSession.authUrl
+        ? 'WAITING_FOR_BROWSER'
+        : 'AUTHENTICATING';
+      return {
+        authenticated: false,
+        canonicalStatus: status,
+        installationStatus: 'INSTALLED',
+        authenticationStatus: 'NOT_AUTHENTICATED',
+        authMethod: 'claude_subscription',
+        activeAuthSessionId: activeSession.sessionId,
+        message: `Authentication in progress (${status})`
+      };
+    }
+
+    // 3. Option A: Query official CLI `claude auth status`
+    const execPath = install.path || (await this.getExecutablePath());
+    if (execPath) {
+      try {
+        const { stdout } = await execAsync(`"${execPath}" auth status`, { timeout: 3500 });
+        const jsonMatch = stdout.trim().match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const authData = JSON.parse(jsonMatch[0]);
+          if (authData.loggedIn === true) {
+            const rawEmail = authData.email || authData.accountEmail || 'claude-ai-subscription';
+            const rawOrg = authData.orgName || authData.organization || undefined;
+
+            // Redact personal email/account identifiers in accordance with security & privacy controls
+            const maskedEmail = rawEmail.includes('@')
+              ? rawEmail.replace(/^(.)(.*)(@.*)$/, (_: string, first: string, _mid: string, domain: string) => `${first}***${domain}`)
+              : rawEmail;
+            const maskedOrg = rawOrg
+              ? rawOrg.replace(/([a-zA-Z0-9._%+-]+)@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, (_match: string, user: string, domain: string) => `${user[0]}***@${domain}`)
+              : undefined;
+
+            return {
+              authenticated: true,
+              canonicalStatus: 'CONNECTED',
+              installationStatus: 'INSTALLED',
+              authenticationStatus: 'AUTHENTICATED',
+              authMethod: authData.authMethod || 'claude_subscription',
+              accountIdentifier: maskedEmail,
+              accountIdentity: maskedEmail,
+              organization: maskedOrg,
+              message: `Authenticated via Claude subscription (${authData.authMethod || 'claude.ai'})`
+            };
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
     return {
       authenticated: false,
+      canonicalStatus: 'NOT_AUTHENTICATED',
+      installationStatus: 'INSTALLED',
+      authenticationStatus: 'NOT_AUTHENTICATED',
       authMethod: 'none',
-      message: 'Unauthenticated. Run `claude auth login` in terminal or configure ANTHROPIC_API_KEY.'
+      message: 'Unauthenticated. Sign in via Choice A (Claude CLI) or Choice B (Anthropic API Key).'
     };
   }
 
@@ -172,65 +243,15 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
 
   public async retrieveAvailableModels(): Promise<DiscoveredModel[]> {
     const auth = await this.checkAuthStatus();
-    const isAvailable = auth.authenticated;
-
-    return [
-      {
-        providerId: this.id,
-        modelId: 'claude-3-5-sonnet-20241022',
-        displayName: 'Claude 3.5 Sonnet (Latest Coding Agent)',
-        tier: 'premium',
-        contextWindow: 200000,
-        capabilities: {
-          coding: true,
-          reasoning: true,
-          toolCalling: true,
-          vision: false
-        },
-        pricing: { isFree: false, inputPer1k: 0.003, outputPer1k: 0.015 },
-        available: isAvailable,
-        lastDiscoveredAt: new Date().toISOString()
-      },
-      {
-        providerId: this.id,
-        modelId: 'claude-3-5-haiku-20241022',
-        displayName: 'Claude 3.5 Haiku (Fast Light Agent)',
-        tier: 'premium',
-        contextWindow: 200000,
-        capabilities: {
-          coding: true,
-          reasoning: true,
-          toolCalling: true,
-          vision: false
-        },
-        pricing: { isFree: false, inputPer1k: 0.001, outputPer1k: 0.005 },
-        available: isAvailable,
-        lastDiscoveredAt: new Date().toISOString()
-      },
-      {
-        providerId: this.id,
-        modelId: 'claude-3-opus-20240229',
-        displayName: 'Claude 3 Opus (Deep Synthesis & Verification)',
-        tier: 'premium',
-        contextWindow: 200000,
-        capabilities: {
-          coding: true,
-          reasoning: true,
-          toolCalling: true,
-          vision: false
-        },
-        pricing: { isFree: false, inputPer1k: 0.015, outputPer1k: 0.075 },
-        available: isAvailable,
-        lastDiscoveredAt: new Date().toISOString()
-      }
-    ];
+    // Only CLI-verified selections; retired Claude 3.x IDs are never advertised.
+    return buildClaudeCliCatalog(this.id, auth.authenticated);
   }
 
   public retrieveCapabilities(): ProviderCapabilities {
     return ProviderCapabilityRegistry.getCapabilities(this.id);
   }
 
-  public async validateConnection(options?: { live?: boolean; timeoutMs?: number }): Promise<ProviderValidationResult> {
+  public async validateConnection(options?: { live?: boolean; timeoutMs?: number; model?: string }): Promise<ProviderValidationResult> {
     const startTime = Date.now();
     const install = await this.detectInstallation();
 
@@ -241,7 +262,8 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
         timestamp: new Date().toISOString(),
         latencyMs: Date.now() - startTime,
         isLive: false,
-        error: 'EXECUTABLE_NOT_FOUND'
+        error: 'EXECUTABLE_NOT_FOUND',
+        sanitizedDiagnostic: 'Install Claude Code via `npm install -g @anthropic-ai/claude-code`.'
       };
     }
 
@@ -253,7 +275,8 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
         timestamp: new Date().toISOString(),
         latencyMs: Date.now() - startTime,
         isLive: false,
-        error: 'AUTHENTICATION_REQUIRED'
+        error: 'AUTHENTICATION_REQUIRED',
+        sanitizedDiagnostic: 'Sign in via Choice A (`claude auth login`) or Choice B (Anthropic API Key in CredentialVault).'
       };
     }
 
@@ -262,32 +285,80 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
 
     if (isLive && execPath) {
       try {
-        const timeout = options?.timeoutMs || 8000;
+        const timeout = options?.timeoutMs || 15000;
         const apiKey = CredentialVault.getRawCredential(this.id) || process.env.ANTHROPIC_API_KEY;
-        const env = { ...process.env, ANTHROPIC_API_KEY: apiKey };
+        const env: NodeJS.ProcessEnv = { ...process.env };
+        if (apiKey) {
+          env.ANTHROPIC_API_KEY = apiKey;
+        } else {
+          delete env.ANTHROPIC_API_KEY;
+        }
 
-        const { stdout } = await execAsync(
-          `"${execPath}" -p "respond with OK only" --permission-prompts none`,
-          { timeout, env }
-        );
+        // Validated selection is forwarded verbatim (alias or full name); CLI default when omitted.
+        const requestedModel = validateClaudeModelSelection(options?.model);
+        const modelFlag = requestedModel ? ` --model ${requestedModel}` : '';
+        const billingMode: BillingMode = apiKey ? 'anthropic_api_key' : (auth.authMethod === 'claude.ai' ? 'claude_subscription' : 'unknown');
 
-        return {
-          success: true,
-          message: 'Connection validated successfully via live Claude Code execution.',
-          timestamp: new Date().toISOString(),
-          latencyMs: Date.now() - startTime,
-          modelId: 'claude-3-5-sonnet-20241022',
-          providerIdentity: 'anthropic.claude_code.live',
-          isLive: true
-        };
+        let stdout = '';
+        try {
+          ({ stdout } = await execAsync(
+            `"${execPath}" -p "Respond with exactly: CLAUDE_CONNECTED" --output-format json --permission-prompts none${modelFlag} < /dev/null`,
+            { timeout, env }
+          ));
+        } catch (err: any) {
+          // A non-zero exit can still carry the JSON result (e.g. HTTP 404 for an unavailable model).
+          if (!parseClaudeCliJson(String(err?.stdout || ''))) throw err;
+          stdout = String(err.stdout);
+        }
+
+        const parsed = parseClaudeCliJson(stdout);
+        const usage = parsed ? buildClaudeUsageReport(parsed, requestedModel, billingMode) : undefined;
+        const outText = String(parsed ? parsed.result ?? '' : stdout).trim();
+        if (parsed?.is_error === true) {
+          throw Object.assign(new Error(`Claude Code reported an error: ${outText.slice(0, 160)}`), { stdout: outText, usage });
+        }
+        if (outText.includes('CLAUDE_CONNECTED')) {
+          return {
+            success: true,
+            message: 'Connection validated successfully via live Claude Code execution (bounded request, minimal usage consumed).',
+            timestamp: new Date().toISOString(),
+            latencyMs: Date.now() - startTime,
+            requestedModel,
+            // Executed model from CLI metadata; undefined (not a guess) if the CLI omitted it.
+            modelId: usage?.executedModel,
+            usage,
+            providerIdentity: auth.accountIdentity || 'anthropic.claude_code.live',
+            isLive: true,
+            validationKind: 'live_model_request'
+          };
+        } else {
+          throw new Error(`Unexpected CLI model response: ${outText.slice(0, 100)}`);
+        }
       } catch (err: any) {
+        const errStr = (err.stdout || err.stderr || err.message || '').toString();
+        let errorCode = 'VALIDATION_FAILED';
+        let diag = err.message;
+
+        if (errStr.includes('login') || errStr.includes('401') || errStr.includes('Authentication')) {
+          errorCode = 'AUTHENTICATION_REQUIRED';
+          diag = 'Claude Code CLI session is not logged in or Anthropic API key is invalid.';
+        } else if (errStr.includes('rate_limit') || errStr.includes('429') || errStr.includes('quota')) {
+          errorCode = 'USAGE_LIMIT_EXCEEDED';
+          diag = 'Anthropic rate limit or quota exceeded.';
+        } else if (errStr.includes('ENOTFOUND') || errStr.includes('network') || errStr.includes('ETIMEDOUT')) {
+          errorCode = 'NETWORK_ERROR';
+          diag = 'Network connectivity or DNS failure reaching Anthropic servers.';
+        }
+
         return {
           success: false,
-          message: `Live validation probe failed: ${err.message}`,
+          message: `Live validation probe failed: ${diag}`,
           timestamp: new Date().toISOString(),
           latencyMs: Date.now() - startTime,
           isLive: true,
-          error: err.message
+          error: errorCode,
+          sanitizedDiagnostic: diag,
+          usage: err.usage
         };
       }
     }
@@ -297,19 +368,36 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
       message: 'Connection validated successfully: Claude Code CLI reachable and credentials valid.',
       timestamp: new Date().toISOString(),
       latencyMs: Date.now() - startTime,
-      modelId: 'claude-3-5-sonnet-20241022',
+      // No model is claimed without a live request: the CLI decides which model runs.
       providerIdentity: 'anthropic.claude_code.authenticated',
       isLive: false
     };
   }
 
-  public async disconnect(options?: { confirmRevoke?: boolean }): Promise<{ success: boolean; message: string }> {
+  public async disconnect(options?: { confirmRevoke?: boolean; cliLogout?: boolean }): Promise<{ success: boolean; message: string }> {
     if (!options?.confirmRevoke) {
       throw new Error('Explicit confirmation is required to disconnect Claude Code.');
     }
 
     if (CredentialVault.hasCredential(this.id)) {
       CredentialVault.revokeCredential(this.id, true);
+    }
+
+    // Terminate any active auth terminal sessions for Claude Code
+    const active = AuthTerminalService.getInstance().getActiveSessionForProvider(this.id);
+    if (active) {
+      AuthTerminalService.getInstance().killSession(active.sessionId);
+    }
+
+    // Attempt official CLI logout ONLY if explicitly requested and never in test runs
+    const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.AGENT_DATA_DIR) || process.argv.some(a => a.includes('test'));
+    if (!isTest && options?.cliLogout === true) {
+      const execPath = await this.getExecutablePath();
+      if (execPath) {
+        try {
+          await execAsync(`"${execPath}" auth logout`, { timeout: 3000 });
+        } catch {}
+      }
     }
 
     return {
@@ -323,25 +411,44 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
     const auth = await this.checkAuthStatus();
     const models = await this.retrieveAvailableModels();
 
-    let status: ProviderConnectionStatus = 'not_installed';
+    let legacyStatus: ProviderConnectionStatus = 'not_installed';
     if (!install.installed) {
-      status = 'not_installed';
+      legacyStatus = 'not_installed';
     } else if (auth.authenticated) {
-      status = 'connected';
+      legacyStatus = 'connected';
     } else {
-      status = 'auth_required';
+      legacyStatus = 'auth_required';
     }
+
+    const canonicalStatus: CanonicalProviderStatus =
+      auth.canonicalStatus ||
+      (!install.installed
+        ? 'NOT_INSTALLED'
+        : auth.authenticated
+        ? 'CONNECTED'
+        : 'NOT_AUTHENTICATED');
+
+    const authenticationStatus = auth.authenticated
+      ? 'CONNECTED'
+      : (auth.activeAuthSessionId ? 'AUTHENTICATING' : 'NOT_AUTHENTICATED');
 
     return {
       providerId: this.id,
       displayName: this.displayName,
       description: this.description,
-      status,
+      status: legacyStatus,
+      canonicalStatus,
+      installationStatus: install.installed ? 'INSTALLED' : 'NOT_INSTALLED',
+      authenticationStatus,
       version: install.version,
       executablePath: install.path,
       authenticated: auth.authenticated,
       authMethod: auth.authMethod,
       accountIdentifier: auth.accountIdentifier,
+      accountIdentity: auth.accountIdentity,
+      organization: auth.organization,
+      installInstructions: this.getInstallInstructions(),
+      activeAuthSessionId: auth.activeAuthSessionId,
       availableModels: models,
       modelCount: models.length,
       capabilities: this.retrieveCapabilities(),
@@ -349,9 +456,9 @@ export class ClaudeCodeAdapter implements IProviderAuthAdapter {
       supportedAuthTypes: this.supportedAuthTypes,
       requiresManualOAuth: !auth.authenticated,
       manualOAuthInstructions:
-        'Run `claude auth login` in terminal, or configure an Anthropic API Key in this connection dialog.',
+        'Run `claude auth login` in terminal (Choice A) or enter an Anthropic API Key in CredentialVault (Choice B).',
       runtimeVsProviderNote:
-        'Claude Code is Anthropic\'s terminal agent runtime. It dispatches reasoning and code edits to Claude 3.5 Sonnet.'
+        'Claude Code is Anthropic\'s terminal agent runtime. The model is chosen with --model (aliases "sonnet"/"opus" or a full name); with no flag the CLI default applies (observed: claude-opus-5-5). Each request also makes a small claude-haiku-5-5 side call. The executed model is read from the CLI\'s modelUsage metadata.'
     };
   }
 }

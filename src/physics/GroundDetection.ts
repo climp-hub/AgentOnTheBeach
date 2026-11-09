@@ -13,7 +13,9 @@ export interface GroundRegion {
 
 export class GroundDetector implements IGroundDetector {
   private regions: GroundRegion[] = [];
-  private defaultSandHeight: number = 1.4;
+  // Heights measured from the built scene (tests/visual/environment_audit.mjs, Assignment 04):
+  // island sand top 2.0 (was 1.4), pier & cafeteria deck tops 2.5 (were 3.2 and 2.2).
+  private defaultSandHeight: number = 2.0;
   private minOceanWalkHeight: number = 1.0;
 
   constructor() {
@@ -35,22 +37,22 @@ export class GroundDetector implements IGroundDetector {
     // 2. South Boardwalk Pier / Standup Circle
     this.regions.push({
       id: 'south-pier',
-      minX: -4.5,
-      maxX: 4.5,
+      minX: -6.0,
+      maxX: 6.0,
       minZ: 12.0,
-      maxZ: 30.0,
-      height: 3.2,
+      maxZ: 24.0,
+      height: 2.5,
       surfaceType: 'pier'
     });
 
     // 3. East Cafeteria & Tiki Lounge Deck
     this.regions.push({
       id: 'east-lounge',
-      minX: 12.5,
-      maxX: 29.5,
-      minZ: 0.5,
-      maxZ: 15.5,
-      height: 2.2,
+      minX: 13.0,
+      maxX: 29.0,
+      minZ: 1.0,
+      maxZ: 15.0,
+      height: 2.5,
       surfaceType: 'lounge'
     });
 

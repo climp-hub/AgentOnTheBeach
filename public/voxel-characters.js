@@ -14,6 +14,238 @@
 
   const THREE = window.THREE;
 
+  // Constant-speed locomotion model. Mirror of src/character/movement.ts (kept identical;
+  // verified by tests/phaseMovement_stabilization.test.ts).
+  const WALK_SPEED_MPS = 2.2;          // matches the animation's nominal cadence (groundSpeed / 2.2)
+  const MAX_FRAME_DT_S = 0.1;          // stalled frames are clamped: max 0.22 m per frame
+  const START_MOVING_DISTANCE = 0.32;  // hysteresis: ignore smaller target nudges while stationary
+  const ARRIVAL_EPSILON = 0.001;
+
+  function stepTowards(pos, target, speed, deltaTime) {
+    const dt = Math.min(Math.max(Number.isFinite(deltaTime) ? deltaTime : 0, 0), MAX_FRAME_DT_S);
+    const dx = target.x - pos.x;
+    const dy = target.y - pos.y;
+    const dz = target.z - pos.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const heading = Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, dz) : null;
+    const maxStep = Math.max(0, speed) * dt;
+
+    if (dist <= Math.max(maxStep, ARRIVAL_EPSILON)) {
+      return { x: target.x, y: target.y, z: target.z, stepTaken: dist, remaining: 0, arrived: true, heading };
+    }
+    const k = maxStep / dist;
+    return {
+      x: pos.x + dx * k,
+      y: pos.y + dy * k,
+      z: pos.z + dz * k,
+      stepTaken: maxStep,
+      remaining: dist - maxStep,
+      arrived: false,
+      heading
+    };
+  }
+
+  function shouldStartMoving(pos, target) {
+    return Math.hypot(target.x - pos.x, target.z - pos.z) > START_MOVING_DISTANCE;
+  }
+
+  // ===========================================================================
+  // World model (Assignment 04): walkable surface heights and agent navigation.
+  // Heights were measured by raycasting the built scene (tests/visual/environment_audit.mjs):
+  // main deck & meeting terraces 2.8, pier/walkway/cafeteria deck 2.5, island sand 2.0 (r <= 45,
+  // sloping to the water at r = 55). There is no physics engine: this is a kinematic model with
+  // static axis-aligned obstacles derived from scene meshes and grid A* navigation.
+  // ===========================================================================
+  const VERTICAL_SPEED_MPS = 3.0;   // bounded rate for level changes (deck edges have no stairs)
+  const AGENT_RADIUS = 0.3;
+  const NAV_CELL = 0.5;
+  const NAV_BOUNDS = { minX: -46, maxX: 46, minZ: -34, maxZ: 46 };
+  const MEETING_TERRACES = [
+    { minX: 13, maxX: 23, minZ: -16, maxZ: -8 }, { minX: -9, maxX: -3, minZ: -14, maxZ: -8 },
+    { minX: -24, maxX: -16, minZ: -8, maxZ: 0 }, { minX: -24, maxX: -16, minZ: -16, maxZ: -8 },
+    { minX: 16, maxX: 24, minZ: -8, maxZ: 0 }, { minX: -4, maxX: 4, minZ: -19, maxZ: -11 }
+  ];
+
+  /** Top surface height of the walkable environment at (x, z), or null over open water. */
+  function heightAt(x, z) {
+    if (Math.abs(x) <= 16 && Math.abs(z) <= 12) return 2.8;                       // main deck
+    for (const t of MEETING_TERRACES) if (x >= t.minX && x <= t.maxX && z >= t.minZ && z <= t.maxZ) return 2.8;
+    if (Math.abs(x) <= 2 && z >= 9 && z <= 17) return 2.5;                         // pier walkway
+    if (x * x + (z - 18) * (z - 18) <= 36) return 2.5;                             // round pier
+    if (x >= 13 && x <= 29 && z >= 1 && z <= 15) return 2.5;                       // cafeteria deck
+    const r = Math.hypot(x, z);
+    if (r <= 45) return 2.0;                                                        // island sand
+    if (r <= 55) return 2.0 - 6 * (r - 45) / 10;                                    // sand slope
+    return null;
+  }
+
+  class WorldNavigation {
+    constructor() {
+      this.obstacles = [];
+      this.cols = Math.round((NAV_BOUNDS.maxX - NAV_BOUNDS.minX) / NAV_CELL) + 1;
+      this.rows = Math.round((NAV_BOUNDS.maxZ - NAV_BOUNDS.minZ) / NAV_CELL) + 1;
+      this.blocked = null;
+      this.ready = false;
+    }
+
+    heightAt(x, z) { return heightAt(x, z); }
+
+    /** Walkable for agents: on land, inside the island (away from the slope) and clear of obstacles. */
+    isWalkable(x, z) {
+      const h = heightAt(x, z);
+      if (h === null || (h <= 2.0 && Math.hypot(x, z) > 44)) return false;
+      if (!this.blocked) return true;
+      const c = this.cell(x, z);
+      return c !== null && !this.blocked[c];
+    }
+
+    setObstacles(list) {
+      this.obstacles = list.slice();
+      this.rebuild();
+    }
+
+    /**
+     * Derives obstacles from scene meshes that occupy the body band [floor + 0.15, floor + 1.7] at their
+     * location (desks, chairs, tables, counters, posts, trunks, railings, net). Floors, canopies, roofs,
+     * screens above head height, tiny props and excluded objects (characters, moving props) are ignored.
+     */
+    buildFromScene(scene, exclude = new Set(), extra = []) {
+      const box = new THREE.Box3();
+      const size = new THREE.Vector3();
+      const list = extra.slice();
+      scene.traverse(o => {
+        if (!o.isMesh || exclude.has(o) || !o.geometry) return;
+        let p = o; let visible = true;
+        while (p) { if (!p.visible || exclude.has(p)) { visible = false; break; } p = p.parent; }
+        if (!visible) return;
+        const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (m && m.transparent && m.opacity < 0.3) return;
+        box.setFromObject(o);
+        if (!isFinite(box.min.x)) return;
+        box.getSize(size);
+        if (size.x > 12 || size.z > 12) return;                         // floors, decks, terrain, ocean
+        if (Math.max(size.x, size.z) < 0.25) return;                    // mugs, bottles, small props
+        const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+        const floor = heightAt(cx, cz);
+        if (floor === null) return;
+        if (size.y <= 1.2 && size.x >= 3 && size.z >= 3) return;        // thin broad surfaces = floors
+        if (box.max.y < floor + 0.15 || box.min.y > floor + 1.7) return; // below feet / above heads
+        list.push({ minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z });
+      });
+      this.setObstacles(list);
+      return list.length;
+    }
+
+    cell(x, z) {
+      const i = Math.round((x - NAV_BOUNDS.minX) / NAV_CELL), j = Math.round((z - NAV_BOUNDS.minZ) / NAV_CELL);
+      if (i < 0 || j < 0 || i >= this.cols || j >= this.rows) return null;
+      return j * this.cols + i;
+    }
+    cellCenter(c) { return { x: NAV_BOUNDS.minX + (c % this.cols) * NAV_CELL, z: NAV_BOUNDS.minZ + Math.floor(c / this.cols) * NAV_CELL }; }
+
+    rebuild() {
+      const blocked = new Uint8Array(this.cols * this.rows);
+      for (let c = 0; c < blocked.length; c++) {
+        const p = this.cellCenter(c);
+        const h = heightAt(p.x, p.z);
+        if (h === null || (h <= 2.0 && Math.hypot(p.x, p.z) > 44)) blocked[c] = 1;
+      }
+      const r = AGENT_RADIUS;
+      for (const o of this.obstacles) {
+        for (let x = o.minX - r; x <= o.maxX + r + 1e-9; x += NAV_CELL / 2) {
+          for (let z = o.minZ - r; z <= o.maxZ + r + 1e-9; z += NAV_CELL / 2) {
+            const c = this.cell(x, z); if (c !== null) blocked[c] = 1;
+          }
+        }
+      }
+      this.blocked = blocked;
+      this.ready = true;
+    }
+
+    nearestFree(x, z, maxRadius = 4) {
+      const c0 = this.cell(x, z);
+      if (c0 !== null && !this.blocked[c0]) return c0;
+      let best = null, bestD = Infinity;
+      const steps = Math.ceil(maxRadius / NAV_CELL);
+      for (let dj = -steps; dj <= steps; dj++) for (let di = -steps; di <= steps; di++) {
+        const c = this.cell(x + di * NAV_CELL, z + dj * NAV_CELL);
+        if (c === null || this.blocked[c]) continue;
+        const p = this.cellCenter(c), d = Math.hypot(p.x - x, p.z - z);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      return best;
+    }
+
+    lineOfSight(a, b) {
+      const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / (NAV_CELL / 2)));
+      for (let k = 0; k <= n; k++) {
+        const c = this.cell(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n);
+        if (c === null || this.blocked[c]) return false;
+      }
+      return true;
+    }
+
+    /**
+     * Obstacle-avoiding route from `from` to `to` (Vector3-like). Returns waypoints ending exactly at
+     * `to`. A start or goal inside an obstacle's clearance (e.g. a chair beside a desk) is connected by
+     * a short straight entry/exit segment from the nearest free cell. Intermediate waypoints carry the
+     * walkable surface height; the last keeps the requested height (e.g. a seat).
+     */
+    findPath(from, to) {
+      const goal = { x: to.x, y: to.y, z: to.z };
+      if (!this.ready) return [goal];
+      // Short hops (settling into a chair from its approach point, re-targeting nearby) stay direct;
+      // otherwise a seated agent inside its desk clearance would be routed out and back.
+      if (Math.hypot(to.x - from.x, to.z - from.z) <= 1.2) return [goal];
+      const direct = this.lineOfSight(from, to);
+      if (direct) return [goal];
+      const s = this.nearestFree(from.x, from.z), g = this.nearestFree(to.x, to.z);
+      if (s === null || g === null) return [goal];
+      const cols = this.cols, N = this.blocked.length;
+      const gScore = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+      const gp = this.cellCenter(g);
+      const hfn = c => { const p = this.cellCenter(c); const dx = Math.abs(p.x - gp.x), dz = Math.abs(p.z - gp.z); return (Math.max(dx, dz) + 0.41421356 * Math.min(dx, dz)); };
+      const open = [[hfn(s), s]]; gScore[s] = 0;
+      const push = (f, c) => { open.push([f, c]); let i = open.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (open[p][0] <= open[i][0]) break; [open[p], open[i]] = [open[i], open[p]]; i = p; } };
+      const pop = () => { const top = open[0]; const last = open.pop(); if (open.length) { open[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < open.length && open[l][0] < open[m][0]) m = l; if (r < open.length && open[r][0] < open[m][0]) m = r; if (m === i) break; [open[m], open[i]] = [open[i], open[m]]; i = m; } } return top; };
+      let found = false, expanded = 0;
+      while (open.length && expanded < 60000) {
+        const [, c] = pop();
+        if (closed[c]) continue;
+        closed[c] = 1; expanded++;
+        if (c === g) { found = true; break; }
+        const ci = c % cols, cj = Math.floor(c / cols);
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          if (!di && !dj) continue;
+          const ni = ci + di, nj = cj + dj;
+          if (ni < 0 || nj < 0 || ni >= cols || nj >= this.rows) continue;
+          const n = nj * cols + ni;
+          if (this.blocked[n] || closed[n]) continue;
+          if (di && dj && (this.blocked[cj * cols + ni] || this.blocked[nj * cols + ci])) continue; // no corner cutting
+          const cost = gScore[c] + (di && dj ? 1.41421356 : 1) * NAV_CELL;
+          if (cost < gScore[n]) { gScore[n] = cost; came[n] = c; push(cost + hfn(n) * 1.0001, n); }
+        }
+      }
+      if (!found) return [goal];
+      const cells = [];
+      for (let c = g; c !== -1; c = came[c]) cells.push(this.cellCenter(c));
+      cells.reverse();
+      // String-pulling: keep only the waypoints needed for line of sight
+      const pts = [{ x: from.x, z: from.z }, ...cells, { x: to.x, z: to.z }];
+      const out = [];
+      let anchor = pts[0], k = 1;
+      while (k < pts.length) {
+        let far = k;
+        while (far + 1 < pts.length && this.lineOfSight(anchor, pts[far + 1])) far++;
+        out.push(pts[far]);
+        anchor = pts[far];
+        k = far + 1;
+      }
+      return out.map((p, idx) => idx === out.length - 1 ? goal : { x: p.x, y: heightAt(p.x, p.z) ?? goal.y, z: p.z });
+    }
+  }
+  const worldNavigation = new WorldNavigation();
+
   // Natural diverse skin tones (hex)
   const SKIN_TONES = [
     0xfde2c8, 0xfad2b1, 0xe8b896, 0xd99b70, 0xbb7846, 0x8d5524, 0x5c3818, 0xc68642
@@ -335,6 +567,7 @@
       this.voiceState = 'SPEAKING';
       this.walkSpeed = 8.0;
       this.typingSpeed = 14.0;
+      this.locomotionPhase = 0;
     }
 
     setState(state) {
@@ -345,14 +578,14 @@
       return this.currentState;
     }
 
-    update(joints, deltaTime, elapsedTime, isMoving) {
+    update(joints, deltaTime, elapsedTime, isMoving, groundSpeed = 0) {
       if (this.currentState === 'sitting_down' || this.currentState === 'standing_up') {
         this.transitionTimer = (this.transitionTimer || 0) + deltaTime;
       } else {
         this.transitionTimer = 0;
       }
 
-      // Seated states must NEVER auto-transition to walking
+      // Seated and sit/stand transition states must NEVER auto-transition to walking prematurely
       const isSeatedState = (
         this.currentState === 'sitting' ||
         this.currentState === 'typing' ||
@@ -361,18 +594,34 @@
         this.currentState === 'thinking' ||
         this.currentState === 'sitting_down' ||
         this.currentState === 'meeting' ||
-        this.currentState === 'coffee_break'
+        this.currentState === 'coffee_break' ||
+        (this.currentState === 'standing_up' && (this.transitionTimer || 0) < 0.6)
       );
-      const effectiveState = (isMoving && !isSeatedState)
-        ? (this.currentState === 'running' ? 'running' : 'walking')
-        : this.currentState;
+      
+      let effectiveState = this.currentState;
+      if (this.currentState === 'standing_up' && (this.transitionTimer || 0) >= 0.6) {
+        effectiveState = isMoving ? 'walking' : 'idle';
+        this.currentState = effectiveState;
+      } else if (isMoving && !isSeatedState) {
+        effectiveState = (this.currentState === 'running') ? 'running' : 'walking';
+      } else if (!isMoving && (this.currentState === 'walking' || this.currentState === 'running')) {
+        // Invariant: When stationary, characters must stop walking/running and settle into idle
+        effectiveState = 'idle';
+      }
+
+      // Dynamic phase accumulation: walking/running frequency directly corresponds to actual ground speed
+      if (isMoving && (effectiveState === 'walking' || effectiveState === 'running')) {
+        const baseSpeed = effectiveState === 'running' ? 12.0 : this.walkSpeed;
+        const speedScale = groundSpeed > 0.05 ? Math.min(2.5, Math.max(0.35, groundSpeed / 2.2)) : 1.0;
+        this.locomotionPhase = (this.locomotionPhase || 0) + deltaTime * baseSpeed * speedScale;
+      }
 
       switch (effectiveState) {
         case 'running':
-          this.applyRunning(joints, elapsedTime);
+          this.applyRunning(joints, this.locomotionPhase, groundSpeed);
           break;
         case 'walking':
-          this.applyWalking(joints, elapsedTime);
+          this.applyWalking(joints, this.locomotionPhase, groundSpeed);
           break;
         case 'sitting':
           this.applySitting(joints, elapsedTime);
@@ -419,7 +668,7 @@
           break;
       }
 
-      if (this.isSpeaking && effectiveState !== 'walking') {
+      if (this.isSpeaking && effectiveState !== 'walking' && effectiveState !== 'running') {
         this.applySpeakingOverlay(joints, elapsedTime);
       }
     }
@@ -442,8 +691,7 @@
       joints.rightKneePivot.rotation.set(0, 0, 0);
     }
 
-    applyWalking(joints, t) {
-      const phase = t * this.walkSpeed;
+    applyWalking(joints, phase, groundSpeed = 0) {
       const legSwing = Math.sin(phase) * 0.65;
       const armSwing = Math.sin(phase) * 0.65;
       const bob = Math.abs(Math.sin(phase)) * 0.12;
@@ -464,8 +712,7 @@
       joints.rightKneePivot.rotation.set(legSwing > 0 ? legSwing * 0.85 : 0.05, 0, 0);
     }
 
-    applyRunning(joints, t) {
-      const phase = t * 12.0;
+    applyRunning(joints, phase, groundSpeed = 0) {
       const legSwing = Math.sin(phase) * 1.1;
       const armSwing = Math.sin(phase) * 1.0;
       const bob = Math.abs(Math.sin(phase)) * 0.18;
@@ -498,9 +745,9 @@
       joints.rightShoulderPivot.rotation.set(-0.55, 0, -0.1);
       joints.rightElbowPivot.rotation.set(0.95, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57, 0, 0.08);
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.04);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.04);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -517,9 +764,9 @@
       joints.rightShoulderPivot.rotation.set(-0.55 * smooth, 0, -0.1);
       joints.rightElbowPivot.rotation.set(0.95 * smooth, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57 * smooth, 0, 0.08);
+      joints.leftHipPivot.rotation.set(-1.57 * smooth, 0, 0.04 * smooth);
       joints.leftKneePivot.rotation.set(1.57 * smooth, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57 * smooth, 0, -0.08);
+      joints.rightHipPivot.rotation.set(-1.57 * smooth, 0, -0.04 * smooth);
       joints.rightKneePivot.rotation.set(1.57 * smooth, 0, 0);
     }
 
@@ -537,9 +784,9 @@
       joints.rightShoulderPivot.rotation.set(-0.55 * inv, 0, -0.05);
       joints.rightElbowPivot.rotation.set(0.95 * inv, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57 * inv, 0, 0.04);
+      joints.leftHipPivot.rotation.set(-1.57 * inv, 0, 0.04 * inv);
       joints.leftKneePivot.rotation.set(1.57 * inv, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57 * inv, 0, -0.04);
+      joints.rightHipPivot.rotation.set(-1.57 * inv, 0, -0.04 * inv);
       joints.rightKneePivot.rotation.set(1.57 * inv, 0, 0);
     }
 
@@ -557,9 +804,9 @@
       joints.rightShoulderPivot.rotation.set(-0.82 + typeR, -0.1, -0.12);
       joints.rightElbowPivot.rotation.set(1.1 + typeR, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -577,9 +824,9 @@
       joints.rightShoulderPivot.rotation.set(-0.72 + tapR, -0.22, -0.08);
       joints.rightElbowPivot.rotation.set(1.25 + tapR, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -595,9 +842,9 @@
       joints.rightShoulderPivot.rotation.set(-0.48, -0.08, -0.1);
       joints.rightElbowPivot.rotation.set(0.9, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -612,9 +859,9 @@
       joints.leftShoulderPivot.rotation.set(-0.4, 0.3, 0.15);
       joints.leftElbowPivot.rotation.set(1.1, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57, 0, 0.06);
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57, 0, -0.06);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -637,9 +884,9 @@
       joints.leftShoulderPivot.rotation.set(-0.35, 0, 0.15);
       joints.leftElbowPivot.rotation.set(0.7, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57, 0, 0.08);
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.04);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57, 0, -0.08);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.04);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -690,9 +937,9 @@
       joints.rightShoulderPivot.rotation.set(-0.7, -0.1, -0.12);
       joints.rightElbowPivot.rotation.set(1.2, 0, 0);
 
-      joints.leftHipPivot.rotation.set(-1.57, 0, 0.05);
+      joints.leftHipPivot.rotation.set(-1.57, 0, 0.03);
       joints.leftKneePivot.rotation.set(1.57, 0, 0);
-      joints.rightHipPivot.rotation.set(-1.57, 0, -0.05);
+      joints.rightHipPivot.rotation.set(-1.57, 0, -0.03);
       joints.rightKneePivot.rotation.set(1.57, 0, 0);
     }
 
@@ -757,6 +1004,10 @@
       this.currentState = 'idle';
       this.targetPosition = new THREE.Vector3();
       this.targetRotationY = 0;
+      this.walkSpeedMps = WALK_SPEED_MPS;
+      this.heightProvider = null; // (x, z) => walkable surface height; set by CharacterManager
+      this._isMovingLocomotion = false;
+      this.lastStep = null;
       this.isSelected = false;
       this.isSitting = false;
 
@@ -1214,6 +1465,27 @@
       this.targetPosition.copy(pos);
     }
 
+    /** True while the character is walking toward its target (constant-speed locomotion). */
+    isMoving() {
+      return Boolean(this._isMovingLocomotion);
+    }
+
+    /** Snapshot of the movement model: position, target, speed, heading, remaining distance, arrival, activity. */
+    getMovementState() {
+      const p = this.group.position;
+      const t = this.targetPosition;
+      const remaining = Math.sqrt((t.x - p.x) ** 2 + (t.y - p.y) ** 2 + (t.z - p.z) ** 2);
+      return {
+        position: { x: p.x, y: p.y, z: p.z },
+        target: { x: t.x, y: t.y, z: t.z },
+        speedMps: this.walkSpeedMps,
+        heading: this.group.rotation.y,
+        remaining,
+        arrived: !this._isMovingLocomotion,
+        activity: this.currentState
+      };
+    }
+
     setTargetRotation(rotY) {
       this.targetRotationY = rotY;
     }
@@ -1256,18 +1528,47 @@
     }
 
     update(deltaTime, elapsedTime) {
-      const dist = this.group.position.distanceTo(this.targetPosition);
-      const isMoving = dist > 0.25;
+      const prevX = this.group.position.x;
+      const prevZ = this.group.position.z;
+
+      // Hysteresis: start walking only when the target is beyond START_MOVING_DISTANCE (no flicker
+      // on tiny target nudges); once walking, continue at constant speed until exactly on target.
+      if (!this._isMovingLocomotion && shouldStartMoving(this.group.position, this.targetPosition)) {
+        this._isMovingLocomotion = true;
+      }
+
+      const isMoving = Boolean(this._isMovingLocomotion);
 
       if (isMoving) {
-        this.group.position.lerp(this.targetPosition, Math.min(1.0, deltaTime * 4.0));
-        const dx = this.targetPosition.x - this.group.position.x;
-        const dz = this.targetPosition.z - this.group.position.z;
-        const targetAngle = Math.atan2(dx, dz);
-        let diff = targetAngle - this.group.rotation.y;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        this.group.rotation.y += diff * Math.min(1.0, deltaTime * 8.0);
+        // Constant world-space speed with clamped delta time (replaces lerp(target, dt * 4), whose
+        // speed scaled with remaining distance and produced multi-metre single-frame jumps).
+        let step;
+        if (this.heightProvider) {
+          // Ground-following: horizontal constant speed; height tracks the walkable surface, switching
+          // to the target height (e.g. a seat) on the final approach. Vertical rate is bounded.
+          const p = this.group.position, t = this.targetPosition;
+          step = stepTowards({ x: p.x, y: 0, z: p.z }, { x: t.x, y: 0, z: t.z }, this.walkSpeedMps, deltaTime);
+          const ground = this.heightProvider(step.x, step.z);
+          const desiredY = (step.arrived || step.remaining < 0.6 || ground === null) ? t.y : ground;
+          const maxDy = VERTICAL_SPEED_MPS * Math.min(Math.max(deltaTime || 0, 0), MAX_FRAME_DT_S);
+          const y = p.y + Math.max(-maxDy, Math.min(maxDy, desiredY - p.y));
+          step = { ...step, y };
+          // Arrival requires both horizontal arrival and settled height.
+          if (step.arrived && Math.abs(t.y - y) > 1e-3) step.arrived = false;
+        } else {
+          step = stepTowards(this.group.position, this.targetPosition, this.walkSpeedMps, deltaTime);
+        }
+        this.group.position.set(step.x, step.y, step.z);
+        this.lastStep = step;
+        if (step.arrived) {
+          this._isMovingLocomotion = false;
+        }
+        if (step.heading !== null) {
+          let diff = step.heading - this.group.rotation.y;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          this.group.rotation.y += diff * Math.min(1.0, deltaTime * 8.0);
+        }
       } else {
         let diff = this.targetRotationY - this.group.rotation.y;
         while (diff < -Math.PI) diff += Math.PI * 2;
@@ -1275,7 +1576,10 @@
         this.group.rotation.y += diff * Math.min(1.0, deltaTime * 6.0);
       }
 
-      this.animStateMachine.update(this.joints, deltaTime, elapsedTime, isMoving);
+      const movedDist = Math.hypot(this.group.position.x - prevX, this.group.position.z - prevZ);
+      const actualSpeed = (deltaTime > 0 && isMoving) ? (movedDist / deltaTime) : 0;
+
+      this.animStateMachine.update(this.joints, deltaTime, elapsedTime, isMoving, actualSpeed);
 
       this.haloMesh.rotation.z += deltaTime * 1.5;
       this.haloMesh.position.y = 2.3 + Math.sin(elapsedTime * 3.0 + this.group.position.x) * 0.05;
@@ -1696,6 +2000,7 @@
 
       const appearance = customAppearance || generateEmployeeAppearance(agent);
       const character = new VoxelCharacter(id, name, appearance, globalCache);
+      character.heightProvider = heightAt; // agents follow the measured walkable surface
 
       if (spawnPosition) {
         character.group.position.copy(spawnPosition);
@@ -2099,23 +2404,10 @@
     }
 
     getGroundHeightAt(x, z) {
-      if (x >= -16.5 && x <= 16.5 && z >= -12.5 && z <= 12.5) {
-        return 2.8;
-      }
-      if (x >= -4.5 && x <= 4.5 && z >= 12.0 && z <= 30.0) {
-        return 3.2;
-      }
-      if (x >= 12.5 && x <= 29.5 && z >= 0.5 && z <= 15.5) {
-        return 2.2;
-      }
-      // Meeting Room Terraces
-      if (x >= 13.0 && x <= 23.0 && z >= -16.0 && z <= -8.0) return 2.8; // Exec
-      if (x >= -9.0 && x <= -3.0 && z >= -14.0 && z <= -8.0) return 2.8; // 1on1
-      if (x >= -24.0 && x <= -16.0 && z >= -8.0 && z <= 0.0) return 2.8; // Security War Room
-      if (x >= -24.0 && x <= -16.0 && z >= -16.0 && z <= -8.0) return 2.8; // Eng
-      if (x >= 16.0 && x <= 24.0 && z >= -8.0 && z <= 0.0) return 2.8; // Research
-      if (x >= -4.0 && x <= 4.0 && z >= -19.0 && z <= -11.0) return 2.8; // Premium Review
-      return 1.4;
+      // Shared measured world model (previously sand 1.4, pier 3.2, cafeteria deck 2.2, which did not
+      // match the built geometry: 2.0, 2.5 and 2.5). Decks and meeting terraces remain 2.8.
+      const h = heightAt(x, z);
+      return h === null ? 2.0 : h;
     }
 
     checkCollision(testPos) {
@@ -2441,6 +2733,10 @@
 
   // Export to window
   window.VoxelCharacterSystem = {
+    Movement: { WALK_SPEED_MPS, MAX_FRAME_DT_S, START_MOVING_DISTANCE, ARRIVAL_EPSILON, VERTICAL_SPEED_MPS, AGENT_RADIUS, stepTowards, shouldStartMoving },
+    WorldNavigation,
+    world: worldNavigation,
+    heightAt,
     SKIN_TONES,
     HAIR_COLORS,
     DEPARTMENT_ACCENTS,

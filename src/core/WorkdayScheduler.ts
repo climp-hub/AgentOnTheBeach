@@ -350,8 +350,20 @@ export class WorkdayScheduler {
     
     // Coordinate Agent physical/work statuses
     const allAgents = this.org.getAllAgents();
+    const activeTasks = this.taskBoard ? this.taskBoard.getAllTasks().filter(t => t.status !== 'completed') : [];
+
     for (const agent of allAgents) {
-      if (agent.profile.status === 'busy' && (next === 'DEEP_FOCUS' || next === 'REVIEW_QA')) {
+      // 1. Invariant: Never interrupt an agent who is actively working on a task or an urgent/high priority initiative
+      const hasActiveTask = activeTasks.some(t =>
+        (t.assignedWorkerId === agent.profile.id || t.assignedLeadId === agent.profile.id) &&
+        (t.status === 'in_progress' || t.executionStatus === 'running' || t.priority === 'urgent' || t.priority === 'high')
+      );
+      if (agent.profile.status === 'busy' || hasActiveTask) {
+        continue;
+      }
+
+      // 2. Invariant: Do not interrupt an active authorized meeting
+      if (agent.profile.status === 'in_meeting' && next !== 'STANDUP') {
         continue;
       }
 
@@ -527,6 +539,14 @@ export class WorkdayScheduler {
 
   public getCurrentSecond(): number {
     return this.simulatedSecond;
+  }
+
+  public getCurrentPhase(): WorkdayPhase {
+    return this.currentPhase;
+  }
+
+  public getPhase(): WorkdayPhase {
+    return this.currentPhase;
   }
 
   public getDayPhase(): DayPhase {

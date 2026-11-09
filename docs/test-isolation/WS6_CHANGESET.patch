@@ -1,0 +1,3198 @@
+--- a/tests/phaseA_org.test.ts
++++ b/tests/phaseA_org.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+@@ -9,7 +11,7 @@
+ 
+ test('Phase A: Organizational Foundation & Persistent Cybersecurity Structure', async (t) => {
+   const bus = new EventEmitter();
+-  const testOrgFile = path.resolve(process.cwd(), 'data', 'company_org.json');
++  const testOrgFile = PersistenceConfig.getFilePath('company_org.json'); // isolated test store (M0 WS-6), not live data/
+ 
+   await t.test('1. OrgPersistence initializes and saves default cybersecurity firm organization', () => {
+     const loaded = OrgPersistence.load();
+--- a/tests/phaseAuditA_BUG001_api_auth.test.ts
++++ b/tests/phaseAuditA_BUG001_api_auth.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ /**
+  * Batch A regression suite: BUG-001 (P0)
+  * API and WebSocket are unauthenticated, bound to 0.0.0.0, and serve CORS '*'.
+--- a/tests/phaseAuditA_BUG002_terminal_action.test.ts
++++ b/tests/phaseAuditA_BUG002_terminal_action.test.ts
+@@ -1,3 +1,15 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseAuditA_BUG002_terminal_action",
++  executables: ["python3"],
++  operations: "PTY bridge (src/connection/pty_bridge.py) launching only this suite's temporary stub CLI script (CLAUDE_BIN_PATH/AGY_BIN_PATH in the OS temp dir); no real provider CLI is invoked.",
++  writable: ["tmp"],
++  network: false,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
+ /**
+  * Batch A regression suite: BUG-002 (P0)
+  * Unauthenticated interactive CLI terminal (`claude` / `agy`) via HTTP.
+--- a/tests/phaseAuditA_BUG003_terminal_broadcast.test.ts
++++ b/tests/phaseAuditA_BUG003_terminal_broadcast.test.ts
+@@ -1,3 +1,15 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseAuditA_BUG003_terminal_broadcast",
++  executables: ["python3"],
++  operations: "PTY bridge (src/connection/pty_bridge.py) launching only this suite's temporary stub CLI script (CLAUDE_BIN_PATH in the OS temp dir); no real provider CLI is invoked.",
++  writable: ["tmp"],
++  network: false,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
+ /**
+  * Batch A regression suite: BUG-003 (P0)
+  * Terminal output and session IDs were broadcast to every WebSocket client.
+--- a/tests/phaseAutonomous_workplace.test.ts
++++ b/tests/phaseAutonomous_workplace.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import os from 'os';
+@@ -8,15 +10,7 @@
+ import { AutonomousWorkplaceManager } from '../src/core/AutonomousWorkplaceManager';
+ 
+ // Isolate test environment
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-autonomous-workplace-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-autonomous-workplace'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ process.env.AGENT_DATA_DIR = testDataDir;
+ PersistenceConfig.setDataDir(testDataDir);
+ 
+@@ -266,6 +260,15 @@
+   await t.test('7. Priority hierarchy strictly governs state transitions with anti-oscillation cooldowns', () => {
+     const devon = org.getAgent('dev-devon')!;
+     const time = 5000000;
++    // Explicit precondition (M0 WS-6): Devon has no active high/urgent task, so the decision is governed by
++    // cooldowns rather than Priority 1 (urgent business task). With isolated fixture data the default
++    // TaskBoard seed assigns an in-progress high-priority task to dev-devon; this test previously relied
++    // on whatever the live task board happened to contain.
++    for (const task of taskBoard.getAllTasks()) {
++      const active = task.status === 'in_progress' || task.status === 'assigned_to_lead' || task.status === 'delegated_to_worker';
++      const ownedByDevon = task.assignedWorkerId === devon.profile.id || task.assignedLeadId === devon.profile.id;
++      if (active && ownedByDevon && (task.priority === 'urgent' || task.priority === 'high')) task.priority = 'medium';
++    }
+     devon.setStatus('idle');
+     const rec = manager.getAgentRecord(devon.profile.id)!;
+     rec.currentActivity = 'IDLE';
+--- a/tests/phaseB_hr.test.ts
++++ b/tests/phaseB_hr.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+@@ -9,7 +11,7 @@
+ 
+ test('Phase B: HR & Dynamic Recruitment Workflow', async (t) => {
+   const bus = new EventEmitter();
+-  const testHrFile = path.resolve(process.cwd(), 'data', 'hiring_records.json');
++  const testHrFile = PersistenceConfig.getFilePath('hiring_records.json'); // isolated test store (M0 WS-6), not live data/
+ 
+   await t.test('1. Creates hiring requisition with explicit role, skills, and justification', () => {
+     const org = new OrgChart(bus);
+--- a/tests/phaseC_intake.test.ts
++++ b/tests/phaseC_intake.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+@@ -10,7 +12,7 @@
+ 
+ test('Phase C: Formal Engagement Work Intake & Scope Authorization', async (t) => {
+   const bus = new EventEmitter();
+-  const testEngFile = path.resolve(process.cwd(), 'data', 'engagements.json');
++  const testEngFile = PersistenceConfig.getFilePath('engagements.json'); // isolated test store (M0 WS-6), not live data/
+ 
+   await t.test('1. Work intake creates engagement with formal scope, default passive status', () => {
+     const org = new OrgChart(bus);
+@@ -33,7 +35,7 @@
+     assert.equal(eng.assignedDepartment, 'Security Operations', 'Web/API pentest must route to Security Operations');
+     assert.equal(eng.scope.targets.length, 2);
+     assert.equal(eng.scope.exclusions.length, 2);
+-    assert.ok(fs.existsSync(testEngFile), 'data/engagements.json must exist');
++    assert.ok(fs.existsSync(testEngFile), 'engagements.json must exist in the isolated test store');
+   });
+ 
+   await t.test('2. Backend ScopeValidator strictly enforces approved targets, exclusions, and active testing flags', () => {
+--- a/tests/phaseD_delegation.test.ts
++++ b/tests/phaseD_delegation.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+--- a/tests/phaseDesign_intelligence.test.ts
++++ b/tests/phaseDesign_intelligence.test.ts
+@@ -1,3 +1,15 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseDesign_intelligence",
++  executables: ["python3"],
++  operations: "Offline BM25 UI/UX design search: python3 vendor/tools/ui_ux_search/scripts/search.py reading the vendored catalog only.",
++  writable: [],
++  network: false,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import fs from 'fs';
+@@ -13,7 +25,12 @@
+   PersistenceConfig.setDataDir(tempDir);
+ 
+   const searchTool = new UiUxSearchTool();
+-  const designService = new DesignIntelligenceService(searchTool);
++  // WS6-F1: explicitly inject an isolated decisions-log destination inside this suite's temporary
++  // directory. The repository's canonical docs/DESIGN_DECISIONS.md must never be written by tests.
++  const isolatedDecisionsDoc = path.join(tempDir, 'DESIGN_DECISIONS.md');
++  const canonicalDecisionsDoc = path.resolve(process.cwd(), 'docs', 'DESIGN_DECISIONS.md');
++  const canonicalBefore = fs.existsSync(canonicalDecisionsDoc) ? fs.statSync(canonicalDecisionsDoc) : null; // metadata only
++  const designService = new DesignIntelligenceService(searchTool, undefined, { decisionsDocPath: isolatedDecisionsDoc });
+ 
+   t.after(() => {
+     PersistenceConfig.resetDataDir();
+@@ -265,13 +282,21 @@
+     assert.strictEqual(lastDecision.qaReviewer, 'Marcus Brody');
+     assert.strictEqual(lastDecision.approvedBy, 'Human Boss');
+ 
+-    // Check docs/DESIGN_DECISIONS.md
+-    const docPath = path.resolve(process.cwd(), 'docs/DESIGN_DECISIONS.md');
++    // Check the decisions log (WS6-F1: the injected isolated destination, not the repository document)
++    const docPath = isolatedDecisionsDoc;
++    assert.equal(designService.getDesignDecisionsDocPath(), isolatedDecisionsDoc, 'service writes to the injected destination');
+     assert.ok(fs.existsSync(docPath), 'docs/DESIGN_DECISIONS.md must exist');
+     const docContent = fs.readFileSync(docPath, 'utf8');
+     assert.ok(docContent.includes(proposal.title), 'docs/DESIGN_DECISIONS.md must log approved proposal title');
+     assert.ok(docContent.includes('Marcus Brody'), 'docs/DESIGN_DECISIONS.md must record QA reviewer');
+     assert.ok(docContent.includes('Human Boss'), 'docs/DESIGN_DECISIONS.md must record executive signoff');
++    // The repository's canonical document is untouched (metadata only; its content is never read here).
++    const canonicalAfter = fs.existsSync(canonicalDecisionsDoc) ? fs.statSync(canonicalDecisionsDoc) : null;
++    assert.deepEqual(
++      canonicalAfter && [canonicalAfter.size, canonicalAfter.mtimeMs, canonicalAfter.ino],
++      canonicalBefore && [canonicalBefore.size, canonicalBefore.mtimeMs, canonicalBefore.ino],
++      'canonical docs/DESIGN_DECISIONS.md must not be modified by tests'
++    );
+   });
+ 
+   // =========================================================================
+--- a/tests/phaseE_environment_physics.test.ts
++++ b/tests/phaseE_environment_physics.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+--- a/tests/phaseE_execution.test.ts
++++ b/tests/phaseE_execution.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+--- a/tests/phaseEnvironment_physics_navigation.test.ts
++++ b/tests/phaseEnvironment_physics_navigation.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ /**
+  * Assignment 04: environment physics, navigation, seating and Boss-clock behaviour.
+  *
+--- a/tests/phaseF_reporting.test.ts
++++ b/tests/phaseF_reporting.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+--- a/tests/phaseF_workplace_behaviour.test.ts
++++ b/tests/phaseF_workplace_behaviour.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+--- a/tests/phaseG_operations.test.ts
++++ b/tests/phaseG_operations.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+--- a/tests/phaseH_frontend.test.ts
++++ b/tests/phaseH_frontend.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import { test } from 'node:test';
+ import assert from 'node:assert';
+ import fs from 'fs';
+--- a/tests/phaseI_production_readiness.test.ts
++++ b/tests/phaseI_production_readiness.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+--- a/tests/phaseJ_conversational_assistant.test.ts
++++ b/tests/phaseJ_conversational_assistant.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { EventEmitter } from 'events';
+--- a/tests/phaseK_command_center_integrations.test.ts
++++ b/tests/phaseK_command_center_integrations.test.ts
+@@ -1,3 +1,16 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseK_command_center_integrations",
++  executables: ["claude", "opencode"],
++  operations: "Official claude and opencode CLIs: installation/version detection, authentication status, model discovery, and bounded live task requests (incl. abort/timeout handling); output is parsed only.",
++  writable: ["tmp", "~/.claude", "~/.claude.json", "~/.local/share/opencode", "~/.local/state/opencode", "~/.cache/opencode", "~/.config/opencode"],
++  network: true,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
++import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import http from 'http';
+@@ -248,7 +261,7 @@
+     assert.ok(!JSON.stringify(routerHealth).includes('sk-router-secret-token-123456789'), 'Health report must not leak plaintext API key');
+ 
+     // Stored credentials file must exist and be encrypted
+-    const credsPath = path.resolve(process.env.AGENT_DATA_DIR || 'data', 'credentials.enc.json');
++    const credsPath = PersistenceConfig.getFilePath('credentials.enc.json'); // synthetic credentials in the isolated store (M0 WS-6); no live-data fallback
+     if (fs.existsSync(credsPath)) {
+       const raw = fs.readFileSync(credsPath, 'utf-8');
+       assert.ok(!raw.includes('sk-router-secret-token-123456789'), 'Ciphertext file must not contain raw plaintext key');
+--- a/tests/phaseL1_voxel_characters.test.ts
++++ b/tests/phaseL1_voxel_characters.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+--- a/tests/phaseL2_1_visual_qa.test.ts
++++ b/tests/phaseL2_1_visual_qa.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+--- a/tests/phaseL2_first_person_boss.test.ts
++++ b/tests/phaseL2_first_person_boss.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+--- a/tests/phaseL_integration_lifecycle.test.ts
++++ b/tests/phaseL_integration_lifecycle.test.ts
+@@ -1,3 +1,16 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseL_integration_lifecycle",
++  executables: ["opencode"],
++  operations: "Official opencode CLI: bounded live task request in a temporary workspace to verify timeout/cancellation handling; output is parsed only.",
++  writable: ["tmp", "~/.local/share/opencode", "~/.local/state/opencode", "~/.cache/opencode", "~/.config/opencode"],
++  network: true,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { execSync } from 'child_process';
+@@ -19,15 +32,7 @@
+ process.env.INTEGRATION_SECRET_KEY = process.env.INTEGRATION_SECRET_KEY || 'synthetic-test-sandbox-key-2026-isolated';
+ 
+ if (!process.env.AGENT_DATA_DIR) {
+-  const isolatedDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-data-phase-l-'));
+-  const repoDataDir = path.resolve(process.cwd(), 'data');
+-  if (fs.existsSync(repoDataDir)) {
+-    for (const f of fs.readdirSync(repoDataDir)) {
+-      if (f.endsWith('.json')) {
+-        fs.copyFileSync(path.join(repoDataDir, f), path.join(isolatedDataDir, f));
+-      }
+-    }
+-  }
++  const isolatedDataDir = createIsolatedDataDir('beach-office-data-phase-l'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+   PersistenceConfig.setDataDir(isolatedDataDir);
+ }
+ 
+@@ -451,16 +456,15 @@
+       assert.ok(dataDir.includes('tmp') || dataDir.includes('beach-office-data') || dataDir.includes('beach-test'),
+         'AGENT_DATA_DIR must point to a temporary sandbox directory');
+ 
+-      // Verify production data/ directory is untouched
+-      const prodDataDir = path.resolve(process.cwd(), 'data');
+-      const prodConversations = path.join(prodDataDir, 'conversations.json');
+-      if (fs.existsSync(prodConversations)) {
+-        const content = fs.readFileSync(prodConversations, 'utf-8');
+-        assert.ok(!content.includes('sk-test-restart-persistence'),
+-          'Test secrets must not appear in production data files');
+-        assert.ok(!content.includes('sk-ant-fake-credential'),
+-          'Synthetic credentials must not appear in production data files');
+-      }
++      // Verify production data/ cannot be touched (M0 WS-6). Instead of reading live files, assert that the
++      // live-data guard is active in this process (any read of content from, or write to, data/ throws)
++      // and that the sandbox is not the live directory. The runner additionally verifies that data/
++      // metadata is unchanged after every run.
++      const guard = (globalThis as any).__OFFICE_LIVE_DATA_GUARD__;
++      assert.ok(guard && typeof guard.isLive === 'function', 'Live-data guard must be active in test processes');
++      assert.equal(guard.isLive(dataDir), false, 'AGENT_DATA_DIR must not be the live data directory');
++      assert.equal(guard.isLive(path.join(dataDir, 'conversations.json')), false,
++        'Test conversations (including synthetic secrets) are persisted only in the sandbox');
+     }
+ 
+     // Verify CredentialStore key rotation works with synthetic key
+--- a/tests/phaseM1_live_verification.test.ts
++++ b/tests/phaseM1_live_verification.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import os from 'os';
+@@ -7,15 +9,7 @@
+ import WebSocket from 'ws';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never touched
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-m1-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-office-m1'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ process.env.AGENT_DATA_DIR = testDataDir;
+ process.env.INTEGRATION_SECRET_KEY = process.env.INTEGRATION_SECRET_KEY || 'test-secret-key-m1-sandbox-32chars!';
+ 
+--- a/tests/phaseM_workforce_operations.test.ts
++++ b/tests/phaseM_workforce_operations.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import os from 'os';
+@@ -7,15 +9,7 @@
+ import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never touched
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-m-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-office-m'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ process.env.AGENT_DATA_DIR = process.env.AGENT_DATA_DIR || testDataDir;
+ PersistenceConfig.setDataDir(process.env.AGENT_DATA_DIR);
+ 
+--- a/tests/phaseModelRouting_claude_accounting.test.ts
++++ b/tests/phaseModelRouting_claude_accounting.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ /**
+  * Assignment 01: Claude Code model selection, executed-model reporting and usage accounting.
+  *
+--- a/tests/phaseMovement_routine_scheduling.test.ts
++++ b/tests/phaseMovement_routine_scheduling.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import os from 'os';
+@@ -11,15 +13,7 @@
+ import { CharacterJoints } from '../src/character/types';
+ 
+ // Ensure complete test data isolation
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-movement-test-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-movement-test'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ process.env.AGENT_DATA_DIR = testDataDir;
+ PersistenceConfig.setDataDir(testDataDir);
+ 
+--- a/tests/phaseMovement_stabilization.test.ts
++++ b/tests/phaseMovement_stabilization.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ /**
+  * Assignment 03: Agent movement & navigation stabilization.
+  *
+--- a/tests/phaseN_visual_refinement.test.ts
++++ b/tests/phaseN_visual_refinement.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+--- a/tests/phaseNative_auth.test.ts
++++ b/tests/phaseNative_auth.test.ts
+@@ -1,3 +1,16 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseNative_auth",
++  executables: ["claude", "agy", "opencode", "python3"],
++  operations: "Native provider-CLI verification: detection/version, auth status, model listing, bounded live readiness probes, and the claude auth login PTY flow via src/connection/pty_bridge.py (session killed by the test).",
++  writable: ["tmp", "~/.claude", "~/.claude.json", "~/.gemini", "~/.local/share/opencode", "~/.local/state/opencode", "~/.cache/opencode", "~/.config/opencode"],
++  network: true,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
++import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ /**
+  * Phase Native Auth: Google Antigravity and Anthropic Claude Code Authentication Test Suite
+  *
+@@ -216,7 +229,7 @@
+   // =========================================================================
+   await t.test('10. Never copies private CLI tokens into persistent database files', async () => {
+     const accounts = await connectionManager.getAllProviderAccounts();
+-    const storagePath = path.join(process.cwd(), 'data', 'provider_connections.json');
++    const storagePath = PersistenceConfig.getFilePath('provider_connections.json'); // isolated store written by the manager under test (M0 WS-6); never the live file
+ 
+     if (fs.existsSync(storagePath)) {
+       const raw = fs.readFileSync(storagePath, 'utf-8');
+--- a/tests/phaseOpenSource_skills_integration.test.ts
++++ b/tests/phaseOpenSource_skills_integration.test.ts
+@@ -1,3 +1,15 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseOpenSource_skills_integration",
++  executables: ["git", "python3"],
++  operations: "git rev-parse HEAD inside the vendored minecraft-agent-harness submodule (read-only), and the offline UI/UX search script reading the vendored catalog.",
++  writable: [],
++  network: false,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
+ import { test } from 'node:test';
+ import assert from 'node:assert';
+ import fs from 'fs';
+--- a/tests/phaseP_workflow_intelligence.test.ts
++++ b/tests/phaseP_workflow_intelligence.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import path from 'path';
+@@ -12,15 +14,7 @@
+ import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never touched
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-p-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-office-p'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ process.env.AGENT_DATA_DIR = testDataDir;
+ PersistenceConfig.setDataDir(testDataDir);
+ 
+--- a/tests/phaseQ1_security_governance.test.ts
++++ b/tests/phaseQ1_security_governance.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import path from 'path';
+@@ -16,15 +18,7 @@
+ import { TrustedExecutiveAuth } from '../src/core/TrustedExecutiveAuth';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never mutated or touched
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-q1-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-office-q1'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ process.env.AGENT_DATA_DIR = testDataDir;
+ PersistenceConfig.setDataDir(testDataDir);
+ 
+--- a/tests/phaseQ2_secure_runtime_auth.test.ts
++++ b/tests/phaseQ2_secure_runtime_auth.test.ts
+@@ -1,3 +1,16 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { allowSandboxedNativeExecution } from './helpers/testEnvironment';
++// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
++// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
++allowSandboxedNativeExecution({
++  suite: "phaseQ2_secure_runtime_auth",
++  executables: ["docker"],
++  operations: "Docker CLI requests to the local daemon (Unix socket) starting SecureExecutionRuntime test containers; containers mount only the temporary test workspace and default to --network=none.",
++  writable: ["tmp"],
++  network: false,
++  boundary: "bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write"
++});
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import path from 'path';
+@@ -16,15 +29,7 @@
+ import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never mutated or touched
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-q2-data-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-office-q2-data'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ PersistenceConfig.setDataDir(testDataDir);
+ 
+ test('Phase Q.2: Secure Execution Runtime and Trusted Executive Authorization', async (t) => {
+--- a/tests/phaseQ_headcount_skills.test.ts
++++ b/tests/phaseQ_headcount_skills.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import path from 'path';
+@@ -17,15 +19,7 @@
+ import { TrustedExecutiveAuth } from '../src/core/TrustedExecutiveAuth';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never mutated or touched
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-q-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-office-q'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ process.env.AGENT_DATA_DIR = testDataDir;
+ PersistenceConfig.setDataDir(testDataDir);
+ 
+--- a/tests/phaseR1_learning_verification.test.ts
++++ b/tests/phaseR1_learning_verification.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import fs from 'fs';
+--- a/tests/phaseR_continuous_learning.test.ts
++++ b/tests/phaseR_continuous_learning.test.ts
+@@ -1,3 +1,5 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++import { createIsolatedDataDir } from './helpers/testDataIsolation';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import path from 'path';
+@@ -23,15 +25,7 @@
+ import { SkillDefinition } from '../src/skills/types';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never mutated or touched
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-r-data-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-if (fs.existsSync(repoDataDir)) {
+-  for (const f of fs.readdirSync(repoDataDir)) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
+-}
++const testDataDir = createIsolatedDataDir('beach-office-r-data'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
+ PersistenceConfig.setDataDir(testDataDir);
+ 
+ test('Phase R: Continuous Learning and Governed Self-Improvement Engine', async (t) => {
+--- a/tests/phaseS0_provider_connection.test.ts
++++ b/tests/phaseS0_provider_connection.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ 
+--- a/tests/phaseUI_settings_center.test.ts
++++ b/tests/phaseUI_settings_center.test.ts
+@@ -1,3 +1,4 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import fs from 'node:fs';
+--- a/tests/run-all-tests.ts
++++ b/tests/run-all-tests.ts
+@@ -1,9 +1,36 @@
++/**
++ * Full test runner (M0 WS-6: deterministic, isolated test data).
++ *
++ * - Every suite gets its own fresh temporary data directory seeded from the versioned,
++ *   checksum-verified fixtures in tests/fixtures/data/v1 (never from the live data/ directory).
++ * - Every suite process runs with the live-data guard preloaded (NODE_OPTIONS --require), so any
++ *   attempt to read content from or mutate data/ fails and is logged.
++ * - All suites run (no stop on first failure); a summary table is printed; the exit code is
++ *   non-zero if any suite failed, any guard violation occurred, or live data/ metadata changed.
++ * - Every suite also gets a fresh temporary workspace (AGENT_WORKSPACE_DIR) and an isolated
++ *   design-decisions document (DESIGN_DECISIONS_DOC_PATH); repository docs/ and workspace/ are
++ *   write-protected by the guard. Native executables are denied unless a suite opts in to the
++ *   read-only sandbox (nativeExecGuard.cjs); every native launch is counted in the summary.
++ * - Live data/, repository docs/ and workspace/ integrity is checked with file METADATA only (name, size, mtime, inode); no file
++ *   contents are read, including credential and provider-connection files. Entries that change
++ *   while no test is running (another process, e.g. a dev server, is writing them) are reported and
++ *   excluded from that comparison; the guard still fails the run on any write by a test process.
++ *
++ * Usage: npx tsx tests/run-all-tests.ts [suite paths...]   (default: every suite below)
++ */
++// WS6-R2: install the live-data guard in the runner process itself before any fixture is read
++// (defense in depth; fixture path validation in testDataIsolation does not rely on it).
++import './helpers/liveDataGuard.cjs';
+ import { spawnSync } from 'child_process';
++import fs from 'fs';
+ import os from 'os';
+ import path from 'path';
+-import fs from 'fs';
++import {
++  createIsolatedDataDir, createIsolatedWorkspaceDir, verifyFixtures, snapshotProtectedAreas, diffProtectedAreas,
++  detectConcurrentProtectedWriters, ProtectedArea
++} from './helpers/testDataIsolation';
+ 
+-const testSuites = [
++const defaultSuites = [
+   'tests/phaseA_org.test.ts',
+   'tests/phaseB_hr.test.ts',
+   'tests/phaseC_intake.test.ts',
+@@ -39,62 +66,115 @@
+   'tests/phaseModelRouting_claude_accounting.test.ts',
+   'tests/phaseMovement_stabilization.test.ts',
+   'tests/phaseEnvironment_physics_navigation.test.ts',
+-  'tests/phaseAutonomous_workplace.test.ts'
++  'tests/phaseAutonomous_workplace.test.ts',
++  'tests/phaseAuditA_BUG001_api_auth.test.ts',
++  'tests/phaseAuditA_BUG002_terminal_action.test.ts',
++  'tests/phaseAuditA_BUG003_terminal_broadcast.test.ts',
++  'tests/phaseM0_test_isolation.test.ts'
+ ];
+ 
+-console.log('🏖️  Running Agent Office on the Beach Full Test & Readiness Suite...');
++const GUARD_PATH = path.resolve(__dirname, 'helpers', 'liveDataGuard.cjs');
++const NATIVE_GUARD_PATH = path.resolve(__dirname, 'helpers', 'nativeExecGuard.cjs');
++const TSX_CLI = path.resolve(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
++
++function parseCounts(output: string): { tests?: number; pass?: number; fail?: number } {
++  const grab = (label: string) => {
++    const matches = [...output.matchAll(new RegExp(`ℹ ${label} (\\d+)`, 'g'))];
++    return matches.length ? Number(matches[matches.length - 1][1]) : undefined;
++  };
++  return { tests: grab('tests'), pass: grab('pass'), fail: grab('fail') };
++}
+ 
+-// Create isolated temporary directory so production data/*.json is never mutated or contaminated
+-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-data-'));
+-const repoDataDir = path.resolve(process.cwd(), 'data');
+-
+-if (fs.existsSync(repoDataDir)) {
+-  const files = fs.readdirSync(repoDataDir);
+-  for (const f of files) {
+-    if (f.endsWith('.json')) {
+-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
+-    }
+-  }
++const suites = process.argv.slice(2).length > 0 ? process.argv.slice(2) : defaultSuites;
+ 
+-  // Ensure forming departments are unstaffed in the test copy so Phase A baseline assertions hold
+-  const testOrgPath = path.join(testDataDir, 'company_org.json');
+-  if (fs.existsSync(testOrgPath)) {
+-    const org = JSON.parse(fs.readFileSync(testOrgPath, 'utf8'));
+-    org.agents = org.agents.filter((a: any) => a.department !== 'HR & Recruitment');
+-    fs.writeFileSync(testOrgPath, JSON.stringify(org, null, 2));
++console.log('🏖️  Running Agent Office on the Beach test suites with isolated fixture data...');
++const { manifest } = verifyFixtures(); // fail closed: no valid fixtures, no run
++console.log(`Fixtures ${manifest.fixtureVersion}: ${Object.keys(manifest.files).join(', ')}`);
++
++const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-test-guard-'));
++const guardLog = path.join(logDir, 'violations.jsonl');
++const nativeLog = path.join(logDir, 'native-exec.jsonl');
++// Entries that change while no test runs are written by another process (e.g. a running dev server).
++const AREAS: ProtectedArea[] = ['data', 'docs', 'workspace'];
++const concurrent = detectConcurrentProtectedWriters();
++for (const area of AREAS) {
++  if (concurrent[area].length > 0) {
++    console.log(`Concurrent writers detected in ${area}/ before any test ran (excluded from the metadata comparison; test writes are still blocked by the guard): ${concurrent[area].join(', ')}`);
+   }
+ }
++const protectedBefore = snapshotProtectedAreas();
++const results: Array<{ suite: string; status: number | null; ms: number; workspaceArtifacts: number; tests?: number; pass?: number; fail?: number }> = [];
+ 
+-let failed = false;
+-
+-try {
+-  for (const suite of testSuites) {
+-    console.log(`\n▶ Executing ${suite}...`);
+-    const result = spawnSync('npx', ['tsx', suite], {
+-      stdio: 'inherit',
+-      env: {
+-        ...process.env,
+-        AGENT_DATA_DIR: testDataDir,
+-        INTEGRATION_SECRET_KEY: process.env.INTEGRATION_SECRET_KEY || 'synthetic-test-sandbox-key-2026-isolated',
+-        NODE_ENV: 'test'
+-      }
+-    });
+-
+-    if (result.status !== 0) {
+-      console.error(`❌ Suite ${suite} failed with exit code ${result.status}`);
+-      failed = true;
+-      break;
++for (const suite of suites) {
++  console.log(`\n▶ Executing ${suite}...`);
++  const label = path.basename(suite).replace(/\.test\.[cm]?[tj]s$/, '');
++  const dataDir = createIsolatedDataDir(label); // fresh, fixture-seeded, removed afterwards
++  const workspaceDir = createIsolatedWorkspaceDir(label); // fresh, empty, removed afterwards
++  const nodeOptions = `${process.env.NODE_OPTIONS ? process.env.NODE_OPTIONS + ' ' : ''}--require ${JSON.stringify(GUARD_PATH)} --require ${JSON.stringify(NATIVE_GUARD_PATH)}`;
++  const started = Date.now();
++  // tsx CLI launched directly with node: no npm/npx shell in between (the native-exec guard denies shells).
++  const result = spawnSync(process.execPath, [TSX_CLI, suite], {
++    stdio: ['inherit', 'pipe', 'pipe'],
++    encoding: 'utf8',
++    maxBuffer: 256 * 1024 * 1024,
++    env: {
++      ...process.env,
++      AGENT_DATA_DIR: dataDir,
++      AGENT_WORKSPACE_DIR: workspaceDir,
++      DESIGN_DECISIONS_DOC_PATH: path.join(dataDir, 'DESIGN_DECISIONS.md'),
++      OFFICE_TEST_NATIVE_EXEC: 'deny', // suites opt in explicitly via allowSandboxedNativeExecution()
++      NATIVE_EXEC_LOG: nativeLog,
++      INTEGRATION_SECRET_KEY: process.env.INTEGRATION_SECRET_KEY || 'synthetic-test-sandbox-key-2026-isolated',
++      NODE_ENV: 'test',
++      NODE_OPTIONS: nodeOptions,
++      LIVE_DATA_GUARD_LOG: guardLog
+     }
+-  }
+-} finally {
+-  try {
+-    fs.rmSync(testDataDir, { recursive: true, force: true });
+-  } catch {}
++  });
++  const output = `${result.stdout || ''}${result.stderr || ''}`;
++  process.stdout.write(result.stdout || '');
++  process.stderr.write(result.stderr || '');
++  const workspaceArtifacts = fs.readdirSync(workspaceDir).length; // outputs stayed in the temp workspace
++  fs.rmSync(dataDir, { recursive: true, force: true });
++  fs.rmSync(workspaceDir, { recursive: true, force: true });
++  results.push({ suite, status: result.status, ms: Date.now() - started, workspaceArtifacts, ...parseCounts(output) });
++  if (result.status !== 0) console.error(`❌ Suite ${suite} failed with exit code ${result.status}`);
+ }
+ 
+-if (failed) {
++const areaDiff = diffProtectedAreas(protectedBefore, snapshotProtectedAreas());
++const areaChanges: Record<ProtectedArea, string[]> = {
++  data: areaDiff.data.filter(n => !concurrent.data.includes(n)),
++  docs: areaDiff.docs.filter(n => !concurrent.docs.includes(n)),
++  workspace: areaDiff.workspace.filter(n => !concurrent.workspace.includes(n))
++};
++const violations = fs.existsSync(guardLog) ? fs.readFileSync(guardLog, 'utf8').trim().split('\n').filter(Boolean) : [];
++const nativeEvents = fs.existsSync(nativeLog) ? fs.readFileSync(nativeLog, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
++fs.rmSync(logDir, { recursive: true, force: true });
++
++console.log('\n================ Test summary ================');
++console.log('Suite'.padEnd(52) + 'Exit'.padStart(5) + 'Tests'.padStart(7) + 'Pass'.padStart(6) + 'Fail'.padStart(6) + 'Time(s)'.padStart(9));
++for (const r of results) {
++  console.log(
++    r.suite.replace(/^tests\//, '').padEnd(52) + String(r.status).padStart(5) + String(r.tests ?? '-').padStart(7) +
++    String(r.pass ?? '-').padStart(6) + String(r.fail ?? '-').padStart(6) + (r.ms / 1000).toFixed(1).padStart(9)
++  );
++}
++const failedSuites = results.filter(r => r.status !== 0);
++console.log(`Suites: ${results.length - failedSuites.length}/${results.length} passed`);
++const integrityLine = (label: string, area: ProtectedArea) =>
++  `${label} integrity (metadata only): ${areaChanges[area].length === 0 ? 'UNCHANGED' : 'CHANGED -> ' + areaChanges[area].slice(0, 20).join(', ')}${concurrent[area].length ? ` (excluding concurrently written: ${concurrent[area].join(', ')})` : ''}`;
++console.log(integrityLine('Live data/', 'data'));
++console.log(integrityLine('Repository docs/', 'docs'));
++console.log(integrityLine('Repository workspace/', 'workspace'));
++const countBy = (mode: string) => nativeEvents.filter(e => e.mode === mode).length;
++console.log(`Native executions: denied ${countBy('deny')}, sandboxed ${countBy('sandbox')}, audited ${countBy('audit')}`);
++console.log(`Workspace artifacts produced in temporary workspaces: ${results.reduce((n, r) => n + r.workspaceArtifacts, 0)}`);
++console.log(`Live-data guard violations: ${violations.length}`);
++
++const protectedChanged = AREAS.some(a => areaChanges[a].length > 0);
++if (failedSuites.length > 0 || protectedChanged || violations.length > 0) {
++  if (failedSuites.length > 0) console.error(`❌ Failed suites: ${failedSuites.map(r => r.suite).join(', ')}`);
++  if (violations.length > 0) console.error(`❌ Guard violations:\n${violations.join('\n')}`);
+   process.exit(1);
+-} else {
+-  console.log(`\n✅ All ${testSuites.length} test suites passed successfully with complete test data isolation!`);
+-  process.exit(0);
+ }
++console.log(`\n✅ All ${results.length} test suites passed with isolated fixture data; live data/, repository docs/ and workspace/ unchanged.`);
++process.exit(0);
+--- a/tests/visual/lib/safeQaEnvironment.mjs
++++ b/tests/visual/lib/safeQaEnvironment.mjs
+@@ -16,6 +16,7 @@
+ import http from 'node:http';
+ import os from 'node:os';
+ import path from 'node:path';
++import { seedFixtureData } from './fixtureData.mjs';
+ 
+ export const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
+ const require = createRequire(path.join(REPO, 'package.json'));
+@@ -48,10 +49,7 @@
+ 
+ export async function startSafeServer(port) {
+   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-data-')); tmpDirs.add(dataDir);
+-  for (const f of fs.readdirSync(path.join(REPO, 'data'))) {
+-    if (!f.endsWith('.json') || f === 'credentials.enc.json' || f === 'provider_connections.json') continue;
+-    fs.copyFileSync(path.join(REPO, 'data', f), path.join(dataDir, f));
+-  }
++  seedFixtureData(dataDir); // M0 WS-6: versioned fixtures only, never the live data/ directory
+   const routing = path.join(dataDir, 'model_routing.json');
+   if (fs.existsSync(routing)) {
+     const p = JSON.parse(fs.readFileSync(routing, 'utf8'));
+@@ -62,6 +60,8 @@
+   fs.symlinkSync(process.execPath, path.join(binDir, 'node'));
+   const env = {
+     PATH: binDir, HOME: os.homedir(), PORT: String(port), HOST: '127.0.0.1', AGENT_DATA_DIR: dataDir,
++    // WS6-F1: workspace artifacts and the design-decisions log stay inside the temporary QA data dir.
++    AGENT_WORKSPACE_DIR: path.join(dataDir, 'workspace'), DESIGN_DECISIONS_DOC_PATH: path.join(dataDir, 'DESIGN_DECISIONS.md'),
+     INTEGRATION_SECRET_KEY: 'qa-isolated-key', OFFICE_SESSION_TOKEN: qaSessionToken, OPENAI_API_KEY: '', OPENAI_BASE_URL: 'http://127.0.0.1:9',
+     OLLAMA_BASE_URL: 'http://127.0.0.1:9', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', GOOGLE_API_KEY: ''
+   };
+--- a/tests/visual/movement_visual_qa.mjs
++++ b/tests/visual/movement_visual_qa.mjs
+@@ -31,6 +31,7 @@
+ import http from 'node:http';
+ import os from 'node:os';
+ import path from 'node:path';
++import { seedFixtureData } from './lib/fixtureData.mjs';
+ 
+ const REPO = process.cwd();
+ const require = createRequire(path.join(REPO, 'package.json'));
+@@ -52,10 +53,7 @@
+ 
+ function prepareSandbox() {
+   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'movement-qa-data-')); tmpDirs.add(dataDir);
+-  for (const f of fs.readdirSync(path.join(REPO, 'data'))) {
+-    if (!f.endsWith('.json') || f === 'credentials.enc.json' || f === 'provider_connections.json') continue;
+-    fs.copyFileSync(path.join(REPO, 'data', f), path.join(dataDir, f));
+-  }
++  seedFixtureData(dataDir); // M0 WS-6: versioned fixtures only, never the live data/ directory
+   const routing = path.join(dataDir, 'model_routing.json');
+   if (fs.existsSync(routing)) {
+     const p = JSON.parse(fs.readFileSync(routing, 'utf8'));
+@@ -70,6 +68,8 @@
+ async function startServer({ dataDir, binDir }) {
+   const env = {
+     PATH: binDir, HOME: os.homedir(), PORT: String(PORT), HOST: '127.0.0.1', AGENT_DATA_DIR: dataDir,
++    // WS6-F1: workspace artifacts and the design-decisions log stay inside the temporary QA data dir.
++    AGENT_WORKSPACE_DIR: path.join(dataDir, 'workspace'), DESIGN_DECISIONS_DOC_PATH: path.join(dataDir, 'DESIGN_DECISIONS.md'),
+     INTEGRATION_SECRET_KEY: 'movement-qa-isolated-key', OPENAI_API_KEY: '', OPENAI_BASE_URL: 'http://127.0.0.1:9',
+     OLLAMA_BASE_URL: 'http://127.0.0.1:9', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', GOOGLE_API_KEY: ''
+   };
+--- /dev/null
++++ b/tests/helpers/liveDataGuard.cjs
+@@ -0,0 +1,236 @@
++/**
++ * Live-data guard for automated tests (M0 WS-6, revised for review finding WS6-R1).
++ *
++ * Loaded with `--require` into every test process (via NODE_OPTIONS), by the test bootstrap and by
++ * the runner. Any attempt to read file *content* from, or to create / modify / delete anything under,
++ * a protected data directory throws `ELIVEDATA` and is logged. Metadata-only calls (stat, lstat,
++ * readdir, exists) stay allowed so that integrity checks can compare sizes and timestamps without
++ * opening files.
++ *
++ * Protected roots:
++ *  - FULL (content reads and mutations blocked): the live `data/` directory, plus
++ *    LIVE_DATA_GUARD_EXTRA_ROOTS;
++ *  - WRITE (mutations blocked, reads allowed): the repository's `docs/` and `workspace/`
++ *    directories (persistent project documents and generated artifacts), plus
++ *    LIVE_DATA_GUARD_EXTRA_WRITE_ROOTS.
++ * Extra roots (path-delimiter separated) can only ADD protection; they exist so regression tests can
++ * exercise this guard against harmless temporary repository-shaped fixtures instead of the real tree.
++ *
++ * Path resolution is symlink-safe:
++ *  - existing paths are compared by their canonical (realpath) location;
++ *  - for paths that do not exist yet, every existing component is walked from the filesystem root
++ *    and each symlink (including dangling ones) is followed to its target, so a new file or
++ *    directory created through a symlinked parent is attributed to where it would really land;
++ *  - symlink operations check both the link location and the link target (resolved relative to the
++ *    link's directory);
++ *  - resolution that cannot be established safely (loops, permission errors, excessive depth)
++ *    fails closed: the operation is blocked.
++ *
++ * Violations are appended to LIVE_DATA_GUARD_LOG (if set) using unpatched fs functions. File
++ * contents are never read or logged by this module.
++ */
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const MAX_LINK_DEPTH = 40;
++
++function installGuard() {
++  // Unpatched primitives used for resolution and logging.
++  const lstat = fs.lstatSync;
++  const readlink = fs.readlinkSync;
++  const realpath = fs.realpathSync;
++  const appendLog = fs.appendFileSync;
++
++  const canonicalRoot = (dir) => {
++    const abs = path.resolve(dir);
++    try { return realpath(abs); } catch { return abs; }
++  };
++
++  const REPO = path.resolve(__dirname, '..', '..');
++  // 'full': content reads AND mutations blocked (live data). 'write': mutations blocked, reads allowed
++  // (repository docs/ and workspace/, persistent project documents and artifacts).
++  const fullRoots = new Set();
++  const writeRoots = new Set();
++  const addRoot = (set, dir) => { if (dir && dir.trim()) { set.add(canonicalRoot(dir.trim())); set.add(path.resolve(dir.trim())); } };
++  addRoot(fullRoots, path.join(REPO, 'data'));
++  addRoot(writeRoots, path.join(REPO, 'docs'));
++  addRoot(writeRoots, path.join(REPO, 'workspace'));
++  for (const extra of String(process.env.LIVE_DATA_GUARD_EXTRA_ROOTS || '').split(path.delimiter)) addRoot(fullRoots, extra);
++  for (const extra of String(process.env.LIVE_DATA_GUARD_EXTRA_WRITE_ROOTS || '').split(path.delimiter)) addRoot(writeRoots, extra);
++  const roots = new Set([...fullRoots, ...writeRoots]); // any protected root (used for mutations)
++
++  const toPath = (p) => {
++    if (typeof p === 'string') return p;
++    if (Buffer.isBuffer(p)) return p.toString('utf8');
++    if (p instanceof URL) return p.protocol === 'file:' ? decodeURIComponent(p.pathname) : null;
++    return null; // file descriptors / handles carry no path; their open() was already checked
++  };
++
++  /**
++   * Canonical location of `abs` (an absolute path), following every symlink component, including
++   * dangling ones. Returns null when resolution cannot be established safely.
++   */
++  const canonicalize = (abs, depth) => {
++    if (depth > MAX_LINK_DEPTH) return null;
++    try {
++      return realpath(abs); // fast path: the full path exists
++    } catch (err) {
++      if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) return null;
++    }
++    const { root } = path.parse(abs);
++    const parts = abs.slice(root.length).split(path.sep).filter(Boolean);
++    let current = root;
++    for (let i = 0; i < parts.length; i++) {
++      const next = path.join(current, parts[i]);
++      let st;
++      try {
++        st = lstat(next);
++      } catch (err) {
++        if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {
++          // Nothing from here on exists (or `current` is a regular file, so the call cannot succeed);
++          // `current` is canonical because every earlier symlink was followed.
++          return path.join(current, ...parts.slice(i));
++        }
++        return null; // EACCES, ELOOP, ... : ambiguous, fail closed
++      }
++      if (st.isSymbolicLink()) {
++        let target;
++        try { target = readlink(next); } catch { return null; }
++        const resolvedTarget = path.resolve(current, target);
++        return canonicalize(path.join(resolvedTarget, ...parts.slice(i + 1)), depth + 1);
++      }
++      current = next;
++    }
++    return current;
++  };
++
++  const insideAny = (candidate, set) => {
++    for (const r of set) if (candidate === r || candidate.startsWith(r + path.sep)) return true;
++    return false;
++  };
++
++  /**
++   * True if `p` is (or would land) inside a protected root of the given set, or if that cannot be
++   * determined (fail closed). `set` defaults to every protected root.
++   */
++  const isProtected = (p, base, set = roots) => {
++    const raw = toPath(p);
++    if (raw === null) return false;
++    const abs = base ? path.resolve(base, raw) : path.resolve(raw);
++    if (insideAny(abs, set)) return true;
++    const canonical = canonicalize(abs, 0);
++    if (canonical === null) return true; // fail closed
++    return insideAny(canonical, set);
++  };
++
++  // open()/openSync()/promises.open(): read-only flags are reads, anything else mutates.
++  const O = fs.constants;
++  const opensForWrite = (flags) => {
++    if (flags === undefined || flags === null) return false; // default 'r'
++    if (typeof flags === 'number') return (flags & (O.O_WRONLY | O.O_RDWR | O.O_CREAT | O.O_TRUNC | O.O_APPEND)) !== 0;
++    return /[wa+]/.test(String(flags));
++  };
++
++  const describe = (p, base) => {
++    const raw = toPath(p);
++    return raw === null ? String(p) : (base ? path.resolve(base, raw) : path.resolve(raw));
++  };
++
++  const violation = (op, target) => {
++    const message = `LIVE DATA GUARD: blocked ${op} on protected data path ${target}`;
++    const logFile = process.env.LIVE_DATA_GUARD_LOG;
++    if (logFile) {
++      try {
++        appendLog(logFile, JSON.stringify({ time: new Date().toISOString(), pid: process.pid, op, target }) + '\n');
++      } catch { /* logging must never mask the violation */ }
++    }
++    const err = new Error(message);
++    err.code = 'ELIVEDATA';
++    return err;
++  };
++
++  /**
++   * Checks for one call. Each check is [argIndex, kind]:
++   *   'mut'        path that is created/modified/deleted     -> blocked under ANY protected root
++   *   'read'       path whose content is read                 -> blocked under 'full' roots only
++   *   'open'       open(path, flags): 'mut' if flags write, else 'read'
++   *   'linkTarget' target of symlink(target, linkPath), resolved relative to linkPath's directory -> any root
++   */
++  const firstViolation = (name, args, checks) => {
++    for (const [i, kind] of checks) {
++      if (args.length <= i) continue;
++      if (kind === 'linkTarget') {
++        const linkPath = toPath(args[1]);
++        const base = linkPath === null ? undefined : path.dirname(path.resolve(linkPath));
++        if (isProtected(args[i], base, roots)) return describe(args[i], base);
++        continue;
++      }
++      let effective = kind;
++      if (kind === 'open') effective = opensForWrite(args[1]) ? 'mut' : 'read';
++      const set = effective === 'read' ? fullRoots : roots;
++      if (isProtected(args[i], undefined, set)) return describe(args[i]);
++    }
++    return null;
++  };
++
++  const M = (...idx) => idx.map(i => [i, 'mut']);
++  const R = (i) => [[i, 'read']];
++  const OPEN = [[0, 'open']];
++  const COPY = [[0, 'read'], [1, 'mut']];        // copy FROM docs/workspace is a read; INTO any root is a mutation
++  const SYMLINK = [[1, 'mut'], [0, 'linkTarget']];
++  const SYNC = {
++    readFileSync: R(0), writeFileSync: M(0), appendFileSync: M(0), openSync: OPEN, renameSync: M(0, 1),
++    copyFileSync: COPY, cpSync: COPY, unlinkSync: M(0), rmSync: M(0), rmdirSync: M(0), mkdirSync: M(0),
++    mkdtempSync: M(0), truncateSync: M(0), chmodSync: M(0), lchmodSync: M(0), chownSync: M(0), lchownSync: M(0),
++    utimesSync: M(0), lutimesSync: M(0), linkSync: M(0, 1), symlinkSync: SYMLINK,
++    createReadStream: R(0), createWriteStream: M(0)
++  };
++  const ASYNC = {
++    readFile: R(0), writeFile: M(0), appendFile: M(0), open: OPEN, rename: M(0, 1), copyFile: COPY,
++    cp: COPY, unlink: M(0), rm: M(0), rmdir: M(0), mkdir: M(0), mkdtemp: M(0), truncate: M(0),
++    chmod: M(0), lchmod: M(0), chown: M(0), lchown: M(0), utimes: M(0), lutimes: M(0), link: M(0, 1),
++    symlink: SYMLINK
++  };
++
++  const wrap = (target, name, checks, kind) => {
++    const original = target[name];
++    if (typeof original !== 'function') return;
++    target[name] = function guarded(...args) {
++      const hit = firstViolation(name, args, checks);
++      if (hit !== null) {
++        const err = violation(`${kind}${name}`, hit);
++        if (kind === 'promises.') return Promise.reject(err);
++        if (kind === 'callback.' && typeof args[args.length - 1] === 'function') {
++          const cb = args[args.length - 1];
++          process.nextTick(() => cb(err));
++          return undefined;
++        }
++        throw err;
++      }
++      return original.apply(this, args);
++    };
++  };
++
++  for (const [name, checks] of Object.entries(SYNC)) wrap(fs, name, checks, '');
++  for (const [name, checks] of Object.entries(ASYNC)) wrap(fs, name, checks, 'callback.');
++  if (fs.promises) for (const [name, checks] of Object.entries(ASYNC)) wrap(fs.promises, name, checks, 'promises.');
++
++  return {
++    liveDataDir: path.join(REPO, 'data'),
++    roots: Array.from(roots),
++    fullRoots: Array.from(fullRoots),
++    writeRoots: Array.from(writeRoots),
++    /** True if content access to `p` is blocked (inside a full root such as live data/). */
++    isLive: (p) => isProtected(p, undefined, fullRoots),
++    /** True if mutating `p` is blocked (inside any protected root, including docs/ and workspace/). */
++    isWriteProtected: (p) => isProtected(p, undefined, roots)
++  };
++}
++
++if (!globalThis.__OFFICE_LIVE_DATA_GUARD__) {
++  globalThis.__OFFICE_LIVE_DATA_GUARD__ = installGuard();
++}
++
++module.exports = globalThis.__OFFICE_LIVE_DATA_GUARD__;
+--- /dev/null
++++ b/tests/helpers/nativeExecGuard.cjs
+@@ -0,0 +1,222 @@
++/**
++ * Native child-process boundary for automated tests (M0 WS-6, follow-up "native child-process
++ * boundary"). Loaded with `--require` into every test process together with liveDataGuard.cjs.
++ *
++ * The Node filesystem guard cannot see what native executables (docker, python3, claude, agy,
++ * opencode, git, sh, ...) do. This module intercepts every child_process launch in test processes:
++ *
++ *  - Node children (process.execPath, node, npx, npm, tsx) are allowed unchanged: they inherit the
++ *    live-data guard and this guard through NODE_OPTIONS.
++ *  - Native executables follow OFFICE_TEST_NATIVE_EXEC (read at call time):
++ *      deny    (default in tests) the executable is replaced by a stub that exits 126 with a
++ *              "NATIVE EXEC DENIED" message, so callers see an ordinary command failure;
++ *      sandbox (explicit opt-in by a suite that needs native execution) governed by the suite's
++ *              declaration in OFFICE_TEST_NATIVE_EXEC_POLICY (JSON, set by
++ *              allowSandboxedNativeExecution): only the DECLARED executables run, inside bubblewrap
++ *              with the WHOLE filesystem read-only (including the repository), only the DECLARED
++ *              writable locations bound read-write, and the network unshared unless declared;
++ *              undeclared executables are denied;
++ *      audit   run unchanged and log (inventory only).
++ *    Fail closed: sandbox mode without a valid declaration, or without bubblewrap, denies.
++ *
++ * Every native launch is appended to NATIVE_EXEC_LOG (if set) with the mode applied. No
++ * environment values or command output are logged.
++ */
++'use strict';
++
++const childProcess = require('child_process');
++const fs = require('fs');
++const os = require('os');
++const path = require('path');
++
++if (!globalThis.__OFFICE_NATIVE_EXEC_GUARD__) {
++  const original = {
++    spawn: childProcess.spawn, spawnSync: childProcess.spawnSync, exec: childProcess.exec,
++    execSync: childProcess.execSync, execFile: childProcess.execFile, execFileSync: childProcess.execFileSync
++  };
++  const appendLog = fs.appendFileSync;
++  const NODE_NAMES = new Set(['node', 'nodejs', 'npx', 'npm', 'tsx']);
++  const BWRAP_CANDIDATES = ['/usr/bin/bwrap', '/bin/bwrap', '/usr/local/bin/bwrap'];
++  const bwrapPath = BWRAP_CANDIDATES.find(p => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
++  const REPO = path.resolve(__dirname, '..', '..');
++
++  const mode = () => {
++    const m = String(process.env.OFFICE_TEST_NATIVE_EXEC || 'deny').toLowerCase();
++    return m === 'sandbox' || m === 'audit' ? m : 'deny';
++  };
++
++  /** Parsed, validated suite declaration, or null (=> deny). */
++  const policy = () => {
++    let p;
++    try { p = JSON.parse(String(process.env.OFFICE_TEST_NATIVE_EXEC_POLICY || '')); } catch { return null; }
++    if (!p || typeof p !== 'object' || !Array.isArray(p.executables) || p.executables.length === 0) return null;
++    if (!Array.isArray(p.writable) || typeof p.network !== 'boolean' || typeof p.operations !== 'string' || !p.operations.trim()) return null;
++    if (p.executables.some(e => typeof e !== 'string' || !/^[A-Za-z0-9._+-]+$/.test(e))) return null; // basenames only, no wildcards
++    const writable = [];
++    for (const w of p.writable) {
++      if (typeof w !== 'string' || !w) return null;
++      const abs = w === 'tmp' ? os.tmpdir() : (w.startsWith('~/') ? path.join(os.homedir(), w.slice(2)) : w);
++      if (!path.isAbsolute(abs)) return null;
++      const r = path.resolve(abs);
++      if (r === '/' || r === REPO || r.startsWith(REPO + path.sep) || REPO.startsWith(r + path.sep)) return null; // never the repo or an ancestor of it
++      writable.push(r);
++    }
++    return { executables: new Set(p.executables), writable, network: p.network, operations: p.operations, suite: p.suite || '' };
++  };
++
++  const firstToken = (cmd) => {
++    const m = String(cmd).trim().match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/);
++    return m ? (m[1] || m[2] || m[3]) : '';
++  };
++
++  // Node toolchain: node/npx/npm/tsx, plus exactly the repository's own esbuild binary that tsx uses as
++  // its TypeScript transformer (stdin/stdout service; it does not write files).
++  const TOOLCHAIN_ESBUILD = /^node_modules[\\/](?:@esbuild[\\/][^\\/]+|esbuild)[\\/]bin[\\/]esbuild$/;
++  const isNodeLike = (exe) => {
++    if (!exe) return false;
++    if (exe === process.execPath) return true;
++    const base = path.basename(exe);
++    if (NODE_NAMES.has(base) || /node_modules[\\/]\.bin[\\/]tsx$/.test(exe)) return true;
++    const rel = path.relative(REPO, path.resolve(exe));
++    return !rel.startsWith('..') && TOOLCHAIN_ESBUILD.test(rel);
++  };
++
++  /**
++   * Processes launched by the sandbox carry OFFICE_TEST_IN_SANDBOX=1. The flag is honored only if the
++   * repository is actually read-only from here (EROFS), so it cannot be used to bypass the guard.
++   * Their descendants (e.g. the claude CLI's own shell helpers) are already inside the OS boundary.
++   */
++  const insideSandbox = () => {
++    if (process.env.OFFICE_TEST_IN_SANDBOX !== '1') return false;
++    try { fs.accessSync(REPO, fs.constants.W_OK); return false; } catch (e) { return !!e && e.code === 'EROFS'; }
++  };
++
++  const log = (api, exe, applied, extra) => {
++    const file = process.env.NATIVE_EXEC_LOG;
++    if (!file) return;
++    try { appendLog(file, JSON.stringify({ time: new Date().toISOString(), pid: process.pid, api, exe: path.basename(String(exe)), mode: applied, ...(extra || {}) }) + '\n'); } catch { /* never mask */ }
++  };
++
++  /** Mode actually applied for `exe` plus the policy (sandbox only). Undeclared or unparsable => deny. */
++  const resolveMode = (exe) => {
++    if (insideSandbox()) return { applied: 'in-sandbox', pol: null };
++    let applied = mode();
++    if (applied !== 'sandbox') return { applied, pol: null };
++    if (!bwrapPath) return { applied: 'deny', pol: null, why: 'bubblewrap unavailable' };
++    const pol = policy();
++    if (!pol) return { applied: 'deny', pol: null, why: 'missing or invalid declaration' };
++    if (!pol.executables.has(path.basename(String(exe)))) return { applied: 'deny', pol, why: 'undeclared executable' };
++    return { applied: 'sandbox', pol };
++  };
++
++  const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
++
++  const sandboxArgs = (cwd, pol) => {
++    const args = ['--die-with-parent', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc'];
++    for (const w of pol.writable) {
++      // Only declared writable locations, bound at their resolved real path (a declared symlink mounts
++      // its real target; unresolvable entries are skipped, never widened).
++      let real;
++      try { real = fs.realpathSync(w); } catch { continue; }
++      if (real === '/' || real === REPO || real.startsWith(REPO + path.sep) || REPO.startsWith(real + path.sep)) continue;
++      args.push('--bind', real, real);
++    }
++    if (!pol.network) args.push('--unshare-net');
++    args.push('--setenv', 'OFFICE_TEST_IN_SANDBOX', '1');
++    args.push('--chdir', cwd ? path.resolve(String(cwd)) : process.cwd());
++    return args;
++  };
++
++  const denyStub = (exe) => ({
++    file: process.execPath,
++    args: ['-e', `process.stderr.write(${JSON.stringify(`NATIVE EXEC DENIED (tests): ${path.basename(String(exe))} - suites must opt in to sandboxed execution\n`)}); process.exit(126)`]
++  });
++
++  /** Returns {file, args, shell} to run instead, or null to run unchanged. */
++  const decideFile = (api, file, args, options) => {
++    const shell = options && options.shell;
++    const exe = shell ? firstToken(file) : String(file);
++    if (isNodeLike(exe) || (bwrapPath && exe === bwrapPath)) return null;
++    const { applied, pol, why } = resolveMode(exe);
++    log(api, exe, applied, { why, suite: pol && pol.suite, network: pol ? pol.network : undefined, writable: pol && applied === 'sandbox' ? pol.writable : undefined });
++    if (applied === 'audit' || applied === 'in-sandbox') return null;
++    if (applied === 'deny') return { ...denyStub(exe), shell: false };
++    const cwd = options && options.cwd;
++    if (shell) {
++      const command = [file, ...(args || [])].join(' ');
++      return { file: bwrapPath, args: [...sandboxArgs(cwd, pol), '--', '/bin/sh', '-c', command], shell: false };
++    }
++    return { file: bwrapPath, args: [...sandboxArgs(cwd, pol), '--', String(file), ...(args || [])], shell: false };
++  };
++
++  /** For exec/execSync (always a shell command string). Returns the replacement command string or null. */
++  const decideCommand = (api, command, options) => {
++    const exe = firstToken(command);
++    if (isNodeLike(exe)) return null;
++    const { applied, pol, why } = resolveMode(exe);
++    log(api, exe, applied, { why, suite: pol && pol.suite, network: pol ? pol.network : undefined, writable: pol && applied === 'sandbox' ? pol.writable : undefined });
++    if (applied === 'audit' || applied === 'in-sandbox') return null;
++    if (applied === 'deny') {
++      const stub = denyStub(exe);
++      return [stub.file, ...stub.args].map(shQuote).join(' ');
++    }
++    const cwd = options && options.cwd;
++    return [bwrapPath, ...sandboxArgs(cwd, pol), '--', '/bin/sh', '-c', String(command)].map(shQuote).join(' ');
++  };
++
++  const splitArgs = (args, options) => {
++    // spawn(file, [args], [options]) — args optional
++    if (!Array.isArray(args)) return { args: [], options: args };
++    return { args, options };
++  };
++
++  childProcess.spawn = function (file, a, o) {
++    const { args, options } = splitArgs(a, o);
++    const d = decideFile('spawn', file, args, options);
++    if (!d) return original.spawn.apply(this, arguments);
++    return original.spawn.call(this, d.file, d.args, { ...(options || {}), shell: false });
++  };
++  childProcess.spawnSync = function (file, a, o) {
++    const { args, options } = splitArgs(a, o);
++    const d = decideFile('spawnSync', file, args, options);
++    if (!d) return original.spawnSync.apply(this, arguments);
++    return original.spawnSync.call(this, d.file, d.args, { ...(options || {}), shell: false });
++  };
++  childProcess.execFile = function (file, a, o, cb) {
++    let args = a, options = o, callback = cb;
++    if (typeof args === 'function') { callback = args; args = []; options = undefined; }
++    else if (!Array.isArray(args)) { callback = options; options = args; args = []; }
++    if (typeof options === 'function') { callback = options; options = undefined; }
++    const d = decideFile('execFile', file, args, options);
++    if (!d) return original.execFile.apply(this, arguments);
++    return original.execFile.call(this, d.file, d.args, { ...(options || {}), shell: false }, callback);
++  };
++  childProcess.execFileSync = function (file, a, o) {
++    const { args, options } = splitArgs(a, o);
++    const d = decideFile('execFileSync', file, args, options);
++    if (!d) return original.execFileSync.apply(this, arguments);
++    return original.execFileSync.call(this, d.file, d.args, { ...(options || {}), shell: false });
++  };
++  childProcess.exec = function (command, o, cb) {
++    const replacement = decideCommand('exec', command, typeof o === 'object' ? o : undefined);
++    if (replacement === null) return original.exec.apply(this, arguments);
++    return original.exec.call(this, replacement, ...Array.prototype.slice.call(arguments, 1));
++  };
++  childProcess.execSync = function (command, o) {
++    const replacement = decideCommand('execSync', command, o);
++    if (replacement === null) return original.execSync.apply(this, arguments);
++    return original.execSync.call(this, replacement, o);
++  };
++  // promisify(exec) uses exec's custom promisified form; keep it routed through the wrapper.
++  const util = require('util');
++  childProcess.exec[util.promisify.custom] = (command, options) => new Promise((resolve, reject) => {
++    childProcess.exec(command, options, (err, stdout, stderr) => (err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr })));
++  });
++  childProcess.execFile[util.promisify.custom] = (file, args, options) => new Promise((resolve, reject) => {
++    childProcess.execFile(file, args, options, (err, stdout, stderr) => (err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr })));
++  });
++
++  globalThis.__OFFICE_NATIVE_EXEC_GUARD__ = { bwrapPath, mode, policy, resolveMode };
++}
++
++module.exports = globalThis.__OFFICE_NATIVE_EXEC_GUARD__;
+--- /dev/null
++++ b/tests/helpers/testDataIsolation.ts
+@@ -0,0 +1,296 @@
++/**
++ * Isolated, fixture-seeded test data directories (M0 WS-6; manifest validation per review finding WS6-R2).
++ *
++ * Every call creates a fresh temporary directory under the OS temp dir, seeds it from the
++ * versioned fixtures after verifying their checksums, and registers it for removal at exit.
++ * There is no fallback to the live `data/` directory: missing or tampered fixtures, or a
++ * temporary directory that cannot be created, throw.
++ */
++import crypto from 'crypto';
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++import { buildFixtureFiles, buildManifest } from '../fixtures/data/generate';
++
++const REPO_ROOT = path.resolve(__dirname, '..', '..');
++/** The application's live data directory. Tests must never read from or write to it. */
++export const LIVE_DATA_DIR = path.join(REPO_ROOT, 'data');
++export const FIXTURE_VERSION = 'v1';
++export const FIXTURE_DIR = path.join(REPO_ROOT, 'tests', 'fixtures', 'data', FIXTURE_VERSION);
++
++interface Manifest {
++  fixtureVersion: string;
++  files: Record<string, { sha256: string; bytes: number }>;
++}
++
++export interface VerifiedFixtures {
++  manifest: Manifest;
++  /** Validated fixture name -> canonical source path inside the canonical fixture directory. */
++  files: Record<string, string>;
++}
++
++/** A fixture file name must be a plain `*.json` base name: no separators, no `..`, not absolute. */
++const FIXTURE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*\.json$/;
++const SHA256_HEX = /^[0-9a-f]{64}$/;
++
++const isPlainObject = (v: unknown): v is Record<string, unknown> =>
++  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
++
++function insideDir(candidate: string, dir: string): boolean {
++  return candidate === dir || candidate.startsWith(dir + path.sep);
++}
++
++/** Regular, non-symlink file whose canonical path is inside canonicalDir; returns the canonical path. */
++function containedRegularFile(dir: string, canonicalDir: string, name: string, what: string): string {
++  const candidate = path.join(dir, name);
++  let st: fs.Stats;
++  try { st = fs.lstatSync(candidate); } catch { throw new Error(`Test fixture ${what} is missing (${name}). Refusing to fall back to live data.`); }
++  if (st.isSymbolicLink()) throw new Error(`Test fixture ${what} ${name} is a symlink; fixtures must be regular files inside the fixture directory.`);
++  if (!st.isFile()) throw new Error(`Test fixture ${what} ${name} is not a regular file.`);
++  const canonical = fs.realpathSync(candidate);
++  if (!insideDir(canonical, canonicalDir) || canonical === canonicalDir) {
++    throw new Error(`Test fixture ${what} ${name} resolves outside the fixture directory.`);
++  }
++  return canonical;
++}
++
++/**
++ * Structural and semantic validation of a parsed manifest, WITHOUT touching any fixture file.
++ * The manifest must describe exactly the fixture set generated from code defaults.
++ */
++export function validateManifest(raw: unknown): Manifest {
++  if (!isPlainObject(raw)) throw new Error('Malformed fixture manifest: not an object.');
++  if (raw.fixtureVersion !== FIXTURE_VERSION) throw new Error(`Test fixture version mismatch: expected ${FIXTURE_VERSION}, found ${String(raw.fixtureVersion)}.`);
++  if (!isPlainObject(raw.files)) throw new Error('Malformed fixture manifest: "files" must be an object.');
++  const files = raw.files as Record<string, unknown>;
++  for (const name of Object.keys(files)) {
++    if (!FIXTURE_NAME.test(name) || name.includes('..') || path.isAbsolute(name) || path.basename(name) !== name) {
++      throw new Error(`Malformed fixture manifest: illegal fixture name ${JSON.stringify(name)}.`);
++    }
++    const entry = files[name];
++    if (!isPlainObject(entry) || Object.keys(entry).sort().join(',') !== 'bytes,sha256'
++      || typeof entry.sha256 !== 'string' || !SHA256_HEX.test(entry.sha256)
++      || typeof entry.bytes !== 'number' || !Number.isSafeInteger(entry.bytes) || entry.bytes < 0) {
++      throw new Error(`Malformed fixture manifest entry for ${name}.`);
++    }
++  }
++  const expected = buildManifest(buildFixtureFiles());
++  const expectedNames = Object.keys(expected.files).sort();
++  const actualNames = Object.keys(files).sort();
++  const unexpected = actualNames.filter(n => !expectedNames.includes(n));
++  const missing = expectedNames.filter(n => !actualNames.includes(n));
++  if (unexpected.length > 0) throw new Error(`Fixture manifest lists unexpected file(s): ${unexpected.join(', ')}.`);
++  if (missing.length > 0) throw new Error(`Fixture manifest is missing expected file(s): ${missing.join(', ')}.`);
++  for (const name of expectedNames) {
++    const entry = files[name] as { sha256: string; bytes: number };
++    if (entry.sha256 !== expected.files[name].sha256 || entry.bytes !== expected.files[name].bytes) {
++      throw new Error(`Fixture manifest entry for ${name} does not match the fixture generated from code defaults.`);
++    }
++  }
++  return { fixtureVersion: FIXTURE_VERSION, files: expected.files };
++}
++
++const created = new Set<string>();
++let cleanupRegistered = false;
++
++function realOrResolved(p: string): string {
++  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
++}
++
++/** True if `p` is the live data directory or anything inside it. */
++export function isLiveDataPath(p: string): boolean {
++  const target = realOrResolved(p);
++  const live = realOrResolved(LIVE_DATA_DIR);
++  return target === live || target.startsWith(live + path.sep);
++}
++
++/**
++ * Verifies the fixture directory and returns the validated manifest plus canonical source paths.
++ * Order (WS6-R2): canonical directory → manifest is a contained regular file → manifest structure,
++ * names and hashes validated against the code-default fixture set → each fixture is a contained,
++ * regular, non-symlink file → only then is its content read and hashed. Throws on any problem;
++ * never falls back to live data.
++ */
++export function verifyFixtures(dir: string = FIXTURE_DIR): VerifiedFixtures {
++  let canonicalDir: string;
++  try {
++    if (!fs.lstatSync(dir).isDirectory()) throw new Error('not a directory');
++    canonicalDir = fs.realpathSync(dir);
++  } catch {
++    throw new Error(`Test fixtures unavailable: ${dir} is not a fixture directory. Refusing to fall back to live data.`);
++  }
++  let manifestPath: string;
++  try {
++    manifestPath = containedRegularFile(dir, canonicalDir, 'MANIFEST.json', 'manifest');
++  } catch (err: any) {
++    if (/is missing/.test(String(err?.message))) {
++      throw new Error(`Test fixtures unavailable: ${path.join(dir, 'MANIFEST.json')} is missing. Refusing to fall back to live data.`);
++    }
++    throw err;
++  }
++  let parsed: unknown;
++  try { parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { throw new Error('Malformed fixture manifest: not valid JSON.'); }
++  const manifest = validateManifest(parsed); // no fixture file has been touched yet
++
++  const files: Record<string, string> = {};
++  for (const [name, meta] of Object.entries(manifest.files)) {
++    const source = containedRegularFile(dir, canonicalDir, name, 'file');
++    const content = fs.readFileSync(source);
++    const digest = crypto.createHash('sha256').update(content).digest('hex');
++    if (digest !== meta.sha256 || content.length !== meta.bytes) {
++      throw new Error(`Test fixture ${name} failed checksum verification (expected ${meta.sha256}).`);
++    }
++    files[name] = source;
++  }
++  return { manifest, files };
++}
++
++/**
++ * Creates a fresh temporary data directory seeded from the verified fixtures.
++ * @param label short identifier included in the directory name (for diagnostics)
++ */
++export function createIsolatedDataDir(label: string): string {
++  const { files } = verifyFixtures();
++  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40) || 'suite';
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `beach-test-${safeLabel}-`));
++  if (isLiveDataPath(dir)) {
++    throw new Error('Refusing to use the live data directory as test storage.');
++  }
++  for (const [name, source] of Object.entries(files)) {
++    // `name` passed validateManifest (plain base name); `source` is the canonical, contained, regular file.
++    fs.copyFileSync(source, path.join(dir, name));
++  }
++  created.add(dir);
++  if (!cleanupRegistered) {
++    cleanupRegistered = true;
++    process.on('exit', () => {
++      for (const d of created) {
++        try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ }
++      }
++    });
++  }
++  return dir;
++}
++
++export type LiveDataSnapshot = Record<string, { size: number; mtimeMs: number; ino: number }>;
++
++/** Metadata-only snapshot of the live data directory (name, size, mtime, inode). Never reads file contents. */
++export function snapshotLiveData(): LiveDataSnapshot {
++  const snap: LiveDataSnapshot = {};
++  if (!fs.existsSync(LIVE_DATA_DIR)) return snap;
++  for (const name of fs.readdirSync(LIVE_DATA_DIR).sort()) {
++    const st = fs.lstatSync(path.join(LIVE_DATA_DIR, name));
++    snap[name] = { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino };
++  }
++  return snap;
++}
++
++/** Names of live data entries that were added, removed or modified between two snapshots. */
++export function diffLiveData(before: LiveDataSnapshot, after: LiveDataSnapshot): string[] {
++  const changed: string[] = [];
++  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
++    const a = before[name], b = after[name];
++    if (!a || !b || a.size !== b.size || a.mtimeMs !== b.mtimeMs || a.ino !== b.ino) changed.push(name);
++  }
++  return changed.sort();
++}
++
++/**
++ * Observes live data/ while NO test is running and returns the entries that change anyway: they are
++ * being written by another process (for example a running development server). Such entries are
++ * reported and excluded from metadata comparisons; any write by a test process is still caught by
++ * the live-data guard, which fails the run independently of this comparison.
++ */
++export function detectConcurrentLiveWriters(windowMs: number = Number(process.env.LIVE_DATA_DRIFT_WINDOW_MS || 6000)): string[] {
++  const before = snapshotLiveData();
++  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(0, windowMs));
++  return diffLiveData(before, snapshotLiveData());
++}
++
++/** Protected repository areas checked (metadata only) around test runs. */
++export type ProtectedArea = 'data' | 'docs' | 'workspace';
++export type ProtectedSnapshot = Record<ProtectedArea, LiveDataSnapshot>;
++
++/** Metadata-only snapshot of a directory tree (relative path -> size, mtime, inode). Never reads contents. */
++export function snapshotTree(root: string, recursive: boolean): LiveDataSnapshot {
++  const snap: LiveDataSnapshot = {};
++  if (!fs.existsSync(root)) return snap;
++  const walk = (dir: string) => {
++    for (const name of fs.readdirSync(dir).sort()) {
++      const full = path.join(dir, name);
++      const st = fs.lstatSync(full);
++      snap[path.relative(root, full)] = { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino };
++      if (recursive && st.isDirectory() && !st.isSymbolicLink()) walk(full);
++    }
++  };
++  walk(root);
++  return snap;
++}
++
++export function snapshotProtectedAreas(): ProtectedSnapshot {
++  return {
++    data: snapshotTree(path.join(REPO_ROOT, 'data'), false),
++    docs: snapshotTree(path.join(REPO_ROOT, 'docs'), true),
++    workspace: snapshotTree(path.join(REPO_ROOT, 'workspace'), true)
++  };
++}
++
++export function diffProtectedAreas(before: ProtectedSnapshot, after: ProtectedSnapshot): Record<ProtectedArea, string[]> {
++  return {
++    data: diffLiveData(before.data, after.data),
++    docs: diffLiveData(before.docs, after.docs),
++    workspace: diffLiveData(before.workspace, after.workspace)
++  };
++}
++
++/** Entries in protected areas that change while NO test runs (written by another process, e.g. a dev server). */
++export function detectConcurrentProtectedWriters(windowMs: number = Number(process.env.LIVE_DATA_DRIFT_WINDOW_MS || 6000)): Record<ProtectedArea, string[]> {
++  const before = snapshotProtectedAreas();
++  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(0, windowMs));
++  return diffProtectedAreas(before, snapshotProtectedAreas());
++}
++
++/** Repository directories tests must never write to (persistent documents and generated artifacts). */
++export const REPO_DOCS_DIR = path.join(REPO_ROOT, 'docs');
++export const REPO_WORKSPACE_DIR = path.join(REPO_ROOT, 'workspace');
++
++/** Fresh, empty temporary workspace directory for one suite (removed at exit). */
++export function createIsolatedWorkspaceDir(label: string): string {
++  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40) || 'suite';
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `beach-test-ws-${safeLabel}-`));
++  created.add(dir);
++  if (!cleanupRegistered) {
++    cleanupRegistered = true;
++    process.on('exit', () => {
++      for (const d of created) {
++        try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ }
++      }
++    });
++  }
++  return dir;
++}
++
++/** Throws unless `p` (file or directory) is inside the OS temp dir and outside the repository. */
++export function assertIsolatedPath(p: string | undefined, what: string): string {
++  if (!p) throw new Error(`No isolated test ${what} configured.`);
++  const target = path.resolve(p);
++  const tmpRoot = realOrResolved(os.tmpdir());
++  const existing = fs.existsSync(target) ? realOrResolved(target) : path.join(realOrResolved(path.dirname(target)), path.basename(target));
++  const repo = realOrResolved(REPO_ROOT);
++  if (existing === repo || existing.startsWith(repo + path.sep)) throw new Error(`Test ${what} (${p}) is inside the repository. Refusing to run tests.`);
++  if (!existing.startsWith(tmpRoot + path.sep)) throw new Error(`Test ${what} (${p}) is not inside the OS temporary directory. Refusing to run tests.`);
++  return existing;
++}
++
++/** Throws unless `dir` is a usable isolated directory (exists, inside the OS temp dir, not live data). */
++export function assertIsolatedDataDir(dir: string | undefined): string {
++  if (!dir) throw new Error('No isolated test data directory configured (AGENT_DATA_DIR is empty).');
++  if (isLiveDataPath(dir)) throw new Error(`AGENT_DATA_DIR points at the live data directory (${dir}). Refusing to run tests.`);
++  const tmpRoot = realOrResolved(os.tmpdir());
++  const target = realOrResolved(dir);
++  if (!target.startsWith(tmpRoot + path.sep)) {
++    throw new Error(`AGENT_DATA_DIR (${dir}) is not inside the OS temporary directory. Refusing to run tests.`);
++  }
++  if (!fs.existsSync(target)) throw new Error(`AGENT_DATA_DIR (${dir}) does not exist.`);
++  return target;
++}
+--- /dev/null
++++ b/tests/helpers/testEnvironment.ts
+@@ -0,0 +1,96 @@
++/**
++ * Test bootstrap (M0 WS-6). Must be the FIRST import of every test suite.
++ *
++ * - Installs the filesystem guard (live data/ fully protected; repository docs/ and workspace/
++ *   write-protected) and the native child-process guard in this process and in every child
++ *   process (NODE_OPTIONS).
++ * - Uses the isolated AGENT_DATA_DIR / AGENT_WORKSPACE_DIR / DESIGN_DECISIONS_DOC_PATH provided by
++ *   the runner after checking they are temporary and outside the repository; when a suite is run
++ *   directly (no runner), creates its own fixture-seeded data dir and fresh workspace dir.
++ *   There is never a fallback to live data, repository docs or the repository workspace.
++ * - Native executables are DENIED by default (OFFICE_TEST_NATIVE_EXEC=deny); a suite that needs
++ *   them must call allowSandboxedNativeExecution(reason), which runs them in a read-only sandbox.
++ * - Applies the same NODE_ENV / INTEGRATION_SECRET_KEY defaults the runner uses.
++ */
++import path from 'path';
++import {
++  assertIsolatedDataDir, createIsolatedDataDir, createIsolatedWorkspaceDir, assertIsolatedPath
++} from './testDataIsolation';
++
++const guards = [path.resolve(__dirname, 'liveDataGuard.cjs'), path.resolve(__dirname, 'nativeExecGuard.cjs')];
++for (const g of guards) {
++  // eslint-disable-next-line @typescript-eslint/no-var-requires
++  require(g);
++  if (!(process.env.NODE_OPTIONS || '').includes(g)) {
++    process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ? process.env.NODE_OPTIONS + ' ' : ''}--require ${JSON.stringify(g)}`;
++  }
++}
++
++process.env.NODE_ENV = process.env.NODE_ENV || 'test';
++process.env.INTEGRATION_SECRET_KEY = process.env.INTEGRATION_SECRET_KEY || 'synthetic-test-sandbox-key-2026-isolated';
++process.env.OFFICE_TEST_NATIVE_EXEC = process.env.OFFICE_TEST_NATIVE_EXEC || 'deny';
++
++const label = path.basename(process.argv[1] || 'standalone').replace(/\.test\.ts$/, '');
++
++if (process.env.AGENT_DATA_DIR) {
++  process.env.AGENT_DATA_DIR = assertIsolatedDataDir(process.env.AGENT_DATA_DIR);
++} else {
++  process.env.AGENT_DATA_DIR = createIsolatedDataDir(label);
++}
++
++if (process.env.AGENT_WORKSPACE_DIR) {
++  process.env.AGENT_WORKSPACE_DIR = assertIsolatedPath(process.env.AGENT_WORKSPACE_DIR, 'workspace directory');
++} else {
++  process.env.AGENT_WORKSPACE_DIR = createIsolatedWorkspaceDir(label);
++}
++
++if (process.env.DESIGN_DECISIONS_DOC_PATH) {
++  process.env.DESIGN_DECISIONS_DOC_PATH = assertIsolatedPath(process.env.DESIGN_DECISIONS_DOC_PATH, 'design decisions document');
++} else {
++  process.env.DESIGN_DECISIONS_DOC_PATH = path.join(process.env.AGENT_DATA_DIR, 'DESIGN_DECISIONS.md');
++}
++
++export const TEST_DATA_DIR: string = process.env.AGENT_DATA_DIR;
++export const TEST_WORKSPACE_DIR: string = process.env.AGENT_WORKSPACE_DIR;
++export const TEST_DESIGN_DECISIONS_DOC: string = process.env.DESIGN_DECISIONS_DOC_PATH;
++
++/** A suite's explicit, minimal declaration of the native execution it needs. No wildcards. */
++export interface NativeExecutionDeclaration {
++  /** Suite identifier (recorded with every launch). */
++  suite: string;
++  /** Executable basenames allowed to run (e.g. ['python3']). Anything else is denied. */
++  executables: string[];
++  /** What those executables are permitted to do, in plain words (recorded with every launch). */
++  operations: string;
++  /** The ONLY writable locations: 'tmp' (OS temp dir) or absolute / '~/...' paths outside the repository. */
++  writable: string[];
++  /** Network access; false runs the sandbox with an unshared (empty) network namespace. */
++  network: boolean;
++  /** Isolation boundary (fixed): bubblewrap, read-only root filesystem including the repository. */
++  boundary: 'bubblewrap: read-only root filesystem (including the repository); only the declared writable locations are mounted read-write';
++}
++
++/**
++ * Explicit opt-in for a suite that must run native executables (provider CLIs, Docker, Python, git).
++ * Only the declared executables run, inside a bubblewrap sandbox where the whole filesystem,
++ * including the repository, is read-only and only the declared locations are writable. Undeclared
++ * executables stay denied. The guard (nativeExecGuard.cjs) re-validates and enforces the declaration.
++ */
++export function allowSandboxedNativeExecution(decl: NativeExecutionDeclaration): void {
++  const repo = path.resolve(__dirname, '..', '..');
++  if (!decl || !decl.suite || !decl.operations || !decl.operations.trim()) throw new Error('Native execution declaration requires suite and operations.');
++  if (!Array.isArray(decl.executables) || decl.executables.length === 0 || decl.executables.some(e => !/^[A-Za-z0-9._+-]+$/.test(e))) {
++    throw new Error('Native execution declaration requires explicit executable basenames (no wildcards).');
++  }
++  if (typeof decl.network !== 'boolean' || !Array.isArray(decl.writable)) throw new Error('Native execution declaration requires network and writable.');
++  for (const w of decl.writable) {
++    const abs = w === 'tmp' ? null : path.resolve(w.startsWith('~/') ? path.join(require('os').homedir(), w.slice(2)) : w);
++    if (abs && (abs === '/' || abs === repo || abs.startsWith(repo + path.sep) || repo.startsWith(abs + path.sep))) {
++      throw new Error(`Native execution declaration may not make ${w} writable (repository or its ancestor).`);
++    }
++  }
++  process.env.OFFICE_TEST_NATIVE_EXEC = 'sandbox';
++  process.env.OFFICE_TEST_NATIVE_EXEC_POLICY = JSON.stringify({
++    suite: decl.suite, executables: decl.executables, operations: decl.operations, writable: decl.writable, network: decl.network
++  });
++}
+--- /dev/null
++++ b/tests/fixtures/data/generate.ts
+@@ -0,0 +1,115 @@
++/**
++ * Deterministic test-fixture generator (M0 WS-6).
++ *
++ * Builds the versioned fixture data set ONLY from code defaults: no live `data/` content is ever
++ * read or copied. Output is byte-stable: fixed timestamps, stable key order, trailing newline.
++ *
++ *   npx tsx tests/fixtures/data/generate.ts            # write tests/fixtures/data/v1 + MANIFEST.json
++ *   npx tsx tests/fixtures/data/generate.ts --check    # exit 1 if committed fixtures differ
++ *   npx tsx tests/fixtures/data/generate.ts --out DIR  # write into DIR (used by determinism tests)
++ *   npx tsx tests/fixtures/data/generate.ts --print-manifest  # print the manifest expected from code defaults
++ *
++ * Files that are not listed here are intentionally absent: the application creates them from its
++ * own defaults inside the isolated temporary directory on first use.
++ */
++import crypto from 'crypto';
++import fs from 'fs';
++import path from 'path';
++import { DEFAULT_DEPARTMENTS, DEFAULT_OFFICE_AGENTS, DEFAULT_COMPANY_POLICY } from '../../../src/presets/defaultOffice';
++
++export const FIXTURE_VERSION = 'v1';
++export const FIXTURE_EPOCH = '2026-01-01T00:00:00.000Z';
++export const FIXTURE_ROOT = path.resolve(__dirname);
++export const FIXTURE_DIR = path.join(FIXTURE_ROOT, FIXTURE_VERSION);
++
++export interface FixtureManifest {
++  fixtureVersion: string;
++  epoch: string;
++  generator: string;
++  source: string;
++  files: Record<string, { sha256: string; bytes: number }>;
++}
++
++const stableJson = (value: unknown): string => JSON.stringify(value, null, 2) + '\n';
++
++/** The fixture data set, derived only from exported code constants. */
++export function buildFixtureFiles(): Record<string, string> {
++  return {
++    // Mirrors the shape OrgPersistence writes for its default state (version 2.0.0).
++    'company_org.json': stableJson({
++      version: '2.0.0',
++      departments: DEFAULT_DEPARTMENTS,
++      agents: DEFAULT_OFFICE_AGENTS,
++      policies: DEFAULT_COMPANY_POLICY,
++      updatedAt: FIXTURE_EPOCH
++    })
++  };
++}
++
++export function sha256(content: string | Buffer): string {
++  return crypto.createHash('sha256').update(content).digest('hex');
++}
++
++export function buildManifest(files: Record<string, string>): FixtureManifest {
++  const entries: FixtureManifest['files'] = {};
++  for (const name of Object.keys(files).sort()) {
++    entries[name] = { sha256: sha256(files[name]), bytes: Buffer.byteLength(files[name]) };
++  }
++  return {
++    fixtureVersion: FIXTURE_VERSION,
++    epoch: FIXTURE_EPOCH,
++    generator: 'tests/fixtures/data/generate.ts',
++    source: 'src/presets/defaultOffice.ts (DEFAULT_DEPARTMENTS, DEFAULT_OFFICE_AGENTS, DEFAULT_COMPANY_POLICY)',
++    files: entries
++  };
++}
++
++export function writeFixtures(outDir: string): FixtureManifest {
++  const files = buildFixtureFiles();
++  fs.mkdirSync(outDir, { recursive: true });
++  for (const [name, content] of Object.entries(files)) {
++    fs.writeFileSync(path.join(outDir, name), content);
++  }
++  const manifest = buildManifest(files);
++  fs.writeFileSync(path.join(outDir, 'MANIFEST.json'), stableJson(manifest));
++  return manifest;
++}
++
++/** Returns a list of differences between committed fixtures and freshly generated ones. */
++export function checkFixtures(dir: string = FIXTURE_DIR): string[] {
++  const problems: string[] = [];
++  const files = buildFixtureFiles();
++  const expectedManifest = stableJson(buildManifest(files));
++  const manifestPath = path.join(dir, 'MANIFEST.json');
++  if (!fs.existsSync(manifestPath)) return [`missing ${manifestPath}`];
++  if (fs.readFileSync(manifestPath, 'utf8') !== expectedManifest) problems.push('MANIFEST.json differs from generated manifest');
++  for (const [name, content] of Object.entries(files)) {
++    const p = path.join(dir, name);
++    if (!fs.existsSync(p)) problems.push(`missing fixture ${name}`);
++    else if (fs.readFileSync(p, 'utf8') !== content) problems.push(`fixture ${name} differs from code defaults`);
++  }
++  for (const name of fs.readdirSync(dir)) {
++    if (name !== 'MANIFEST.json' && !(name in files)) problems.push(`unexpected file ${name}`);
++  }
++  return problems;
++}
++
++if (require.main === module) {
++  const args = process.argv.slice(2);
++  if (args.includes('--print-manifest')) {
++    // Expected manifest derived from code defaults (consumed by tests/visual/lib/fixtureData.mjs).
++    process.stdout.write(stableJson(buildManifest(buildFixtureFiles())));
++  } else if (args.includes('--check')) {
++    const problems = checkFixtures();
++    if (problems.length > 0) {
++      console.error(`Fixture check failed:\n- ${problems.join('\n- ')}`);
++      process.exit(1);
++    }
++    console.log(`Fixtures ${FIXTURE_VERSION} match code defaults.`);
++  } else {
++    const outIdx = args.indexOf('--out');
++    const outDir = outIdx >= 0 ? path.resolve(args[outIdx + 1]) : FIXTURE_DIR;
++    const manifest = writeFixtures(outDir);
++    console.log(`Wrote fixtures ${manifest.fixtureVersion} to ${outDir}: ${Object.keys(manifest.files).join(', ')}`);
++  }
++}
+--- /dev/null
++++ b/tests/fixtures/data/v1/MANIFEST.json
+@@ -0,0 +1,12 @@
++{
++  "fixtureVersion": "v1",
++  "epoch": "2026-01-01T00:00:00.000Z",
++  "generator": "tests/fixtures/data/generate.ts",
++  "source": "src/presets/defaultOffice.ts (DEFAULT_DEPARTMENTS, DEFAULT_OFFICE_AGENTS, DEFAULT_COMPANY_POLICY)",
++  "files": {
++    "company_org.json": {
++      "sha256": "baec3173950e57af0924be9b6247b4ca9a3ea35636bacab814b820ae9b8712ad",
++      "bytes": 28880
++    }
++  }
++}
+--- /dev/null
++++ b/tests/visual/lib/fixtureData.mjs
+@@ -0,0 +1,100 @@
++/**
++ * Seeds a QA data directory from the versioned, validated test fixtures (M0 WS-6; WS6-R2).
++ * Visual QA servers never copy the live data/ directory. Mirrors tests/helpers/testDataIsolation.ts:
++ *  - the manifest must be a regular, non-symlink file inside the canonical fixture directory;
++ *  - every entry must be a plain `*.json` base name (no separators, `..`, absolute paths) with a
++ *    well-formed sha256/bytes record, and the manifest must equal the manifest generated from code
++ *    defaults (tests/fixtures/data/generate.ts --print-manifest), so a modified fixture plus a
++ *    modified manifest cannot pass;
++ *  - all of this is checked BEFORE any fixture file is opened; each fixture must then be a regular,
++ *    non-symlink file inside the canonical fixture directory, and its content must match the hash.
++ */
++import crypto from 'node:crypto';
++import { execFileSync } from 'node:child_process';
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const HERE = path.dirname(fileURLToPath(import.meta.url));
++const REPO = path.resolve(HERE, '..', '..', '..');
++export const FIXTURE_VERSION = 'v1';
++export const FIXTURE_DIR = path.resolve(REPO, 'tests', 'fixtures', 'data', FIXTURE_VERSION);
++
++const FIXTURE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*\.json$/;
++const SHA256_HEX = /^[0-9a-f]{64}$/;
++const isPlainObject = v => typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
++const insideDir = (candidate, dir) => candidate === dir || candidate.startsWith(dir + path.sep);
++
++/** Manifest expected from code defaults, produced by the generator (never from committed files). */
++export function expectedManifestFromCodeDefaults() {
++  const tsxCli = path.join(REPO, 'node_modules', 'tsx', 'dist', 'cli.mjs');
++  const out = execFileSync(process.execPath, [tsxCli, path.join(REPO, 'tests', 'fixtures', 'data', 'generate.ts'), '--print-manifest'], {
++    cwd: REPO, encoding: 'utf8'
++  });
++  return JSON.parse(out);
++}
++
++function containedRegularFile(dir, canonicalDir, name, what) {
++  const candidate = path.join(dir, name);
++  let st;
++  try { st = fs.lstatSync(candidate); } catch { throw new Error(`Test fixture ${what} is missing (${name}). Refusing to fall back to live data.`); }
++  if (st.isSymbolicLink()) throw new Error(`Test fixture ${what} ${name} is a symlink; fixtures must be regular files inside the fixture directory.`);
++  if (!st.isFile()) throw new Error(`Test fixture ${what} ${name} is not a regular file.`);
++  const canonical = fs.realpathSync(candidate);
++  if (!insideDir(canonical, canonicalDir) || canonical === canonicalDir) throw new Error(`Test fixture ${what} ${name} resolves outside the fixture directory.`);
++  return canonical;
++}
++
++export function validateManifest(raw, expected) {
++  if (!isPlainObject(raw)) throw new Error('Malformed fixture manifest: not an object.');
++  if (raw.fixtureVersion !== FIXTURE_VERSION) throw new Error(`Fixture version mismatch: ${String(raw.fixtureVersion)}`);
++  if (!isPlainObject(raw.files)) throw new Error('Malformed fixture manifest: "files" must be an object.');
++  for (const name of Object.keys(raw.files)) {
++    if (!FIXTURE_NAME.test(name) || name.includes('..') || path.isAbsolute(name) || path.basename(name) !== name) {
++      throw new Error(`Malformed fixture manifest: illegal fixture name ${JSON.stringify(name)}.`);
++    }
++    const e = raw.files[name];
++    if (!isPlainObject(e) || Object.keys(e).sort().join(',') !== 'bytes,sha256' || typeof e.sha256 !== 'string' || !SHA256_HEX.test(e.sha256)
++      || typeof e.bytes !== 'number' || !Number.isSafeInteger(e.bytes) || e.bytes < 0) {
++      throw new Error(`Malformed fixture manifest entry for ${name}.`);
++    }
++  }
++  const expectedNames = Object.keys(expected.files).sort();
++  const actualNames = Object.keys(raw.files).sort();
++  const unexpected = actualNames.filter(n => !expectedNames.includes(n));
++  const missing = expectedNames.filter(n => !actualNames.includes(n));
++  if (unexpected.length) throw new Error(`Fixture manifest lists unexpected file(s): ${unexpected.join(', ')}.`);
++  if (missing.length) throw new Error(`Fixture manifest is missing expected file(s): ${missing.join(', ')}.`);
++  for (const name of expectedNames) {
++    if (raw.files[name].sha256 !== expected.files[name].sha256 || raw.files[name].bytes !== expected.files[name].bytes) {
++      throw new Error(`Fixture manifest entry for ${name} does not match the fixture generated from code defaults.`);
++    }
++  }
++  return expected.files;
++}
++
++/**
++ * Copies every validated fixture into dataDir. Options (for regression tests): `fixtureDir` (default
++ * the committed v1 directory) and `expectedManifest` (default: generated from code defaults).
++ */
++export function seedFixtureData(dataDir, { fixtureDir = FIXTURE_DIR, expectedManifest } = {}) {
++  let canonicalDir;
++  try {
++    if (!fs.lstatSync(fixtureDir).isDirectory()) throw new Error('not a directory');
++    canonicalDir = fs.realpathSync(fixtureDir);
++  } catch {
++    throw new Error(`Test fixtures unavailable (${fixtureDir}). Refusing to fall back to live data.`);
++  }
++  const manifestPath = containedRegularFile(fixtureDir, canonicalDir, 'MANIFEST.json', 'manifest');
++  let parsed;
++  try { parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { throw new Error('Malformed fixture manifest: not valid JSON.'); }
++  const files = validateManifest(parsed, expectedManifest || expectedManifestFromCodeDefaults()); // nothing else opened yet
++  for (const [name, meta] of Object.entries(files)) {
++    const source = containedRegularFile(fixtureDir, canonicalDir, name, 'file');
++    const content = fs.readFileSync(source);
++    const digest = crypto.createHash('sha256').update(content).digest('hex');
++    if (digest !== meta.sha256 || content.length !== meta.bytes) throw new Error(`Fixture ${name} failed checksum verification.`);
++    fs.writeFileSync(path.join(dataDir, name), content);
++  }
++  return Object.keys(files);
++}
+--- /dev/null
++++ b/tests/phaseM0_test_isolation.test.ts
+@@ -0,0 +1,825 @@
++import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
++/**
++ * M0 WS-6 regression suite: deterministic fixtures and test-data isolation.
++ *
++ * Proves that automated tests never read from, copy, mutate or depend on the live data/ directory:
++ *  1. Fixtures are generated only from code defaults, are byte-deterministic and checksum-verified.
++ *  2. Every isolated directory is fresh, temporary, fixture-seeded and never the live directory.
++ *  3. The live-data guard blocks content reads and all mutations (sync, callback, promise, streams),
++ *     in this process and in child processes, while metadata calls stay allowed.
++ *  4. Static checks reject live-data path construction and fallbacks anywhere under tests/.
++ *  6. Review fixes: symlink-safe guard (WS6-R1, exercised only against a temporary dummy data/ dir)
++ *     and strict fixture-manifest validation before any file access (WS6-R2).
++ *  5. The runner gives every suite its own directory, runs every suite, reports guard violations,
++ *     and verifies (metadata only) that live data/ is unchanged, excluding entries that another
++ *     process (e.g. a running dev server) is observed writing while no test runs.
++ *
++ * Live-data probes use NON-EXISTENT file names, so no live file content can be read even if a
++ * guard check were to fail. Credential and connection files are never opened.
++ */
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { spawnSync } from 'child_process';
++import crypto from 'crypto';
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++import {
++  LIVE_DATA_DIR, FIXTURE_DIR, FIXTURE_VERSION, verifyFixtures, createIsolatedDataDir, assertIsolatedDataDir, isLiveDataPath,
++  snapshotLiveData, diffLiveData, detectConcurrentLiveWriters
++} from './helpers/testDataIsolation';
++import { checkFixtures, writeFixtures, buildFixtureFiles, buildManifest } from './fixtures/data/generate';
++import {
++  snapshotProtectedAreas, diffProtectedAreas, detectConcurrentProtectedWriters, REPO_DOCS_DIR, REPO_WORKSPACE_DIR, ProtectedArea
++} from './helpers/testDataIsolation';
++import { PersistenceConfig } from '../src/core/PersistenceConfig';
++import { DesignIntelligenceService } from '../src/design/DesignIntelligenceService';
++import { FileSystemTool } from '../src/tools/FileSystemTool';
++
++const buildManifestForTest = () => buildManifest(buildFixtureFiles());
++
++const REPO = path.resolve(__dirname, '..');
++const GUARD = path.join(REPO, 'tests', 'helpers', 'liveDataGuard.cjs');
++const probe = (tag: string) => path.join(LIVE_DATA_DIR, `__ws6_guard_probe_${process.pid}_${tag}.json`);
++
++function runRunner(suites: string[], extraEnv: Record<string, string> = {}) {
++  // tsx CLI launched directly with node (no npm/npx shell), so the native-exec guard sees only node.
++  return spawnSync(process.execPath, [path.join(REPO, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'tests/run-all-tests.ts', ...suites], {
++    cwd: REPO,
++    encoding: 'utf8',
++    maxBuffer: 64 * 1024 * 1024,
++    env: { ...process.env, ...extraEnv },
++    timeout: 300000
++  });
++}
++
++const liveBefore = snapshotLiveData(); // metadata only
++const protectedBefore = snapshotProtectedAreas(); // data/, docs/, workspace/ (metadata only)
++
++test('M0 WS-6: deterministic fixtures and live-data isolation', async (t) => {
++  await t.test('1. Fixtures come only from code defaults, are deterministic and checksum-verified', () => {
++    assert.deepEqual(checkFixtures(), [], 'committed fixtures must equal freshly generated code defaults');
++    const a = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-gen-a-'));
++    const b = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-gen-b-'));
++    try {
++      writeFixtures(a); writeFixtures(b);
++      for (const name of fs.readdirSync(a)) {
++        assert.equal(fs.readFileSync(path.join(a, name), 'utf8'), fs.readFileSync(path.join(b, name), 'utf8'), `${name} must be byte-identical across runs`);
++        assert.equal(fs.readFileSync(path.join(a, name), 'utf8'), fs.readFileSync(path.join(FIXTURE_DIR, name), 'utf8'), `${name} must match the committed fixture`);
++      }
++    } finally {
++      fs.rmSync(a, { recursive: true, force: true }); fs.rmSync(b, { recursive: true, force: true });
++    }
++    const manifest = verifyFixtures().manifest;
++    assert.equal(manifest.fixtureVersion, FIXTURE_VERSION);
++    assert.deepEqual(Object.keys(manifest.files).sort(), Object.keys(buildFixtureFiles()).sort());
++    const org = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'company_org.json'), 'utf8'));
++    assert.equal(org.updatedAt, '2026-01-01T00:00:00.000Z', 'fixture timestamps are fixed');
++    assert.equal(org.agents.filter((x: any) => x.department === 'HR & Recruitment').length, 0, 'default HR department is unstaffed (no runner workaround needed)');
++  });
++
++  await t.test('2. Tampered or missing fixtures fail closed (no fallback to live data)', () => {
++    const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-tamper-'));
++    try {
++      for (const name of fs.readdirSync(FIXTURE_DIR)) fs.copyFileSync(path.join(FIXTURE_DIR, name), path.join(copy, name));
++      fs.appendFileSync(path.join(copy, 'company_org.json'), ' ');
++      assert.throws(() => verifyFixtures(copy), /checksum verification/);
++      fs.rmSync(path.join(copy, 'MANIFEST.json'));
++      assert.throws(() => verifyFixtures(copy), /Refusing to fall back to live data/);
++    } finally {
++      fs.rmSync(copy, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('3. Isolated directories are fresh, temporary, fixture-seeded and never live', () => {
++    const d1 = createIsolatedDataDir('ws6-a');
++    const d2 = createIsolatedDataDir('ws6-b');
++    assert.notEqual(d1, d2, 'each request gets its own directory');
++    for (const d of [d1, d2]) {
++      assert.ok(fs.realpathSync(d).startsWith(fs.realpathSync(os.tmpdir()) + path.sep), 'inside the OS temp dir');
++      assert.equal(isLiveDataPath(d), false);
++      const manifest = verifyFixtures().manifest;
++      assert.deepEqual(fs.readdirSync(d).sort(), Object.keys(manifest.files).sort(), 'seeded with exactly the fixture files');
++      for (const [name, meta] of Object.entries(manifest.files)) {
++        const digest = crypto.createHash('sha256').update(fs.readFileSync(path.join(d, name))).digest('hex');
++        assert.equal(digest, meta.sha256);
++      }
++    }
++    assert.throws(() => assertIsolatedDataDir(LIVE_DATA_DIR), /live data directory/);
++    assert.throws(() => assertIsolatedDataDir(path.join(REPO, 'tests')), /not inside the OS temporary directory/);
++    assert.throws(() => assertIsolatedDataDir(''), /No isolated test data directory/);
++  });
++
++  await t.test('4. This suite runs with the bootstrap: guard active, isolated AGENT_DATA_DIR, guard inherited by children', () => {
++    assert.ok((globalThis as any).__OFFICE_LIVE_DATA_GUARD__, 'guard installed in-process');
++    assert.equal(isLiveDataPath(String(process.env.AGENT_DATA_DIR)), false);
++    assert.doesNotThrow(() => assertIsolatedDataDir(process.env.AGENT_DATA_DIR));
++    assert.ok(String(process.env.NODE_OPTIONS).includes(GUARD), 'NODE_OPTIONS preloads the guard for child processes');
++  });
++
++  await t.test('5. Guard blocks content reads and every mutation of live data (sync, callback, promises, streams)', async () => {
++    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-guard-'));
++    const blocked = (fn: () => unknown, label: string) => assert.throws(fn, (e: any) => e && e.code === 'ELIVEDATA', label);
++    // Deliberate probes log to a test-local file so they are not counted as real violations of the run.
++    const probeLog = path.join(tmp, 'probe-violations.jsonl');
++    const runLog = process.env.LIVE_DATA_GUARD_LOG;
++    process.env.LIVE_DATA_GUARD_LOG = probeLog;
++    try {
++      fs.writeFileSync(path.join(tmp, 'src.json'), '{}');
++      blocked(() => fs.writeFileSync(probe('w'), 'x'), 'writeFileSync');
++      blocked(() => fs.appendFileSync(probe('a'), 'x'), 'appendFileSync');
++      blocked(() => fs.readFileSync(probe('r')), 'readFileSync (content read)');
++      blocked(() => fs.openSync(probe('o'), 'r'), 'openSync');
++      blocked(() => fs.copyFileSync(path.join(tmp, 'src.json'), probe('c')), 'copyFileSync into live');
++      blocked(() => fs.copyFileSync(probe('c2'), path.join(tmp, 'out.json')), 'copyFileSync out of live (copying live data)');
++      blocked(() => fs.renameSync(path.join(tmp, 'src.json'), probe('mv')), 'renameSync into live');
++      blocked(() => fs.mkdirSync(probe('dir')), 'mkdirSync');
++      blocked(() => fs.rmSync(probe('rm'), { force: true }), 'rmSync');
++      blocked(() => fs.unlinkSync(probe('u')), 'unlinkSync');
++      blocked(() => fs.createWriteStream(probe('s')), 'createWriteStream');
++      blocked(() => fs.createReadStream(probe('rs')), 'createReadStream');
++      await assert.rejects(fs.promises.writeFile(probe('pw'), 'x'), (e: any) => e.code === 'ELIVEDATA');
++      await assert.rejects(fs.promises.readFile(probe('pr')), (e: any) => e.code === 'ELIVEDATA');
++      await new Promise<void>((resolve) => fs.writeFile(probe('cb'), 'x', (err: any) => { assert.equal(err?.code, 'ELIVEDATA'); resolve(); }));
++      for (const tag of ['w', 'a', 'c', 'mv', 'dir', 's', 'pw', 'cb']) assert.equal(fs.existsSync(probe(tag)), false, `no live file created (${tag})`);
++      assert.ok(fs.existsSync(path.join(tmp, 'src.json')), 'blocked rename left the source in place');
++      // Metadata stays available for integrity checks.
++      assert.doesNotThrow(() => fs.statSync(LIVE_DATA_DIR));
++      assert.doesNotThrow(() => fs.readdirSync(LIVE_DATA_DIR));
++      const logged = fs.readFileSync(probeLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
++      assert.equal(logged.length, 15, 'every blocked probe is logged');
++      assert.ok(logged.every(e => String(e.target).includes('__ws6_guard_probe_')), 'log names the probe paths only');
++    } finally {
++      if (runLog === undefined) delete process.env.LIVE_DATA_GUARD_LOG; else process.env.LIVE_DATA_GUARD_LOG = runLog;
++      fs.rmSync(tmp, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('6. Child processes inherit the guard and cannot write live data', () => {
++    const target = probe('child');
++    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-child-'));
++    const childLog = path.join(tmp, 'child-violations.jsonl'); // test-local: not a real violation of the run
++    try {
++      const res = spawnSync(process.execPath, ['-e', `require('fs').writeFileSync(${JSON.stringify(target)}, 'x')`], {
++        encoding: 'utf8', env: { ...process.env, LIVE_DATA_GUARD_LOG: childLog }
++      });
++      assert.notEqual(res.status, 0, 'child write must fail');
++      assert.match(res.stderr, /LIVE DATA GUARD/);
++      assert.equal(fs.existsSync(target), false);
++      assert.equal(fs.readFileSync(childLog, 'utf8').trim().split('\n').length, 1, 'child violation logged by the inherited guard');
++    } finally {
++      fs.rmSync(tmp, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('7. Static check: no test code constructs live data paths or falls back to live data', () => {
++    const allowlist = new Set([
++      'tests/helpers/testDataIsolation.ts',   // defines LIVE_DATA_DIR in order to refuse it
++      'tests/helpers/liveDataGuard.cjs',      // defines the guarded directory
++      'tests/fixtures/data/generate.ts',      // fixture paths (tests/fixtures/data/...)
++      'tests/visual/lib/fixtureData.mjs',     // fixture paths (tests/fixtures/data/...)
++      'tests/phaseM0_test_isolation.test.ts'  // contains the patterns below
++    ]);
++    const forbidden: Array<[RegExp, string]> = [
++      [/process\.cwd\(\)\s*,\s*['"`]data['"`]/, 'cwd() + "data" path'],
++      [/\bREPO\s*,\s*['"`]data['"`]/, 'REPO + "data" path'],
++      [/\|\|\s*['"`]\.?\/?data\/?['"`]/, 'fallback to the live "data" directory'],
++      [/fs\.\w+(Sync)?\(\s*['"`]\.?\/?data\//, 'fs call on a relative data/ path'],
++      [/path\.(join|resolve)\([^)]*['"`]data['"`]\s*[,)]/, 'path segment "data"'],
++      [/\brepoDataDir\b/, 'copy-from-live-data variable']
++    ];
++    const offenders: string[] = [];
++    const walk = (dir: string) => {
++      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
++        const full = path.join(dir, entry.name);
++        const rel = path.relative(REPO, full).split(path.sep).join('/');
++        if (entry.isDirectory()) {
++          if (entry.name === 'node_modules' || rel === `tests/fixtures/data/${FIXTURE_VERSION}`) continue;
++          walk(full);
++        } else if (/\.(ts|mjs|cjs|js)$/.test(entry.name) && !allowlist.has(rel)) {
++          fs.readFileSync(full, 'utf8').split('\n').forEach((line, i) => {
++            for (const [re, why] of forbidden) if (re.test(line)) offenders.push(`${rel}:${i + 1} (${why}): ${line.trim().slice(0, 120)}`);
++          });
++        }
++      }
++    };
++    walk(path.join(REPO, 'tests'));
++    assert.deepEqual(offenders, [], `live-data references found:\n${offenders.join('\n')}`);
++  });
++
++  await t.test('8. Static check: every suite imports the bootstrap first, and the runner never copies live data', () => {
++    const suites = fs.readdirSync(path.join(REPO, 'tests')).filter(f => f.endsWith('.test.ts'));
++    assert.ok(suites.length >= 40);
++    const missing = suites.filter(f => !fs.readFileSync(path.join(REPO, 'tests', f), 'utf8').startsWith("import './helpers/testEnvironment';"));
++    assert.deepEqual(missing, [], 'suites without the bootstrap as first import');
++    const runner = fs.readFileSync(path.join(REPO, 'tests', 'run-all-tests.ts'), 'utf8');
++    const listed = [...runner.matchAll(/'(tests\/[^']+\.test\.ts)'/g)].map(m => m[1].replace('tests/', ''));
++    assert.deepEqual(suites.filter(s => !listed.includes(s)), [], 'every suite file is listed in the runner');
++    assert.ok(!/copyFileSync\([^)]*LIVE_DATA_DIR/.test(runner) && !/readFileSync\([^)]*LIVE_DATA_DIR/.test(runner), 'runner never reads or copies live data');
++    assert.ok(!/HR & Recruitment/.test(runner), 'HR-filter workaround removed');
++    assert.ok(!/\bbreak;/.test(runner), 'runner does not stop at the first failure');
++  });
++
++  await t.test('9. Runner: fresh directory per suite, every suite runs, violations and failures fail the run', () => {
++    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-runner-'));
++    const report = path.join(work, 'report.jsonl');
++    const record = `const fs = require('fs'); const path = require('path');
++fs.appendFileSync(process.env.WS6_SELFTEST_REPORT, JSON.stringify({ suite: path.basename(__filename), dir: process.env.AGENT_DATA_DIR, files: fs.readdirSync(process.env.AGENT_DATA_DIR).sort(), guard: String(process.env.NODE_OPTIONS).includes('liveDataGuard.cjs'), nodeEnv: process.env.NODE_ENV }) + '\\n');`;
++    const failing = path.join(work, 'a_failing.test.ts');
++    const passing = path.join(work, 'b_passing.test.ts');
++    const violating = path.join(work, 'c_violating.test.ts');
++    fs.writeFileSync(failing, `${record}\nprocess.exit(1);\n`);
++    fs.writeFileSync(passing, `${record}\n`);
++    fs.writeFileSync(violating, `${record}\ntry { fs.writeFileSync(${JSON.stringify(probe('runner'))}, 'x'); } catch {}\n`);
++    try {
++      const res = runRunner([failing, passing, violating], { WS6_SELFTEST_REPORT: report });
++      const out = `${res.stdout}${res.stderr}`;
++      assert.equal(res.status, 1, 'run fails when a suite fails or the guard is violated');
++      const rows = fs.readFileSync(report, 'utf8').trim().split('\n').map(l => JSON.parse(l));
++      assert.deepEqual(rows.map(r => r.suite), ['a_failing.test.ts', 'b_passing.test.ts', 'c_violating.test.ts'], 'later suites still run after a failure');
++      assert.equal(new Set(rows.map(r => r.dir)).size, 3, 'each suite gets its own data directory');
++      for (const r of rows) {
++        assert.equal(isLiveDataPath(r.dir), false);
++        assert.deepEqual(r.files, ['company_org.json'], 'seeded from fixtures only');
++        assert.equal(r.guard, true, 'guard preloaded');
++        assert.equal(r.nodeEnv, 'test');
++        assert.equal(fs.existsSync(r.dir), false, 'directory removed after the suite');
++      }
++      assert.match(out, /Suites: 2\/3 passed/);
++      assert.match(out, /Live-data guard violations: 1/);
++      assert.match(out, /Live data\/ integrity \(metadata only\): UNCHANGED/);
++      assert.equal(fs.existsSync(probe('runner')), false);
++    } finally {
++      fs.rmSync(work, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('10. Real suites that previously referenced live data run isolated and leave data/ unchanged', () => {
++    const concurrent = detectConcurrentLiveWriters(); // files another process (e.g. a dev server) writes anyway
++    const before = snapshotLiveData();
++    const res = runRunner(['tests/phaseA_org.test.ts', 'tests/phaseB_hr.test.ts', 'tests/phaseC_intake.test.ts']);
++    const out = `${res.stdout}${res.stderr}`;
++    assert.equal(res.status, 0, `isolated run must pass:\n${out.slice(-3000)}`);
++    assert.match(out, /Suites: 3\/3 passed/);
++    assert.match(out, /Live data\/ integrity \(metadata only\): UNCHANGED/);
++    assert.match(out, /Live-data guard violations: 0/);
++    const changed = diffLiveData(before, snapshotLiveData()).filter(n => !concurrent.includes(n));
++    assert.deepEqual(changed, [], `live data/ metadata unchanged (independent check; concurrently written and excluded: ${concurrent.join(', ') || 'none'})`);
++  });
++
++  // ===========================================================================================
++  // Review finding WS6-R1: symlink-safe guard. Exercised ONLY against a temporary, repository-shaped
++  // fixture with a dummy data/ sentinel (registered via LIVE_DATA_GUARD_EXTRA_ROOTS in a child process);
++  // the real data/ directory is never targeted.
++  // ===========================================================================================
++  await t.test('12. WS6-R1: guard blocks symlink-based access to a protected data dir (sync, callback, promises)', () => {
++    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-symlink-')));
++    const fakeData = path.join(root, 'repo', 'data');
++    const outside = path.join(root, 'outside');
++    const SENTINEL = 'WS6-R1-DUMMY-SENTINEL-NOT-SECRET';
++    try {
++      fs.mkdirSync(fakeData, { recursive: true });
++      fs.mkdirSync(outside, { recursive: true });
++      fs.writeFileSync(path.join(fakeData, 'sentinel.json'), JSON.stringify({ sentinel: SENTINEL }));
++      fs.writeFileSync(path.join(outside, 'src-a.json'), '{}');
++      fs.writeFileSync(path.join(outside, 'src-b.json'), '{}');
++      fs.symlinkSync(fakeData, path.join(outside, 'dir-link'));                                 // external dir symlink -> data
++      fs.symlinkSync(path.join(fakeData, 'sentinel.json'), path.join(outside, 'file-link'));    // external file symlink -> data file
++      fs.symlinkSync(path.join(outside, 'dir-link'), path.join(outside, 'chain'));              // chained link
++      fs.symlinkSync(path.join(fakeData, 'not-yet.json'), path.join(outside, 'dangling'));      // dangling link into data
++      fs.symlinkSync(path.join(outside, 'loopB'), path.join(outside, 'loopA'));                  // ambiguous: loop
++      fs.symlinkSync(path.join(outside, 'loopA'), path.join(outside, 'loopB'));
++      const before = fs.readdirSync(fakeData).sort();
++
++      const script = path.join(root, 'cases.cjs');
++      fs.writeFileSync(script, `
++        const fs = require('fs'); const path = require('path');
++        const D = ${JSON.stringify(fakeData)}, O = ${JSON.stringify(outside)};
++        const res = {};
++        const sync = (name, fn) => { try { fn(); res[name] = 'allowed'; } catch (e) { res[name] = e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code; } };
++        const cb = (name, fn) => new Promise(r => fn((e) => { res[name] = !e ? 'allowed' : (e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code); r(); }));
++        const pr = (name, p) => p.then(() => { res[name] = 'allowed'; }, (e) => { res[name] = e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code; });
++        (async () => {
++          sync('symlink -> data dir', () => fs.symlinkSync(D, path.join(O, 'new-link-dir')));
++          sync('symlink -> data file', () => fs.symlinkSync(path.join(D, 'sentinel.json'), path.join(O, 'new-link-file')));
++          sync('symlink relative -> data', () => fs.symlinkSync('../repo/data', path.join(O, 'rel-link')));
++          sync('read via file symlink', () => fs.readFileSync(path.join(O, 'file-link')));
++          sync('read via dir symlink', () => fs.readFileSync(path.join(O, 'dir-link', 'sentinel.json')));
++          sync('read via chained symlink', () => fs.readFileSync(path.join(O, 'chain', 'sentinel.json')));
++          sync('read stream via dir symlink', () => fs.createReadStream(path.join(O, 'dir-link', 'sentinel.json')));
++          sync('write new file via symlinked parent', () => fs.writeFileSync(path.join(O, 'dir-link', 'new.json'), 'x'));
++          sync('write via chained parent', () => fs.writeFileSync(path.join(O, 'chain', 'chain.json'), 'x'));
++          sync('write through dangling symlink', () => fs.writeFileSync(path.join(O, 'dangling'), 'x'));
++          sync('mkdir via symlinked parent', () => fs.mkdirSync(path.join(O, 'dir-link', 'newdir')));
++          sync('mkdir recursive via symlinked parent', () => fs.mkdirSync(path.join(O, 'dir-link', 'a', 'b'), { recursive: true }));
++          sync('mkdtemp via symlinked parent', () => fs.mkdtempSync(path.join(O, 'dir-link', 'tmp-')));
++          sync('copy into symlinked parent', () => fs.copyFileSync(path.join(O, 'src-a.json'), path.join(O, 'dir-link', 'copied.json')));
++          sync('rename into symlinked parent', () => fs.renameSync(path.join(O, 'src-b.json'), path.join(O, 'dir-link', 'moved.json')));
++          sync('write stream via symlinked parent', () => fs.createWriteStream(path.join(O, 'dir-link', 'stream.json')));
++          sync('ambiguous (symlink loop) fails closed', () => fs.writeFileSync(path.join(O, 'loopA', 'x.json'), 'x'));
++          await cb('cb symlink -> data', (done) => fs.symlink(D, path.join(O, 'cb-link'), done));
++          await cb('cb write via symlinked parent', (done) => fs.writeFile(path.join(O, 'dir-link', 'cb.json'), 'x', done));
++          await cb('cb read via file symlink', (done) => fs.readFile(path.join(O, 'file-link'), done));
++          await cb('cb mkdir via symlinked parent', (done) => fs.mkdir(path.join(O, 'dir-link', 'cbdir'), done));
++          await pr('promise symlink -> data file', fs.promises.symlink(path.join(D, 'sentinel.json'), path.join(O, 'p-link')));
++          await pr('promise write via symlinked parent', fs.promises.writeFile(path.join(O, 'dir-link', 'p.json'), 'x'));
++          await pr('promise read via file symlink', fs.promises.readFile(path.join(O, 'file-link')));
++          await pr('promise mkdir via symlinked parent', fs.promises.mkdir(path.join(O, 'dir-link', 'pdir')));
++          await pr('promise mkdtemp via symlinked parent', fs.promises.mkdtemp(path.join(O, 'dir-link', 'ptmp-')));
++          // Controls: legitimate operations outside the protected dir keep working.
++          sync('control: write outside', () => fs.writeFileSync(path.join(O, 'ok.json'), '{}'));
++          sync('control: mkdir outside', () => fs.mkdirSync(path.join(O, 'okdir')));
++          sync('control: symlink outside -> outside', () => fs.symlinkSync(path.join(O, 'ok.json'), path.join(O, 'ok-link')));
++          sync('control: read through outside symlink', () => fs.readFileSync(path.join(O, 'ok-link')));
++          sync('control: metadata listing via dir symlink', () => fs.readdirSync(path.join(O, 'dir-link')));
++          process.stdout.write(JSON.stringify(res));
++        })();
++      `);
++      const guardLog = path.join(root, 'guard.jsonl');
++      const res = spawnSync(process.execPath, [script], {
++        encoding: 'utf8',
++        env: { ...process.env, LIVE_DATA_GUARD_EXTRA_ROOTS: fakeData, LIVE_DATA_GUARD_LOG: guardLog }
++      });
++      assert.equal(res.status, 0, res.stderr);
++      assert.ok(!res.stdout.includes(SENTINEL) && !res.stderr.includes(SENTINEL), 'sentinel content never reached the child output');
++      const results: Record<string, string> = JSON.parse(res.stdout);
++      const controls = Object.keys(results).filter(k => k.startsWith('control:'));
++      const attacks = Object.keys(results).filter(k => !k.startsWith('control:'));
++      assert.equal(attacks.length, 26);
++      for (const k of attacks) assert.equal(results[k], 'blocked', `expected blocked: ${k} (got ${results[k]})`);
++      for (const k of controls) assert.equal(results[k], 'allowed', `expected allowed: ${k} (got ${results[k]})`);
++      assert.deepEqual(fs.readdirSync(fakeData).sort(), before, 'nothing created inside the protected dir');
++      assert.equal(JSON.parse(fs.readFileSync(path.join(fakeData, 'sentinel.json'), 'utf8')).sentinel, SENTINEL, 'sentinel unchanged');
++      for (const l of ['new-link-dir', 'new-link-file', 'rel-link', 'cb-link', 'p-link']) assert.equal(fs.existsSync(path.join(outside, l)), false, `no link ${l}`);
++      assert.ok(fs.existsSync(path.join(outside, 'src-b.json')), 'blocked rename left the source in place');
++      assert.equal(fs.readFileSync(guardLog, 'utf8').trim().split('\n').length, attacks.length, 'every blocked operation logged');
++    } finally {
++      fs.rmSync(root, { recursive: true, force: true });
++    }
++  });
++
++  // ===========================================================================================
++  // Review finding WS6-R2: fixture manifest path validation. Harmless sentinel files in temporary
++  // directories only; credential / provider-connection files are never referenced.
++  // ===========================================================================================
++  const SENTINEL_TEXT = 'WS6-R2-OUTSIDE-SENTINEL';
++  function fixtureCopy(): { root: string; fx: string; outside: string } {
++    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-manifest-')));
++    const fx = path.join(root, 'fx');
++    fs.mkdirSync(fx);
++    for (const name of fs.readdirSync(FIXTURE_DIR)) fs.copyFileSync(path.join(FIXTURE_DIR, name), path.join(fx, name));
++    const outside = path.join(root, 'outside-sentinel.json');
++    fs.writeFileSync(outside, JSON.stringify({ sentinel: SENTINEL_TEXT }));
++    return { root, fx, outside };
++  }
++  const readManifest = (fx: string) => JSON.parse(fs.readFileSync(path.join(fx, 'MANIFEST.json'), 'utf8'));
++  const writeManifest = (fx: string, m: unknown) => fs.writeFileSync(path.join(fx, 'MANIFEST.json'), JSON.stringify(m, null, 2));
++  /** Runs fn while recording every path passed to file-access fs calls. */
++  function touchedPaths(fn: () => void): string[] {
++    const names = ['readFileSync', 'openSync', 'copyFileSync', 'lstatSync', 'statSync', 'realpathSync', 'createReadStream', 'existsSync'] as const;
++    const seen: string[] = [];
++    const saved: Record<string, any> = {};
++    for (const n of names) {
++      saved[n] = (fs as any)[n];
++      (fs as any)[n] = function (this: unknown, ...args: any[]) {
++        if (typeof args[0] === 'string') seen.push(path.resolve(args[0]));
++        if (n === 'copyFileSync' && typeof args[1] === 'string') seen.push(path.resolve(args[1]));
++        return saved[n].apply(this, args);
++      };
++    }
++    try { fn(); } catch { /* the caller asserts on the thrown error separately */ } finally {
++      for (const n of names) (fs as any)[n] = saved[n];
++    }
++    return seen;
++  }
++
++  await t.test('13. WS6-R2: illegal, unexpected or tampered manifest entries are rejected before any outside file is read', () => {
++    const cases: Array<{ name: string; mutate: (c: ReturnType<typeof fixtureCopy>) => void; error: RegExp }> = [
++      { name: '../ traversal entry', error: /illegal fixture name/, mutate: (c) => {
++        const m = readManifest(c.fx); m.files['../outside-sentinel.json'] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'absolute path entry', error: /illegal fixture name/, mutate: (c) => {
++        const m = readManifest(c.fx); m.files[c.outside] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'nested path entry', error: /illegal fixture name/, mutate: (c) => {
++        const m = readManifest(c.fx); m.files['sub/company_org.json'] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'unexpected filename', error: /unexpected file/, mutate: (c) => {
++        fs.copyFileSync(c.outside, path.join(c.fx, 'extra.json'));
++        const m = readManifest(c.fx); const content = fs.readFileSync(c.outside);
++        m.files['extra.json'] = { sha256: crypto.createHash('sha256').update(content).digest('hex'), bytes: content.length }; writeManifest(c.fx, m); } },
++      { name: 'modified fixture + self-consistent manifest', error: /does not match the fixture generated from code defaults/, mutate: (c) => {
++        const p = path.join(c.fx, 'company_org.json'); const tampered = fs.readFileSync(p, 'utf8').replace('"Security Operations"', '"Tampered Ops"');
++        fs.writeFileSync(p, tampered);
++        const m = readManifest(c.fx); m.files['company_org.json'] = { sha256: crypto.createHash('sha256').update(tampered).digest('hex'), bytes: Buffer.byteLength(tampered) }; writeManifest(c.fx, m); } },
++      { name: 'malformed: files is an array', error: /"files" must be an object/, mutate: (c) => { const m = readManifest(c.fx); m.files = []; writeManifest(c.fx, m); } },
++      { name: 'malformed: bad sha256', error: /Malformed fixture manifest entry/, mutate: (c) => { const m = readManifest(c.fx); m.files['company_org.json'].sha256 = 'XYZ'; writeManifest(c.fx, m); } },
++      { name: 'malformed: negative bytes', error: /Malformed fixture manifest entry/, mutate: (c) => { const m = readManifest(c.fx); m.files['company_org.json'].bytes = -1; writeManifest(c.fx, m); } },
++      { name: 'malformed: extra key', error: /Malformed fixture manifest entry/, mutate: (c) => { const m = readManifest(c.fx); m.files['company_org.json'].path = '../x'; writeManifest(c.fx, m); } },
++      { name: 'malformed: invalid JSON', error: /not valid JSON/, mutate: (c) => { fs.writeFileSync(path.join(c.fx, 'MANIFEST.json'), '{ not json'); } },
++      { name: 'wrong fixture version', error: /version mismatch/, mutate: (c) => { const m = readManifest(c.fx); m.fixtureVersion = 'v0'; writeManifest(c.fx, m); } },
++      { name: 'manifest is a symlink', error: /manifest MANIFEST.json is a symlink/, mutate: (c) => {
++        fs.renameSync(path.join(c.fx, 'MANIFEST.json'), path.join(c.root, 'real-manifest.json')); fs.symlinkSync(path.join(c.root, 'real-manifest.json'), path.join(c.fx, 'MANIFEST.json')); } }
++    ];
++    for (const kase of cases) {
++      const c = fixtureCopy();
++      try {
++        kase.mutate(c);
++        assert.throws(() => verifyFixtures(c.fx), kase.error, kase.name);
++        const seen = touchedPaths(() => verifyFixtures(c.fx));
++        assert.ok(!seen.includes(c.outside), `${kase.name}: outside sentinel must not be touched (validation before access)`);
++        assert.ok(!seen.includes(path.join(c.fx, 'company_org.json')), `${kase.name}: no fixture file is touched once the manifest is rejected`);
++        assert.ok(!seen.includes(path.join(c.fx, 'extra.json')), `${kase.name}: unexpected file never read`);
++      } finally {
++        fs.rmSync(c.root, { recursive: true, force: true });
++      }
++    }
++  });
++
++  await t.test('14. WS6-R2: a fixture symlink escaping the fixture directory is rejected without reading its target', () => {
++    const c = fixtureCopy();
++    try {
++      // Byte-identical target outside the fixture dir: only containment / symlink checks can catch it.
++      const escapee = path.join(c.root, 'escaped-company_org.json');
++      fs.copyFileSync(path.join(c.fx, 'company_org.json'), escapee);
++      fs.rmSync(path.join(c.fx, 'company_org.json'));
++      fs.symlinkSync(escapee, path.join(c.fx, 'company_org.json'));
++      assert.throws(() => verifyFixtures(c.fx), /is a symlink/);
++      const seen = touchedPaths(() => verifyFixtures(c.fx));
++      assert.ok(!seen.includes(escapee), 'symlink target outside the fixture dir is never read');
++      // createIsolatedDataDir uses the same verification: the committed fixtures are untouched and still pass.
++      assert.doesNotThrow(() => verifyFixtures());
++    } finally {
++      fs.rmSync(c.root, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('15. WS6-R2: the visual QA fixture loader applies the same validation', () => {
++    const loader = path.join(REPO, 'tests', 'visual', 'lib', 'fixtureData.mjs');
++    const expected = buildManifestForTest();
++    const scenarios: Array<{ name: string; mutate: (c: ReturnType<typeof fixtureCopy>) => void; error: string | null }> = [
++      { name: 'valid committed copy', error: null, mutate: () => {} },
++      { name: '../ traversal entry', error: 'illegal fixture name', mutate: (c) => {
++        const m = readManifest(c.fx); m.files['../outside-sentinel.json'] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'absolute path entry', error: 'illegal fixture name', mutate: (c) => {
++        const m = readManifest(c.fx); m.files[c.outside] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'unexpected filename', error: 'unexpected file', mutate: (c) => {
++        fs.copyFileSync(c.outside, path.join(c.fx, 'extra.json'));
++        const m = readManifest(c.fx); m.files['extra.json'] = { sha256: 'b'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'modified fixture + self-consistent manifest', error: 'does not match the fixture generated from code defaults', mutate: (c) => {
++        const p = path.join(c.fx, 'company_org.json'); const tampered = fs.readFileSync(p, 'utf8').replace('"Security Operations"', '"Tampered Ops"');
++        fs.writeFileSync(p, tampered);
++        const m = readManifest(c.fx); m.files['company_org.json'] = { sha256: crypto.createHash('sha256').update(tampered).digest('hex'), bytes: Buffer.byteLength(tampered) }; writeManifest(c.fx, m); } },
++      { name: 'fixture symlink escape', error: 'is a symlink', mutate: (c) => {
++        const escapee = path.join(c.root, 'escaped.json'); fs.copyFileSync(path.join(c.fx, 'company_org.json'), escapee);
++        fs.rmSync(path.join(c.fx, 'company_org.json')); fs.symlinkSync(escapee, path.join(c.fx, 'company_org.json')); } }
++    ];
++    for (const s of scenarios) {
++      const c = fixtureCopy();
++      const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-qa-seed-'));
++      try {
++        s.mutate(c);
++        const script = `
++          import fs from 'node:fs';
++          import { seedFixtureData } from ${JSON.stringify(loader)};
++          const seen = [];
++          for (const n of ['readFileSync', 'openSync', 'copyFileSync', 'lstatSync', 'realpathSync', 'createReadStream']) {
++            const orig = fs[n]; fs[n] = function (...a) { if (typeof a[0] === 'string') seen.push(a[0]); return orig.apply(this, a); };
++          }
++          let error = null;
++          try { seedFixtureData(${JSON.stringify(dest)}, { fixtureDir: ${JSON.stringify(c.fx)}, expectedManifest: ${JSON.stringify(expected)} }); }
++          catch (e) { error = String(e.message); }
++          process.stdout.write(JSON.stringify({ error, touchedOutside: seen.some(p => p.includes('outside-sentinel') || p.includes('escaped')), seeded: fs.readdirSync(${JSON.stringify(dest)}) }));
++        `;
++        const res = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', env: { ...process.env } });
++        assert.equal(res.status, 0, res.stderr);
++        const out = JSON.parse(res.stdout);
++        if (s.error === null) {
++          assert.equal(out.error, null, `${s.name}: ${out.error}`);
++          assert.deepEqual(out.seeded, ['company_org.json']);
++        } else {
++          assert.ok(String(out.error).includes(s.error), `${s.name}: expected "${s.error}", got ${out.error}`);
++          assert.equal(out.touchedOutside, false, `${s.name}: outside file must not be touched`);
++          assert.deepEqual(out.seeded, [], `${s.name}: nothing seeded`);
++        }
++      } finally {
++        fs.rmSync(c.root, { recursive: true, force: true });
++        fs.rmSync(dest, { recursive: true, force: true });
++      }
++    }
++  });
++
++  await t.test('16. This suite left live data/ unchanged', () => {
++    const concurrent = detectConcurrentLiveWriters();
++    const changed = diffLiveData(liveBefore, snapshotLiveData()).filter(n => !concurrent.includes(n));
++    assert.deepEqual(changed, [], `live data/ changed during this suite (concurrently written and excluded: ${concurrent.join(', ') || 'none'})`);
++  });
++
++  // ===========================================================================================
++  // WS6-F1 and complete test-output isolation (follow-up). All destructive cases use temporary,
++  // repository-shaped fixtures with harmless sentinels; the real docs/DESIGN_DECISIONS.md is only
++  // ever inspected through metadata.
++  // ===========================================================================================
++  const canonicalDecisions = path.join(REPO_DOCS_DIR, 'DESIGN_DECISIONS.md');
++  const metaOf = (p: string) => (fs.existsSync(p) ? (({ size, mtimeMs, ino }) => ({ size, mtimeMs, ino }))(fs.lstatSync(p)) : null);
++
++  await t.test('17. WS6-F1: design approvals write only to the injected / configured test destination; production defaults preserved', () => {
++    const canonicalBefore = metaOf(canonicalDecisions);
++    const injected = path.join(String(process.env.AGENT_DATA_DIR), 'ws6f1-injected', 'DESIGN_DECISIONS.md');
++    fs.mkdirSync(path.dirname(injected), { recursive: true });
++    const approveOne = (service: DesignIntelligenceService, n: number) => {
++      const proposal = service.proposeDesign({
++        title: `WS6-F1 isolation sentinel proposal ${n}`, objective: 'Regression: decisions log isolation', authorId: 'worker-designer',
++        palette: { background: '#141416', card: '#1c1d22', primary: '#8b5cf6', foreground: '#f3f4f6' }
++      });
++      service.reviewProposal(proposal.id, 'lead-marcus', 'approved_by_qa', 'ok');
++      service.approveProposal(proposal.id, 'boss-user', 'Human Boss');
++    };
++    // (a) explicit injection, repeated approvals
++    const injectedService = new DesignIntelligenceService(undefined, undefined, { decisionsDocPath: injected });
++    assert.equal(injectedService.getDesignDecisionsDocPath(), injected);
++    approveOne(injectedService, 1); approveOne(injectedService, 2); approveOne(injectedService, 3);
++    const injectedText = fs.readFileSync(injected, 'utf8');
++    for (const n of [1, 2, 3]) assert.ok(injectedText.includes(`WS6-F1 isolation sentinel proposal ${n}`), `entry ${n} in the injected log`);
++    // (b) configured destination (DESIGN_DECISIONS_DOC_PATH set by the bootstrap/runner)
++    const configured = new DesignIntelligenceService();
++    assert.equal(configured.getDesignDecisionsDocPath(), path.resolve(String(process.env.DESIGN_DECISIONS_DOC_PATH)));
++    assert.ok(!configured.getDesignDecisionsDocPath().startsWith(REPO_DOCS_DIR + path.sep), 'test destination is outside the repository docs/');
++    approveOne(configured, 4);
++    assert.ok(fs.readFileSync(String(process.env.DESIGN_DECISIONS_DOC_PATH), 'utf8').includes('WS6-F1 isolation sentinel proposal 4'));
++    // (c) canonical repository document untouched by all four approvals (metadata only)
++    assert.deepEqual(metaOf(canonicalDecisions), canonicalBefore, 'canonical docs/DESIGN_DECISIONS.md not modified');
++    // (d) production defaults when nothing is configured (path resolution only; nothing is written)
++    const saved = { doc: process.env.DESIGN_DECISIONS_DOC_PATH, ws: process.env.AGENT_WORKSPACE_DIR };
++    try {
++      delete process.env.DESIGN_DECISIONS_DOC_PATH; delete process.env.AGENT_WORKSPACE_DIR;
++      assert.equal(PersistenceConfig.getDesignDecisionsDocPath(), path.resolve(process.cwd(), 'docs', 'DESIGN_DECISIONS.md'));
++      assert.equal(new DesignIntelligenceService().getDesignDecisionsDocPath(), path.resolve(process.cwd(), 'docs', 'DESIGN_DECISIONS.md'));
++      assert.equal(PersistenceConfig.getWorkspaceDir(), path.resolve(process.cwd(), 'workspace'));
++    } finally {
++      process.env.DESIGN_DECISIONS_DOC_PATH = saved.doc; process.env.AGENT_WORKSPACE_DIR = saved.ws;
++    }
++  });
++
++  await t.test('18. Guard write-protects docs/ and workspace/ (temporary repository-shaped fixture; sync, callback, promises)', () => {
++    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-docs-')));
++    const docs = path.join(root, 'repo', 'docs');
++    const ws = path.join(root, 'repo', 'workspace');
++    const outside = path.join(root, 'outside');
++    const SENT = 'WS6-DOCS-DUMMY-SENTINEL';
++    try {
++      for (const d of [docs, ws, path.join(docs, 'sub'), outside]) fs.mkdirSync(d, { recursive: true });
++      fs.writeFileSync(path.join(docs, 'DECISIONS_SENTINEL.md'), SENT);
++      fs.writeFileSync(path.join(ws, 'artifact.txt'), SENT);
++      fs.writeFileSync(path.join(outside, 'src.txt'), 'x');
++      fs.writeFileSync(path.join(outside, 'src2.txt'), 'x');
++      fs.symlinkSync(docs, path.join(outside, 'docs-link'));
++      fs.symlinkSync(path.join(docs, 'not-yet.md'), path.join(outside, 'dangling'));
++      const snapshot = () => JSON.stringify([fs.readdirSync(docs).sort(), fs.readdirSync(ws).sort(), metaOf(path.join(docs, 'DECISIONS_SENTINEL.md')), metaOf(path.join(ws, 'artifact.txt'))]);
++      const before = snapshot();
++      const script = path.join(root, 'cases.cjs');
++      fs.writeFileSync(script, `
++        const fs = require('fs'); const path = require('path');
++        const D = ${JSON.stringify(docs)}, W = ${JSON.stringify(ws)}, O = ${JSON.stringify(outside)};
++        const S = path.join(D, 'DECISIONS_SENTINEL.md');
++        const res = {};
++        const sync = (n, f) => { try { f(); res[n] = 'allowed'; } catch (e) { res[n] = e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code; } };
++        const cb = (n, f) => new Promise(r => f((e) => { res[n] = !e ? 'allowed' : (e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code); r(); }));
++        const pr = (n, p) => p.then(() => { res[n] = 'allowed'; }, (e) => { res[n] = e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code; });
++        (async () => {
++          sync('write new doc', () => fs.writeFileSync(path.join(D, 'new.md'), 'x'));
++          sync('overwrite doc', () => fs.writeFileSync(S, 'x'));
++          sync('append doc', () => fs.appendFileSync(S, 'x'));
++          sync('truncate doc', () => fs.truncateSync(S, 0));
++          sync('open doc for write', () => fs.openSync(S, 'r+'));
++          sync('open doc numeric O_WRONLY', () => fs.openSync(S, fs.constants.O_WRONLY));
++          sync('write stream doc', () => fs.createWriteStream(path.join(D, 'stream.md')));
++          sync('rename doc out', () => fs.renameSync(S, path.join(O, 'moved.md')));
++          sync('rename into docs', () => fs.renameSync(path.join(O, 'src.txt'), path.join(D, 'moved-in.md')));
++          sync('copy over doc', () => fs.copyFileSync(path.join(O, 'src2.txt'), S));
++          sync('copy into workspace', () => fs.copyFileSync(path.join(O, 'src2.txt'), path.join(W, 'copied.txt')));
++          sync('hard link doc', () => fs.linkSync(S, path.join(O, 'hard.md')));
++          sync('symlink -> doc', () => fs.symlinkSync(S, path.join(O, 'sym.md')));
++          sync('delete doc', () => fs.unlinkSync(S));
++          sync('rm workspace file', () => fs.rmSync(path.join(W, 'artifact.txt')));
++          sync('rmdir docs/sub', () => fs.rmdirSync(path.join(D, 'sub')));
++          sync('mkdir in docs', () => fs.mkdirSync(path.join(D, 'newdir')));
++          sync('mkdir in workspace', () => fs.mkdirSync(path.join(W, 'task-x'), { recursive: true }));
++          sync('mkdtemp in workspace', () => fs.mkdtempSync(path.join(W, 'tmp-')));
++          sync('chmod doc', () => fs.chmodSync(S, 0o600));
++          sync('utimes doc', () => fs.utimesSync(S, new Date(), new Date()));
++          sync('write via symlinked parent', () => fs.writeFileSync(path.join(O, 'docs-link', 'via-link.md'), 'x'));
++          sync('write through dangling link', () => fs.writeFileSync(path.join(O, 'dangling'), 'x'));
++          await cb('cb write doc', (d) => fs.writeFile(S, 'x', d));
++          await cb('cb mkdir workspace', (d) => fs.mkdir(path.join(W, 'cbdir'), d));
++          await cb('cb unlink doc', (d) => fs.unlink(S, d));
++          await pr('promise append doc', fs.promises.appendFile(S, 'x'));
++          await pr('promise rename into workspace', fs.promises.rename(path.join(O, 'src2.txt'), path.join(W, 'p.txt')));
++          await pr('promise rm doc', fs.promises.rm(S));
++          await pr('promise open doc for write', fs.promises.open(S, 'a'));
++          // Controls: reads of protected docs/workspace and writes outside stay allowed.
++          sync('control: read doc', () => fs.readFileSync(S, 'utf8'));
++          sync('control: read via symlinked parent', () => fs.readFileSync(path.join(O, 'docs-link', 'DECISIONS_SENTINEL.md')));
++          sync('control: open doc read-only', () => fs.closeSync(fs.openSync(S, 'r')));
++          sync('control: read stream doc', () => fs.createReadStream(S).destroy());
++          sync('control: copy FROM docs to outside', () => fs.copyFileSync(S, path.join(O, 'copy-of-doc.md')));
++          sync('control: list workspace', () => fs.readdirSync(W));
++          sync('control: write outside', () => fs.writeFileSync(path.join(O, 'ok.txt'), 'x'));
++          await pr('control: promise read doc', fs.promises.readFile(S));
++          process.stdout.write(JSON.stringify(res));
++        })();
++      `);
++      const guardLog = path.join(root, 'guard.jsonl');
++      const res = spawnSync(process.execPath, [script], {
++        encoding: 'utf8', env: { ...process.env, LIVE_DATA_GUARD_EXTRA_WRITE_ROOTS: [docs, ws].join(path.delimiter), LIVE_DATA_GUARD_LOG: guardLog }
++      });
++      assert.equal(res.status, 0, res.stderr);
++      const results: Record<string, string> = JSON.parse(res.stdout);
++      const attacks = Object.keys(results).filter(k => !k.startsWith('control:'));
++      const controls = Object.keys(results).filter(k => k.startsWith('control:'));
++      assert.equal(attacks.length, 30);
++      for (const k of attacks) assert.equal(results[k], 'blocked', `expected blocked: ${k} (got ${results[k]})`);
++      for (const k of controls) assert.equal(results[k], 'allowed', `expected allowed: ${k} (got ${results[k]})`);
++      assert.equal(snapshot(), before, 'protected fixture docs/ and workspace/ unchanged');
++      assert.equal(fs.readFileSync(path.join(docs, 'DECISIONS_SENTINEL.md'), 'utf8'), SENT);
++      assert.equal(fs.readFileSync(guardLog, 'utf8').trim().split('\n').length, attacks.length, 'every blocked mutation logged');
++    } finally {
++      fs.rmSync(root, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('19. Real repository docs/ and workspace/ are write-protected in test processes (non-existent probes only); reads allowed', () => {
++    const guard = (globalThis as any).__OFFICE_LIVE_DATA_GUARD__;
++    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-realprobe-'));
++    const probeLog = path.join(tmp, 'probe.jsonl');
++    const runLog = process.env.LIVE_DATA_GUARD_LOG;
++    process.env.LIVE_DATA_GUARD_LOG = probeLog; // deliberate probes are not violations of the run
++    try {
++      const docsProbe = path.join(REPO_DOCS_DIR, `__ws6_write_probe_${process.pid}.md`);
++      const wsProbe = path.join(REPO_WORKSPACE_DIR, `__ws6_write_probe_${process.pid}`, 'x.txt');
++      assert.throws(() => fs.writeFileSync(docsProbe, 'x'), (e: any) => e.code === 'ELIVEDATA');
++      assert.throws(() => fs.mkdirSync(path.dirname(wsProbe), { recursive: true }), (e: any) => e.code === 'ELIVEDATA');
++      assert.throws(() => fs.appendFileSync(canonicalDecisions, ''), (e: any) => e.code === 'ELIVEDATA', 'append to the canonical decisions log is blocked (empty append, blocked before any I/O)');
++      assert.equal(fs.existsSync(docsProbe), false);
++      assert.equal(fs.existsSync(path.dirname(wsProbe)), false);
++      assert.equal(guard.isWriteProtected(canonicalDecisions), true);
++      assert.equal(guard.isLive(canonicalDecisions), false, 'docs/ is readable (write-only protection)');
++      // Legitimate reads of repository documents still work (this report is a WS-6 document).
++      assert.ok(fs.readFileSync(path.join(REPO_DOCS_DIR, 'test-isolation', 'IMPLEMENTATION_REPORT.md'), 'utf8').length > 0);
++      assert.equal(fs.readFileSync(probeLog, 'utf8').trim().split('\n').length, 3);
++    } finally {
++      if (runLog === undefined) delete process.env.LIVE_DATA_GUARD_LOG; else process.env.LIVE_DATA_GUARD_LOG = runLog;
++      fs.rmSync(tmp, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('20. Workspace outputs land in the per-suite temporary workspace, never in the repository', async () => {
++    const tempWs = String(process.env.AGENT_WORKSPACE_DIR);
++    assert.equal(PersistenceConfig.getWorkspaceDir(), path.resolve(tempWs));
++    assert.ok(fs.realpathSync(tempWs).startsWith(fs.realpathSync(os.tmpdir()) + path.sep));
++    const repoWsBefore = metaOf(REPO_WORKSPACE_DIR);
++    const tool = new FileSystemTool(); // default base dir = configured workspace root
++    const res = await tool.execute({ action: 'write', filePath: 'ws6-task/output.txt', content: 'artifact' });
++    assert.equal(res.success, true, String(res.error));
++    assert.equal(fs.readFileSync(path.join(tempWs, 'ws6-task', 'output.txt'), 'utf8'), 'artifact');
++    assert.equal(fs.existsSync(path.join(REPO_WORKSPACE_DIR, 'ws6-task')), false);
++    assert.deepEqual(metaOf(REPO_WORKSPACE_DIR), repoWsBefore, 'repository workspace/ directory entry unchanged');
++  });
++
++  await t.test('21. Runner: a suite that mutates a protected project document fails the run and records guard violations', () => {
++    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-runner-docs-'));
++    const report = path.join(work, 'report.jsonl');
++    const suite = path.join(work, 'mutating_docs.test.ts');
++    const docsProbe = path.join(REPO_DOCS_DIR, `__ws6_runner_probe_${process.pid}.md`);
++    const wsProbe = path.join(REPO_WORKSPACE_DIR, `__ws6_runner_probe_${process.pid}.txt`);
++    fs.writeFileSync(suite, `const fs = require('fs');
++const out = { ws: process.env.AGENT_WORKSPACE_DIR, doc: process.env.DESIGN_DECISIONS_DOC_PATH, native: process.env.OFFICE_TEST_NATIVE_EXEC, attempts: [] };
++for (const p of [${JSON.stringify(docsProbe)}, ${JSON.stringify(wsProbe)}]) { try { fs.writeFileSync(p, 'x'); out.attempts.push('written'); } catch (e) { out.attempts.push(e.code); } }
++fs.writeFileSync(process.env.AGENT_WORKSPACE_DIR + '/artifact.txt', 'temp output');
++fs.appendFileSync(process.env.WS6_SELFTEST_REPORT, JSON.stringify(out) + '\\n');\n`);
++    try {
++      const res = runRunner([suite], { WS6_SELFTEST_REPORT: report });
++      const out = `${res.stdout}${res.stderr}`;
++      assert.equal(res.status, 1, 'run fails on guard violations even though the suite itself exits 0');
++      assert.match(out, /Live-data guard violations: 2/);
++      assert.match(out, /Repository docs\/ integrity \(metadata only\): UNCHANGED/);
++      assert.match(out, /Repository workspace\/ integrity \(metadata only\): UNCHANGED/);
++      assert.match(out, /Workspace artifacts produced in temporary workspaces: 1/);
++      const row = JSON.parse(fs.readFileSync(report, 'utf8').trim());
++      assert.deepEqual(row.attempts, ['ELIVEDATA', 'ELIVEDATA']);
++      assert.ok(fs.realpathSync(os.tmpdir()) && !String(row.ws).startsWith(REPO_WORKSPACE_DIR), 'workspace is temporary');
++      assert.equal(fs.existsSync(String(row.ws)), false, 'temporary workspace removed after the suite');
++      assert.ok(!String(row.doc).startsWith(REPO_DOCS_DIR + path.sep), 'design decisions destination is outside docs/');
++      assert.equal(row.native, 'deny', 'native execution denied by default');
++      assert.equal(fs.existsSync(docsProbe), false);
++      assert.equal(fs.existsSync(wsProbe), false);
++    } finally {
++      fs.rmSync(work, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('22. Native child-process boundary: denied by default, declared read-only sandbox on explicit opt-in, Node children unaffected', () => {
++    const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-native-')));
++    const nativeLog = path.join(tmp, 'native.jsonl');
++    const repoProbe = path.join(REPO_DOCS_DIR, `__ws6_sandbox_probe_${process.pid}`);
++    const tmpOut = path.join(tmp, 'sandbox-wrote-this');
++    try {
++      const script = path.join(tmp, 'native.cjs');
++      fs.writeFileSync(script, `
++        const cp = require('child_process');
++        const r = {};
++        const s1 = cp.spawnSync('sh', ['-c', 'echo native-ran'], { encoding: 'utf8' });
++        r.spawnSync = { status: s1.status, denied: /NATIVE EXEC DENIED/.test(s1.stderr || ''), ran: /native-ran/.test(s1.stdout || '') };
++        let e2 = null; try { cp.execSync('echo native-ran', { encoding: 'utf8' }); } catch (e) { e2 = e.status; } r.execSync = e2;
++        const n = cp.spawnSync(process.execPath, ['-e', 'process.stdout.write("node-ok")'], { encoding: 'utf8' });
++        r.node = n.stdout;
++        const w = cp.spawnSync('sh', ['-c', 'touch ' + ${JSON.stringify(repoProbe)}], { encoding: 'utf8' });
++        r.repoWrite = { status: w.status, stderr: (w.stderr || '').slice(0, 200) };
++        const t = cp.spawnSync('sh', ['-c', 'echo ok > ' + ${JSON.stringify(tmpOut)}], { encoding: 'utf8' });
++        r.tmpWrite = t.status;
++        const py = cp.spawnSync('python3', ['-c', 'print(1)'], { encoding: 'utf8' });
++        r.undeclared = { status: py.status, denied: /NATIVE EXEC DENIED/.test(py.stderr || '') };
++        const net = cp.spawnSync('sh', ['-c', 'cat /proc/net/dev'], { encoding: 'utf8' });
++        r.interfaces = (net.stdout || '').split('\\n').slice(2).map(l => l.split(':')[0].trim()).filter(Boolean);
++        cp.exec('sh -c "echo via-exec-sh"', (e1, out1) => {
++          r.execSh = e1 ? 'error:' + e1.code : out1.trim();
++          cp.exec('echo via-exec', (err, stdout) => { r.exec = err ? 'error:' + err.code : stdout.trim(); process.stdout.write(JSON.stringify(r)); });
++        });
++      `);
++      const run = (mode: string, policy?: object, extraEnv: Record<string, string> = {}) => {
++        const env: Record<string, string | undefined> = { ...process.env, OFFICE_TEST_NATIVE_EXEC: mode, NATIVE_EXEC_LOG: nativeLog, ...extraEnv };
++        if (policy) env.OFFICE_TEST_NATIVE_EXEC_POLICY = JSON.stringify(policy); else delete env.OFFICE_TEST_NATIVE_EXEC_POLICY;
++        const res = spawnSync(process.execPath, [script], { encoding: 'utf8', env });
++        assert.equal(res.status, 0, res.stderr);
++        return JSON.parse(res.stdout);
++      };
++      const declared = { suite: 'ws6-native-test', executables: ['sh'], operations: 'echo / touch probes only', writable: ['tmp'], network: false };
++      // Default (deny): native executables never run; the stub exits 126; node children run.
++      const denied = run('deny');
++      assert.equal(denied.spawnSync.status, 126); assert.equal(denied.spawnSync.denied, true); assert.equal(denied.spawnSync.ran, false);
++      assert.equal(denied.execSync, 126);
++      assert.equal(denied.node, 'node-ok');
++      assert.notEqual(denied.repoWrite.status, 0);
++      assert.equal(fs.existsSync(tmpOut), false, 'denied command did not run');
++      assert.equal(denied.exec, 'error:126');
++      // Sandbox mode WITHOUT a declaration fails closed (denied).
++      const undeclaredPolicy = run('sandbox');
++      assert.equal(undeclaredPolicy.spawnSync.status, 126, 'sandbox mode without a declaration is denied');
++      assert.equal(undeclaredPolicy.spawnSync.ran, false);
++      // A forged in-sandbox flag outside the sandbox does not bypass the deny (repository is writable here).
++      const forged = run('deny', undefined, { OFFICE_TEST_IN_SANDBOX: '1' });
++      assert.equal(forged.spawnSync.status, 126, 'forged OFFICE_TEST_IN_SANDBOX is ignored outside a real sandbox');
++      // Explicit, declared opt-in: declared commands run, the repository is read-only, temp is writable.
++      const sandboxed = run('sandbox', declared);
++      assert.equal(sandboxed.spawnSync.status, 0); assert.equal(sandboxed.spawnSync.ran, true);
++      assert.equal(sandboxed.node, 'node-ok');
++      assert.notEqual(sandboxed.repoWrite.status, 0, 'sandboxed native process cannot write the repository');
++      assert.match(sandboxed.repoWrite.stderr, /Read-only file system/);
++      assert.equal(sandboxed.tmpWrite, 0, 'sandboxed native process can write its temporary mount');
++      assert.equal(fs.readFileSync(tmpOut, 'utf8').trim(), 'ok');
++      assert.equal(sandboxed.execSh, 'via-exec-sh', 'declared executable (sh) runs via exec() shell strings');
++      assert.equal(sandboxed.exec, 'error:126', 'shell strings are checked by their executable: undeclared echo is denied');
++      assert.equal(sandboxed.undeclared.status, 126, 'undeclared executable (python3) is denied even in sandbox mode');
++      assert.equal(sandboxed.undeclared.denied, true);
++      assert.deepEqual(sandboxed.interfaces, ['lo'], 'network: false => only loopback in the sandbox');
++      // Writable locations are exactly the declared ones: with none declared, even /tmp is read-only.
++      const readOnlyTmpOut = path.join(tmp, 'should-not-exist');
++      const noWrite = spawnSync(process.execPath, ['-e', `const r = require('child_process').spawnSync('sh', ['-c', 'echo x > ${readOnlyTmpOut}'], { encoding: 'utf8' }); process.stdout.write(JSON.stringify({ s: r.status, e: r.stderr }))`], {
++        encoding: 'utf8', env: { ...process.env, OFFICE_TEST_NATIVE_EXEC: 'sandbox', OFFICE_TEST_NATIVE_EXEC_POLICY: JSON.stringify({ ...declared, writable: [] }), NATIVE_EXEC_LOG: nativeLog }
++      });
++      const nw = JSON.parse(noWrite.stdout);
++      assert.notEqual(nw.s, 0); assert.match(nw.e, /Read-only file system/);
++      assert.equal(fs.existsSync(readOnlyTmpOut), false);
++      // Declarations may not make the repository writable.
++      const badPolicy = spawnSync(process.execPath, ['-e', `const r = require('child_process').spawnSync('sh', ['-c', 'true']); process.stdout.write(String(r.status))`], {
++        encoding: 'utf8', env: { ...process.env, OFFICE_TEST_NATIVE_EXEC: 'sandbox', OFFICE_TEST_NATIVE_EXEC_POLICY: JSON.stringify({ ...declared, writable: [REPO] }) }
++      });
++      assert.equal(badPolicy.stdout, '126', 'a declaration that makes the repository writable is rejected (denied)');
++      // Node toolchain: the repository's own esbuild (tsx transformer) runs; an impostor named esbuild does not.
++      const esbuildBin = path.join(REPO, 'node_modules', '@esbuild', `${process.platform}-${process.arch}`, 'bin', 'esbuild');
++      if (fs.existsSync(esbuildBin)) {
++        const real = spawnSync(process.execPath, ['-e', `process.stdout.write(String(require('child_process').spawnSync(${JSON.stringify(esbuildBin)}, ['--version']).status))`], { encoding: 'utf8', env: { ...process.env, OFFICE_TEST_NATIVE_EXEC: 'deny' } });
++        assert.equal(real.stdout, '0', 'toolchain esbuild allowed');
++      }
++      const impostor = path.join(tmp, 'esbuild');
++      fs.writeFileSync(impostor, '#!/bin/sh\necho impostor\n', { mode: 0o755 });
++      const imp = spawnSync(process.execPath, ['-e', `process.stdout.write(String(require('child_process').spawnSync(${JSON.stringify(impostor)}, []).status))`], { encoding: 'utf8', env: { ...process.env, OFFICE_TEST_NATIVE_EXEC: 'deny' } });
++      assert.equal(imp.stdout, '126', 'an executable merely named esbuild is denied');
++      assert.equal(fs.existsSync(repoProbe), false, 'no file created in the repository');
++      const events = fs.readFileSync(nativeLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
++      assert.ok(events.some(e => e.mode === 'deny') && events.some(e => e.mode === 'sandbox'), 'native launches are logged with the applied mode');
++      assert.ok(events.some(e => e.why === 'undeclared executable' && e.exe === 'python3'), 'undeclared executable logged with the reason');
++      assert.ok(events.some(e => e.why === 'missing or invalid declaration'), 'missing declaration logged with the reason');
++      assert.ok(events.filter(e => e.mode === 'sandbox').every(e => e.suite === 'ws6-native-test' && e.network === false), 'sandboxed launches record the declaring suite and network setting');
++      assert.ok(!events.some(e => e.exe === path.basename(process.execPath) || e.exe === 'node'), 'node children are not treated as native');
++    } finally {
++      fs.rmSync(tmp, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('23. This suite left live data/, repository docs/ and workspace/ unchanged (metadata only)', () => {
++    const concurrent = detectConcurrentProtectedWriters();
++    const diff = diffProtectedAreas(protectedBefore, snapshotProtectedAreas());
++    for (const area of ['data', 'docs', 'workspace'] as ProtectedArea[]) {
++      const changed = diff[area].filter(n => !concurrent[area].includes(n));
++      assert.deepEqual(changed, [], `${area}/ changed during this suite (concurrently written and excluded: ${concurrent[area].join(', ') || 'none'})`);
++    }
++  });
++});
+--- a/src/core/FindingsService.ts
++++ b/src/core/FindingsService.ts
+@@ -1,6 +1,7 @@
+ import { EventEmitter } from 'events';
+ import fs from 'fs/promises';
+ import path from 'path';
++import { PersistenceConfig } from './PersistenceConfig';
+ import { OrgChart } from './OrgChart';
+ import { EngagementService } from './EngagementService';
+ import { ScopeValidator } from './ScopeValidator';
+@@ -388,7 +389,7 @@
+     const markdown = reportLines.join('\n');
+ 
+     // Write deliverable to disk: workspace/<engagementId>/deliverable.md
+-    const workspaceDir = path.resolve(process.cwd(), 'workspace', engagement.id);
++    const workspaceDir = path.resolve(PersistenceConfig.getWorkspaceDir(), engagement.id);
+     await fs.mkdir(workspaceDir, { recursive: true });
+     const filePath = path.join(workspaceDir, 'deliverable.md');
+     await fs.writeFile(filePath, markdown, 'utf8');
+--- a/src/core/PersistenceConfig.ts
++++ b/src/core/PersistenceConfig.ts
+@@ -29,4 +29,29 @@
+   public static resetDataDir(): void {
+     this.customDataDir = null;
+   }
++
++  /**
++   * Root directory for generated workspace artifacts (task outputs, engagement deliverables,
++   * improvement staging, sandbox mounts). Default: `<cwd>/workspace` (unchanged production
++   * behavior). Override with AGENT_WORKSPACE_DIR (used by tests to keep artifacts in a
++   * per-suite temporary directory). Resolved on every call so the override is always honored.
++   */
++  public static getWorkspaceDir(): string {
++    if (process.env.AGENT_WORKSPACE_DIR) {
++      return path.resolve(process.env.AGENT_WORKSPACE_DIR);
++    }
++    return path.resolve(process.cwd(), 'workspace');
++  }
++
++  /**
++   * Destination of the human-readable design decisions log. Default:
++   * `<cwd>/docs/DESIGN_DECISIONS.md` (unchanged production behavior). Override with
++   * DESIGN_DECISIONS_DOC_PATH; DesignIntelligenceService also accepts an explicit path.
++   */
++  public static getDesignDecisionsDocPath(): string {
++    if (process.env.DESIGN_DECISIONS_DOC_PATH) {
++      return path.resolve(process.env.DESIGN_DECISIONS_DOC_PATH);
++    }
++    return path.resolve(process.cwd(), 'docs', 'DESIGN_DECISIONS.md');
++  }
+ }
+--- a/src/core/SecureExecutionRuntime.ts
++++ b/src/core/SecureExecutionRuntime.ts
+@@ -2,6 +2,7 @@
+ import path from 'path';
+ import fs from 'fs';
+ import os from 'os';
++import { PersistenceConfig } from './PersistenceConfig';
+ 
+ export interface ExecutionPolicy {
+   allowNetwork?: boolean;
+@@ -46,16 +47,24 @@
+ 
+ export class SecureExecutionRuntime {
+   private static instance: SecureExecutionRuntime;
+-  private defaultWorkspaceRoot: string;
++  private readonly explicitWorkspaceRoot?: string;
+   private dockerAvailable: boolean | null = null;
+ 
+   constructor(workspaceRoot?: string) {
+-    this.defaultWorkspaceRoot = workspaceRoot || path.join(process.cwd(), 'workspace');
+-    if (!fs.existsSync(this.defaultWorkspaceRoot)) {
++    this.explicitWorkspaceRoot = workspaceRoot;
++    // The root is created on first use (see defaultWorkspaceRoot), so constructing the runtime
++    // never writes into a directory that a later configuration change would not use.
++  }
++
++  /** Explicit root, else the configured workspace root (default <cwd>/workspace); created if missing. */
++  private get defaultWorkspaceRoot(): string {
++    const root = this.explicitWorkspaceRoot || PersistenceConfig.getWorkspaceDir();
++    if (!fs.existsSync(root)) {
+       try {
+-        fs.mkdirSync(this.defaultWorkspaceRoot, { recursive: true });
++        fs.mkdirSync(root, { recursive: true });
+       } catch {}
+     }
++    return root;
+   }
+ 
+   public static getInstance(): SecureExecutionRuntime {
+--- a/src/design/DesignIntelligenceService.ts
++++ b/src/design/DesignIntelligenceService.ts
+@@ -184,9 +184,13 @@
+     }
+   };
+ 
+-  constructor(searchTool?: UiUxSearchTool, taskBoard?: TaskBoard) {
++  /** Explicit destination for the decisions log (tests inject an isolated path). */
++  private readonly decisionsDocPath?: string;
++
++  constructor(searchTool?: UiUxSearchTool, taskBoard?: TaskBoard, options: { decisionsDocPath?: string } = {}) {
+     this.searchTool = searchTool || new UiUxSearchTool();
+     this.taskBoard = taskBoard;
++    this.decisionsDocPath = options.decisionsDocPath ? path.resolve(options.decisionsDocPath) : undefined;
+   }
+ 
+   public static getInstance(taskBoard?: TaskBoard): DesignIntelligenceService {
+@@ -210,8 +214,9 @@
+     return PersistenceConfig.getFilePath('design_decisions.json');
+   }
+ 
+-  private getDesignDecisionsDocPath(): string {
+-    return path.resolve(process.cwd(), 'docs/DESIGN_DECISIONS.md');
++  /** Injected path, else PersistenceConfig (DESIGN_DECISIONS_DOC_PATH or the default docs/DESIGN_DECISIONS.md). */
++  public getDesignDecisionsDocPath(): string {
++    return this.decisionsDocPath || PersistenceConfig.getDesignDecisionsDocPath();
+   }
+ 
+   /**
+--- a/src/integrations/ClaudeCodeAdapter.ts
++++ b/src/integrations/ClaudeCodeAdapter.ts
+@@ -2,6 +2,7 @@
+ import { promisify } from 'util';
+ import path from 'path';
+ import fs from 'fs';
++import { PersistenceConfig } from '../core/PersistenceConfig';
+ import {
+   IIntegrationAdapter,
+   IntegrationId,
+@@ -161,11 +162,11 @@
+     // Bounded workspace directory validation with strict boundary restrictions
+     const targetDir = options.workspaceDir
+       ? path.resolve(options.workspaceDir)
+-      : path.resolve(process.cwd(), 'workspace', options.taskId || 'claude-task');
++      : path.resolve(PersistenceConfig.getWorkspaceDir(), options.taskId || 'claude-task');
+ 
+     const relative = path.relative(process.cwd(), targetDir);
+     const isInsideProject = !relative.startsWith('..') && !path.isAbsolute(relative);
+-    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(path.resolve(process.cwd(), 'workspace'));
++    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(PersistenceConfig.getWorkspaceDir());
+ 
+     if (!isInsideProject && !isInsideTmp) {
+       return notStarted(`Workspace boundary violation: ${targetDir} is outside approved workspace tree.`, requestedModel);
+--- a/src/integrations/OpenCodeAdapter.ts
++++ b/src/integrations/OpenCodeAdapter.ts
+@@ -2,6 +2,7 @@
+ import { promisify } from 'util';
+ import path from 'path';
+ import fs from 'fs';
++import { PersistenceConfig } from '../core/PersistenceConfig';
+ import {
+   IIntegrationAdapter,
+   IntegrationId,
+@@ -129,11 +130,11 @@
+     // Bounded workspace directory validation with strict boundary restrictions
+     const targetDir = options.workspaceDir
+       ? path.resolve(options.workspaceDir)
+-      : path.resolve(process.cwd(), 'workspace', options.taskId || 'adhoc');
++      : path.resolve(PersistenceConfig.getWorkspaceDir(), options.taskId || 'adhoc');
+ 
+     const relative = path.relative(process.cwd(), targetDir);
+     const isInsideProject = !relative.startsWith('..') && !path.isAbsolute(relative);
+-    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(path.resolve(process.cwd(), 'workspace'));
++    const isInsideTmp = targetDir.startsWith('/tmp') || targetDir.startsWith(PersistenceConfig.getWorkspaceDir());
+ 
+     if (!isInsideProject && !isInsideTmp) {
+       return {
+--- a/src/learning/ImprovementWorkspaceManager.ts
++++ b/src/learning/ImprovementWorkspaceManager.ts
+@@ -1,6 +1,7 @@
+ import fs from 'fs';
+ import path from 'path';
+ import { SecureExecutionRuntime } from '../core/SecureExecutionRuntime';
++import { PersistenceConfig } from '../core/PersistenceConfig';
+ import { ImprovementProposal } from './types';
+ 
+ export interface WorkspaceTestResult {
+@@ -22,17 +23,23 @@
+ 
+ export class ImprovementWorkspaceManager {
+   private static instance: ImprovementWorkspaceManager;
+-  private baseWorkspaceDir: string;
++  private readonly explicitBaseDir?: string;
+   private runtime: SecureExecutionRuntime;
+ 
+   constructor(baseDir?: string, runtime?: SecureExecutionRuntime) {
+-    this.baseWorkspaceDir = baseDir || path.join(process.cwd(), 'workspace', 'improvements');
++    this.explicitBaseDir = baseDir;
+     this.runtime = runtime || SecureExecutionRuntime.getInstance();
+-    if (!fs.existsSync(this.baseWorkspaceDir)) {
++  }
++
++  /** Explicit base dir, else <configured workspace root>/improvements (default <cwd>/workspace/improvements); created on first use. */
++  private get baseWorkspaceDir(): string {
++    const dir = this.explicitBaseDir || path.join(PersistenceConfig.getWorkspaceDir(), 'improvements');
++    if (!fs.existsSync(dir)) {
+       try {
+-        fs.mkdirSync(this.baseWorkspaceDir, { recursive: true });
++        fs.mkdirSync(dir, { recursive: true });
+       } catch {}
+     }
++    return dir;
+   }
+ 
+   public static getInstance(): ImprovementWorkspaceManager {
+--- a/src/server/server.ts
++++ b/src/server/server.ts
+@@ -17,6 +17,7 @@
+ import { ProviderCapabilityRegistry } from '../connection/ProviderCapabilityRegistry';
+ import { AuthTerminalAction } from '../connection/types';
+ import { DesignIntelligenceService } from '../design/DesignIntelligenceService';
++import { PersistenceConfig } from '../core/PersistenceConfig';
+ import {
+   ServerSecurityOptions,
+   buildSecurityConfig,
+@@ -768,7 +769,7 @@
+     if (!eng) {
+       return res.status(404).json({ success: false, error: 'Engagement not found' });
+     }
+-    const filePath = path.resolve(process.cwd(), 'workspace', engagementId, 'deliverable.md');
++    const filePath = path.resolve(PersistenceConfig.getWorkspaceDir(), engagementId, 'deliverable.md');
+     try {
+       const fsSync = require('fs');
+       if (!fsSync.existsSync(filePath)) {
+@@ -1450,7 +1451,7 @@
+   app.get('/api/workspace', async (req: Request, res: Response) => {
+     const fs = await import('fs');
+     const path = await import('path');
+-    const workspaceRoot = path.resolve(process.cwd(), 'workspace');
++    const workspaceRoot = PersistenceConfig.getWorkspaceDir();
+ 
+     if (!fs.existsSync(workspaceRoot)) {
+       return res.json({ success: true, tasks: [] });
+@@ -1486,9 +1487,9 @@
+     const { taskId, fileName } = req.params;
+     const safeFile = path.basename(fileName as string);
+     const safeTask = path.basename(taskId as string);
+-    const target = path.resolve(process.cwd(), 'workspace', safeTask, safeFile);
++    const target = path.resolve(PersistenceConfig.getWorkspaceDir(), safeTask, safeFile);
+ 
+-    if (!target.startsWith(path.resolve(process.cwd(), 'workspace'))) {
++    if (!target.startsWith(PersistenceConfig.getWorkspaceDir())) {
+       return res.status(403).json({ success: false, error: 'Access denied' });
+     }
+ 
+--- a/src/tools/CodeAuditTool.ts
++++ b/src/tools/CodeAuditTool.ts
+@@ -1,6 +1,7 @@
+ import fs from 'fs/promises';
+ import path from 'path';
+ import { ITool, ToolResult } from './ITool';
++import { PersistenceConfig } from '../core/PersistenceConfig';
+ 
+ export interface CodeVulnerability {
+   ruleId: string;
+@@ -16,10 +17,15 @@
+   public name = 'code_audit';
+   public description = 'Perform static application security testing (SAST) on source code for common security vulnerabilities.';
+   public isActiveTesting = false;
+-  private baseDir: string;
++  private readonly explicitBaseDir?: string;
++
++  /** Explicit base dir, else the configured workspace root (default <cwd>/workspace). */
++  private get baseDir(): string {
++    return this.explicitBaseDir || PersistenceConfig.getWorkspaceDir();
++  }
+ 
+   constructor(baseDir?: string) {
+-    this.baseDir = baseDir || path.join(process.cwd(), 'workspace');
++    this.explicitBaseDir = baseDir;
+   }
+ 
+   async execute(params: { filePath?: string; sourceCode?: string }): Promise<ToolResult> {
+--- a/src/tools/CommandRunnerTool.ts
++++ b/src/tools/CommandRunnerTool.ts
+@@ -1,6 +1,7 @@
+ import path from 'path';
+ import { ITool, ToolResult } from './ITool';
+ import { SecureExecutionRuntime, ExecutionPolicy } from '../core/SecureExecutionRuntime';
++import { PersistenceConfig } from '../core/PersistenceConfig';
+ 
+ export interface CommandRunnerParams extends ExecutionPolicy {
+   command: string;
+@@ -14,10 +15,15 @@
+ export class CommandRunnerTool implements ITool {
+   public name = 'command_runner';
+   public description = 'Execute shell and testing commands in an isolated ephemeral container sandbox.';
+-  private defaultCwd: string;
++  private readonly explicitDefaultCwd?: string;
++
++  /** Explicit default cwd, else the configured workspace root (default <cwd>/workspace). */
++  public get defaultCwd(): string {
++    return this.explicitDefaultCwd || PersistenceConfig.getWorkspaceDir();
++  }
+ 
+   constructor(defaultCwd?: string) {
+-    this.defaultCwd = defaultCwd || path.join(process.cwd(), 'workspace');
++    this.explicitDefaultCwd = defaultCwd;
+   }
+ 
+   async execute(params: CommandRunnerParams): Promise<ToolResult> {
+--- a/src/tools/FileSystemTool.ts
++++ b/src/tools/FileSystemTool.ts
+@@ -1,14 +1,20 @@
+ import fs from 'fs/promises';
+ import path from 'path';
+ import { ITool, ToolResult } from './ITool';
++import { PersistenceConfig } from '../core/PersistenceConfig';
+ 
+ export class FileSystemTool implements ITool {
+   public name = 'file_system';
+   public description = 'Read, write, and inspect project source files on disk.';
+-  private baseDir: string;
++  private readonly explicitBaseDir?: string;
+ 
+   constructor(baseDir?: string) {
+-    this.baseDir = baseDir || path.join(process.cwd(), 'workspace');
++    this.explicitBaseDir = baseDir;
++  }
++
++  /** Explicit base dir, else the configured workspace root (default <cwd>/workspace). */
++  private get baseDir(): string {
++    return this.explicitBaseDir || PersistenceConfig.getWorkspaceDir();
+   }
+ 
+   async execute(params: { action: 'write' | 'read' | 'list'; filePath?: string; content?: string }): Promise<ToolResult> {

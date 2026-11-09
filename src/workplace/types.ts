@@ -15,7 +15,11 @@ export type WorkplaceActivity =
   | 'in_meeting'
   | 'heading_to_break'
   | 'on_break'
-  | 'returning_to_workstation';
+  | 'returning_to_workstation'
+  | 'socializing'
+  | 'at_tiki_bar'
+  | 'at_lounge'
+  | 'playing_volleyball';
 
 export type SeatType =
   | 'office_chair'

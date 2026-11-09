@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -30,11 +31,12 @@ test('Phase E: 3D Environment Physics & Character Interaction Overhaul', async (
     assert.strictEqual(detector.getSurfaceTypeAt(0, 0), 'deck');
 
     // South Pier Boardwalk
-    assert.strictEqual(detector.getGroundHeightAt(0, 20), 3.2, 'Pier boardwalk should be 3.2m');
+    // Assignment 04: heights measured from the built scene by raycasting (pier top 2.5, cafeteria deck 2.5, sand 2.0)
+    assert.strictEqual(detector.getGroundHeightAt(0, 20), 2.5, 'Pier boardwalk should be 2.5m');
     assert.strictEqual(detector.getSurfaceTypeAt(0, 20), 'pier');
 
     // East Lounge Deck
-    assert.strictEqual(detector.getGroundHeightAt(20, 8), 2.2, 'Lounge deck should be 2.2m');
+    assert.strictEqual(detector.getGroundHeightAt(20, 8), 2.5, 'Lounge deck should be 2.5m');
     assert.strictEqual(detector.getSurfaceTypeAt(20, 8), 'lounge');
 
     // Physical Meeting Terraces
@@ -46,7 +48,7 @@ test('Phase E: 3D Environment Physics & Character Interaction Overhaul', async (
     assert.strictEqual(detector.getGroundHeightAt(0, -15), 2.8, 'Premium Review Terrace should be 2.8m');
 
     // Beach Sand
-    assert.strictEqual(detector.getGroundHeightAt(-25, -15), 1.4, 'Beach sand should be 1.4m');
+    assert.strictEqual(detector.getGroundHeightAt(-25, -15), 2.0, 'Beach sand should be 2.0m');
     assert.strictEqual(detector.getSurfaceTypeAt(-25, -15), 'sand');
 
     // Step-up evaluation: 0.2m curb is walkable, 1.4m vertical cliff is blocked
@@ -85,12 +87,12 @@ test('Phase E: 3D Environment Physics & Character Interaction Overhaul', async (
     assert.ok(controller.position.y < 12.0, `Position should drop below initial height: ${controller.position.y}`);
     assert.strictEqual(controller.isGrounded, false, 'Should remain airborne before hitting ground');
 
-    // Simulate falling until ground contact (sand at 1.4m)
+    // Simulate falling until ground contact (sand at 2.0m, measured; previously modelled as 1.4m)
     for (let i = 0; i < 120; i++) {
       controller.update(0.01667);
     }
 
-    assert.strictEqual(controller.position.y, 1.4, 'Should land exactly at sand ground elevation');
+    assert.strictEqual(controller.position.y, 2.0, 'Should land exactly at sand ground elevation');
     assert.strictEqual(controller.velocity.y, 0, 'Vertical velocity should zero upon ground landing');
     assert.strictEqual(controller.isGrounded, true, 'Should be marked as grounded');
     assert.strictEqual(controller.isFalling, false, 'Should no longer be falling');

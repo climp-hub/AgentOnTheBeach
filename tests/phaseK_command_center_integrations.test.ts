@@ -1,3 +1,16 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { allowSandboxedNativeExecution, NATIVE_BOUNDARY } from './helpers/testEnvironment';
+// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
+// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
+allowSandboxedNativeExecution({
+  suite: "phaseK_command_center_integrations",
+  executables: ["claude", "opencode"],
+  operations: "Official claude and opencode CLIs: installation/version detection, authentication status, model discovery, and bounded live task requests (incl. abort/timeout handling); output is parsed only.",
+  writable: ["suite"],
+  network: true,
+  boundary: NATIVE_BOUNDARY
+});
+import { PersistenceConfig } from '../src/core/PersistenceConfig';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'http';
@@ -5,6 +18,7 @@ import fs from 'fs';
 import path from 'path';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 import { OpenCodeAdapter } from '../src/integrations/OpenCodeAdapter';
 import { ClaudeCodeAdapter } from '../src/integrations/ClaudeCodeAdapter';
 import { OmniRouterGatewayAdapter } from '../src/integrations/OmniRouterGatewayAdapter';
@@ -247,7 +261,7 @@ test('Phase K: Command Center UX, Integrations Hub, Model Routing & Agent Rooms'
     assert.ok(!JSON.stringify(routerHealth).includes('sk-router-secret-token-123456789'), 'Health report must not leak plaintext API key');
 
     // Stored credentials file must exist and be encrypted
-    const credsPath = path.resolve(process.env.AGENT_DATA_DIR || 'data', 'credentials.enc.json');
+    const credsPath = PersistenceConfig.getFilePath('credentials.enc.json'); // synthetic credentials in the isolated store (M0 WS-6); no live-data fallback
     if (fs.existsSync(credsPath)) {
       const raw = fs.readFileSync(credsPath, 'utf-8');
       assert.ok(!raw.includes('sk-router-secret-token-123456789'), 'Ciphertext file must not contain raw plaintext key');
@@ -274,7 +288,8 @@ test('Phase K: Command Center UX, Integrations Hub, Model Routing & Agent Rooms'
   await t.test('10. Command center data contracts: system readiness, attributable work, attention tasks, and budgets', async () => {
     const engine = new OfficeEngine();
     engine.stopAutonomousSocialLoop();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
     const port = (server.address() as any).port;
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -337,6 +352,7 @@ test('Phase K: Command Center UX, Integrations Hub, Model Routing & Agent Rooms'
       assert.equal(assignData.success, true);
       assert.equal(assignData.assignment.preferredModelId, 'opencode-free');
     } finally {
+      restoreOfficeSession();
       server.close();
     }
   });

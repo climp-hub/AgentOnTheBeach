@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -15,6 +16,7 @@ import {
 } from '../src/character';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 import { AgentProfile } from '../src/core/types';
 
 test('Phase L2.1: Visual QA & First-Person Experience Polish', async (t) => {
@@ -154,11 +156,11 @@ test('Phase L2.1: Visual QA & First-Person Experience Polish', async (t) => {
     const registry = new InteractionRegistry();
     const controller = new FirstPersonBossController(camera, scene, mockDomElement, registry);
 
-    // Ground elevation tiers:
+    // Ground elevation tiers (Assignment 04: measured from built scene: pier 2.5, lounge 2.5, sand 2.0):
     assert.equal(controller.getGroundHeightAt(0, 0), 2.8, 'Office deck elevation is 2.8m');
-    assert.equal(controller.getGroundHeightAt(0, 18), 3.2, 'Pier boardwalk elevation is 3.2m');
-    assert.equal(controller.getGroundHeightAt(20, 8), 2.2, 'Cafeteria deck elevation is 2.2m');
-    assert.equal(controller.getGroundHeightAt(-20, -18), 1.4, 'Beach sand elevation is 1.4m');
+    assert.equal(controller.getGroundHeightAt(0, 18), 2.5, 'Pier boardwalk elevation is 2.5m');
+    assert.equal(controller.getGroundHeightAt(20, 8), 2.5, 'Cafeteria deck elevation is 2.5m');
+    assert.equal(controller.getGroundHeightAt(-20, -18), 2.0, 'Beach sand elevation is 2.0m');
 
     // Workstation collisions:
     assert.equal(controller.checkCollision(new THREE.Vector3(0, 2.8, -6)), true, 'Ava desk blocked');
@@ -245,7 +247,8 @@ test('Phase L2.1: Visual QA & First-Person Experience Polish', async (t) => {
   // ===========================================================================
   await t.test('Workflow 6: Open assistant conversation, send request, close overlay, and verify non-teleporting camera', async () => {
     const engine = new OfficeEngine();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
     const port = (server.address() as any).port;
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -290,6 +293,7 @@ test('Phase L2.1: Visual QA & First-Person Experience Polish', async (t) => {
       controller.disable();
       controller.dispose();
     } finally {
+      restoreOfficeSession();
       server.close();
     }
   });

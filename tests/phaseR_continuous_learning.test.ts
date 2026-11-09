@@ -1,3 +1,5 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { createIsolatedDataDir } from './helpers/testDataIsolation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'path';
@@ -18,19 +20,12 @@ import { TaskBoard } from '../src/core/TaskBoard';
 import { SkillRegistry } from '../src/skills/SkillRegistry';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 import { PersistenceConfig } from '../src/core/PersistenceConfig';
 import { SkillDefinition } from '../src/skills/types';
 
 // Ensure complete test data isolation so persistent data/*.json is never mutated or touched
-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-r-data-'));
-const repoDataDir = path.resolve(process.cwd(), 'data');
-if (fs.existsSync(repoDataDir)) {
-  for (const f of fs.readdirSync(repoDataDir)) {
-    if (f.endsWith('.json')) {
-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
-    }
-  }
-}
+const testDataDir = createIsolatedDataDir('beach-office-r-data'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
 PersistenceConfig.setDataDir(testDataDir);
 
 test('Phase R: Continuous Learning and Governed Self-Improvement Engine', async (t) => {
@@ -536,7 +531,8 @@ test('Phase R: Continuous Learning and Governed Self-Improvement Engine', async 
 
   await t.test('12. End-to-End Continuous Learning Lifecycle Sweep & Server APIs', async () => {
     const engine = new OfficeEngine();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
     await new Promise<void>(resolve => server.listen(0, resolve));
     const port = (server.address() as any).port;
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -586,6 +582,7 @@ test('Phase R: Continuous Learning and Governed Self-Improvement Engine', async 
       assert.strictEqual(auditJson.success, true);
       assert.ok(Array.isArray(auditJson.audit));
     } finally {
+      restoreOfficeSession();
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
   });

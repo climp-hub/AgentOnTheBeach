@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'events';
@@ -8,6 +9,7 @@ import { EngagementService } from '../src/core/EngagementService';
 import { FindingsService } from '../src/core/FindingsService';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 
 test('Phase F: Independent Quality Assurance & Formal Reporting', async (t) => {
   const bus = new EventEmitter();
@@ -187,7 +189,8 @@ test('Phase F: Independent Quality Assurance & Formal Reporting', async (t) => {
   await t.test('4. REST APIs for findings management, peer review, and report generation', async () => {
     const engine = new OfficeEngine();
     engine.stopAutonomousSocialLoop();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
 
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const addr = server.address() as any;
@@ -272,6 +275,7 @@ test('Phase F: Independent Quality Assurance & Formal Reporting', async (t) => {
       const getReportData: any = await getReportRes.json();
       assert.ok(getReportData.markdown.includes('JWT Token Weak Signature Algorithm'));
     } finally {
+      restoreOfficeSession();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });

@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -155,12 +156,12 @@ test('Phase L2: First-Person Boss Mode & Interactive Beach Office', async (t) =>
 
     // Deck height
     assert.equal(controller.getGroundHeightAt(0, 0), 2.8, 'Main deck ground height must be 2.8');
-    // Pier height
-    assert.equal(controller.getGroundHeightAt(0, 20), 3.2, 'Pier ground height must be 3.2');
-    // Cafeteria deck height
-    assert.equal(controller.getGroundHeightAt(20, 8), 2.2, 'Cafeteria deck ground height must be 2.2');
-    // Beach sand height
-    assert.equal(controller.getGroundHeightAt(-25, -15), 1.4, 'Beach sand ground height must be 1.4');
+    // Pier height (Assignment 04: measured 2.5 from built scene)
+    assert.equal(controller.getGroundHeightAt(0, 20), 2.5, 'Pier ground height must be 2.5');
+    // Cafeteria deck height (Assignment 04: measured 2.5 from built scene)
+    assert.equal(controller.getGroundHeightAt(20, 8), 2.5, 'Cafeteria deck ground height must be 2.5');
+    // Beach sand height (Assignment 04: measured 2.0 from built scene)
+    assert.equal(controller.getGroundHeightAt(-25, -15), 2.0, 'Beach sand ground height must be 2.0');
 
     // Island boundaries
     assert.equal(controller.checkCollision(new THREE.Vector3(50, 2.8, 0)), true, 'Beyond east island boundary must collide');

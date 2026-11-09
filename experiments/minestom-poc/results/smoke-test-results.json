@@ -1,0 +1,133 @@
+{
+  "meta": {
+    "startedAt": "2026-11-08T09:30:12.872Z",
+    "host": {
+      "cpus": 4,
+      "cpuModel": "AMD EPYC 7763 64-Core Processor",
+      "totalMemMb": 15994,
+      "platform": "linux 6.8.0-1064-azure"
+    },
+    "java": "openjdk version \"25.0.4.1\" 2026-08-18 LTS",
+    "chrome": "Google Chrome for Testing 156.0.8078.4",
+    "node": "v24.21.0",
+    "counts": [
+      1
+    ],
+    "reps": 1,
+    "windowSeconds": 3,
+    "renderer": "Headless Chromium with SwiftShader (software WebGL): frame rates are CPU-rendered and NOT representative of GPU desktops; compare modes relative to each other only."
+  },
+  "runs": [
+    {
+      "rep": 1,
+      "n": 1,
+      "minestom": {
+        "server": {
+          "bootMs": 3700.3,
+          "processStartToReadyMs": 3946,
+          "entityCreationMs": 145.147,
+          "cpuPctWithSseConsumer": 12.654,
+          "cpuPctWithBrowserClient": 6.919,
+          "rssMb": 213.516,
+          "heapUsedMb": 69.243,
+          "heapCommittedMb": 154,
+          "maxServerTickMs": 59.743,
+          "maxMovementTaskMs": 27.383,
+          "rssMbAtReady": 205.477,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.519,
+          "latencyMsP95": 0.872,
+          "latencyMsMax": 1.487,
+          "bytesPerSecond": 5072,
+          "avgTickPayloadBytes": 254,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 6.2,
+          "fps": 34.331,
+          "frameMsP95": 48.8,
+          "characterUpdateMsMean": 0.045,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": 1.644,
+          "deliveryLatencyMsP95": 68.737,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 4.016,
+          "mainThreadCpuPct": 5.241,
+          "allChromeProcessesCpuPct": 328.79,
+          "allChromeProcessesRssMb": 1470.656,
+          "smoothness": {
+            "movingFrames": 125,
+            "maxStepM": 0.14,
+            "meanSpeedMps": 1.325,
+            "speedCv": 0.115,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 4.2,
+          "fps": 36.926,
+          "frameMsP95": 46.8,
+          "characterUpdateMsMean": 0.049,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 3.629,
+          "mainThreadCpuPct": 5.63,
+          "allChromeProcessesCpuPct": 349.734,
+          "allChromeProcessesRssMb": 1488.719,
+          "smoothness": {
+            "movingFrames": 76,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 11.369,
+            "speedCv": 1.12,
+            "jumpsOver0_5m": 14
+          }
+        }
+      }
+    }
+  ],
+  "resilience": {
+    "sseResume": {
+      "replayedCount": 20,
+      "snapshotSentInsteadOfReplay": false,
+      "seqGapsAcrossReconnect": 0
+    },
+    "staleEpoch": {
+      "resyncReason": "epoch_mismatch",
+      "snapshotDelivered": true
+    },
+    "crashRecovery": {
+      "epochBefore": "epoch-mw7mtemo",
+      "epochAfter": "epoch-mw7mtodu",
+      "entitiesBefore": 10,
+      "renderedCharactersAfter": 10,
+      "browserReconnectAttemptsWhileDown": 3,
+      "downtimeMs": 6693,
+      "browserResyncAfterServerReadyMs": 478,
+      "duplicateCharacters": false
+    }
+  }
+}

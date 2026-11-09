@@ -1,0 +1,3 @@
+[submodule "vendor/references/minecraft-agent-harness"]
+	path = vendor/references/minecraft-agent-harness
+	url = https://github.com/yc-software/minecraft-agent-harness

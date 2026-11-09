@@ -1,0 +1,1562 @@
+{
+  "generatedFrom": "benchmark-results.json",
+  "stats": {
+    "minestom.server.processStartToReadyMs": {
+      "1": {
+        "n": 3,
+        "median": 2873,
+        "max": 3288,
+        "min": 2811,
+        "cvPct": 8.67223159517214
+      },
+      "10": {
+        "n": 3,
+        "median": 2883,
+        "max": 2983,
+        "min": 2746,
+        "cvPct": 4.144695443840693
+      },
+      "50": {
+        "n": 3,
+        "median": 2853,
+        "max": 3254,
+        "min": 2645,
+        "cvPct": 10.610890894565342
+      }
+    },
+    "minestom.server.bootMs": {
+      "1": {
+        "n": 3,
+        "median": 2726.5,
+        "max": 3107.2,
+        "min": 2697.8,
+        "cvPct": 8.036096804681053
+      },
+      "10": {
+        "n": 3,
+        "median": 2699,
+        "max": 2834.5,
+        "min": 2580.7,
+        "cvPct": 4.695364904898175
+      },
+      "50": {
+        "n": 3,
+        "median": 2677.2,
+        "max": 3092.2,
+        "min": 2489.9,
+        "cvPct": 11.196108116539353
+      }
+    },
+    "minestom.server.entityCreationMs": {
+      "1": {
+        "n": 3,
+        "median": 122.345,
+        "max": 162.878,
+        "min": 99.979,
+        "cvPct": 24.831462576054836
+      },
+      "10": {
+        "n": 3,
+        "median": 144.092,
+        "max": 144.808,
+        "min": 119.624,
+        "cvPct": 10.528953942100928
+      },
+      "50": {
+        "n": 3,
+        "median": 152.719,
+        "max": 181.153,
+        "min": 142.337,
+        "cvPct": 12.659634435176937
+      }
+    },
+    "minestom.server.cpuPctWithSseConsumer": {
+      "1": {
+        "n": 3,
+        "median": 8.397,
+        "max": 9.197,
+        "min": 8.197,
+        "cvPct": 6.155057138686961
+      },
+      "10": {
+        "n": 3,
+        "median": 13.393,
+        "max": 13.793,
+        "min": 11.393,
+        "cvPct": 9.998860272161487
+      },
+      "50": {
+        "n": 3,
+        "median": 16.487,
+        "max": 17.483,
+        "min": 15.185,
+        "cvPct": 7.03320450897201
+      }
+    },
+    "minestom.server.cpuPctWithBrowserClient": {
+      "1": {
+        "n": 3,
+        "median": 7.262,
+        "max": 7.325,
+        "min": 7.258,
+        "cvPct": 0.516104695539081
+      },
+      "10": {
+        "n": 3,
+        "median": 7.158,
+        "max": 7.434,
+        "min": 6.744,
+        "cvPct": 4.8831887517218036
+      },
+      "50": {
+        "n": 3,
+        "median": 7.437,
+        "max": 8.385,
+        "min": 7.087,
+        "cvPct": 8.794355864334037
+      }
+    },
+    "minestom.server.rssMb": {
+      "1": {
+        "n": 3,
+        "median": 211.605,
+        "max": 218.379,
+        "min": 211.402,
+        "cvPct": 1.8573226807322607
+      },
+      "10": {
+        "n": 3,
+        "median": 235.594,
+        "max": 250.367,
+        "min": 225.203,
+        "cvPct": 5.334393776298324
+      },
+      "50": {
+        "n": 3,
+        "median": 266.723,
+        "max": 283.723,
+        "min": 265.707,
+        "cvPct": 3.7202603495838584
+      }
+    },
+    "minestom.server.rssMbAtReady": {
+      "1": {
+        "n": 3,
+        "median": 203.414,
+        "max": 203.938,
+        "min": 203.133,
+        "cvPct": 0.20077496153128271
+      },
+      "10": {
+        "n": 3,
+        "median": 208.137,
+        "max": 218.926,
+        "min": 207.004,
+        "cvPct": 3.1134866903902956
+      },
+      "50": {
+        "n": 3,
+        "median": 207.055,
+        "max": 216.121,
+        "min": 205.574,
+        "cvPct": 2.7244555504093766
+      }
+    },
+    "minestom.server.heapUsedMb": {
+      "1": {
+        "n": 3,
+        "median": 78.473,
+        "max": 79.333,
+        "min": 77.904,
+        "cvPct": 0.9156437510613026
+      },
+      "10": {
+        "n": 3,
+        "median": 86.918,
+        "max": 88.329,
+        "min": 85.187,
+        "cvPct": 1.8127973483004218
+      },
+      "50": {
+        "n": 3,
+        "median": 127.103,
+        "max": 127.446,
+        "min": 125.742,
+        "cvPct": 0.7109742947157702
+      }
+    },
+    "minestom.server.avgServerTickMs": {
+      "1": {
+        "n": 3,
+        "median": 1.747,
+        "max": 1.805,
+        "min": 1.722,
+        "cvPct": 2.422032861893487
+      },
+      "10": {
+        "n": 3,
+        "median": 1.703,
+        "max": 1.816,
+        "min": 1.585,
+        "cvPct": 6.789323182225726
+      },
+      "50": {
+        "n": 3,
+        "median": 1.735,
+        "max": 1.766,
+        "min": 1.61,
+        "cvPct": 4.847503977387384
+      }
+    },
+    "minestom.server.maxServerTickMs": {
+      "1": {
+        "n": 3,
+        "median": 90.725,
+        "max": 95.963,
+        "min": 43.026,
+        "cvPct": 38.09379308951317
+      },
+      "10": {
+        "n": 3,
+        "median": 75.616,
+        "max": 82.303,
+        "min": 64.835,
+        "cvPct": 11.869951176358667
+      },
+      "50": {
+        "n": 3,
+        "median": 63.724,
+        "max": 89.317,
+        "min": 60.509,
+        "cvPct": 22.176924797732582
+      }
+    },
+    "minestom.server.maxMovementTaskMs": {
+      "1": {
+        "n": 3,
+        "median": 21.835,
+        "max": 25.722,
+        "min": 19.829,
+        "cvPct": 13.33859697254653
+      },
+      "10": {
+        "n": 3,
+        "median": 22.379,
+        "max": 31.926,
+        "min": 21.081,
+        "cvPct": 23.568027844746528
+      },
+      "50": {
+        "n": 3,
+        "median": 26.342,
+        "max": 27.37,
+        "min": 25.224,
+        "cvPct": 4.079182474111672
+      }
+    },
+    "minestom.sse.ticksPerSecond": {
+      "1": {
+        "n": 3,
+        "median": 20,
+        "max": 20,
+        "min": 20,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 20,
+        "max": 20,
+        "min": 20,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 20,
+        "max": 20,
+        "min": 20,
+        "cvPct": 0
+      }
+    },
+    "minestom.sse.latencyMsP50": {
+      "1": {
+        "n": 3,
+        "median": 0.471,
+        "max": 0.507,
+        "min": 0.453,
+        "cvPct": 5.764246157177156
+      },
+      "10": {
+        "n": 3,
+        "median": 0.471,
+        "max": 0.505,
+        "min": 0.456,
+        "cvPct": 5.259729066382834
+      },
+      "50": {
+        "n": 3,
+        "median": 0.567,
+        "max": 0.568,
+        "min": 0.542,
+        "cvPct": 2.635227166843683
+      }
+    },
+    "minestom.sse.latencyMsP95": {
+      "1": {
+        "n": 3,
+        "median": 1.665,
+        "max": 2.184,
+        "min": 0.601,
+        "cvPct": 54.40346406164157
+      },
+      "10": {
+        "n": 3,
+        "median": 0.91,
+        "max": 1.107,
+        "min": 0.661,
+        "cvPct": 25.03786340392551
+      },
+      "50": {
+        "n": 3,
+        "median": 1.215,
+        "max": 1.533,
+        "min": 0.746,
+        "cvPct": 33.99315760782503
+      }
+    },
+    "minestom.sse.latencyMsMax": {
+      "1": {
+        "n": 3,
+        "median": 13.42,
+        "max": 28.348,
+        "min": 11.445,
+        "cvPct": 52.102275731423
+      },
+      "10": {
+        "n": 3,
+        "median": 4.506,
+        "max": 16.143,
+        "min": 3.528,
+        "cvPct": 87.08284329116493
+      },
+      "50": {
+        "n": 3,
+        "median": 40.226,
+        "max": 40.814,
+        "min": 37.645,
+        "cvPct": 4.260987699030746
+      }
+    },
+    "minestom.sse.bytesPerSecond": {
+      "1": {
+        "n": 3,
+        "median": 5055,
+        "max": 5055,
+        "min": 5055,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 21646,
+        "max": 21647,
+        "min": 21646,
+        "cvPct": 0.0026671966115414123
+      },
+      "50": {
+        "n": 3,
+        "median": 96116,
+        "max": 96125,
+        "min": 96116,
+        "cvPct": 0.005405957638663149
+      }
+    },
+    "minestom.sse.avgTickPayloadBytes": {
+      "1": {
+        "n": 3,
+        "median": 253,
+        "max": 253,
+        "min": 253,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 1082,
+        "max": 1082,
+        "min": 1082,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 4806,
+        "max": 4806,
+        "min": 4806,
+        "cvPct": 0
+      }
+    },
+    "minestom.sse.ticksWithIncompleteEntitySet": {
+      "1": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      }
+    },
+    "minestom.sse.seqGaps": {
+      "1": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      }
+    },
+    "minestom.browser.entitiesRendered": {
+      "1": {
+        "n": 3,
+        "median": 1,
+        "max": 1,
+        "min": 1,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 10,
+        "max": 10,
+        "min": 10,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 50,
+        "max": 50,
+        "min": 50,
+        "cvPct": 0
+      }
+    },
+    "minestom.browser.rendererEntityCreationMs": {
+      "1": {
+        "n": 3,
+        "median": 4.2,
+        "max": 9.8,
+        "min": 4.2,
+        "cvPct": 53.29387100211931
+      },
+      "10": {
+        "n": 3,
+        "median": 17.1,
+        "max": 17.2,
+        "min": 10.9,
+        "cvPct": 23.95211665467201
+      },
+      "50": {
+        "n": 3,
+        "median": 36.1,
+        "max": 50,
+        "min": 31.3,
+        "cvPct": 24.81776842566752
+      }
+    },
+    "minestom.browser.fps": {
+      "1": {
+        "n": 3,
+        "median": 35.626,
+        "max": 35.636,
+        "min": 33.324,
+        "cvPct": 3.820654167129562
+      },
+      "10": {
+        "n": 3,
+        "median": 23.1,
+        "max": 23.253,
+        "min": 20.016,
+        "cvPct": 8.255292807829626
+      },
+      "50": {
+        "n": 3,
+        "median": 12.605,
+        "max": 13.059,
+        "min": 12.59,
+        "cvPct": 2.0903906831173016
+      }
+    },
+    "minestom.browser.frameMsP95": {
+      "1": {
+        "n": 3,
+        "median": 47.1,
+        "max": 50.5,
+        "min": 45.9,
+        "cvPct": 4.988301092173737
+      },
+      "10": {
+        "n": 3,
+        "median": 78.1,
+        "max": 99.2,
+        "min": 70.5,
+        "cvPct": 18.00214042061751
+      },
+      "50": {
+        "n": 3,
+        "median": 114.1,
+        "max": 130.9,
+        "min": 111.2,
+        "cvPct": 8.957842792858187
+      }
+    },
+    "minestom.browser.characterUpdateMsMean": {
+      "1": {
+        "n": 3,
+        "median": 0.05,
+        "max": 0.05,
+        "min": 0.036,
+        "cvPct": 17.82993478379727
+      },
+      "10": {
+        "n": 3,
+        "median": 0.131,
+        "max": 0.143,
+        "min": 0.126,
+        "cvPct": 6.552671211040573
+      },
+      "50": {
+        "n": 3,
+        "median": 0.526,
+        "max": 0.529,
+        "min": 0.51,
+        "cvPct": 1.9580259994945144
+      }
+    },
+    "minestom.browser.characterUpdateMsP95": {
+      "1": {
+        "n": 3,
+        "median": 0.1,
+        "max": 0.1,
+        "min": 0.1,
+        "cvPct": 1.6996749443881475e-14
+      },
+      "10": {
+        "n": 3,
+        "median": 0.2,
+        "max": 0.2,
+        "min": 0.2,
+        "cvPct": 1.6996749443881475e-14
+      },
+      "50": {
+        "n": 3,
+        "median": 0.8,
+        "max": 1.3,
+        "min": 0.7,
+        "cvPct": 34.441609860689134
+      }
+    },
+    "minestom.browser.deliveryLatencyMsP50": {
+      "1": {
+        "n": 3,
+        "median": 0.998,
+        "max": 1.396,
+        "min": 0.949,
+        "cvPct": 22.00039835438513
+      },
+      "10": {
+        "n": 3,
+        "median": 0.898,
+        "max": 1.02,
+        "min": 0.752,
+        "cvPct": 15.076290442893939
+      },
+      "50": {
+        "n": 3,
+        "median": 0.878,
+        "max": 1.028,
+        "min": 0.862,
+        "cvPct": 9.924653076130486
+      }
+    },
+    "minestom.browser.deliveryLatencyMsP95": {
+      "1": {
+        "n": 3,
+        "median": 6.043,
+        "max": 6.3,
+        "min": 5.924,
+        "cvPct": 3.1560913115460014
+      },
+      "10": {
+        "n": 3,
+        "median": 6.159,
+        "max": 6.389,
+        "min": 5.003,
+        "cvPct": 12.696177329521873
+      },
+      "50": {
+        "n": 3,
+        "median": 8.375,
+        "max": 10.229,
+        "min": 7.445,
+        "cvPct": 16.322994940151673
+      }
+    },
+    "minestom.browser.seqGaps": {
+      "1": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      }
+    },
+    "minestom.browser.jsHeapUsedMb": {
+      "1": {
+        "n": 3,
+        "median": 4.256,
+        "max": 5.31,
+        "min": 3.174,
+        "cvPct": 25.14985682092376
+      },
+      "10": {
+        "n": 3,
+        "median": 6.448,
+        "max": 6.651,
+        "min": 6.189,
+        "cvPct": 3.6016948209204336
+      },
+      "50": {
+        "n": 3,
+        "median": 9.699,
+        "max": 12.034,
+        "min": 8.893,
+        "cvPct": 15.980012134785198
+      }
+    },
+    "minestom.browser.mainThreadCpuPct": {
+      "1": {
+        "n": 3,
+        "median": 5.285,
+        "max": 5.369,
+        "min": 5.227,
+        "cvPct": 1.348698660848075
+      },
+      "10": {
+        "n": 3,
+        "median": 8.381,
+        "max": 8.6,
+        "min": 8.218,
+        "cvPct": 2.2820298170180444
+      },
+      "50": {
+        "n": 3,
+        "median": 13.486,
+        "max": 13.908,
+        "min": 12.926,
+        "cvPct": 3.6652785618477934
+      }
+    },
+    "minestom.browser.allChromeProcessesCpuPct": {
+      "1": {
+        "n": 3,
+        "median": 333.766,
+        "max": 339.03,
+        "min": 314.043,
+        "cvPct": 4.004391166319021
+      },
+      "10": {
+        "n": 3,
+        "median": 322.278,
+        "max": 323.938,
+        "min": 277.633,
+        "cvPct": 8.530004238557419
+      },
+      "50": {
+        "n": 3,
+        "median": 329.869,
+        "max": 337.065,
+        "min": 329.668,
+        "cvPct": 1.2684606912013472
+      }
+    },
+    "minestom.browser.allChromeProcessesRssMb": {
+      "1": {
+        "n": 3,
+        "median": 1336.754,
+        "max": 1474.223,
+        "min": 1322.207,
+        "cvPct": 6.08850650516299
+      },
+      "10": {
+        "n": 3,
+        "median": 1339.613,
+        "max": 1352.145,
+        "min": 1322.223,
+        "cvPct": 1.1230683320852044
+      },
+      "50": {
+        "n": 3,
+        "median": 1358.637,
+        "max": 1372.02,
+        "min": 1341.895,
+        "cvPct": 1.1118590273978162
+      }
+    },
+    "minestom.browser.smoothness.meanSpeedMps": {
+      "1": {
+        "n": 3,
+        "median": 1.377,
+        "max": 1.379,
+        "min": 1.37,
+        "cvPct": 0.34361238193789745
+      },
+      "10": {
+        "n": 3,
+        "median": 1.369,
+        "max": 1.38,
+        "min": 1.365,
+        "cvPct": 0.5664161496223121
+      },
+      "50": {
+        "n": 3,
+        "median": 1.393,
+        "max": 1.407,
+        "min": 1.383,
+        "cvPct": 0.8646015453036165
+      }
+    },
+    "minestom.browser.smoothness.speedCv": {
+      "1": {
+        "n": 3,
+        "median": 0.205,
+        "max": 0.218,
+        "min": 0.196,
+        "cvPct": 5.3604717360378205
+      },
+      "10": {
+        "n": 3,
+        "median": 0.203,
+        "max": 0.213,
+        "min": 0.193,
+        "cvPct": 4.926108374384235
+      },
+      "50": {
+        "n": 3,
+        "median": 0.106,
+        "max": 0.114,
+        "min": 0.105,
+        "cvPct": 4.553430334445771
+      }
+    },
+    "minestom.browser.smoothness.maxStepM": {
+      "1": {
+        "n": 3,
+        "median": 0.165,
+        "max": 0.175,
+        "min": 0.158,
+        "cvPct": 5.146990208022604
+      },
+      "10": {
+        "n": 3,
+        "median": 0.218,
+        "max": 0.227,
+        "min": 0.19,
+        "cvPct": 9.116192528129956
+      },
+      "50": {
+        "n": 3,
+        "median": 0.216,
+        "max": 0.231,
+        "min": 0.177,
+        "cvPct": 13.401307562275347
+      }
+    },
+    "minestom.browser.smoothness.jumpsOver0_5m": {
+      "1": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      }
+    },
+    "existing.browser.entitiesRendered": {
+      "1": {
+        "n": 3,
+        "median": 1,
+        "max": 1,
+        "min": 1,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 10,
+        "max": 10,
+        "min": 10,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 50,
+        "max": 50,
+        "min": 50,
+        "cvPct": 0
+      }
+    },
+    "existing.browser.rendererEntityCreationMs": {
+      "1": {
+        "n": 3,
+        "median": 5.6,
+        "max": 8.6,
+        "min": 4,
+        "cvPct": 38.49292283107032
+      },
+      "10": {
+        "n": 3,
+        "median": 12.1,
+        "max": 12.4,
+        "min": 11.4,
+        "cvPct": 4.288246328228594
+      },
+      "50": {
+        "n": 3,
+        "median": 38.4,
+        "max": 40.6,
+        "min": 21.2,
+        "cvPct": 31.804243652429943
+      }
+    },
+    "existing.browser.fps": {
+      "1": {
+        "n": 3,
+        "median": 37.178,
+        "max": 37.21,
+        "min": 33.105,
+        "cvPct": 6.588818256094897
+      },
+      "10": {
+        "n": 3,
+        "median": 24.273,
+        "max": 24.307,
+        "min": 23.624,
+        "cvPct": 1.5991810438379157
+      },
+      "50": {
+        "n": 3,
+        "median": 12.02,
+        "max": 12.598,
+        "min": 10.81,
+        "cvPct": 7.7263131144673025
+      }
+    },
+    "existing.browser.frameMsP95": {
+      "1": {
+        "n": 3,
+        "median": 55.3,
+        "max": 58.3,
+        "min": 46.8,
+        "cvPct": 11.156814319310028
+      },
+      "10": {
+        "n": 3,
+        "median": 71.8,
+        "max": 75.5,
+        "min": 68.6,
+        "cvPct": 4.798079671544294
+      },
+      "50": {
+        "n": 3,
+        "median": 148.9,
+        "max": 159.2,
+        "min": 116,
+        "cvPct": 15.961161169591934
+      }
+    },
+    "existing.browser.characterUpdateMsMean": {
+      "1": {
+        "n": 3,
+        "median": 0.036,
+        "max": 0.039,
+        "min": 0.034,
+        "cvPct": 6.926453610340134
+      },
+      "10": {
+        "n": 3,
+        "median": 0.133,
+        "max": 0.136,
+        "min": 0.129,
+        "cvPct": 2.647149184133856
+      },
+      "50": {
+        "n": 3,
+        "median": 0.535,
+        "max": 0.603,
+        "min": 0.483,
+        "cvPct": 11.137109533766075
+      }
+    },
+    "existing.browser.characterUpdateMsP95": {
+      "1": {
+        "n": 3,
+        "median": 0.1,
+        "max": 0.1,
+        "min": 0.1,
+        "cvPct": 1.6996749443881475e-14
+      },
+      "10": {
+        "n": 3,
+        "median": 0.2,
+        "max": 0.2,
+        "min": 0.2,
+        "cvPct": 1.6996749443881475e-14
+      },
+      "50": {
+        "n": 3,
+        "median": 0.8,
+        "max": 1.1,
+        "min": 0.7,
+        "cvPct": 24.01922307076308
+      }
+    },
+    "existing.browser.deliveryLatencyMsP50": {
+      "1": null,
+      "10": null,
+      "50": null
+    },
+    "existing.browser.deliveryLatencyMsP95": {
+      "1": null,
+      "10": null,
+      "50": null
+    },
+    "existing.browser.seqGaps": {
+      "1": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      }
+    },
+    "existing.browser.jsHeapUsedMb": {
+      "1": {
+        "n": 3,
+        "median": 4.484,
+        "max": 4.579,
+        "min": 3.922,
+        "cvPct": 8.203766834086492
+      },
+      "10": {
+        "n": 3,
+        "median": 10.737,
+        "max": 11.532,
+        "min": 10.575,
+        "cvPct": 4.678517180285055
+      },
+      "50": {
+        "n": 3,
+        "median": 21.939,
+        "max": 24.19,
+        "min": 11.521,
+        "cvPct": 35.172644562280084
+      }
+    },
+    "existing.browser.mainThreadCpuPct": {
+      "1": {
+        "n": 3,
+        "median": 4.731,
+        "max": 4.807,
+        "min": 4.392,
+        "cvPct": 4.7585047642854645
+      },
+      "10": {
+        "n": 3,
+        "median": 8.844,
+        "max": 8.986,
+        "min": 8.759,
+        "cvPct": 1.2939922067860246
+      },
+      "50": {
+        "n": 3,
+        "median": 12.966,
+        "max": 13.567,
+        "min": 11.68,
+        "cvPct": 7.568098308528097
+      }
+    },
+    "existing.browser.allChromeProcessesCpuPct": {
+      "1": {
+        "n": 3,
+        "median": 350.185,
+        "max": 350.714,
+        "min": 316.615,
+        "cvPct": 5.7599644717333165
+      },
+      "10": {
+        "n": 3,
+        "median": 346.523,
+        "max": 349.081,
+        "min": 337.165,
+        "cvPct": 1.8222018572786085
+      },
+      "50": {
+        "n": 3,
+        "median": 324.703,
+        "max": 340.296,
+        "min": 294.976,
+        "cvPct": 7.195313063177521
+      }
+    },
+    "existing.browser.allChromeProcessesRssMb": {
+      "1": {
+        "n": 3,
+        "median": 1329.781,
+        "max": 1337.883,
+        "min": 1283.645,
+        "cvPct": 2.2213364020201993
+      },
+      "10": {
+        "n": 3,
+        "median": 1341.641,
+        "max": 1354.176,
+        "min": 1337.957,
+        "cvPct": 0.6323475417606494
+      },
+      "50": {
+        "n": 3,
+        "median": 1375.543,
+        "max": 1389.262,
+        "min": 1374.078,
+        "cvPct": 0.6070963744596547
+      }
+    },
+    "existing.browser.smoothness.meanSpeedMps": {
+      "1": {
+        "n": 3,
+        "median": 12.664,
+        "max": 12.855,
+        "min": 12.306,
+        "cvPct": 2.2104519828085056
+      },
+      "10": {
+        "n": 3,
+        "median": 12.833,
+        "max": 12.979,
+        "min": 12.474,
+        "cvPct": 2.036348675076574
+      },
+      "50": {
+        "n": 3,
+        "median": 12.834,
+        "max": 13.462,
+        "min": 11.395,
+        "cvPct": 8.434520305327151
+      }
+    },
+    "existing.browser.smoothness.speedCv": {
+      "1": {
+        "n": 3,
+        "median": 1.104,
+        "max": 1.118,
+        "min": 1.078,
+        "cvPct": 1.8452530118349506
+      },
+      "10": {
+        "n": 3,
+        "median": 1.149,
+        "max": 1.174,
+        "min": 1.139,
+        "cvPct": 1.5621972597330935
+      },
+      "50": {
+        "n": 3,
+        "median": 1.174,
+        "max": 1.185,
+        "min": 1.155,
+        "cvPct": 1.2956804140958695
+      }
+    },
+    "existing.browser.smoothness.maxStepM": {
+      "1": {
+        "n": 3,
+        "median": 5.769,
+        "max": 5.769,
+        "min": 5.769,
+        "cvPct": 1.8855814949010477e-14
+      },
+      "10": {
+        "n": 3,
+        "median": 5.769,
+        "max": 5.769,
+        "min": 5.769,
+        "cvPct": 1.8855814949010477e-14
+      },
+      "50": {
+        "n": 3,
+        "median": 5.769,
+        "max": 5.769,
+        "min": 5.769,
+        "cvPct": 1.8855814949010477e-14
+      }
+    },
+    "existing.browser.smoothness.jumpsOver0_5m": {
+      "1": {
+        "n": 3,
+        "median": 35,
+        "max": 36,
+        "min": 25,
+        "cvPct": 19.008632907181937
+      },
+      "10": {
+        "n": 3,
+        "median": 32,
+        "max": 32,
+        "min": 28,
+        "cvPct": 7.530655685082076
+      },
+      "50": {
+        "n": 3,
+        "median": 25,
+        "max": 25,
+        "min": 24,
+        "cvPct": 2.340609199417402
+      }
+    },
+    "existingSteppedControl.browser.entitiesRendered": {
+      "1": {
+        "n": 3,
+        "median": 1,
+        "max": 1,
+        "min": 1,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 10,
+        "max": 10,
+        "min": 10,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 50,
+        "max": 50,
+        "min": 50,
+        "cvPct": 0
+      }
+    },
+    "existingSteppedControl.browser.rendererEntityCreationMs": {
+      "1": {
+        "n": 3,
+        "median": 5.1,
+        "max": 5.2,
+        "min": 3.6,
+        "cvPct": 19.344359222660074
+      },
+      "10": {
+        "n": 3,
+        "median": 12.9,
+        "max": 15.9,
+        "min": 9.5,
+        "cvPct": 25.081587380726532
+      },
+      "50": {
+        "n": 3,
+        "median": 24.8,
+        "max": 27.2,
+        "min": 23,
+        "cvPct": 8.42852300228219
+      }
+    },
+    "existingSteppedControl.browser.fps": {
+      "1": {
+        "n": 3,
+        "median": 36.512,
+        "max": 37.154,
+        "min": 24.546,
+        "cvPct": 21.69132597544347
+      },
+      "10": {
+        "n": 3,
+        "median": 24.644,
+        "max": 24.693,
+        "min": 23.683,
+        "cvPct": 2.3397942737069166
+      },
+      "50": {
+        "n": 3,
+        "median": 12.749,
+        "max": 12.962,
+        "min": 12.513,
+        "cvPct": 1.7627524043828229
+      }
+    },
+    "existingSteppedControl.browser.frameMsP95": {
+      "1": {
+        "n": 3,
+        "median": 46.3,
+        "max": 88.9,
+        "min": 44.7,
+        "cvPct": 41.80617450505288
+      },
+      "10": {
+        "n": 3,
+        "median": 66.9,
+        "max": 69,
+        "min": 66.7,
+        "cvPct": 1.8866253557370543
+      },
+      "50": {
+        "n": 3,
+        "median": 133.6,
+        "max": 137.2,
+        "min": 115.1,
+        "cvPct": 9.218160904556077
+      }
+    },
+    "existingSteppedControl.browser.characterUpdateMsMean": {
+      "1": {
+        "n": 3,
+        "median": 0.04,
+        "max": 0.042,
+        "min": 0.039,
+        "cvPct": 3.787252640459375
+      },
+      "10": {
+        "n": 3,
+        "median": 0.131,
+        "max": 0.136,
+        "min": 0.123,
+        "cvPct": 5.044183480232312
+      },
+      "50": {
+        "n": 3,
+        "median": 0.472,
+        "max": 0.477,
+        "min": 0.467,
+        "cvPct": 1.0593220338983003
+      }
+    },
+    "existingSteppedControl.browser.characterUpdateMsP95": {
+      "1": {
+        "n": 3,
+        "median": 0.1,
+        "max": 0.1,
+        "min": 0.1,
+        "cvPct": 1.6996749443881475e-14
+      },
+      "10": {
+        "n": 3,
+        "median": 0.2,
+        "max": 0.2,
+        "min": 0.2,
+        "cvPct": 1.6996749443881475e-14
+      },
+      "50": {
+        "n": 3,
+        "median": 0.7,
+        "max": 0.7,
+        "min": 0.7,
+        "cvPct": 1.942485650729312e-14
+      }
+    },
+    "existingSteppedControl.browser.deliveryLatencyMsP50": {
+      "1": null,
+      "10": null,
+      "50": null
+    },
+    "existingSteppedControl.browser.deliveryLatencyMsP95": {
+      "1": null,
+      "10": null,
+      "50": null
+    },
+    "existingSteppedControl.browser.seqGaps": {
+      "1": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      }
+    },
+    "existingSteppedControl.browser.jsHeapUsedMb": {
+      "1": {
+        "n": 3,
+        "median": 4.304,
+        "max": 4.319,
+        "min": 3.872,
+        "cvPct": 6.094988200243535
+      },
+      "10": {
+        "n": 3,
+        "median": 6.986,
+        "max": 7.835,
+        "min": 6.548,
+        "cvPct": 9.186385492390118
+      },
+      "50": {
+        "n": 3,
+        "median": 17.215,
+        "max": 19.662,
+        "min": 8.489,
+        "cvPct": 38.83877273757413
+      }
+    },
+    "existingSteppedControl.browser.mainThreadCpuPct": {
+      "1": {
+        "n": 3,
+        "median": 4.567,
+        "max": 5.286,
+        "min": 3.497,
+        "cvPct": 20.22967479859131
+      },
+      "10": {
+        "n": 3,
+        "median": 8.196,
+        "max": 8.639,
+        "min": 7.969,
+        "cvPct": 4.121354337812541
+      },
+      "50": {
+        "n": 3,
+        "median": 13.182,
+        "max": 13.462,
+        "min": 13.11,
+        "cvPct": 1.4033347786173882
+      }
+    },
+    "existingSteppedControl.browser.allChromeProcessesCpuPct": {
+      "1": {
+        "n": 3,
+        "median": 345.162,
+        "max": 347.561,
+        "min": 224.476,
+        "cvPct": 23.02036368664433
+      },
+      "10": {
+        "n": 3,
+        "median": 345.889,
+        "max": 346.661,
+        "min": 339.662,
+        "cvPct": 1.1153173802451817
+      },
+      "50": {
+        "n": 3,
+        "median": 345.131,
+        "max": 347.096,
+        "min": 336.997,
+        "cvPct": 1.5606888841286666
+      }
+    },
+    "existingSteppedControl.browser.allChromeProcessesRssMb": {
+      "1": {
+        "n": 3,
+        "median": 1320.508,
+        "max": 1347.047,
+        "min": 1285.109,
+        "cvPct": 2.358493133830586
+      },
+      "10": {
+        "n": 3,
+        "median": 1356.754,
+        "max": 1359.438,
+        "min": 1344.391,
+        "cvPct": 0.5929381840419501
+      },
+      "50": {
+        "n": 3,
+        "median": 1379.371,
+        "max": 1390.203,
+        "min": 1377.859,
+        "cvPct": 0.4870178486437198
+      }
+    },
+    "existingSteppedControl.browser.smoothness.meanSpeedMps": {
+      "1": {
+        "n": 3,
+        "median": 1.378,
+        "max": 1.396,
+        "min": 1.366,
+        "cvPct": 1.0941789036624212
+      },
+      "10": {
+        "n": 3,
+        "median": 1.386,
+        "max": 1.418,
+        "min": 1.368,
+        "cvPct": 1.8210373838180753
+      },
+      "50": {
+        "n": 3,
+        "median": 1.354,
+        "max": 1.376,
+        "min": 1.327,
+        "cvPct": 1.8148247605817052
+      }
+    },
+    "existingSteppedControl.browser.smoothness.speedCv": {
+      "1": {
+        "n": 3,
+        "median": 0.309,
+        "max": 0.402,
+        "min": 0.222,
+        "cvPct": 28.944265313100487
+      },
+      "10": {
+        "n": 3,
+        "median": 0.388,
+        "max": 0.6,
+        "min": 0.148,
+        "cvPct": 59.721257899596324
+      },
+      "50": {
+        "n": 3,
+        "median": 0.111,
+        "max": 0.118,
+        "min": 0.109,
+        "cvPct": 4.194510910875094
+      }
+    },
+    "existingSteppedControl.browser.smoothness.maxStepM": {
+      "1": {
+        "n": 3,
+        "median": 0.176,
+        "max": 0.178,
+        "min": 0.174,
+        "cvPct": 1.1363636363636374
+      },
+      "10": {
+        "n": 3,
+        "median": 0.175,
+        "max": 0.184,
+        "min": 0.159,
+        "cvPct": 7.333366761861998
+      },
+      "50": {
+        "n": 3,
+        "median": 0.175,
+        "max": 0.176,
+        "min": 0.155,
+        "cvPct": 7.023460728820891
+      }
+    },
+    "existingSteppedControl.browser.smoothness.jumpsOver0_5m": {
+      "1": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "10": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      },
+      "50": {
+        "n": 3,
+        "median": 0,
+        "max": 0,
+        "min": 0,
+        "cvPct": 0
+      }
+    }
+  },
+  "anomalies": [
+    "rep 1 N=1: max server tick 90.725 ms exceeded the 50 ms tick budget at least once (avg 1.805 ms).",
+    "rep 1 N=1: existing mode had 25 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 1 N=10: max server tick 75.616 ms exceeded the 50 ms tick budget at least once (avg 1.703 ms).",
+    "rep 1 N=10: existing mode had 32 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 1 N=50: max server tick 60.509 ms exceeded the 50 ms tick budget at least once (avg 1.766 ms).",
+    "rep 1 N=50: existing mode had 24 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 2 N=1: max server tick 95.963 ms exceeded the 50 ms tick budget at least once (avg 1.747 ms).",
+    "rep 2 N=1: existing mode had 35 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 2 N=10: max server tick 82.303 ms exceeded the 50 ms tick budget at least once (avg 1.816 ms).",
+    "rep 2 N=10: existing mode had 28 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 2 N=50: max server tick 63.724 ms exceeded the 50 ms tick budget at least once (avg 1.735 ms).",
+    "rep 2 N=50: existing mode had 25 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 3 N=1: existing mode had 36 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 3 N=10: max server tick 64.835 ms exceeded the 50 ms tick budget at least once (avg 1.585 ms).",
+    "rep 3 N=10: existing mode had 32 rendered frames with a > 0.5 m position jump (max 5.769 m).",
+    "rep 3 N=50: max server tick 89.317 ms exceeded the 50 ms tick budget at least once (avg 1.61 ms).",
+    "rep 3 N=50: existing mode had 25 rendered frames with a > 0.5 m position jump (max 5.769 m)."
+  ]
+}

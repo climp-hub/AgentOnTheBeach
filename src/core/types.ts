@@ -24,7 +24,8 @@ export type EmployeeLifecycle =
   | 'active' 
   | 'leave' 
   | 'suspended' 
-  | 'departed';
+  | 'departed'
+  | 'terminated';
 
 export type SeniorityLevel = 
   | 'junior' 
@@ -143,7 +144,19 @@ export type AgentActivityType =
   | 'socializing'
   | 'reviewing_deliverable'
   | 'leaving'
-  | 'resting_night';
+  | 'resting_night'
+  | 'playing_volleyball';
+
+export type AutonomousWorkplaceLogicalState =
+  | 'WORKING'
+  | 'IDLE'
+  | 'SOCIALIZING'
+  | 'WALKING_TO_BREAK'
+  | 'AT_LOUNGE'
+  | 'AT_TIKI_BAR'
+  | 'PLAYING_VOLLEYBALL'
+  | 'MEETING'
+  | 'RETURNING_TO_WORK';
 
 export type RoutineDestination = 
   | 'workstation' 
@@ -393,6 +406,15 @@ export type OfficeEventType =
   | 'agent:chatter'
   | 'agent:hired'
   | 'agent:drink_served'
+  | 'agent:activity_changed'
+  | 'agent:social_started'
+  | 'agent:social_ended'
+  | 'agent:recreation_joined'
+  | 'agent:recreation_left'
+  | 'volleyball:rally'
+  | 'volleyball:point_scored'
+  | 'volleyball:match_started'
+  | 'volleyball:match_ended'
   | 'task:created'
   | 'task:delegated'
   | 'task:progress'

@@ -9,6 +9,7 @@ import {
 } from './types';
 import { VoxelResourceCache } from './materials';
 import { CharacterAnimationStateMachine } from './animation';
+import { stepTowards, shouldStartMoving, WALK_SPEED_MPS } from './movement';
 
 export class VoxelCharacter implements IVoxelCharacter {
   public id: string;
@@ -18,6 +19,8 @@ export class VoxelCharacter implements IVoxelCharacter {
   public joints: CharacterJoints;
   public currentState: CharacterAnimationState = 'idle';
   public targetPosition: THREE.Vector3 = new THREE.Vector3();
+  /** True while walking toward targetPosition (constant-speed locomotion, see ./movement.ts). */
+  public isMovingLocomotion = false;
   public targetRotationY: number = 0;
   public isSelected: boolean = false;
   public isSitting: boolean = false;
@@ -583,23 +586,26 @@ export class VoxelCharacter implements IVoxelCharacter {
    * Completely allocation-free.
    */
   public update(deltaTime: number, elapsedTime: number): void {
-    // 1. Translation towards target
-    const dist = this.group.position.distanceTo(this.targetPosition);
-    const isMoving = dist > 0.25;
+    // 1. Translation towards target: constant speed, clamped delta time (see ./movement.ts)
+    if (!this.isMovingLocomotion && shouldStartMoving(this.group.position, this.targetPosition)) {
+      this.isMovingLocomotion = true;
+    }
+    const isMoving = this.isMovingLocomotion;
 
     const prevX = this.group.position.x;
     const prevZ = this.group.position.z;
 
     if (isMoving) {
-      this.group.position.lerp(this.targetPosition, Math.min(1.0, deltaTime * 4.0));
+      const step = stepTowards(this.group.position, this.targetPosition, WALK_SPEED_MPS, deltaTime);
+      this.group.position.set(step.x, step.y, step.z);
+      if (step.arrived) this.isMovingLocomotion = false;
       // Face motion direction
-      const dx = this.targetPosition.x - this.group.position.x;
-      const dz = this.targetPosition.z - this.group.position.z;
-      const targetAngle = Math.atan2(dx, dz);
-      let diff = targetAngle - this.group.rotation.y;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      this.group.rotation.y += diff * Math.min(1.0, deltaTime * 8.0);
+      if (step.heading !== null) {
+        let diff = step.heading - this.group.rotation.y;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        this.group.rotation.y += diff * Math.min(1.0, deltaTime * 8.0);
+      }
     } else {
       // Stationary rotation alignment
       let diff = this.targetRotationY - this.group.rotation.y;

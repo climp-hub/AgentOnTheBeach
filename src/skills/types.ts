@@ -46,6 +46,52 @@ export interface SkillDefinition {
   authorities?: SkillAuthority[];
   instructions?: string;
   neverConstraints?: string[];
+  filePath?: string;
+  enabled?: boolean;
+  isHydrated?: boolean;
+  pinnedVersion?: string;
+}
+
+export interface SkillManifest {
+  id: string;
+  name: string;
+  role: string;
+  department: Department;
+  summary: string;
+  version: string;
+  provenance: string;
+  license: string;
+  enabled: boolean;
+  isHydrated: boolean;
+}
+
+export interface SkillExecutionRecord {
+  id: string;
+  skillId: string;
+  employeeId: string;
+  taskId?: string;
+  timestamp: string;
+  durationMs: number;
+  status: 'success' | 'failed' | 'aborted';
+  allowedToolsUsed: string[];
+  deliverableHash?: string;
+  approvalTrail?: string;
+  error?: string;
+}
+
+export interface SkillExecutionPolicy {
+  canExecute: boolean;
+  reason?: string;
+  requiresLeadApproval?: boolean;
+  requiresExecutiveApproval?: boolean;
+  requiresIndependentQa?: boolean;
+}
+
+export interface SkillRoleAssignment {
+  skillId: string;
+  role: string;
+  employeeId?: string;
+  assignedAt: string;
 }
 
 export interface SkillMatchResult {

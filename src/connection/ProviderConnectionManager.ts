@@ -11,7 +11,10 @@ import {
   ProviderAccountInfo,
   ProviderValidationResult,
   InitiateAuthOptions,
-  InitiateAuthResult
+  InitiateAuthResult,
+  AuthTerminalAction,
+  AuthTerminalSessionInfo,
+  AuthTerminalStartResult
 } from './types';
 import { GoogleAntigravityAdapter } from './adapters/GoogleAntigravityAdapter';
 import { ClaudeCodeAdapter } from './adapters/ClaudeCodeAdapter';
@@ -19,6 +22,7 @@ import { OpenCodeAdapter } from './adapters/OpenCodeAdapter';
 import { ProviderHealthMonitor } from './ProviderHealthMonitor';
 import { CredentialVault } from './CredentialVault';
 import { PersistenceConfig } from '../core/PersistenceConfig';
+import { AuthTerminalService } from './AuthTerminalService';
 
 interface StoredConnectionMetadata {
   providerId: ProviderId;
@@ -130,7 +134,7 @@ export class ProviderConnectionManager {
 
   public async validateProvider(
     id: ProviderId,
-    options?: { live?: boolean; timeoutMs?: number }
+    options?: { live?: boolean; timeoutMs?: number; model?: string }
   ): Promise<ProviderValidationResult> {
     const adapter = this.adapters.get(id);
     if (!adapter) {
@@ -172,6 +176,38 @@ export class ProviderConnectionManager {
 
     this.healthMonitor.invalidate(id);
     return res;
+  }
+
+  public async startTerminalSession(
+    id: ProviderId,
+    action: AuthTerminalAction = 'login'
+  ): Promise<AuthTerminalStartResult> {
+    const adapter = this.adapters.get(id);
+    if (!adapter) {
+      throw new Error(`ProviderConnectionManager: Unknown providerId '${id}'`);
+    }
+    const terminalService = AuthTerminalService.getInstance();
+    const result = await terminalService.startSession(id, action);
+    this.healthMonitor.invalidate(id);
+    return result;
+  }
+
+  public sendTerminalInput(sessionId: string, input: string): boolean {
+    return AuthTerminalService.getInstance().sendInput(sessionId, input);
+  }
+
+  public getTerminalSession(sessionId: string): AuthTerminalSessionInfo | null {
+    return AuthTerminalService.getInstance().getSession(sessionId);
+  }
+
+  public getTerminalOutput(sessionId: string): string {
+    return AuthTerminalService.getInstance().getOutput(sessionId);
+  }
+
+  public killTerminalSession(sessionId: string): boolean {
+    const killed = AuthTerminalService.getInstance().killSession(sessionId);
+    this.adapters.forEach(a => this.healthMonitor.invalidate(a.id));
+    return killed;
   }
 
   public clearCaches(): void {

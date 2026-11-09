@@ -1,0 +1,2782 @@
+[
+  {
+    "viewport": {
+      "width": 2560,
+      "height": 1440,
+      "zoom": 1,
+      "label": "2560x1440-100"
+    },
+    "measurement": {
+      "windowWidth": 2560,
+      "windowHeight": 1440,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1904,
+          "top": 16,
+          "bottom": 133,
+          "width": 1888,
+          "height": 117
+        },
+        "scrollWidth": 1886,
+        "clientWidth": 1886,
+        "offsetWidth": 1888,
+        "flexWrap": "wrap",
+        "gap": "6px 12px",
+        "padding": "8px 16px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 3970,
+        "totalWithGaps": 4000
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 33,
+            "right": 444,
+            "top": 28,
+            "bottom": 54,
+            "width": 411,
+            "height": 26
+          },
+          "scrollWidth": 411,
+          "clientWidth": 411,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "410.922px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 483,
+            "right": 853,
+            "top": 27,
+            "bottom": 56,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 893,
+            "right": 1519,
+            "top": 25,
+            "bottom": 57,
+            "width": 626,
+            "height": 32
+          },
+          "scrollWidth": 624,
+          "clientWidth": 624,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "626.062px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1558,
+            "right": 1887,
+            "top": 25,
+            "bottom": 57,
+            "width": 329,
+            "height": 32
+          },
+          "scrollWidth": 327,
+          "clientWidth": 327,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "328.766px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 33,
+            "right": 413,
+            "top": 63,
+            "bottom": 80,
+            "width": 380,
+            "height": 17
+          },
+          "scrollWidth": 380,
+          "clientWidth": 380,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "379.672px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 33,
+            "right": 1887,
+            "top": 88,
+            "bottom": 124,
+            "width": 1854,
+            "height": 36
+          },
+          "scrollWidth": 1854,
+          "clientWidth": 1854,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1854px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1854,
+        "clientWidth": 1854,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 33,
+            "right": 156
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 111,
+            "left": 164,
+            "right": 275
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 81,
+            "left": 283,
+            "right": 364
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 127,
+            "left": 372,
+            "right": 499
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 139,
+            "left": 507,
+            "right": 647
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 86,
+            "left": 655,
+            "right": 741
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 89,
+            "left": 749,
+            "right": 838
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 97,
+            "left": 846,
+            "right": 943
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 97,
+            "left": 951,
+            "right": 1048
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 83,
+            "left": 1056,
+            "right": 1140
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080,
+      "zoom": 1,
+      "label": "1920x1080-100"
+    },
+    "measurement": {
+      "windowWidth": 1920,
+      "windowHeight": 1080,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1904,
+          "top": 16,
+          "bottom": 107,
+          "width": 1888,
+          "height": 91
+        },
+        "scrollWidth": 1886,
+        "clientWidth": 1886,
+        "offsetWidth": 1888,
+        "flexWrap": "wrap",
+        "gap": "6px 12px",
+        "padding": "8px 16px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 3536,
+        "totalWithGaps": 3566
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 33,
+            "right": 358,
+            "top": 30,
+            "bottom": 49,
+            "width": 325,
+            "height": 19
+          },
+          "scrollWidth": 325,
+          "clientWidth": 325,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "324.984px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 370,
+            "right": 740,
+            "top": 25,
+            "bottom": 54,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 752,
+            "right": 1052,
+            "top": 27,
+            "bottom": 52,
+            "width": 301,
+            "height": 25
+          },
+          "scrollWidth": 299,
+          "clientWidth": 299,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "300.75px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1064,
+            "right": 1370,
+            "top": 26,
+            "bottom": 54,
+            "width": 306,
+            "height": 28
+          },
+          "scrollWidth": 304,
+          "clientWidth": 304,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "306.109px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1507,
+            "right": 1887,
+            "top": 31,
+            "bottom": 48,
+            "width": 380,
+            "height": 17
+          },
+          "scrollWidth": 380,
+          "clientWidth": 380,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "379.672px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 33,
+            "right": 1887,
+            "top": 62,
+            "bottom": 98,
+            "width": 1854,
+            "height": 36
+          },
+          "scrollWidth": 1854,
+          "clientWidth": 1854,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1854px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1854,
+        "clientWidth": 1854,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 33,
+            "right": 156
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 111,
+            "left": 164,
+            "right": 275
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 81,
+            "left": 283,
+            "right": 364
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 127,
+            "left": 372,
+            "right": 499
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 139,
+            "left": 507,
+            "right": 647
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 86,
+            "left": 655,
+            "right": 741
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 89,
+            "left": 749,
+            "right": 838
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 97,
+            "left": 846,
+            "right": 943
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 97,
+            "left": 951,
+            "right": 1048
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 83,
+            "left": 1056,
+            "right": 1140
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "label": "1440x900-100"
+    },
+    "measurement": {
+      "windowWidth": 1440,
+      "windowHeight": 900,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1424,
+          "top": 16,
+          "bottom": 130,
+          "width": 1408,
+          "height": 114
+        },
+        "scrollWidth": 1406,
+        "clientWidth": 1406,
+        "offsetWidth": 1408,
+        "flexWrap": "wrap",
+        "gap": "6px 12px",
+        "padding": "8px 16px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 2820,
+        "totalWithGaps": 2850
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 33,
+            "right": 344,
+            "top": 31,
+            "bottom": 49,
+            "width": 311,
+            "height": 18
+          },
+          "scrollWidth": 311,
+          "clientWidth": 311,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "310.984px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 447,
+            "right": 816,
+            "top": 25,
+            "bottom": 54,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 919,
+            "right": 1097,
+            "top": 27,
+            "bottom": 52,
+            "width": 177,
+            "height": 25
+          },
+          "scrollWidth": 175,
+          "clientWidth": 175,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "177.203px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1199,
+            "right": 1407,
+            "top": 26,
+            "bottom": 53,
+            "width": 208,
+            "height": 27
+          },
+          "scrollWidth": 206,
+          "clientWidth": 206,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "207.578px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1027,
+            "right": 1407,
+            "top": 60,
+            "bottom": 77,
+            "width": 380,
+            "height": 17
+          },
+          "scrollWidth": 380,
+          "clientWidth": 380,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "379.672px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 33,
+            "right": 1407,
+            "top": 85,
+            "bottom": 121,
+            "width": 1374,
+            "height": 36
+          },
+          "scrollWidth": 1374,
+          "clientWidth": 1374,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1374px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1374,
+        "clientWidth": 1374,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 33,
+            "right": 156
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 111,
+            "left": 164,
+            "right": 275
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 81,
+            "left": 283,
+            "right": 364
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 127,
+            "left": 372,
+            "right": 499
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 139,
+            "left": 507,
+            "right": 647
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 86,
+            "left": 655,
+            "right": 741
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 89,
+            "left": 749,
+            "right": 838
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 97,
+            "left": 846,
+            "right": 943
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 97,
+            "left": 951,
+            "right": 1048
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 83,
+            "left": 1056,
+            "right": 1140
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "zoom": 1,
+      "label": "1280x800-100"
+    },
+    "measurement": {
+      "windowWidth": 1280,
+      "windowHeight": 800,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1264,
+          "top": 16,
+          "bottom": 119,
+          "width": 1248,
+          "height": 103
+        },
+        "scrollWidth": 1246,
+        "clientWidth": 1246,
+        "offsetWidth": 1248,
+        "flexWrap": "wrap",
+        "gap": "5px 8px",
+        "padding": "6px 12px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 2544,
+        "totalWithGaps": 2569
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 326,
+            "top": 30,
+            "bottom": 46,
+            "width": 297,
+            "height": 16
+          },
+          "scrollWidth": 297,
+          "clientWidth": 297,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "297px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 411,
+            "right": 781,
+            "top": 23,
+            "bottom": 52,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 865,
+            "right": 1041,
+            "top": 25,
+            "bottom": 50,
+            "width": 176,
+            "height": 25
+          },
+          "scrollWidth": 174,
+          "clientWidth": 174,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "175.719px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1126,
+            "right": 1251,
+            "top": 27,
+            "bottom": 48,
+            "width": 125,
+            "height": 21
+          },
+          "scrollWidth": 123,
+          "clientWidth": 123,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "124.844px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 897,
+            "right": 1251,
+            "top": 57,
+            "bottom": 72,
+            "width": 354,
+            "height": 15
+          },
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "353.688px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 1251,
+            "top": 79,
+            "bottom": 112,
+            "width": 1222,
+            "height": 33
+          },
+          "scrollWidth": 1222,
+          "clientWidth": 1222,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1222px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1222,
+        "clientWidth": 1222,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 29,
+            "right": 152
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 97,
+            "left": 160,
+            "right": 257
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 69,
+            "left": 265,
+            "right": 335
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 113,
+            "left": 343,
+            "right": 456
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 125,
+            "left": 464,
+            "right": 589
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 74,
+            "left": 597,
+            "right": 671
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 77,
+            "left": 679,
+            "right": 755
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 85,
+            "left": 763,
+            "right": 848
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 84,
+            "left": 856,
+            "right": 940
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 71,
+            "left": 948,
+            "right": 1019
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "label": "1024x768-100"
+    },
+    "measurement": {
+      "windowWidth": 1024,
+      "windowHeight": 768,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1008,
+          "top": 16,
+          "bottom": 125,
+          "width": 992,
+          "height": 109
+        },
+        "scrollWidth": 990,
+        "clientWidth": 990,
+        "offsetWidth": 992,
+        "flexWrap": "wrap",
+        "gap": "5px 8px",
+        "padding": "6px 12px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 2288,
+        "totalWithGaps": 2313
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 326,
+            "top": 30,
+            "bottom": 46,
+            "width": 297,
+            "height": 16
+          },
+          "scrollWidth": 297,
+          "clientWidth": 297,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "297px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 388,
+            "right": 757,
+            "top": 23,
+            "bottom": 52,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 819,
+            "right": 995,
+            "top": 25,
+            "bottom": 50,
+            "width": 176,
+            "height": 25
+          },
+          "scrollWidth": 174,
+          "clientWidth": 174,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "175.719px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 154,
+            "top": 57,
+            "bottom": 78,
+            "width": 125,
+            "height": 21
+          },
+          "scrollWidth": 123,
+          "clientWidth": 123,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "124.844px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 641,
+            "right": 995,
+            "top": 60,
+            "bottom": 75,
+            "width": 354,
+            "height": 15
+          },
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "353.688px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 995,
+            "top": 85,
+            "bottom": 118,
+            "width": 966,
+            "height": 33
+          },
+          "scrollWidth": 990,
+          "clientWidth": 966,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "966px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 990,
+        "clientWidth": 966,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 29,
+            "right": 152
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 97,
+            "left": 160,
+            "right": 257
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 69,
+            "left": 265,
+            "right": 335
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 113,
+            "left": 343,
+            "right": 456
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 125,
+            "left": 464,
+            "right": 589
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 74,
+            "left": 597,
+            "right": 671
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 77,
+            "left": 679,
+            "right": 755
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 85,
+            "left": 763,
+            "right": 848
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 84,
+            "left": 856,
+            "right": 940
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 71,
+            "left": 948,
+            "right": 1019
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080,
+      "zoom": 1.25,
+      "label": "1920x1080-125"
+    },
+    "measurement": {
+      "windowWidth": 1536,
+      "windowHeight": 864,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1424,
+          "top": 16,
+          "bottom": 119,
+          "width": 1408,
+          "height": 103
+        },
+        "scrollWidth": 1406,
+        "clientWidth": 1406,
+        "offsetWidth": 1408,
+        "flexWrap": "wrap",
+        "gap": "5px 8px",
+        "padding": "6px 12px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 3036,
+        "totalWithGaps": 3061
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 354,
+            "top": 28,
+            "bottom": 47,
+            "width": 325,
+            "height": 19
+          },
+          "scrollWidth": 325,
+          "clientWidth": 325,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "324.984px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 381,
+            "right": 751,
+            "top": 23,
+            "bottom": 52,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 779,
+            "right": 1079,
+            "top": 25,
+            "bottom": 50,
+            "width": 301,
+            "height": 25
+          },
+          "scrollWidth": 299,
+          "clientWidth": 299,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "300.562px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1107,
+            "right": 1411,
+            "top": 24,
+            "bottom": 52,
+            "width": 304,
+            "height": 28
+          },
+          "scrollWidth": 302,
+          "clientWidth": 302,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "304.422px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1057,
+            "right": 1411,
+            "top": 57,
+            "bottom": 72,
+            "width": 354,
+            "height": 15
+          },
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "353.688px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 1411,
+            "top": 79,
+            "bottom": 112,
+            "width": 1382,
+            "height": 33
+          },
+          "scrollWidth": 1382,
+          "clientWidth": 1382,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1382px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1382,
+        "clientWidth": 1382,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 29,
+            "right": 152
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 97,
+            "left": 160,
+            "right": 257
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 69,
+            "left": 265,
+            "right": 335
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 113,
+            "left": 343,
+            "right": 456
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 125,
+            "left": 464,
+            "right": 589
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 74,
+            "left": 597,
+            "right": 671
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 77,
+            "left": 679,
+            "right": 755
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 85,
+            "left": 763,
+            "right": 848
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 84,
+            "left": 856,
+            "right": 940
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 71,
+            "left": 948,
+            "right": 1019
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "zoom": 1.25,
+      "label": "1440x900-125"
+    },
+    "measurement": {
+      "windowWidth": 1152,
+      "windowHeight": 720,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1136,
+          "top": 16,
+          "bottom": 119,
+          "width": 1120,
+          "height": 103
+        },
+        "scrollWidth": 1118,
+        "clientWidth": 1118,
+        "offsetWidth": 1120,
+        "flexWrap": "wrap",
+        "gap": "5px 8px",
+        "padding": "6px 12px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 2416,
+        "totalWithGaps": 2441
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 326,
+            "top": 30,
+            "bottom": 46,
+            "width": 297,
+            "height": 16
+          },
+          "scrollWidth": 297,
+          "clientWidth": 297,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "297px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 368,
+            "right": 738,
+            "top": 23,
+            "bottom": 52,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 780,
+            "right": 956,
+            "top": 25,
+            "bottom": 50,
+            "width": 176,
+            "height": 25
+          },
+          "scrollWidth": 174,
+          "clientWidth": 174,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "175.719px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 998,
+            "right": 1123,
+            "top": 27,
+            "bottom": 48,
+            "width": 125,
+            "height": 21
+          },
+          "scrollWidth": 123,
+          "clientWidth": 123,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "124.844px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 769,
+            "right": 1123,
+            "top": 57,
+            "bottom": 72,
+            "width": 354,
+            "height": 15
+          },
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "353.688px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 1123,
+            "top": 79,
+            "bottom": 112,
+            "width": 1094,
+            "height": 33
+          },
+          "scrollWidth": 1094,
+          "clientWidth": 1094,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1094px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1094,
+        "clientWidth": 1094,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 29,
+            "right": 152
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 97,
+            "left": 160,
+            "right": 257
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 69,
+            "left": 265,
+            "right": 335
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 113,
+            "left": 343,
+            "right": 456
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 125,
+            "left": 464,
+            "right": 589
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 74,
+            "left": 597,
+            "right": 671
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 77,
+            "left": 679,
+            "right": 755
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 85,
+            "left": 763,
+            "right": 848
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 84,
+            "left": 856,
+            "right": 940
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 71,
+            "left": 948,
+            "right": 1019
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "zoom": 1.25,
+      "label": "1280x800-125"
+    },
+    "measurement": {
+      "windowWidth": 1024,
+      "windowHeight": 640,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1008,
+          "top": 16,
+          "bottom": 125,
+          "width": 992,
+          "height": 109
+        },
+        "scrollWidth": 990,
+        "clientWidth": 990,
+        "offsetWidth": 992,
+        "flexWrap": "wrap",
+        "gap": "5px 8px",
+        "padding": "6px 12px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 2288,
+        "totalWithGaps": 2313
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 326,
+            "top": 30,
+            "bottom": 46,
+            "width": 297,
+            "height": 16
+          },
+          "scrollWidth": 297,
+          "clientWidth": 297,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "297px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 388,
+            "right": 757,
+            "top": 23,
+            "bottom": 52,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 819,
+            "right": 995,
+            "top": 25,
+            "bottom": 50,
+            "width": 176,
+            "height": 25
+          },
+          "scrollWidth": 174,
+          "clientWidth": 174,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "175.719px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 154,
+            "top": 57,
+            "bottom": 78,
+            "width": 125,
+            "height": 21
+          },
+          "scrollWidth": 123,
+          "clientWidth": 123,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "124.844px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 641,
+            "right": 995,
+            "top": 60,
+            "bottom": 75,
+            "width": 354,
+            "height": 15
+          },
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "353.688px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 995,
+            "top": 85,
+            "bottom": 118,
+            "width": 966,
+            "height": 33
+          },
+          "scrollWidth": 990,
+          "clientWidth": 966,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "966px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 990,
+        "clientWidth": 966,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 29,
+            "right": 152
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 97,
+            "left": 160,
+            "right": 257
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 69,
+            "left": 265,
+            "right": 335
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 113,
+            "left": 343,
+            "right": 456
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 125,
+            "left": 464,
+            "right": 589
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 74,
+            "left": 597,
+            "right": 671
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 77,
+            "left": 679,
+            "right": 755
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 85,
+            "left": 763,
+            "right": 848
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 84,
+            "left": 856,
+            "right": 940
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 71,
+            "left": 948,
+            "right": 1019
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080,
+      "zoom": 0.9,
+      "label": "1920x1080-90"
+    },
+    "measurement": {
+      "windowWidth": 2133,
+      "windowHeight": 1200,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1424,
+          "top": 16,
+          "bottom": 119,
+          "width": 1408,
+          "height": 103
+        },
+        "scrollWidth": 1406,
+        "clientWidth": 1406,
+        "offsetWidth": 1408,
+        "flexWrap": "wrap",
+        "gap": "5px 8px",
+        "padding": "6px 12px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 3038,
+        "totalWithGaps": 3063
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 354,
+            "top": 28,
+            "bottom": 47,
+            "width": 325,
+            "height": 19
+          },
+          "scrollWidth": 325,
+          "clientWidth": 325,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "324.984px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 381,
+            "right": 750,
+            "top": 23,
+            "bottom": 52,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 777,
+            "right": 1078,
+            "top": 25,
+            "bottom": 50,
+            "width": 301,
+            "height": 25
+          },
+          "scrollWidth": 299,
+          "clientWidth": 299,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "300.75px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1105,
+            "right": 1411,
+            "top": 24,
+            "bottom": 52,
+            "width": 306,
+            "height": 28
+          },
+          "scrollWidth": 304,
+          "clientWidth": 304,
+          "computed": {
+            "display": "flex",
+            "flex": "0 1 auto",
+            "flexShrink": "1",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "306.109px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1057,
+            "right": 1411,
+            "top": 57,
+            "bottom": 72,
+            "width": 354,
+            "height": 15
+          },
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "353.688px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 1411,
+            "top": 79,
+            "bottom": 112,
+            "width": 1382,
+            "height": 33
+          },
+          "scrollWidth": 1382,
+          "clientWidth": 1382,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1382px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1382,
+        "clientWidth": 1382,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 29,
+            "right": 152
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 97,
+            "left": 160,
+            "right": 257
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 69,
+            "left": 265,
+            "right": 335
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 113,
+            "left": 343,
+            "right": 456
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 125,
+            "left": 464,
+            "right": 589
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 74,
+            "left": 597,
+            "right": 671
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 77,
+            "left": 679,
+            "right": 755
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 85,
+            "left": 763,
+            "right": 848
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 84,
+            "left": 856,
+            "right": 940
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 71,
+            "left": 948,
+            "right": 1019
+          }
+        ]
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080,
+      "zoom": 0.8,
+      "label": "1920x1080-80"
+    },
+    "measurement": {
+      "windowWidth": 2400,
+      "windowHeight": 1350,
+      "nav": {
+        "rect": {
+          "left": 16,
+          "right": 1424,
+          "top": 16,
+          "bottom": 136,
+          "width": 1408,
+          "height": 120
+        },
+        "scrollWidth": 1406,
+        "clientWidth": 1406,
+        "offsetWidth": 1408,
+        "flexWrap": "wrap",
+        "gap": "5px 8px",
+        "padding": "6px 12px",
+        "isOverflowing": false,
+        "overflowDiff": 0,
+        "totalChildrenWidth": 3355,
+        "totalWithGaps": 3380
+      },
+      "children": [
+        {
+          "id": "",
+          "className": "brand",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 356,
+            "top": 29,
+            "bottom": 48,
+            "width": 327,
+            "height": 19
+          },
+          "scrollWidth": 327,
+          "clientWidth": 327,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "326.984px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "workspace-switcher",
+          "className": "nav-workspace-switcher",
+          "tagName": "DIV",
+          "rect": {
+            "left": 395,
+            "right": 764,
+            "top": 24,
+            "bottom": 53,
+            "width": 370,
+            "height": 29
+          },
+          "scrollWidth": 368,
+          "clientWidth": 368,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "369.547px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "schedule-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 803,
+            "right": 1411,
+            "top": 23,
+            "bottom": 54,
+            "width": 608,
+            "height": 31
+          },
+          "scrollWidth": 606,
+          "clientWidth": 606,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "607.906px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "budget-widget",
+          "className": "schedule-widget",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 343,
+            "top": 59,
+            "bottom": 89,
+            "width": 314,
+            "height": 30
+          },
+          "scrollWidth": 312,
+          "clientWidth": 312,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "314.109px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "provider-status-cluster",
+          "className": "",
+          "tagName": "DIV",
+          "rect": {
+            "left": 1057,
+            "right": 1411,
+            "top": 67,
+            "bottom": 82,
+            "width": 354,
+            "height": 15
+          },
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "computed": {
+            "display": "flex",
+            "flex": "0 0 auto",
+            "flexShrink": "0",
+            "flexGrow": "0",
+            "flexBasis": "auto",
+            "minWidth": "auto",
+            "maxWidth": "none",
+            "width": "353.688px",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "overflowX": "visible"
+          }
+        },
+        {
+          "id": "",
+          "className": "nav-controls",
+          "tagName": "DIV",
+          "rect": {
+            "left": 29,
+            "right": 1411,
+            "top": 96,
+            "bottom": 129,
+            "width": 1382,
+            "height": 33
+          },
+          "scrollWidth": 1382,
+          "clientWidth": 1382,
+          "computed": {
+            "display": "flex",
+            "flex": "1 0 100%",
+            "flexShrink": "0",
+            "flexGrow": "1",
+            "flexBasis": "100%",
+            "minWidth": "auto",
+            "maxWidth": "100%",
+            "width": "1382px",
+            "whiteSpace": "normal",
+            "overflow": "auto",
+            "overflowX": "auto"
+          }
+        }
+      ],
+      "navControls": {
+        "scrollWidth": 1382,
+        "clientWidth": 1382,
+        "buttons": [
+          {
+            "id": "global-search-btn",
+            "text": "🔍 Search... ⌘K",
+            "width": 123,
+            "left": 29,
+            "right": 152
+          },
+          {
+            "id": "",
+            "text": "👑 Talk to Ava",
+            "width": 97,
+            "left": 160,
+            "right": 257
+          },
+          {
+            "id": "",
+            "text": "📋 Tasks",
+            "width": 69,
+            "left": 265,
+            "right": 335
+          },
+          {
+            "id": "",
+            "text": "🛡️ Engagements",
+            "width": 113,
+            "left": 343,
+            "right": 456
+          },
+          {
+            "id": "proposals-nav-btn",
+            "text": "⚖️ Proposals 97",
+            "width": 125,
+            "left": 464,
+            "right": 589
+          },
+          {
+            "id": "agent-drawer-btn",
+            "text": "👥 Roster",
+            "width": 74,
+            "left": 597,
+            "right": 671
+          },
+          {
+            "id": "telemetry-drawer-btn",
+            "text": "⚡ Stream",
+            "width": 77,
+            "left": 679,
+            "right": 755
+          },
+          {
+            "id": "settings-center-btn",
+            "text": "⚙️ Settings",
+            "width": 85,
+            "left": 763,
+            "right": 848
+          },
+          {
+            "id": "",
+            "text": "🚀 Dispatch",
+            "width": 84,
+            "left": 856,
+            "right": 940
+          },
+          {
+            "id": "",
+            "text": "⋯ More ▾ ⚙️ Settings",
+            "width": 71,
+            "left": 948,
+            "right": 1019
+          }
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,211 @@
+{
+  "generatedAt": "2026-11-08T10:04:38.231Z",
+  "method": "Deterministic simulation; see header comment.",
+  "scenarios": {
+    "short_1m_60fps": {
+      "legacy": {
+        "maxStepM": 0.1782,
+        "avgSpeedMps": 2.308,
+        "peakSpeedMps": 10.692,
+        "completionS": 0.433,
+        "speedCv": 0.833,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      },
+      "new": {
+        "maxStepM": 0.0367,
+        "avgSpeedMps": 2.143,
+        "peakSpeedMps": 2.2,
+        "completionS": 0.467,
+        "speedCv": 0.139,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "desk_to_lounge_14.4m_60fps": {
+      "legacy": {
+        "maxStepM": 0.9615,
+        "avgSpeedMps": 13.313,
+        "peakSpeedMps": 57.689,
+        "completionS": 1.083,
+        "speedCv": 1.118,
+        "framesOver0_5m": 10,
+        "finalErrorM": 0
+      },
+      "new": {
+        "maxStepM": 0.0367,
+        "avgSpeedMps": 2.196,
+        "peakSpeedMps": 2.2,
+        "completionS": 6.567,
+        "speedCv": 0.034,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "desk_to_lounge_14.4m_30fps": {
+      "legacy": {
+        "maxStepM": 1.923,
+        "avgSpeedMps": 13.521,
+        "peakSpeedMps": 57.689,
+        "completionS": 1.067,
+        "speedCv": 1.136,
+        "framesOver0_5m": 10,
+        "finalErrorM": 0
+      },
+      "new": {
+        "maxStepM": 0.0733,
+        "avgSpeedMps": 2.196,
+        "peakSpeedMps": 2.2,
+        "completionS": 6.567,
+        "speedCv": 0.024,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "desk_to_lounge_14.4m_144fps": {
+      "legacy": {
+        "maxStepM": 0.4006,
+        "avgSpeedMps": 13.228,
+        "peakSpeedMps": 57.689,
+        "completionS": 1.09,
+        "speedCv": 1.111,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      },
+      "new": {
+        "maxStepM": 0.0153,
+        "avgSpeedMps": 2.2,
+        "peakSpeedMps": 2.2,
+        "completionS": 6.556,
+        "speedCv": 0,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "desk_to_lounge_14.4m_jitter_with_stalls": {
+      "legacy": {
+        "maxStepM": 5.7689,
+        "avgSpeedMps": 8.471,
+        "peakSpeedMps": 34.613,
+        "completionS": 1.702,
+        "speedCv": 0.971,
+        "framesOver0_5m": 7,
+        "finalErrorM": 0
+      },
+      "new": {
+        "maxStepM": 0.22,
+        "avgSpeedMps": 1.727,
+        "peakSpeedMps": 2.2,
+        "completionS": 8.352,
+        "speedCv": 0.13,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "long_30m_60fps": {
+      "legacy": {
+        "maxStepM": 2,
+        "avgSpeedMps": 23.684,
+        "peakSpeedMps": 120,
+        "completionS": 1.267,
+        "speedCv": 1.274,
+        "framesOver0_5m": 21,
+        "finalErrorM": 0
+      },
+      "new": {
+        "maxStepM": 0.0367,
+        "avgSpeedMps": 2.198,
+        "peakSpeedMps": 2.2,
+        "completionS": 13.65,
+        "speedCv": 0.029,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "volleyball_trip_37m_60fps": {
+      "legacy": {
+        "maxStepM": 2.537,
+        "avgSpeedMps": 28.903,
+        "peakSpeedMps": 152.221,
+        "completionS": 1.317,
+        "speedCv": 1.314,
+        "framesOver0_5m": 24,
+        "finalErrorM": 0.0064
+      },
+      "new": {
+        "maxStepM": 0.0367,
+        "avgSpeedMps": 2.2,
+        "peakSpeedMps": 2.2,
+        "completionS": 17.3,
+        "speedCv": 0.004,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "redirect_after_1s_60fps": {
+      "legacy": {
+        "maxStepM": 0.9615,
+        "avgSpeedMps": 12.973,
+        "peakSpeedMps": 57.689,
+        "completionS": 2.017,
+        "speedCv": 1.072,
+        "framesOver0_5m": 17,
+        "finalErrorM": 0
+      },
+      "new": {
+        "maxStepM": 0.0367,
+        "avgSpeedMps": 2.2,
+        "peakSpeedMps": 2.2,
+        "completionS": 5.067,
+        "speedCv": 0.002,
+        "framesOver0_5m": 0,
+        "finalErrorM": 0
+      }
+    },
+    "as_shipped_near_zero_delta_60s": {
+      "legacy": {
+        "distanceCoveredIn60sM": 4.0365,
+        "remainingM": 10.386
+      },
+      "new": {
+        "distanceCoveredIn60sM": 0.1806,
+        "remainingM": 14.242
+      },
+      "note": "Both integrators are starved by the ~0 delta; Assignment 03 passes a real per-frame agentDelta instead."
+    },
+    "workstation_arrival_with_seat_settle": {
+      "legacy": {
+        "maxStepM": 1.075,
+        "seatedAtS": 0.983
+      },
+      "new": {
+        "maxStepM": 0.0367,
+        "seatedAtS": 7.333
+      }
+    },
+    "busy_agent_destination_not_chair": {
+      "legacy": {
+        "maxStepM": 9.0387,
+        "teleportsOver0_5m": 120,
+        "finalDistanceFromDestinationM": 1.5527
+      },
+      "new": {
+        "maxStepM": 0.0367,
+        "teleportsOver0_5m": 0,
+        "finalDistanceFromDestinationM": 0
+      }
+    },
+    "polling_destination_sync": {
+      "legacy": {
+        "destinationChangesApplied": 0,
+        "destinationChangesSwallowed": 5,
+        "meanEndOfSlotErrorM": 17.332
+      },
+      "new": {
+        "destinationChangesApplied": 5,
+        "destinationChangesSwallowed": 0,
+        "meanEndOfSlotErrorM": 0
+      }
+    }
+  }
+}

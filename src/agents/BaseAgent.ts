@@ -319,85 +319,114 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       )
     );
 
-    const hasUrgentTask = myActiveTask && (myActiveTask.priority === 'urgent' || myActiveTask.priority === 'high');
+    const hasUrgentTask = Boolean(myActiveTask && (myActiveTask.priority === 'urgent' || myActiveTask.priority === 'high'));
+    const isActivelyWorking = this.profile.status === 'busy' || this.profile.status === 'reviewing';
+    const isInMeeting = this.profile.status === 'in_meeting';
+    const isAuthorizedBreak = this.profile.status === 'chilling';
 
     let nextActivity: AgentActivityType = 'working_at_desk';
     let destination: RoutineDestination = 'workstation';
     let reason = 'Executing workstation responsibilities';
 
-    // 1. Time / Schedule Phase Priority
-    const totalMinutes = scheduleState.hour * 60 + scheduleState.minute;
+    // =========================================================================
+    // Behaviour Model Priority Evaluation
+    // =========================================================================
 
-    if (scheduleState.phase === 'STANDUP') {
+    // 1. Attending an active meeting: remain in meeting room, stationary / seated
+    if (isInMeeting) {
       nextActivity = 'collaborating';
-      destination = 'pier_standup';
-      reason = 'Attending morning all-hands standup on ocean pier circle';
-    } else if (scheduleState.phase === 'LUNCH') {
-      nextActivity = 'eating_lunch';
-      destination = 'tiki_bar';
-      reason = 'Lunch hour break at the beachfront Tiki Bar & picnic tables';
-    } else if (scheduleState.phase === 'SUNSET_LOUNGE') {
-      if (hasUrgentTask && v.energy > 35) {
-        nextActivity = 'working_at_desk';
-        destination = 'workstation';
-        reason = `Overtime sprint on priority initiative "${myActiveTask!.title}" before dusk`;
-      } else {
+      destination = 'meeting_room';
+      reason = 'Attending authorized project review or team consultation in meeting room';
+    }
+    // 2. Urgent / High-priority task: continue working at workstation even outside normal hours
+    else if (hasUrgentTask) {
+      nextActivity = 'working_at_desk';
+      destination = 'workstation';
+      reason = `Priority execution on initiative "${myActiveTask!.title}"`;
+    }
+    // 3. Actively working on an active task: stay at assigned workstation and sit
+    else if (isActivelyWorking && myActiveTask) {
+      nextActivity = 'working_at_desk';
+      destination = 'workstation';
+      reason = `Executing active task "${myActiveTask.title}" at workstation`;
+    }
+    // 4. Active social conversation with colleague: maintain conversation
+    else if (this.profile.routine?.currentActivity === 'socializing' && this.profile.routine?.targetPartnerId) {
+      nextActivity = 'socializing';
+      destination = this.profile.routine.destination || 'collab_table';
+      reason = this.profile.routine.activityReason || 'Engaging in collaborative discussion with colleague';
+    }
+    // 5. Active volleyball match: maintain position on court
+    else if (this.profile.routine?.currentActivity === 'playing_volleyball' || (this.profile.routine?.destination === 'volleyball' && this.profile.status === 'chilling')) {
+      nextActivity = this.profile.routine?.currentActivity === 'playing_volleyball' ? 'playing_volleyball' : 'taking_break';
+      destination = 'volleyball';
+      reason = this.profile.routine?.activityReason || 'Participating in beach volleyball match';
+    }
+    // 6. Authorized break or vital fatigue/overload: walk to break location and settle
+    else if (isAuthorizedBreak || v.energy <= 20 || v.stress >= 85) {
+      const preferred = p?.preferredHangout;
+      const defaultSpot: RoutineDestination = (preferred === 'volleyball' ? 'volleyball' : (preferred === 'campfire' ? 'campfire' : (preferred === 'pier' ? 'pier_edge' : 'tiki_bar')));
+      // Preserve current break destination if already on break to prevent hopping between spots
+      const prevDest = this.profile.routine?.destination;
+      const isBreakDest = prevDest === 'tiki_bar' || prevDest === 'campfire' || prevDest === 'volleyball' || prevDest === 'pier_edge';
+      destination = (isBreakDest && this.profile.routine?.currentActivity === 'taking_break') ? prevDest : defaultSpot;
+      nextActivity = 'taking_break';
+      reason = `Fatigue recharge (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%). Resting at ${destination.replace('_', ' ')}`;
+    }
+    // 5. Normal Workday Schedule Transitions (when available / waiting for tasks)
+    else {
+      const totalMinutes = scheduleState.hour * 60 + scheduleState.minute;
+
+      if (scheduleState.phase === 'STANDUP') {
+        nextActivity = 'collaborating';
+        destination = 'pier_standup';
+        reason = 'Attending morning all-hands standup on ocean pier circle';
+      } else if (scheduleState.phase === 'LUNCH') {
+        nextActivity = 'eating_lunch';
+        destination = (p?.preferredHangout === 'volleyball' ? 'volleyball' : 'tiki_bar');
+        reason = 'Lunch hour break at the beachfront Tiki Bar & picnic tables';
+      } else if (scheduleState.phase === 'SUNSET_LOUNGE') {
         nextActivity = 'socializing';
         destination = 'campfire';
         reason = `Golden hour sunset lounge at the campfire with ${p?.favoriteDrink || 'cold drinks'}`;
-      }
-    } else if (scheduleState.phase === 'NIGHT_REST') {
-      if (hasUrgentTask && v.energy > 40) {
-        nextActivity = 'working_at_desk';
-        destination = 'workstation';
-        reason = `Late-night emergency hotfix on "${myActiveTask!.title}"`;
-      } else if (totalMinutes >= 5 * 60 && totalMinutes < 9 * 60) {
+      } else if (scheduleState.phase === 'NIGHT_REST') {
+        if (totalMinutes >= 5 * 60 && totalMinutes < 9 * 60) {
+          nextActivity = 'arriving';
+          destination = 'workstation';
+          reason = 'Arrived at Beach HQ via morning ocean shuttle, setting up workstation';
+        } else {
+          nextActivity = 'resting_night';
+          destination = 'campfire';
+          reason = 'Office closed for night rest. Stargazing by the quiet campfire';
+        }
+      } else if (totalMinutes < 9 * 60) {
+        // Dawn arrival before official workday
         nextActivity = 'arriving';
         destination = 'workstation';
         reason = 'Arrived at Beach HQ via morning ocean shuttle, setting up workstation';
+      } else if (scheduleState.phase === 'REVIEW_QA') {
+        if (dept === 'Quality & Testing' || isLead) {
+          nextActivity = 'reviewing_deliverable';
+          destination = 'collab_table';
+          reason = 'Supervisory review and automated test audit session at the cabana table';
+        } else if (myActiveTask) {
+          nextActivity = 'working_at_desk';
+          destination = 'workstation';
+          reason = `Refining implementation specs for "${myActiveTask.title}"`;
+        } else {
+          // Waiting for review / next task: remain at workstation seated
+          nextActivity = 'working_at_desk';
+          destination = 'workstation';
+          reason = 'Available at workstation for code review sign-off and next sprint tasks';
+        }
       } else {
-        nextActivity = 'resting_night';
-        destination = 'campfire';
-        reason = 'Office closed for night rest. Stargazing by the quiet campfire';
-      }
-    } else if (totalMinutes < 9 * 60) {
-      // Dawn arrival (before 9 AM)
-      nextActivity = 'arriving';
-      destination = 'workstation';
-      reason = 'Arrived at Beach HQ via morning ocean shuttle, setting up workstation';
-    } else if (scheduleState.phase === 'REVIEW_QA') {
-      if (dept === 'Quality & Testing' || isLead) {
-        nextActivity = 'reviewing_deliverable';
-        destination = 'collab_table';
-        reason = 'Supervisory review and automated test audit session at the cabana table';
-      } else if (myActiveTask) {
+        // DEEP_FOCUS / Standard Workday sprint:
+        // Working on active task, waiting for execution, or task completed: stay at assigned workstation
         nextActivity = 'working_at_desk';
         destination = 'workstation';
-        reason = `Refining implementation specs for "${myActiveTask.title}"`;
-      } else {
-        nextActivity = 'collaborating';
-        destination = 'collab_table';
-        reason = 'Cross-department architectural pairing and code review';
-      }
-    } else {
-      // DEEP FOCUS Workday Sprint (9:30 - 13:00, 14:00 - 17:00)
-      if (this.profile.status === 'chilling' || v.energy <= 20 || v.stress >= 85) {
-        nextActivity = 'taking_break';
-        destination = (p?.preferredHangout === 'volleyball' ? 'volleyball' : (p?.preferredHangout === 'campfire' ? 'campfire' : (p?.preferredHangout === 'pier' ? 'pier_edge' : 'tiki_bar')));
-        reason = `Fatigue recharge (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%). Resting at ${destination.replace('_', ' ')}`;
-      } else if (myActiveTask) {
-        nextActivity = 'working_at_desk';
-        destination = 'workstation';
-        reason = `Deep focus sprint on initiative "${myActiveTask.title}"`;
-      } else if (p && p.traits.sociability >= 8 && v.energy > 60) {
-        // High sociability agents initiate brief check-ins at collab table
-        nextActivity = 'collaborating';
-        destination = 'collab_table';
-        reason = 'Syncing cross-department dependencies at the central deck table';
-      } else {
-        nextActivity = 'working_at_desk';
-        destination = 'workstation';
-        reason = 'Researching architecture documentation and clean code patterns';
+        reason = myActiveTask
+          ? `Deep focus sprint on initiative "${myActiveTask.title}"`
+          : 'At assigned workstation preparing deliverables and monitoring systems';
       }
     }
 
@@ -405,7 +434,9 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       currentActivity: nextActivity,
       activityReason: reason,
       destination,
-      activityStartedAt: this.profile.routine?.currentActivity === nextActivity ? this.profile.routine.activityStartedAt : new Date().toISOString()
+      activityStartedAt: (this.profile.routine?.currentActivity === nextActivity && this.profile.routine?.destination === destination)
+        ? (this.profile.routine.activityStartedAt || new Date().toISOString())
+        : new Date().toISOString()
     };
 
     if (this.profile.routine?.currentActivity !== nextActivity || this.profile.routine?.destination !== destination) {

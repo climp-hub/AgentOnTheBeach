@@ -1,0 +1,165 @@
+--- a/src/server/server.ts
++++ b/src/server/server.ts
+@@ -15,7 +15,6 @@
+ import { ProviderConnectionManager } from '../connection/ProviderConnectionManager';
+ import { ProviderId } from '../connection/types';
+ import { ProviderCapabilityRegistry } from '../connection/ProviderCapabilityRegistry';
+-import { AuthTerminalService } from '../connection/AuthTerminalService';
+ import { AuthTerminalAction } from '../connection/types';
+ import { DesignIntelligenceService } from '../design/DesignIntelligenceService';
+ import {
+@@ -24,7 +23,8 @@
+   createHttpAccessControl,
+   corsOriginCallback,
+   verifyWebSocketClient,
+-  injectSessionTokenMeta
++  injectSessionTokenMeta,
++  requireSessionToken
+ } from './security';
+ 
+ import path from 'path';
+@@ -74,16 +74,9 @@
+   const wss = new WebSocketServer({ server, path: '/ws', verifyClient: verifyWebSocketClient(security) });
+   const wsManager = new OfficeWebSocketManager(wss, engine);
+ 
+-  // Hook interactive authentication terminal streaming to WebSocket clients
+-  AuthTerminalService.getInstance().onAnyOutput((sessionId, chunk, authUrl) => {
+-    wsManager.broadcast({
+-      type: 'auth_terminal_output',
+-      sessionId,
+-      data: chunk,
+-      authUrl,
+-      timestamp: new Date().toISOString()
+-    });
+-  });
++  // BUG-003: authentication-terminal output (OAuth URLs, pasted codes, session ids) is never
++  // broadcast over the shared WebSocket stream. The UI reads it through the token-protected
++  // GET /api/connections/:id/terminal/status polling endpoint.
+ 
+   // Status & Telemetry
+   app.get('/api/status', (req: Request, res: Response) => {
+@@ -1824,7 +1817,7 @@
+     }
+   });
+ 
+-  app.get('/api/connections/:id/terminal/status', async (req: Request, res: Response) => {
++  app.get('/api/connections/:id/terminal/status', requireSessionToken(security), async (req: Request, res: Response) => {
+     try {
+       const sessionId = String(req.query.sessionId || '');
+       if (!sessionId) {
+--- a/src/server/security.ts
++++ b/src/server/security.ts
+@@ -168,6 +168,22 @@
+   };
+ }
+ 
++/**
++ * Route-level guard for sensitive reads (BUG-003): requires the session token even on GET.
++ * The UI's same-origin fetch wrapper attaches the token to every request.
++ */
++export function requireSessionToken(config: ServerSecurityConfig) {
++  return (req: Request, res: Response, next: NextFunction) => {
++    if (!tokensMatch(req.headers[SESSION_TOKEN_HEADER], config.sessionToken)) {
++      return res.status(401).json({
++        success: false,
++        error: 'Unauthorized: a valid X-Office-Token session token is required for this request.'
++      });
++    }
++    next();
++  };
++}
++
+ /** CORS: only explicitly configured origins are granted; nothing is granted by default. */
+ export function corsOriginCallback(config: ServerSecurityConfig) {
+   return (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+--- /dev/null
++++ b/tests/phaseAuditA_BUG003_terminal_broadcast.test.ts
+@@ -0,0 +1,88 @@
++/**
++ * Batch A regression suite: BUG-003 (P0)
++ * Terminal output and session IDs were broadcast to every WebSocket client.
++ *
++ * Contract:
++ *  - Authentication-terminal output is never pushed over the shared WebSocket stream.
++ *  - Output (which can contain OAuth URLs and pasted authorization codes) is readable only
++ *    through GET /api/connections/:id/terminal/status with the session token AND the session id.
++ *  - The UI's existing polling path keeps working.
++ *
++ * Real CLIs are never launched: CLAUDE_BIN_PATH points at a stub that prints a marker.
++ */
++import { test } from 'node:test';
++import assert from 'node:assert';
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++import WebSocket from 'ws';
++import { OfficeEngine } from '../src/core/OfficeEngine';
++import { createServer } from '../src/server/server';
++import { AuthTerminalService } from '../src/connection/AuthTerminalService';
++
++const MARKER = 'BUG003-SECRET-AUTH-CODE-4242';
++const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bug003-stub-'));
++const stub = path.join(stubDir, 'cli-stub');
++fs.writeFileSync(stub, `#!/bin/sh\necho "${MARKER} https://claude.com/oauth/authorize?code=${MARKER}"\nexec cat\n`, { mode: 0o755 });
++process.env.CLAUDE_BIN_PATH = stub;
++
++test('Batch A — BUG-003: terminal output is not broadcast and requires the session token', async (t) => {
++  const service = AuthTerminalService.getInstance();
++  const engine = new OfficeEngine();
++  const { server, sessionToken } = createServer(engine);
++  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
++  const port = (server.address() as any).port;
++  const base = `http://127.0.0.1:${port}`;
++
++  // A second, fully authenticated WebSocket client (e.g. another tab) that did not start the session.
++  const received: string[] = [];
++  const observer = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${encodeURIComponent(sessionToken)}`, { headers: { Origin: base } });
++  await new Promise<void>((resolve, reject) => { observer.on('open', () => resolve()); observer.on('error', reject); });
++  observer.on('message', (raw) => received.push(raw.toString()));
++
++  let sessionId = '';
++  try {
++    await t.test('1. Starting a session and producing output pushes nothing to other WebSocket clients', async () => {
++      const res = await fetch(`${base}/api/connections/claude_code/terminal/start`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', 'X-Office-Token': sessionToken },
++        body: JSON.stringify({ action: 'status' })
++      });
++      const body = await res.json();
++      assert.strictEqual(body.success, true);
++      sessionId = body.sessionId;
++      for (let i = 0; i < 30 && !service.getOutput(sessionId).includes(MARKER); i++) {
++        await new Promise(r => setTimeout(r, 100));
++      }
++      assert.ok(service.getOutput(sessionId).includes(MARKER), 'stub output must have been produced');
++      await new Promise(r => setTimeout(r, 300));
++
++      const leaked = received.filter(m => m.includes('auth_terminal_output') || m.includes(MARKER) || m.includes(sessionId));
++      assert.deepStrictEqual(leaked, [], 'no terminal output, auth code or session id may reach other WebSocket clients');
++    });
++
++    await t.test('2. Terminal status (buffered output) requires the session token', async () => {
++      const res = await fetch(`${base}/api/connections/claude_code/terminal/status?sessionId=${sessionId}`);
++      assert.strictEqual(res.status, 401);
++      const text = await res.text();
++      assert.ok(!text.includes(MARKER), 'unauthenticated response must not contain terminal output');
++    });
++
++    await t.test('3. The legitimate UI polling path still returns the output with the token', async () => {
++      const res = await fetch(`${base}/api/connections/claude_code/terminal/status?sessionId=${sessionId}`, {
++        headers: { 'X-Office-Token': sessionToken }
++      });
++      assert.strictEqual(res.status, 200);
++      const body = await res.json();
++      assert.strictEqual(body.success, true);
++      assert.ok(String(body.output).includes(MARKER));
++      assert.ok(String(body.session?.authUrl || '').startsWith('https://claude.com/'), 'auth URL extraction must keep working');
++    });
++  } finally {
++    observer.close();
++    service.cleanupAll();
++    engine.stop();
++    server.close();
++    fs.rmSync(stubDir, { recursive: true, force: true });
++  }
++});

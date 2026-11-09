@@ -7,6 +7,7 @@ import { DnsReconTool } from './DnsReconTool';
 import { HttpProbeTool } from './HttpProbeTool';
 import { CodeAuditTool } from './CodeAuditTool';
 import { PortScanTool } from './PortScanTool';
+import { UiUxSearchTool } from './UiUxSearchTool';
 
 export class ToolRegistry {
   private static tools: Map<string, ITool> = new Map();
@@ -20,6 +21,7 @@ export class ToolRegistry {
     this.register(new HttpProbeTool());
     this.register(new CodeAuditTool());
     this.register(new PortScanTool());
+    this.register(new UiUxSearchTool());
   }
 
   static register(tool: ITool): void {

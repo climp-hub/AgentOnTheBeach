@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { OfficeEngine } from '../core/OfficeEngine';
 import { InteractiveCLI } from './interactive';
 import { createServer } from '../server/server';
+import { resolveBindHost } from '../server/security';
 import { Department } from '../core/types';
 
 export function setupCommands(engine: OfficeEngine): Command {
@@ -18,7 +19,7 @@ export function setupCommands(engine: OfficeEngine): Command {
     .action(async () => {
       if (process.env.PORT || process.env.NODE_ENV === 'production' || !process.stdin.isTTY) {
         const port = parseInt(process.env.PORT || '3000', 10);
-        const host = process.env.HOST || '0.0.0.0';
+        const { host } = resolveBindHost(process.env);
         const { server } = createServer(engine);
         server.listen(port, host, () => {
           console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://${host}:${port}`));
@@ -82,7 +83,7 @@ export function setupCommands(engine: OfficeEngine): Command {
     .option('-p, --port <port>', 'Port number', process.env.PORT || '3000')
     .action((options) => {
       const port = parseInt(options.port, 10) || parseInt(process.env.PORT || '3000', 10);
-      const host = process.env.HOST || '0.0.0.0';
+      const { host } = resolveBindHost(process.env);
       const { server } = createServer(engine);
       server.listen(port, host, () => {
         console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://${host}:${port}`));

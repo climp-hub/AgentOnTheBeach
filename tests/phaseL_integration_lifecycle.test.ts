@@ -1,3 +1,16 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { allowSandboxedNativeExecution, NATIVE_BOUNDARY } from './helpers/testEnvironment';
+// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
+// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
+allowSandboxedNativeExecution({
+  suite: "phaseL_integration_lifecycle",
+  executables: ["opencode"],
+  operations: "Official opencode CLI: bounded live task request in a temporary workspace to verify timeout/cancellation handling; output is parsed only.",
+  writable: ["suite"],
+  network: true,
+  boundary: NATIVE_BOUNDARY
+});
+import { createIsolatedDataDir } from './helpers/testDataIsolation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync } from 'child_process';
@@ -19,15 +32,7 @@ process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 process.env.INTEGRATION_SECRET_KEY = process.env.INTEGRATION_SECRET_KEY || 'synthetic-test-sandbox-key-2026-isolated';
 
 if (!process.env.AGENT_DATA_DIR) {
-  const isolatedDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-data-phase-l-'));
-  const repoDataDir = path.resolve(process.cwd(), 'data');
-  if (fs.existsSync(repoDataDir)) {
-    for (const f of fs.readdirSync(repoDataDir)) {
-      if (f.endsWith('.json')) {
-        fs.copyFileSync(path.join(repoDataDir, f), path.join(isolatedDataDir, f));
-      }
-    }
-  }
+  const isolatedDataDir = createIsolatedDataDir('beach-office-data-phase-l'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
   PersistenceConfig.setDataDir(isolatedDataDir);
 }
 
@@ -95,10 +100,16 @@ test('Phase L: Operational Integration Validation & Runtime Lifecycle', async (t
       return;
     }
 
-    // In this Codespace, Claude Code is installed but not authenticated
+    // Credentials can come from an API key OR the CLI's own OAuth session (e.g. claude.ai Pro)
     const hasApiKey = Boolean(process.env.ANTHROPIC_API_KEY || CredentialStore.hasCredential('anthropic'));
+    let cliLoggedIn = false;
+    try {
+      const out = execSync('claude auth status', { timeout: 5000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const m = out.match(/\{[\s\S]*\}/);
+      cliLoggedIn = Boolean(m && JSON.parse(m[0]).loggedIn === true);
+    } catch {}
 
-    if (!hasApiKey) {
+    if (!hasApiKey && !cliLoggedIn) {
       assert.equal(health.status, 'unauthenticated', 'Must report unauthenticated when no credentials');
       assert.equal(health.authenticated, false);
       assert.ok(health.message.includes('unauthenticated') || health.message.includes('login'),
@@ -122,7 +133,10 @@ test('Phase L: Operational Integration Validation & Runtime Lifecycle', async (t
     } else {
       assert.equal(health.status, 'available');
       assert.equal(health.authenticated, true);
-      console.log('  ✓  Claude Code is authenticated — full capability verified');
+      // Catalog must only advertise current, CLI-verified models (no retired Claude 3.x IDs)
+      const models = await adapter.discoverModels();
+      assert.ok(models.length > 0 && models.every(m => !/^claude-3/.test(m.modelId) && m.available), 'Only current models, available when authenticated');
+      console.log(`  ✓  Claude Code is authenticated (${hasApiKey ? 'API key' : 'CLI session'}) — catalog verified`);
     }
   });
 
@@ -442,16 +456,15 @@ test('Phase L: Operational Integration Validation & Runtime Lifecycle', async (t
       assert.ok(dataDir.includes('tmp') || dataDir.includes('beach-office-data') || dataDir.includes('beach-test'),
         'AGENT_DATA_DIR must point to a temporary sandbox directory');
 
-      // Verify production data/ directory is untouched
-      const prodDataDir = path.resolve(process.cwd(), 'data');
-      const prodConversations = path.join(prodDataDir, 'conversations.json');
-      if (fs.existsSync(prodConversations)) {
-        const content = fs.readFileSync(prodConversations, 'utf-8');
-        assert.ok(!content.includes('sk-test-restart-persistence'),
-          'Test secrets must not appear in production data files');
-        assert.ok(!content.includes('sk-ant-fake-credential'),
-          'Synthetic credentials must not appear in production data files');
-      }
+      // Verify production data/ cannot be touched (M0 WS-6). Instead of reading live files, assert that the
+      // live-data guard is active in this process (any read of content from, or write to, data/ throws)
+      // and that the sandbox is not the live directory. The runner additionally verifies that data/
+      // metadata is unchanged after every run.
+      const guard = (globalThis as any).__OFFICE_LIVE_DATA_GUARD__;
+      assert.ok(guard && typeof guard.isLive === 'function', 'Live-data guard must be active in test processes');
+      assert.equal(guard.isLive(dataDir), false, 'AGENT_DATA_DIR must not be the live data directory');
+      assert.equal(guard.isLive(path.join(dataDir, 'conversations.json')), false,
+        'Test conversations (including synthetic secrets) are persisted only in the sandbox');
     }
 
     // Verify CredentialStore key rotation works with synthetic key

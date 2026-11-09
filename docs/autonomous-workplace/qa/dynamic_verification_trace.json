@@ -1,0 +1,102 @@
+[
+  {
+    "scenario": "1. Colleague Conversation",
+    "agents": [
+      "dev-devon",
+      "qa-chloe"
+    ],
+    "initialState": "IDLE / WORKING",
+    "transition": "SOCIALIZING (handshake, mutual facing, speech bubble)",
+    "finalState": "RETURNING_TO_WORK -> WORKING",
+    "startedAt": "2026-11-08T17:00:28.305Z",
+    "completedAt": "2026-11-08T17:00:32.893Z",
+    "verifiedInBrowser": true
+  },
+  {
+    "scenario": "2. Tiki Bar Recreation & Release",
+    "agents": [
+      "lead-alex"
+    ],
+    "slotClaimed": "tiki-stool-1",
+    "initialState": "WORKING",
+    "transition": "AT_TIKI_BAR (slot claimed, beverage served)",
+    "finalState": "RETURNING_TO_WORK -> WORKING",
+    "startedAt": "2026-11-08T17:00:32.893Z",
+    "completedAt": "2026-11-08T17:00:34.924Z",
+    "verifiedInBrowser": true
+  },
+  {
+    "scenario": "3. Ocean Lounge & Campfire Gathering",
+    "agents": [
+      "res-leo"
+    ],
+    "slotClaimed": "lounge-bench-1",
+    "initialState": "IDLE",
+    "transition": "AT_LOUNGE (seated at picnic bench / campfire)",
+    "finalState": "RETURNING_TO_WORK -> IDLE",
+    "startedAt": "2026-11-08T17:00:34.924Z",
+    "completedAt": "2026-11-08T17:00:36.945Z",
+    "verifiedInBrowser": true
+  },
+  {
+    "scenario": "4. Beach Volleyball Match (6 Players, 3v3)",
+    "agents": [
+      "dev-devon",
+      "ops-mira",
+      "worker-designer",
+      "qa-chloe",
+      "res-zara",
+      "lead-marcus"
+    ],
+    "teamWest": [
+      "dev-devon",
+      "worker-designer",
+      "res-zara"
+    ],
+    "teamEast": [
+      "ops-mira",
+      "qa-chloe",
+      "lead-marcus"
+    ],
+    "ralliesServed": 3,
+    "startedAt": "2026-11-08T17:00:36.946Z",
+    "completedAt": "2026-11-08T17:00:43.914Z",
+    "verifiedInBrowser": true
+  },
+  {
+    "scenario": "5. Urgent Task Interrupts Recreation",
+    "agent": "lead-elena",
+    "initialState": "AT_LOUNGE",
+    "preemptingEvent": "P0 Zero-Day Incident assigned",
+    "finalState": "WORKING",
+    "startedAt": "2026-11-08T17:00:43.914Z",
+    "completedAt": "2026-11-08T17:00:46.963Z",
+    "verified": true
+  },
+  {
+    "scenario": "6. Meeting Interrupts Socializing",
+    "agents": [
+      "lead-alex",
+      "lead-marcus"
+    ],
+    "initialState": "SOCIALIZING",
+    "preemptingEvent": "Executive Meeting Started",
+    "finalState": "MEETING",
+    "startedAt": "2026-11-08T17:00:46.963Z",
+    "completedAt": "2026-11-08T17:00:50.499Z",
+    "verified": true
+  },
+  {
+    "scenario": "7. Meeting Concludes -> Desk Resumption",
+    "agents": [
+      "lead-alex",
+      "lead-marcus"
+    ],
+    "initialState": "MEETING",
+    "transitionEvent": "Meeting Concluded",
+    "finalState": "RETURNING_TO_WORK / IDLE / WORKING",
+    "startedAt": "2026-11-08T17:00:50.499Z",
+    "completedAt": "2026-11-08T17:00:53.037Z",
+    "verified": true
+  }
+]

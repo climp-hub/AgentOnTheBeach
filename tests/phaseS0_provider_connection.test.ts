@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -14,7 +15,23 @@ import { CredentialVault } from '../src/connection/CredentialVault';
 import { ProviderHealthMonitor } from '../src/connection/ProviderHealthMonitor';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 import http from 'http';
+import { execSync } from 'child_process';
+
+/**
+ * Independent ground truth for the Claude CLI's own OAuth session (e.g. claude.ai Pro).
+ * That session lives outside CredentialVault, so "no API key" does not imply "unauthenticated".
+ */
+function claudeCliLoggedIn(): boolean {
+  try {
+    const out = execSync('claude auth status', { timeout: 5000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const m = out.match(/\{[\s\S]*\}/);
+    return Boolean(m && JSON.parse(m[0]).loggedIn === true);
+  } catch {
+    return false;
+  }
+}
 
 test('Phase S.0: AI Provider Account Connection & Authentication Center', async (t) => {
   const manager = ProviderConnectionManager.getInstance();
@@ -85,11 +102,16 @@ test('Phase S.0: AI Provider Account Connection & Authentication Center', async 
     assert.equal(openAuth.authenticated, true, 'OpenCode free tier is functional without credentials');
     assert.equal(openAuth.authMethod, 'opencode_free_tier');
 
-    // Claude Code is unauthenticated by default in test sandbox
+    // Without an API key, Claude Code's state must match the CLI's own OAuth session exactly
     if (!process.env.ANTHROPIC_API_KEY) {
       const claudeAuth = await claude.checkAuthStatus();
-      assert.equal(claudeAuth.authenticated, false, 'Claude Code should report unauthenticated when no API key is provided');
-      assert.equal(claudeAuth.authMethod, 'none');
+      const cliLoggedIn = claudeCliLoggedIn();
+      assert.equal(claudeAuth.authenticated, cliLoggedIn, 'Claude Code auth state must match `claude auth status`');
+      if (cliLoggedIn) {
+        assert.notEqual(claudeAuth.authMethod, 'anthropic_api_key', 'CLI session must not be reported as an API key');
+      } else {
+        assert.equal(claudeAuth.authMethod, 'none');
+      }
     }
   });
 
@@ -228,9 +250,13 @@ test('Phase S.0: AI Provider Account Connection & Authentication Center', async 
     assert.equal(discRes.success, true);
     assert.equal(CredentialVault.hasCredential('claude_code'), false, 'Credentials must be wiped on disconnect');
 
-    // 3. Confirm auth status returns to unauthenticated
+    // 3. Vault credential is gone; any remaining auth can only be the CLI's own OAuth session
+    //    (tests never run `claude auth logout`, so that session is intentionally preserved)
     const postAuth = await claude.checkAuthStatus();
-    assert.equal(postAuth.authenticated, false);
+    assert.notEqual(postAuth.authMethod, 'anthropic_api_key', 'Revoked API key must no longer authenticate');
+    if (!process.env.ANTHROPIC_API_KEY) {
+      assert.equal(postAuth.authenticated, claudeCliLoggedIn(), 'Post-disconnect auth must match `claude auth status`');
+    }
   });
 
   // =========================================================================
@@ -259,7 +285,8 @@ test('Phase S.0: AI Provider Account Connection & Authentication Center', async 
   // =========================================================================
   await t.test('11. Server REST endpoints expose connection operations and security bounds', async () => {
     const engine = new OfficeEngine();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
     const port = (server.address() as any).port;
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -318,6 +345,7 @@ test('Phase S.0: AI Provider Account Connection & Authentication Center', async 
       const dataDisc = await resDiscOk.json();
       assert.equal(dataDisc.success, true);
     } finally {
+      restoreOfficeSession();
       server.close();
     }
   });

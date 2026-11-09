@@ -72,6 +72,16 @@ Pre-existing configurations and backup files (`*.pre_rea.bak`, `*.rea.backup`) h
 | **D-2** | [`better-sqlite3`](https://github.com/WiseLibs/better-sqlite3) | `13.0.3` | MIT | Native C++ SQLite Binding | `REJECTED` (Cloud Run) | Native C++ compilation and file locking incompatible with serverless Cloud Run. |
 | **E-1** | [`rea-agents`](https://github.com/morluto/rea) | `6.5.0` | MIT | MCP Reverse-Engineering | `INTEGRATED` (Dev) | Integrated across Antigravity, OpenCode, and Claude Code environments. |
 | **E-2** | [`pcap-parser`](https://github.com/nearinfinity/node-pcap-parser) | `0.2.1` | MIT | Pure JS Streaming PCAP Parser | `UNDER_REVIEW` | Candidate for SecOps offline packet capture analysis tool. |
+| **S-1** | [`yc-software/minecraft-agent-harness`](https://github.com/yc-software/minecraft-agent-harness) | `775d558689f5e4eaa0f1d0d7a320035190b1fce6` | MIT | Agent Runtime & Harness | `ADOPT PATTERN` | Adopt persistent agent session directories, continuous execution loop, per-agent Docker sandboxes, and shared work plans. |
+| **S-2** | [`Leonxlnx/taste-skill`](https://github.com/Leonxlnx/taste-skill) | `HEAD` | MIT | Frontend Design Intelligence | `APPROVED` | Adopt anti-slop frontend art direction, real product assets, and token discipline for UI/UX Designer role. |
+| **S-3** | [`vercel-labs/agent-skills`](https://github.com/vercel-labs/agent-skills) | `HEAD` | Apache-2.0 | Web Design & A11y Guidelines | `APPROVED` | Adopt automated web interface & accessibility evaluation with terse `file:line` reporting for QA Lead. |
+| **S-4** | [`VoltAgent/awesome-design-md`](https://github.com/VoltAgent/awesome-design-md) | `HEAD` | MIT | Design System Declarations | `INTEGRATED` | Established project-owned root `DESIGN.md` defining our 4 themes, tokens, spacing, and 3D visual invariants. |
+| **S-5** | [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `HEAD` | MIT | Offline Design Search Engine | `APPROVED` | Adopt local offline BM25 search (`search.py`) over 79+ UI styles and 119+ UX rules without external API calls. |
+| **S-6** | [`morluto/rea`](https://github.com/morluto/rea) | `6.5.0` | MIT | Reverse-Engineering MCP | `INTEGRATED` (Specialist) | Retained as isolated research capability for Research Lead; decoupled from core enterprise runtime. |
+| **S-7** | [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable) | `HEAD` | MIT | Design Heuristics & System | `INTEGRATED` | Established project-owned root `PRODUCT.md` and P0-P3 design critique rules for code reviews. |
+| **S-8** | [`dietrichgebert/ponytail`](https://github.com/dietrichgebert/ponytail) | `HEAD` | MIT | Engineering Discipline & YAGNI | `APPROVED` | Codified "lazy senior dev" standard: minimal-diff implementation, utility reuse, test coupling, and risk disclosures. |
+| **S-9** | [`nutlope/hallmark`](https://github.com/nutlope/hallmark) | `HEAD` | MIT | Visual Floor & Redesign Audit | `APPROVED` | Adopt "The Floor" constraints (CSS safety, design tokens) and behavior-preserving redesign audits for QA Lead. |
+| **S-10** | [`blader/humanizer`](https://github.com/blader/humanizer) | `HEAD` | MIT | Natural Report Prose | `APPROVED (CONSTRAINED)` | Adopt for executive summaries and public reports; strictly prohibited from modifying code, logs, or forensic evidence. |
 
 ---
 

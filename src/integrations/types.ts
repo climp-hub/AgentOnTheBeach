@@ -42,6 +42,49 @@ export interface DiscoveredModel {
   };
   available: boolean;
   lastDiscoveredAt: string;
+  /** Value passed to the provider CLI's model flag (e.g. Claude Code `--model sonnet`). */
+  cliSelector?: string;
+  aliases?: string[];
+  /** Why this model is listed as available (what was actually verified). */
+  availabilityEvidence?: string;
+}
+
+export type BillingMode = 'claude_subscription' | 'anthropic_api_key' | 'unknown';
+
+/** Per-model usage exactly as reported by the provider CLI (undefined = not reported). */
+export interface ModelUsageEntry {
+  modelId: string;
+  /** primary = the model that served the request; auxiliary = provider side requests (e.g. Claude Code's Haiku call). */
+  role: 'primary' | 'auxiliary';
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadInputTokens?: number;
+  cacheCreationInputTokens?: number;
+  /** Provider-reported per-model cost estimate (list-price equivalent), not a charge. */
+  reportedCostUsd?: number;
+}
+
+export interface ProviderUsageReport {
+  source: 'claude_code_cli_json';
+  /** Selection forwarded to the CLI; undefined means the CLI default was used. */
+  requestedModel?: string;
+  /** Model observed in execution metadata; undefined when the provider did not report it. */
+  executedModel?: string;
+  modelMismatch: boolean;
+  models: ModelUsageEntry[];
+  usageMetadataComplete: boolean;
+  estimate: {
+    totalCostUsd?: number;
+    basis: 'api_list_price_equivalent';
+    reportedBy: 'claude_code_total_cost_usd';
+  };
+  /** Actual provider charges are never observable from the CLI. */
+  billing: {
+    mode: BillingMode;
+    isActualProviderCharge: false;
+    actualChargeUsd: null;
+    note: string;
+  };
 }
 
 export interface IntegrationHealthResult {
@@ -76,6 +119,11 @@ export interface ExecutionOptions {
   modelId?: string;
   systemPrompt?: string;
   abortSignal?: AbortSignal;
+  /**
+   * Claude Code `--max-budget-usd`. Soft stop only: the CLI checks it after a turn
+   * completes, so a single request can exceed it (observed: $0.254 against $0.25).
+   */
+  maxBudgetUsd?: number;
 }
 
 export interface ExecutionResult {
@@ -92,6 +140,12 @@ export interface ExecutionResult {
   };
   estimatedCostCents?: number;
   isTruncated?: boolean;
+  /** Selection forwarded to the provider (Claude Code: --model value; undefined = CLI default). */
+  requestedModel?: string;
+  /** Structured provider usage, estimate and billing labels (Claude Code only). */
+  usage?: ProviderUsageReport;
+  /** How the run ended; distinguishes interrupted runs whose usage is unknown. */
+  outcome?: 'completed' | 'failed' | 'interrupted' | 'not_started';
 }
 
 export interface IIntegrationAdapter {

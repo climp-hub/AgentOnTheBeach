@@ -1,0 +1,923 @@
+--- /dev/null
++++ b/src/server/security.ts
+@@ -0,0 +1,211 @@
++/**
++ * HTTP and WebSocket access control for the Agent Office server (BUG-001, Batch A).
++ *
++ * - Loopback bind by default; a non-loopback HOST requires an explicit OFFICE_SESSION_TOKEN.
++ * - A per-process random session token protects every state-changing /api request
++ *   (X-Office-Token header) and every WebSocket connection (?token= query parameter).
++ * - Host allow-list (DNS-rebinding protection), Origin / Sec-Fetch-Site validation (CSRF),
++ *   and CORS limited to explicitly configured origins.
++ * - The served UI receives the token through a same-origin <meta> tag.
++ */
++import crypto from 'crypto';
++import type { IncomingMessage } from 'http';
++import type { Request, Response, NextFunction } from 'express';
++
++export const SESSION_TOKEN_HEADER = 'x-office-token';
++export const SESSION_TOKEN_QUERY_PARAM = 'token';
++export const SESSION_TOKEN_META_NAME = 'office-session-token';
++export const MIN_EXPLICIT_TOKEN_LENGTH = 32;
++
++const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
++
++export interface ServerSecurityConfig {
++  sessionToken: string;
++  allowedHostnames: Set<string>;
++  allowedHostPatterns: RegExp[];
++  allowedOrigins: Set<string>;
++}
++
++export interface ServerSecurityOptions {
++  sessionToken?: string;
++  allowedHosts?: string[];
++  allowedOrigins?: string[];
++}
++
++type Env = Record<string, string | undefined>;
++
++export function generateSessionToken(): string {
++  return crypto.randomBytes(32).toString('base64url');
++}
++
++export function isLoopbackHost(host: string): boolean {
++  const h = host.trim().toLowerCase().replace(/^\[/, '').replace(/\]$/, '');
++  return h === 'localhost' || h === '::1' || /^127(?:\.\d{1,3}){3}$/.test(h);
++}
++
++/**
++ * Resolves the interface to bind. Loopback unless HOST says otherwise; exposing the server
++ * beyond loopback is refused unless an explicit, sufficiently long OFFICE_SESSION_TOKEN is set.
++ */
++export function resolveBindHost(env: Env = process.env): { host: string; networkExposed: boolean } {
++  const host = (env.HOST || '').trim() || '127.0.0.1';
++  if (isLoopbackHost(host)) {
++    return { host, networkExposed: false };
++  }
++  const token = env.OFFICE_SESSION_TOKEN || '';
++  if (token.length < MIN_EXPLICIT_TOKEN_LENGTH) {
++    throw new Error(
++      `Refusing to bind to non-loopback HOST "${host}": network exposure requires an explicit ` +
++      `OFFICE_SESSION_TOKEN of at least ${MIN_EXPLICIT_TOKEN_LENGTH} characters ` +
++      `(and OFFICE_ALLOWED_HOSTS listing the host names clients will use).`
++    );
++  }
++  return { host, networkExposed: true };
++}
++
++function splitList(value: string | undefined): string[] {
++  return (value || '').split(',').map(s => s.trim()).filter(Boolean);
++}
++
++function escapeRegExp(s: string): string {
++  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
++}
++
++export function buildSecurityConfig(options: ServerSecurityOptions = {}, env: Env = process.env): ServerSecurityConfig {
++  const explicitToken = options.sessionToken || env.OFFICE_SESSION_TOKEN;
++  const sessionToken = explicitToken && explicitToken.length > 0 ? explicitToken : generateSessionToken();
++
++  const allowedHostnames = new Set<string>(['localhost', '127.0.0.1', '::1']);
++  for (const h of [...splitList(env.OFFICE_ALLOWED_HOSTS), ...(options.allowedHosts || [])]) {
++    allowedHostnames.add(h.toLowerCase());
++  }
++  const bindHost = (env.HOST || '').trim().toLowerCase();
++  if (bindHost && bindHost !== '0.0.0.0' && bindHost !== '::') {
++    allowedHostnames.add(bindHost);
++  }
++
++  // GitHub Codespaces port forwarding: <codespace-name>-<port>.<forwarding domain>
++  const allowedHostPatterns: RegExp[] = [];
++  if (env.CODESPACE_NAME && env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) {
++    allowedHostPatterns.push(new RegExp(
++      `^${escapeRegExp(env.CODESPACE_NAME.toLowerCase())}-\\d+\\.${escapeRegExp(env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN.toLowerCase())}$`
++    ));
++  }
++
++  const allowedOrigins = new Set<string>([...splitList(env.OFFICE_ALLOWED_ORIGINS), ...(options.allowedOrigins || [])]);
++
++  return { sessionToken, allowedHostnames, allowedHostPatterns, allowedOrigins };
++}
++
++/** Host header without port; handles bracketed IPv6 literals. */
++export function hostnameFromHostHeader(hostHeader: string | undefined): string | null {
++  if (!hostHeader) return null;
++  const value = hostHeader.trim().toLowerCase();
++  if (value.startsWith('[')) {
++    const end = value.indexOf(']');
++    return end > 0 ? value.slice(1, end) : null;
++  }
++  const colon = value.lastIndexOf(':');
++  return colon >= 0 ? value.slice(0, colon) : value;
++}
++
++export function isHostAllowed(hostHeader: string | undefined, config: ServerSecurityConfig): boolean {
++  const hostname = hostnameFromHostHeader(hostHeader);
++  if (!hostname) return false;
++  if (config.allowedHostnames.has(hostname)) return true;
++  return config.allowedHostPatterns.some(re => re.test(hostname));
++}
++
++/** An Origin is acceptable when it is absent, same-origin with the Host header, or explicitly allowed. */
++export function isOriginAllowed(origin: string | undefined, hostHeader: string | undefined, config: ServerSecurityConfig): boolean {
++  if (origin === undefined) return true;
++  if (config.allowedOrigins.has(origin)) return true;
++  try {
++    const parsed = new URL(origin);
++    return Boolean(hostHeader) && parsed.host.toLowerCase() === String(hostHeader).trim().toLowerCase();
++  } catch {
++    return false;
++  }
++}
++
++export function tokensMatch(provided: unknown, expected: string): boolean {
++  if (typeof provided !== 'string' || provided.length === 0 || !expected) return false;
++  const a = crypto.createHash('sha256').update(provided).digest();
++  const b = crypto.createHash('sha256').update(expected).digest();
++  return crypto.timingSafeEqual(a, b);
++}
++
++/**
++ * Express middleware: Host allow-list for every request; Origin, fetch-metadata and token
++ * checks for state-changing /api requests.
++ */
++export function createHttpAccessControl(config: ServerSecurityConfig) {
++  return (req: Request, res: Response, next: NextFunction) => {
++    if (!isHostAllowed(req.headers.host, config)) {
++      return res.status(403).json({ success: false, error: 'Forbidden: Host header not allowed.' });
++    }
++
++    if (SAFE_METHODS.has(req.method.toUpperCase()) || !req.path.startsWith('/api/')) {
++      return next();
++    }
++
++    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
++    if (!isOriginAllowed(origin, req.headers.host, config)) {
++      return res.status(403).json({ success: false, error: 'Forbidden: cross-origin request rejected.' });
++    }
++    const fetchSite = req.headers['sec-fetch-site'];
++    if (fetchSite === 'cross-site' && !(origin && config.allowedOrigins.has(origin))) {
++      return res.status(403).json({ success: false, error: 'Forbidden: cross-site request rejected.' });
++    }
++
++    if (!tokensMatch(req.headers[SESSION_TOKEN_HEADER], config.sessionToken)) {
++      return res.status(401).json({
++        success: false,
++        error: 'Unauthorized: a valid X-Office-Token session token is required for this request.'
++      });
++    }
++    next();
++  };
++}
++
++/** CORS: only explicitly configured origins are granted; nothing is granted by default. */
++export function corsOriginCallback(config: ServerSecurityConfig) {
++  return (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
++    callback(null, Boolean(origin && config.allowedOrigins.has(origin)));
++  };
++}
++
++/** ws `verifyClient`: Host allow-list, Origin validation and session token. */
++export function verifyWebSocketClient(config: ServerSecurityConfig) {
++  return (
++    info: { origin: string; secure: boolean; req: IncomingMessage },
++    callback: (result: boolean, code?: number, message?: string) => void
++  ) => {
++    const req = info.req;
++    if (!isHostAllowed(req.headers.host, config)) {
++      return callback(false, 403, 'Host not allowed');
++    }
++    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
++    if (!isOriginAllowed(origin, req.headers.host, config)) {
++      return callback(false, 403, 'Origin not allowed');
++    }
++    let provided: string | null = null;
++    try {
++      provided = new URL(req.url || '/', 'http://localhost').searchParams.get(SESSION_TOKEN_QUERY_PARAM);
++    } catch {}
++    if (!tokensMatch(provided, config.sessionToken)) {
++      return callback(false, 401, 'Unauthorized');
++    }
++    callback(true);
++  };
++}
++
++/** Inserts the session token meta tag directly after the opening <head> tag. */
++export function injectSessionTokenMeta(html: string, token: string): string {
++  const safeToken = token.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
++  const meta = `<meta name="${SESSION_TOKEN_META_NAME}" content="${safeToken}">`;
++  const match = /<head[^>]*>/i.exec(html);
++  if (!match) return meta + html;
++  const at = match.index + match[0].length;
++  return `${html.slice(0, at)}\n  ${meta}${html.slice(at)}`;
++}
+--- a/src/server/server.ts
++++ b/src/server/server.ts
+@@ -18,19 +18,41 @@
+ import { AuthTerminalService } from '../connection/AuthTerminalService';
+ import { AuthTerminalAction } from '../connection/types';
+ import { DesignIntelligenceService } from '../design/DesignIntelligenceService';
++import {
++  ServerSecurityOptions,
++  buildSecurityConfig,
++  createHttpAccessControl,
++  corsOriginCallback,
++  verifyWebSocketClient,
++  injectSessionTokenMeta
++} from './security';
+ 
+ import path from 'path';
+ import fs from 'fs';
+ 
+-export function createServer(engine: OfficeEngine) {
++export function createServer(engine: OfficeEngine, securityOptions: ServerSecurityOptions = {}) {
+   const app = express();
+-  app.use(cors());
++  // BUG-001: Host allow-list, Origin/CSRF validation and session-token auth for state-changing requests.
++  const security = buildSecurityConfig(securityOptions);
++  app.use(createHttpAccessControl(security));
++  app.use(cors({ origin: corsOriginCallback(security) }));
+   app.use(express.json());
+ 
+   const publicDir = fs.existsSync(path.join(process.cwd(), 'public'))
+     ? path.join(process.cwd(), 'public')
+     : path.resolve(__dirname, '../../public');
+-  app.use(express.static(publicDir));
++
++  // The UI receives the session token same-origin via a meta tag; never cached.
++  app.get(['/', '/index.html'], async (_req: Request, res: Response) => {
++    try {
++      const html = await fs.promises.readFile(path.join(publicDir, 'index.html'), 'utf-8');
++      res.set('Cache-Control', 'no-store');
++      res.type('html').send(injectSessionTokenMeta(html, security.sessionToken));
++    } catch (err: any) {
++      res.status(500).json({ success: false, error: 'Failed to load UI' });
++    }
++  });
++  app.use(express.static(publicDir, { index: false }));
+ 
+   // Production security & authorization guard for sensitive operations
+   const requireAdminAuth = (req: Request, res: Response, next: () => void) => {
+@@ -49,7 +71,7 @@
+   };
+ 
+   const server = http.createServer(app);
+-  const wss = new WebSocketServer({ server, path: '/ws' });
++  const wss = new WebSocketServer({ server, path: '/ws', verifyClient: verifyWebSocketClient(security) });
+   const wsManager = new OfficeWebSocketManager(wss, engine);
+ 
+   // Hook interactive authentication terminal streaming to WebSocket clients
+@@ -2237,5 +2259,5 @@
+     }
+   });
+ 
+-  return { app, server, wsManager };
++  return { app, server, wsManager, sessionToken: security.sessionToken };
+ }
+--- a/src/cli/commands.ts
++++ b/src/cli/commands.ts
+@@ -3,6 +3,7 @@
+ import { OfficeEngine } from '../core/OfficeEngine';
+ import { InteractiveCLI } from './interactive';
+ import { createServer } from '../server/server';
++import { resolveBindHost } from '../server/security';
+ import { Department } from '../core/types';
+ 
+ export function setupCommands(engine: OfficeEngine): Command {
+@@ -18,7 +19,7 @@
+     .action(async () => {
+       if (process.env.PORT || process.env.NODE_ENV === 'production' || !process.stdin.isTTY) {
+         const port = parseInt(process.env.PORT || '3000', 10);
+-        const host = process.env.HOST || '0.0.0.0';
++        const { host } = resolveBindHost(process.env);
+         const { server } = createServer(engine);
+         server.listen(port, host, () => {
+           console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://${host}:${port}`));
+@@ -82,7 +83,7 @@
+     .option('-p, --port <port>', 'Port number', process.env.PORT || '3000')
+     .action((options) => {
+       const port = parseInt(options.port, 10) || parseInt(process.env.PORT || '3000', 10);
+-      const host = process.env.HOST || '0.0.0.0';
++      const { host } = resolveBindHost(process.env);
+       const { server } = createServer(engine);
+       server.listen(port, host, () => {
+         console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://${host}:${port}`));
+--- a/src/cli/interactive.ts
++++ b/src/cli/interactive.ts
+@@ -2,6 +2,7 @@
+ import chalk from 'chalk';
+ import Table from 'cli-table3';
+ import { OfficeEngine } from '../core/OfficeEngine';
++import { resolveBindHost } from '../server/security';
+ import { BANNER, formatBadge, formatStatus } from './ascii';
+ import { Department, TaskPriority } from '../core/types';
+ 
+@@ -318,8 +319,9 @@
+ 
+     const { server } = createServer(this.engine);
+     const p = parseInt(port, 10) || 3000;
++    const { host } = resolveBindHost(process.env);
+ 
+-    server.listen(p, () => {
++    server.listen(p, host, () => {
+       console.log(chalk.bold.green(`\n🚀 Agent Office API & WebSocket Server active on http://localhost:${p}`));
+       console.log(chalk.cyan(`   REST API:      http://localhost:${p}/api/status`));
+       console.log(chalk.cyan(`   Org Hierarchy: http://localhost:${p}/api/org`));
+--- a/public/index.html
++++ b/public/index.html
+@@ -4,6 +4,29 @@
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>Agent Office on the Beach — 3D Autonomous HQ</title>
++  <script>
++    /* BUG-001: attach the per-process session token (served same-origin in a meta tag) to every
++       same-origin API request. Cross-origin requests never receive the token. */
++    (function () {
++      var meta = document.querySelector('meta[name="office-session-token"]');
++      var token = meta ? meta.getAttribute('content') : '';
++      window.__OFFICE_SESSION_TOKEN__ = token || '';
++      if (!token || !window.fetch) return;
++      var originalFetch = window.fetch.bind(window);
++      window.fetch = function (input, init) {
++        try {
++          var url = new URL(typeof input === 'string' ? input : (input && input.url) || String(input), window.location.href);
++          if (url.origin === window.location.origin) {
++            init = Object.assign({}, init);
++            var headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
++            headers.set('X-Office-Token', token);
++            init.headers = headers;
++          }
++        } catch (e) { /* fall through with the original request */ }
++        return originalFetch(input, init);
++      };
++    })();
++  </script>
+   <!-- Three.js and OrbitControls (Local Bundled Assets) -->
+   <script src="/vendor/three.min.js"></script>
+   <script src="/vendor/OrbitControls.js"></script>
+@@ -7238,7 +7261,7 @@
+ 
+     /* WebSocket Live Stream Connection */
+     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+-    const wsUrl = `${protocol}//${window.location.host}/ws`;
++    const wsUrl = `${protocol}//${window.location.host}/ws?token=${encodeURIComponent(window.__OFFICE_SESSION_TOKEN__ || '')}`;
+     let ws;
+ 
+     /* Phase N: Telemetry Event Stream Categorization, Deduplication & Filtering */
+--- /dev/null
++++ b/tests/phaseAuditA_BUG001_api_auth.test.ts
+@@ -0,0 +1,197 @@
++/**
++ * Batch A regression suite: BUG-001 (P0)
++ * API and WebSocket are unauthenticated, bound to 0.0.0.0, and serve CORS '*'.
++ *
++ * Contract under test (D1 + D2 approved 2026-11-08):
++ *  - Default bind host is loopback. A non-loopback HOST requires an explicit OFFICE_SESSION_TOKEN.
++ *  - A cryptographically random per-process session token protects every state-changing /api
++ *    request (X-Office-Token header) and every WebSocket connection (?token=).
++ *  - Cross-origin requests are rejected (Origin validation / CSRF), CORS no longer answers '*',
++ *    and unknown Host headers are rejected (DNS-rebinding protection).
++ *  - The served UI receives the token same-origin, so legitimate workflows keep working.
++ */
++import { test } from 'node:test';
++import assert from 'node:assert';
++import WebSocket from 'ws';
++import { OfficeEngine } from '../src/core/OfficeEngine';
++import { createServer } from '../src/server/server';
++
++const EVIL_ORIGIN = 'https://evil.example';
++
++function wsOpen(url: string, headers: Record<string, string> = {}): Promise<{ opened: boolean; firstMessage?: any; status?: number }> {
++  return new Promise((resolve) => {
++    const ws = new WebSocket(url, { headers });
++    const timer = setTimeout(() => { try { ws.terminate(); } catch {} resolve({ opened: false }); }, 3000);
++    ws.on('unexpected-response', (_req, res) => { clearTimeout(timer); resolve({ opened: false, status: res.statusCode }); });
++    ws.on('error', () => { clearTimeout(timer); resolve({ opened: false }); });
++    ws.on('message', (raw) => {
++      clearTimeout(timer);
++      let msg: any;
++      try { msg = JSON.parse(raw.toString()); } catch {}
++      ws.close();
++      resolve({ opened: true, firstMessage: msg });
++    });
++  });
++}
++
++test('Batch A — BUG-001: authenticated, same-origin, loopback-by-default API and WebSocket', async (t) => {
++  const engine = new OfficeEngine();
++  const created: any = createServer(engine);
++  const { server } = created;
++  const token: string = created.sessionToken;
++  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
++  const port = (server.address() as any).port;
++  const base = `http://127.0.0.1:${port}`;
++  const rawFetch = globalThis.fetch;
++
++  try {
++    await t.test('1. createServer issues a cryptographically random per-process session token', () => {
++      assert.strictEqual(typeof token, 'string', 'createServer must return sessionToken');
++      assert.ok(token.length >= 32, 'session token must carry at least 32 characters of entropy encoding');
++      const otherEngine = new OfficeEngine();
++      const other: any = createServer(otherEngine);
++      try {
++        assert.notStrictEqual(other.sessionToken, token, 'each server instance must get a fresh token');
++      } finally {
++        otherEngine.stop();
++        other.server.close();
++      }
++    });
++
++    await t.test('2. Foreign-origin CORS preflight is not granted', async () => {
++      const res = await rawFetch(`${base}/api/engagements`, {
++        method: 'OPTIONS',
++        headers: { Origin: EVIL_ORIGIN, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type,x-office-token' }
++      });
++      const acao = res.headers.get('access-control-allow-origin');
++      assert.ok(acao !== '*' && acao !== EVIL_ORIGIN, `preflight must not allow foreign origin (got ACAO=${acao})`);
++    });
++
++    await t.test('3. State-changing request without a token is rejected with 401 and has no effect', async () => {
++      const before = await (await rawFetch(`${base}/api/engagements`)).json();
++      const res = await rawFetch(`${base}/api/engagements`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ name: 'bug001-no-token', clientName: 'audit' })
++      });
++      assert.strictEqual(res.status, 401);
++      const after = await (await rawFetch(`${base}/api/engagements`)).json();
++      assert.strictEqual(after.engagements.length, before.engagements.length, 'rejected request must not create data');
++    });
++
++    await t.test('4. A wrong token is rejected with 401', async () => {
++      const res = await rawFetch(`${base}/api/tasks`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', 'X-Office-Token': 'wrong-token-value-wrong-token-value-00' },
++        body: JSON.stringify({ title: 'bug001-wrong-token', department: 'Engineering & Automation' })
++      });
++      assert.strictEqual(res.status, 401);
++    });
++
++    await t.test('5. Correct token from the same origin is accepted (legitimate workflow preserved)', async () => {
++      const res = await rawFetch(`${base}/api/engagements`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', 'X-Office-Token': token, Origin: base },
++        body: JSON.stringify({ name: 'bug001-authorized', clientName: 'audit' })
++      });
++      assert.strictEqual(res.status, 201);
++    });
++
++    await t.test('6. Correct token but foreign Origin is rejected with 403 (CSRF / Origin validation)', async () => {
++      const res = await rawFetch(`${base}/api/engagements`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', 'X-Office-Token': String(token), Origin: EVIL_ORIGIN },
++        body: JSON.stringify({ name: 'bug001-cross-origin', clientName: 'audit' })
++      });
++      assert.strictEqual(res.status, 403);
++    });
++
++    await t.test('7. Cross-site fetch metadata is rejected with 403', async () => {
++      const res = await rawFetch(`${base}/api/engagements`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', 'X-Office-Token': String(token), 'Sec-Fetch-Site': 'cross-site' },
++        body: JSON.stringify({ name: 'bug001-cross-site', clientName: 'audit' })
++      });
++      assert.strictEqual(res.status, 403);
++    });
++
++    await t.test('8. Unknown Host header is rejected (DNS-rebinding protection) and leaks no token', async () => {
++      const http = await import('http');
++      const result = await new Promise<{ status: number; body: string }>((resolve, reject) => {
++        const req = http.request({ host: '127.0.0.1', port, path: '/', method: 'GET', headers: { Host: `rebind.evil.example:${port}` } }, (res) => {
++          let body = '';
++          res.on('data', (c) => (body += c));
++          res.on('end', () => resolve({ status: res.statusCode || 0, body }));
++        });
++        req.on('error', reject);
++        req.end();
++      });
++      assert.ok(result.status === 403 || result.status === 421, `unknown Host must be rejected (got ${result.status})`);
++      assert.ok(!token || !result.body.includes(token), 'rejected response must not contain the session token');
++    });
++
++    await t.test('9. The served UI (same origin) receives the token; the response is not cacheable', async () => {
++      const res = await rawFetch(`${base}/`);
++      assert.strictEqual(res.status, 200);
++      const html = await res.text();
++      assert.ok(html.includes(`<meta name="office-session-token" content="${token}">`), 'index must embed the session token meta tag');
++      assert.match(String(res.headers.get('cache-control')), /no-store/);
++      const direct = await rawFetch(`${base}/index.html`);
++      assert.ok((await direct.text()).includes('name="office-session-token"'), '/index.html must not bypass token injection');
++    });
++
++    await t.test('10. Every state-changing /api route rejects requests without a token', async () => {
++      const app = created.app;
++      const stack: any[] = (app.router && app.router.stack) || (app._router && app._router.stack) || [];
++      const routes: Array<{ method: string; path: string }> = [];
++      for (const layer of stack) {
++        const r = layer.route;
++        if (!r || typeof r.path !== 'string' || !r.path.startsWith('/api/')) continue;
++        for (const m of Object.keys(r.methods || {})) {
++          const method = m.toUpperCase();
++          if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS' || method === '_ALL') continue;
++          routes.push({ method, path: r.path.replace(/:[A-Za-z_]+/g, 'audit-x') });
++        }
++      }
++      assert.ok(routes.length >= 50, `expected the full mutating route table, found ${routes.length}`);
++      const unprotected: string[] = [];
++      for (const r of routes) {
++        const res = await rawFetch(`${base}${r.path}`, {
++          method: r.method,
++          headers: { 'Content-Type': 'application/json' },
++          body: '{}',
++          signal: AbortSignal.timeout(5000)
++        }).catch(() => null);
++        if (!res || res.status !== 401) unprotected.push(`${r.method} ${r.path} -> ${res ? res.status : 'timeout'}`);
++      }
++      assert.deepStrictEqual(unprotected, [], `routes reachable without a token:\n${unprotected.join('\n')}`);
++    });
++
++    await t.test('11. WebSocket requires the token and a same-origin (or absent) Origin', async () => {
++      const wsBase = `ws://127.0.0.1:${port}/ws`;
++      const noToken = await wsOpen(wsBase);
++      assert.strictEqual(noToken.opened, false, 'WS without token must be refused');
++      const badToken = await wsOpen(`${wsBase}?token=wrong-token-value-wrong-token-value-00`);
++      assert.strictEqual(badToken.opened, false, 'WS with a wrong token must be refused');
++      const foreign = await wsOpen(`${wsBase}?token=${encodeURIComponent(String(token))}`, { Origin: EVIL_ORIGIN });
++      assert.strictEqual(foreign.opened, false, 'WS from a foreign Origin must be refused even with the token');
++      const ok = await wsOpen(`${wsBase}?token=${encodeURIComponent(String(token))}`, { Origin: base });
++      assert.strictEqual(ok.opened, true, 'same-origin WS with the token must connect');
++      assert.strictEqual(ok.firstMessage?.type, 'connected');
++    });
++
++    await t.test('12. Default bind host is loopback; network exposure requires an explicit token', async () => {
++      const security: any = await import('../src/server/security');
++      assert.strictEqual(security.resolveBindHost({}).host, '127.0.0.1');
++      assert.strictEqual(security.resolveBindHost({ HOST: 'localhost' }).host, 'localhost');
++      assert.throws(() => security.resolveBindHost({ HOST: '0.0.0.0' }), /OFFICE_SESSION_TOKEN/);
++      assert.throws(() => security.resolveBindHost({ HOST: '0.0.0.0', OFFICE_SESSION_TOKEN: 'too-short' }), /OFFICE_SESSION_TOKEN/);
++      const exposed = security.resolveBindHost({ HOST: '0.0.0.0', OFFICE_SESSION_TOKEN: 'x'.repeat(40) });
++      assert.strictEqual(exposed.host, '0.0.0.0');
++      assert.strictEqual(exposed.networkExposed, true);
++    });
++  } finally {
++    engine.stop();
++    server.close();
++  }
++});
+--- /dev/null
++++ b/tests/helpers/officeSession.ts
+@@ -0,0 +1,34 @@
++/**
++ * Test helper for BUG-001 (Batch A): the server now requires the per-process session token
++ * (X-Office-Token) on state-changing /api requests. Suites that exercise the REST API as the
++ * legitimate UI would attach the token returned by createServer().
++ *
++ * Only requests addressed to the given test server (loopback host + its port) receive the
++ * header; every other request is sent unchanged. Assertions are not affected.
++ */
++import type { Server } from 'http';
++
++export function installOfficeSession(server: Server, sessionToken: string): () => void {
++  const originalFetch = globalThis.fetch;
++  const loopback = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
++
++  globalThis.fetch = ((input: any, init?: any) => {
++    try {
++      const address = server.address();
++      const port = address && typeof address === 'object' ? String(address.port) : '';
++      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
++      if (port && loopback.has(url.hostname) && url.port === port) {
++        const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
++        headers.set('X-Office-Token', sessionToken);
++        init = { ...(init || {}), headers };
++      }
++    } catch {
++      // Unparseable input: pass through unchanged.
++    }
++    return originalFetch(input, init);
++  }) as typeof fetch;
++
++  return () => {
++    globalThis.fetch = originalFetch;
++  };
++}
+--- a/tests/phaseD_delegation.test.ts
++++ b/tests/phaseD_delegation.test.ts
+@@ -7,6 +7,7 @@
+ import { WorkerAgent } from '../src/agents/WorkerAgent';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ import { SecurityEngagement } from '../src/core/types';
+ 
+ test('Phase D: Department Operations, Delegation & Task Dependencies', async (t) => {
+@@ -230,7 +231,8 @@
+   await t.test('5. REST APIs for delegation, dependency check, and status update', async () => {
+     const engine = new OfficeEngine();
+     engine.stopAutonomousSocialLoop();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+ 
+     await new Promise<void>((resolve) => server.listen(0, resolve));
+     const addr = server.address() as any;
+@@ -300,6 +302,7 @@
+       const depData2: any = await depRes2.json();
+       assert.equal(depData2.dependencies.satisfied, true);
+     } finally {
++      restoreOfficeSession();
+       await new Promise<void>((resolve) => server.close(() => resolve()));
+     }
+   });
+--- a/tests/phaseE_execution.test.ts
++++ b/tests/phaseE_execution.test.ts
+@@ -12,6 +12,7 @@
+ import { ToolExecutionService } from '../src/core/ToolExecutionService';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ 
+ test('Phase E: Real Tool Execution, Scope Authorization & Attributable Records', async (t) => {
+   const bus = new EventEmitter();
+@@ -219,7 +220,8 @@
+   await t.test('6. REST APIs for tool listing, execution, and telemetry history', async () => {
+     const engine = new OfficeEngine();
+     engine.stopAutonomousSocialLoop();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+ 
+     await new Promise<void>((resolve) => server.listen(0, resolve));
+     const addr = server.address() as any;
+@@ -264,6 +266,7 @@
+       const singleData: any = await singleRes.json();
+       assert.equal(singleData.execution.id, execId);
+     } finally {
++      restoreOfficeSession();
+       await new Promise<void>((resolve) => server.close(() => resolve()));
+     }
+   });
+--- a/tests/phaseF_reporting.test.ts
++++ b/tests/phaseF_reporting.test.ts
+@@ -8,6 +8,7 @@
+ import { FindingsService } from '../src/core/FindingsService';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ 
+ test('Phase F: Independent Quality Assurance & Formal Reporting', async (t) => {
+   const bus = new EventEmitter();
+@@ -187,7 +188,8 @@
+   await t.test('4. REST APIs for findings management, peer review, and report generation', async () => {
+     const engine = new OfficeEngine();
+     engine.stopAutonomousSocialLoop();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+ 
+     await new Promise<void>((resolve) => server.listen(0, resolve));
+     const addr = server.address() as any;
+@@ -272,6 +274,7 @@
+       const getReportData: any = await getReportRes.json();
+       assert.ok(getReportData.markdown.includes('JWT Token Weak Signature Algorithm'));
+     } finally {
++      restoreOfficeSession();
+       await new Promise<void>((resolve) => server.close(() => resolve()));
+     }
+   });
+--- a/tests/phaseG_operations.test.ts
++++ b/tests/phaseG_operations.test.ts
+@@ -3,6 +3,7 @@
+ import { EventEmitter } from 'events';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ 
+ test('Phase G: Autonomous Company Coordination & Executive Daily Operations', async (t) => {
+   const bus = new EventEmitter();
+@@ -113,7 +114,8 @@
+   await t.test('4. REST APIs for Executive Control, Proposals, and Telemetry', async () => {
+     const engine = new OfficeEngine();
+     engine.stopAutonomousSocialLoop();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+ 
+     await new Promise<void>((resolve) => server.listen(0, resolve));
+     const addr = server.address() as any;
+@@ -148,6 +150,7 @@
+       assert.equal(chatData.success, true);
+       assert.ok(chatData.speech.length > 20);
+     } finally {
++      restoreOfficeSession();
+       await new Promise<void>((resolve) => server.close(() => resolve()));
+     }
+   });
+--- a/tests/phaseK_command_center_integrations.test.ts
++++ b/tests/phaseK_command_center_integrations.test.ts
+@@ -5,6 +5,7 @@
+ import path from 'path';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ import { OpenCodeAdapter } from '../src/integrations/OpenCodeAdapter';
+ import { ClaudeCodeAdapter } from '../src/integrations/ClaudeCodeAdapter';
+ import { OmniRouterGatewayAdapter } from '../src/integrations/OmniRouterGatewayAdapter';
+@@ -274,7 +275,8 @@
+   await t.test('10. Command center data contracts: system readiness, attributable work, attention tasks, and budgets', async () => {
+     const engine = new OfficeEngine();
+     engine.stopAutonomousSocialLoop();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+     const port = (server.address() as any).port;
+     const baseUrl = `http://127.0.0.1:${port}`;
+@@ -337,6 +339,7 @@
+       assert.equal(assignData.success, true);
+       assert.equal(assignData.assignment.preferredModelId, 'opencode-free');
+     } finally {
++      restoreOfficeSession();
+       server.close();
+     }
+   });
+--- a/tests/phaseL2_1_visual_qa.test.ts
++++ b/tests/phaseL2_1_visual_qa.test.ts
+@@ -15,6 +15,7 @@
+ } from '../src/character';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ import { AgentProfile } from '../src/core/types';
+ 
+ test('Phase L2.1: Visual QA & First-Person Experience Polish', async (t) => {
+@@ -245,7 +246,8 @@
+   // ===========================================================================
+   await t.test('Workflow 6: Open assistant conversation, send request, close overlay, and verify non-teleporting camera', async () => {
+     const engine = new OfficeEngine();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+     const port = (server.address() as any).port;
+     const baseUrl = `http://127.0.0.1:${port}`;
+@@ -290,6 +292,7 @@
+       controller.disable();
+       controller.dispose();
+     } finally {
++      restoreOfficeSession();
+       server.close();
+     }
+   });
+--- a/tests/phaseQ2_secure_runtime_auth.test.ts
++++ b/tests/phaseQ2_secure_runtime_auth.test.ts
+@@ -12,6 +12,7 @@
+ import { TaskBoard } from '../src/core/TaskBoard';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ 
+ // Ensure complete test data isolation so persistent data/*.json is never mutated or touched
+@@ -447,7 +448,8 @@
+ 
+   await t.test('18. Server API enforces executive authorization for unblocking and status updates', async () => {
+     const engine = new OfficeEngine();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+     await new Promise<void>(resolve => server.listen(0, resolve));
+     const port = (server.address() as any).port;
+     const baseUrl = `http://127.0.0.1:${port}`;
+@@ -511,6 +513,7 @@
+       assert.match(review.feedback, /\[EXECUTIVE OVERRIDE\]/);
+       assert.match(review.feedback, /HUMAN_BOSS/);
+     } finally {
++      restoreOfficeSession();
+       await new Promise<void>(resolve => server.close(() => resolve()));
+     }
+   });
+--- a/tests/phaseR_continuous_learning.test.ts
++++ b/tests/phaseR_continuous_learning.test.ts
+@@ -18,6 +18,7 @@
+ import { SkillRegistry } from '../src/skills/SkillRegistry';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ import { PersistenceConfig } from '../src/core/PersistenceConfig';
+ import { SkillDefinition } from '../src/skills/types';
+ 
+@@ -536,7 +537,8 @@
+ 
+   await t.test('12. End-to-End Continuous Learning Lifecycle Sweep & Server APIs', async () => {
+     const engine = new OfficeEngine();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+     await new Promise<void>(resolve => server.listen(0, resolve));
+     const port = (server.address() as any).port;
+     const baseUrl = `http://127.0.0.1:${port}`;
+@@ -586,6 +588,7 @@
+       assert.strictEqual(auditJson.success, true);
+       assert.ok(Array.isArray(auditJson.audit));
+     } finally {
++      restoreOfficeSession();
+       await new Promise<void>(resolve => server.close(() => resolve()));
+     }
+   });
+--- a/tests/phaseS0_provider_connection.test.ts
++++ b/tests/phaseS0_provider_connection.test.ts
+@@ -14,6 +14,7 @@
+ import { ProviderHealthMonitor } from '../src/connection/ProviderHealthMonitor';
+ import { OfficeEngine } from '../src/core/OfficeEngine';
+ import { createServer } from '../src/server/server';
++import { installOfficeSession } from './helpers/officeSession';
+ import http from 'http';
+ import { execSync } from 'child_process';
+ 
+@@ -283,7 +284,8 @@
+   // =========================================================================
+   await t.test('11. Server REST endpoints expose connection operations and security bounds', async () => {
+     const engine = new OfficeEngine();
+-    const { server } = createServer(engine);
++    const { server, sessionToken } = createServer(engine);
++    const restoreOfficeSession = installOfficeSession(server, sessionToken);
+     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+     const port = (server.address() as any).port;
+     const baseUrl = `http://127.0.0.1:${port}`;
+@@ -342,6 +344,7 @@
+       const dataDisc = await resDiscOk.json();
+       assert.equal(dataDisc.success, true);
+     } finally {
++      restoreOfficeSession();
+       server.close();
+     }
+   });
+--- a/tests/phaseM1_live_verification.test.ts
++++ b/tests/phaseM1_live_verification.test.ts
+@@ -196,10 +196,10 @@
+   });
+ 
+   await t.test('7. Real-time WebSocket connection, event broadcast, disconnect, and state resync', async () => {
+-    const { server, wsManager } = createServer(engine);
++    const { server, wsManager, sessionToken } = createServer(engine);
+     await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+     const port = (server.address() as any).port;
+-    const wsUrl = `ws://127.0.0.1:${port}/ws`;
++    const wsUrl = `ws://127.0.0.1:${port}/ws?token=${encodeURIComponent(sessionToken)}`;
+     const httpUrl = `http://127.0.0.1:${port}`;
+ 
+     try {
+--- a/tests/visual/lib/safeQaEnvironment.mjs
++++ b/tests/visual/lib/safeQaEnvironment.mjs
+@@ -9,6 +9,7 @@
+  *  - server bound to 127.0.0.1; server and Chromium run in their own process groups and are
+  *    killed, with every temp directory removed, when the calling process exits.
+  */
++import crypto from 'node:crypto';
+ import { spawn } from 'node:child_process';
+ import { createRequire } from 'node:module';
+ import fs from 'node:fs';
+@@ -40,6 +41,11 @@
+   return fs.readdirSync(base).filter(d => d.startsWith('chromium-')).map(d => path.join(base, d, 'chrome-linux64/chrome')).find(fs.existsSync);
+ }
+ 
++// BUG-001: the server requires a session token for state-changing API calls; the QA server is
++// started with an explicit token so QA scripts can send it (the browser UI receives it via meta tag).
++const qaSessionToken = crypto.randomBytes(32).toString('base64url');
++export function getQaSessionToken() { return qaSessionToken; }
++
+ export async function startSafeServer(port) {
+   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-data-')); tmpDirs.add(dataDir);
+   for (const f of fs.readdirSync(path.join(REPO, 'data'))) {
+@@ -56,7 +62,7 @@
+   fs.symlinkSync(process.execPath, path.join(binDir, 'node'));
+   const env = {
+     PATH: binDir, HOME: os.homedir(), PORT: String(port), HOST: '127.0.0.1', AGENT_DATA_DIR: dataDir,
+-    INTEGRATION_SECRET_KEY: 'qa-isolated-key', OPENAI_API_KEY: '', OPENAI_BASE_URL: 'http://127.0.0.1:9',
++    INTEGRATION_SECRET_KEY: 'qa-isolated-key', OFFICE_SESSION_TOKEN: qaSessionToken, OPENAI_API_KEY: '', OPENAI_BASE_URL: 'http://127.0.0.1:9',
+     OLLAMA_BASE_URL: 'http://127.0.0.1:9', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', GOOGLE_API_KEY: ''
+   };
+   const child = spawn(process.execPath, [path.join(REPO, 'node_modules/tsx/dist/cli.mjs'), 'src/index.ts'], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+--- a/tests/visual/dynamic_workplace_verification.mjs
++++ b/tests/visual/dynamic_workplace_verification.mjs
+@@ -6,7 +6,7 @@
+ import path from 'node:path';
+ import fs from 'node:fs';
+ import http from 'node:http';
+-import { startSafeServer, startChrome, waitForApp, sleep, REPO } from './lib/safeQaEnvironment.mjs';
++import { startSafeServer, startChrome, waitForApp, sleep, REPO, getQaSessionToken } from './lib/safeQaEnvironment.mjs';
+ 
+ const OUT_DIR = path.resolve(REPO, 'docs/autonomous-workplace/qa');
+ if (!fs.existsSync(OUT_DIR)) {
+@@ -27,7 +27,8 @@
+       method: 'POST',
+       headers: {
+         'Content-Type': 'application/json',
+-        'Content-Length': Buffer.byteLength(data)
++        'Content-Length': Buffer.byteLength(data),
++        'X-Office-Token': getQaSessionToken()
+       }
+     }, res => {
+       let b = '';

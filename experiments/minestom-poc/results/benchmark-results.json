@@ -1,0 +1,1098 @@
+{
+  "meta": {
+    "startedAt": "2026-11-08T09:33:02.101Z",
+    "host": {
+      "cpus": 4,
+      "cpuModel": "AMD EPYC 7763 64-Core Processor",
+      "totalMemMb": 15994,
+      "platform": "linux 6.8.0-1064-azure"
+    },
+    "java": "openjdk version \"25.0.4.1\" 2026-08-18 LTS",
+    "chrome": "Google Chrome for Testing 156.0.8078.4",
+    "node": "v24.21.0",
+    "counts": [
+      1,
+      10,
+      50
+    ],
+    "reps": 3,
+    "windowSeconds": 10,
+    "renderer": "Headless Chromium with SwiftShader (software WebGL): frame rates are CPU-rendered and NOT representative of GPU desktops; compare modes relative to each other only."
+  },
+  "runs": [
+    {
+      "rep": 1,
+      "n": 1,
+      "minestom": {
+        "server": {
+          "bootMs": 3107.2,
+          "processStartToReadyMs": 3288,
+          "entityCreationMs": 162.878,
+          "cpuPctWithSseConsumer": 8.197,
+          "cpuPctWithBrowserClient": 7.325,
+          "rssMb": 211.605,
+          "heapUsedMb": 77.904,
+          "heapCommittedMb": 174,
+          "avgServerTickMs": 1.805,
+          "maxServerTickMs": 90.725,
+          "maxMovementTaskMs": 25.722,
+          "rssMbAtReady": 203.938,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.507,
+          "latencyMsP95": 2.184,
+          "latencyMsMax": 13.42,
+          "bytesPerSecond": 5055,
+          "avgTickPayloadBytes": 253,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 9.8,
+          "fps": 35.626,
+          "frameMsP95": 45.9,
+          "characterUpdateMsMean": 0.05,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": 0.949,
+          "deliveryLatencyMsP95": 6.043,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 3.174,
+          "mainThreadCpuPct": 5.285,
+          "allChromeProcessesCpuPct": 339.03,
+          "allChromeProcessesRssMb": 1474.223,
+          "smoothness": {
+            "movingFrames": 358,
+            "maxStepM": 0.175,
+            "meanSpeedMps": 1.379,
+            "speedCv": 0.196,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 4,
+          "fps": 37.178,
+          "frameMsP95": 58.3,
+          "characterUpdateMsMean": 0.036,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 3.922,
+          "mainThreadCpuPct": 4.807,
+          "allChromeProcessesCpuPct": 350.714,
+          "allChromeProcessesRssMb": 1283.645,
+          "smoothness": {
+            "movingFrames": 146,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 12.306,
+            "speedCv": 1.078,
+            "jumpsOver0_5m": 25
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 5.1,
+          "fps": 36.512,
+          "frameMsP95": 46.3,
+          "characterUpdateMsMean": 0.039,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 4.304,
+          "mainThreadCpuPct": 5.286,
+          "allChromeProcessesCpuPct": 345.162,
+          "allChromeProcessesRssMb": 1285.109,
+          "smoothness": {
+            "movingFrames": 369,
+            "maxStepM": 0.174,
+            "meanSpeedMps": 1.396,
+            "speedCv": 0.402,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 1,
+      "n": 10,
+      "minestom": {
+        "server": {
+          "bootMs": 2699,
+          "processStartToReadyMs": 2883,
+          "entityCreationMs": 119.624,
+          "cpuPctWithSseConsumer": 11.393,
+          "cpuPctWithBrowserClient": 7.158,
+          "rssMb": 225.203,
+          "heapUsedMb": 88.329,
+          "heapCommittedMb": 174,
+          "avgServerTickMs": 1.703,
+          "maxServerTickMs": 75.616,
+          "maxMovementTaskMs": 21.081,
+          "rssMbAtReady": 207.004,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.505,
+          "latencyMsP95": 0.661,
+          "latencyMsMax": 16.143,
+          "bytesPerSecond": 21646,
+          "avgTickPayloadBytes": 1082,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 17.1,
+          "fps": 20.016,
+          "frameMsP95": 99.2,
+          "characterUpdateMsMean": 0.126,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": 1.02,
+          "deliveryLatencyMsP95": 6.389,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 6.651,
+          "mainThreadCpuPct": 8.218,
+          "allChromeProcessesCpuPct": 277.633,
+          "allChromeProcessesRssMb": 1322.223,
+          "smoothness": {
+            "movingFrames": 205,
+            "maxStepM": 0.227,
+            "meanSpeedMps": 1.369,
+            "speedCv": 0.193,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 11.4,
+          "fps": 24.273,
+          "frameMsP95": 68.6,
+          "characterUpdateMsMean": 0.129,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 10.575,
+          "mainThreadCpuPct": 8.986,
+          "allChromeProcessesCpuPct": 349.081,
+          "allChromeProcessesRssMb": 1337.957,
+          "smoothness": {
+            "movingFrames": 98,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 12.979,
+            "speedCv": 1.149,
+            "jumpsOver0_5m": 32
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 9.5,
+          "fps": 24.644,
+          "frameMsP95": 66.7,
+          "characterUpdateMsMean": 0.123,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 6.986,
+          "mainThreadCpuPct": 7.969,
+          "allChromeProcessesCpuPct": 345.889,
+          "allChromeProcessesRssMb": 1344.391,
+          "smoothness": {
+            "movingFrames": 256,
+            "maxStepM": 0.159,
+            "meanSpeedMps": 1.386,
+            "speedCv": 0.388,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 1,
+      "n": 50,
+      "minestom": {
+        "server": {
+          "bootMs": 2489.9,
+          "processStartToReadyMs": 2645,
+          "entityCreationMs": 142.337,
+          "cpuPctWithSseConsumer": 17.483,
+          "cpuPctWithBrowserClient": 7.087,
+          "rssMb": 266.723,
+          "heapUsedMb": 127.103,
+          "heapCommittedMb": 168,
+          "avgServerTickMs": 1.766,
+          "maxServerTickMs": 60.509,
+          "maxMovementTaskMs": 26.342,
+          "rssMbAtReady": 207.055,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.568,
+          "latencyMsP95": 1.215,
+          "latencyMsMax": 40.226,
+          "bytesPerSecond": 96125,
+          "avgTickPayloadBytes": 4806,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 36.1,
+          "fps": 12.59,
+          "frameMsP95": 114.1,
+          "characterUpdateMsMean": 0.529,
+          "characterUpdateMsP95": 1.3,
+          "deliveryLatencyMsP50": 1.028,
+          "deliveryLatencyMsP95": 7.445,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 8.893,
+          "mainThreadCpuPct": 12.926,
+          "allChromeProcessesCpuPct": 329.869,
+          "allChromeProcessesRssMb": 1341.895,
+          "smoothness": {
+            "movingFrames": 127,
+            "maxStepM": 0.231,
+            "meanSpeedMps": 1.407,
+            "speedCv": 0.114,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 40.6,
+          "fps": 12.02,
+          "frameMsP95": 148.9,
+          "characterUpdateMsMean": 0.535,
+          "characterUpdateMsP95": 1.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 24.19,
+          "mainThreadCpuPct": 13.567,
+          "allChromeProcessesCpuPct": 324.703,
+          "allChromeProcessesRssMb": 1374.078,
+          "smoothness": {
+            "movingFrames": 54,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 11.395,
+            "speedCv": 1.155,
+            "jumpsOver0_5m": 24
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 24.8,
+          "fps": 12.749,
+          "frameMsP95": 137.2,
+          "characterUpdateMsMean": 0.472,
+          "characterUpdateMsP95": 0.7,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 19.662,
+          "mainThreadCpuPct": 13.462,
+          "allChromeProcessesCpuPct": 345.131,
+          "allChromeProcessesRssMb": 1377.859,
+          "smoothness": {
+            "movingFrames": 136,
+            "maxStepM": 0.176,
+            "meanSpeedMps": 1.354,
+            "speedCv": 0.118,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 2,
+      "n": 1,
+      "minestom": {
+        "server": {
+          "bootMs": 2726.5,
+          "processStartToReadyMs": 2873,
+          "entityCreationMs": 122.345,
+          "cpuPctWithSseConsumer": 8.397,
+          "cpuPctWithBrowserClient": 7.262,
+          "rssMb": 218.379,
+          "heapUsedMb": 79.333,
+          "heapCommittedMb": 174,
+          "avgServerTickMs": 1.747,
+          "maxServerTickMs": 95.963,
+          "maxMovementTaskMs": 21.835,
+          "rssMbAtReady": 203.414,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.453,
+          "latencyMsP95": 0.601,
+          "latencyMsMax": 28.348,
+          "bytesPerSecond": 5055,
+          "avgTickPayloadBytes": 253,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 4.2,
+          "fps": 33.324,
+          "frameMsP95": 50.5,
+          "characterUpdateMsMean": 0.05,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": 1.396,
+          "deliveryLatencyMsP95": 6.3,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 5.31,
+          "mainThreadCpuPct": 5.369,
+          "allChromeProcessesCpuPct": 314.043,
+          "allChromeProcessesRssMb": 1322.207,
+          "smoothness": {
+            "movingFrames": 336,
+            "maxStepM": 0.158,
+            "meanSpeedMps": 1.37,
+            "speedCv": 0.205,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 5.6,
+          "fps": 33.105,
+          "frameMsP95": 55.3,
+          "characterUpdateMsMean": 0.039,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 4.484,
+          "mainThreadCpuPct": 4.392,
+          "allChromeProcessesCpuPct": 316.615,
+          "allChromeProcessesRssMb": 1329.781,
+          "smoothness": {
+            "movingFrames": 133,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 12.855,
+            "speedCv": 1.118,
+            "jumpsOver0_5m": 35
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 3.6,
+          "fps": 24.546,
+          "frameMsP95": 88.9,
+          "characterUpdateMsMean": 0.042,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 4.319,
+          "mainThreadCpuPct": 3.497,
+          "allChromeProcessesCpuPct": 224.476,
+          "allChromeProcessesRssMb": 1320.508,
+          "smoothness": {
+            "movingFrames": 242,
+            "maxStepM": 0.176,
+            "meanSpeedMps": 1.366,
+            "speedCv": 0.309,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 2,
+      "n": 10,
+      "minestom": {
+        "server": {
+          "bootMs": 2834.5,
+          "processStartToReadyMs": 2983,
+          "entityCreationMs": 144.092,
+          "cpuPctWithSseConsumer": 13.393,
+          "cpuPctWithBrowserClient": 6.744,
+          "rssMb": 235.594,
+          "heapUsedMb": 86.918,
+          "heapCommittedMb": 174,
+          "avgServerTickMs": 1.816,
+          "maxServerTickMs": 82.303,
+          "maxMovementTaskMs": 31.926,
+          "rssMbAtReady": 208.137,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.456,
+          "latencyMsP95": 0.91,
+          "latencyMsMax": 4.506,
+          "bytesPerSecond": 21647,
+          "avgTickPayloadBytes": 1082,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 10.9,
+          "fps": 23.1,
+          "frameMsP95": 78.1,
+          "characterUpdateMsMean": 0.131,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": 0.752,
+          "deliveryLatencyMsP95": 5.003,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 6.189,
+          "mainThreadCpuPct": 8.381,
+          "allChromeProcessesCpuPct": 322.278,
+          "allChromeProcessesRssMb": 1339.613,
+          "smoothness": {
+            "movingFrames": 241,
+            "maxStepM": 0.218,
+            "meanSpeedMps": 1.365,
+            "speedCv": 0.213,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 12.1,
+          "fps": 23.624,
+          "frameMsP95": 71.8,
+          "characterUpdateMsMean": 0.136,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 10.737,
+          "mainThreadCpuPct": 8.844,
+          "allChromeProcessesCpuPct": 337.165,
+          "allChromeProcessesRssMb": 1341.641,
+          "smoothness": {
+            "movingFrames": 98,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 12.833,
+            "speedCv": 1.139,
+            "jumpsOver0_5m": 28
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 12.9,
+          "fps": 23.683,
+          "frameMsP95": 69,
+          "characterUpdateMsMean": 0.136,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 6.548,
+          "mainThreadCpuPct": 8.196,
+          "allChromeProcessesCpuPct": 339.662,
+          "allChromeProcessesRssMb": 1356.754,
+          "smoothness": {
+            "movingFrames": 247,
+            "maxStepM": 0.184,
+            "meanSpeedMps": 1.418,
+            "speedCv": 0.6,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 2,
+      "n": 50,
+      "minestom": {
+        "server": {
+          "bootMs": 3092.2,
+          "processStartToReadyMs": 3254,
+          "entityCreationMs": 152.719,
+          "cpuPctWithSseConsumer": 16.487,
+          "cpuPctWithBrowserClient": 8.385,
+          "rssMb": 283.723,
+          "heapUsedMb": 127.446,
+          "heapCommittedMb": 174,
+          "avgServerTickMs": 1.735,
+          "maxServerTickMs": 63.724,
+          "maxMovementTaskMs": 25.224,
+          "rssMbAtReady": 216.121,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.567,
+          "latencyMsP95": 1.533,
+          "latencyMsMax": 40.814,
+          "bytesPerSecond": 96116,
+          "avgTickPayloadBytes": 4806,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 50,
+          "fps": 12.605,
+          "frameMsP95": 130.9,
+          "characterUpdateMsMean": 0.51,
+          "characterUpdateMsP95": 0.7,
+          "deliveryLatencyMsP50": 0.878,
+          "deliveryLatencyMsP95": 10.229,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 9.699,
+          "mainThreadCpuPct": 13.486,
+          "allChromeProcessesCpuPct": 329.668,
+          "allChromeProcessesRssMb": 1358.637,
+          "smoothness": {
+            "movingFrames": 130,
+            "maxStepM": 0.216,
+            "meanSpeedMps": 1.393,
+            "speedCv": 0.106,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 38.4,
+          "fps": 12.598,
+          "frameMsP95": 116,
+          "characterUpdateMsMean": 0.483,
+          "characterUpdateMsP95": 0.7,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 21.939,
+          "mainThreadCpuPct": 12.966,
+          "allChromeProcessesCpuPct": 340.296,
+          "allChromeProcessesRssMb": 1389.262,
+          "smoothness": {
+            "movingFrames": 53,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 13.462,
+            "speedCv": 1.174,
+            "jumpsOver0_5m": 25
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 23,
+          "fps": 12.513,
+          "frameMsP95": 133.6,
+          "characterUpdateMsMean": 0.477,
+          "characterUpdateMsP95": 0.7,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 17.215,
+          "mainThreadCpuPct": 13.182,
+          "allChromeProcessesCpuPct": 336.997,
+          "allChromeProcessesRssMb": 1379.371,
+          "smoothness": {
+            "movingFrames": 135,
+            "maxStepM": 0.155,
+            "meanSpeedMps": 1.327,
+            "speedCv": 0.109,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 3,
+      "n": 1,
+      "minestom": {
+        "server": {
+          "bootMs": 2697.8,
+          "processStartToReadyMs": 2811,
+          "entityCreationMs": 99.979,
+          "cpuPctWithSseConsumer": 9.197,
+          "cpuPctWithBrowserClient": 7.258,
+          "rssMb": 211.402,
+          "heapUsedMb": 78.473,
+          "heapCommittedMb": 174,
+          "avgServerTickMs": 1.722,
+          "maxServerTickMs": 43.026,
+          "maxMovementTaskMs": 19.829,
+          "rssMbAtReady": 203.133,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.471,
+          "latencyMsP95": 1.665,
+          "latencyMsMax": 11.445,
+          "bytesPerSecond": 5055,
+          "avgTickPayloadBytes": 253,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 4.2,
+          "fps": 35.636,
+          "frameMsP95": 47.1,
+          "characterUpdateMsMean": 0.036,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": 0.998,
+          "deliveryLatencyMsP95": 5.924,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 4.256,
+          "mainThreadCpuPct": 5.227,
+          "allChromeProcessesCpuPct": 333.766,
+          "allChromeProcessesRssMb": 1336.754,
+          "smoothness": {
+            "movingFrames": 361,
+            "maxStepM": 0.165,
+            "meanSpeedMps": 1.377,
+            "speedCv": 0.218,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 8.6,
+          "fps": 37.21,
+          "frameMsP95": 46.8,
+          "characterUpdateMsMean": 0.034,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 4.579,
+          "mainThreadCpuPct": 4.731,
+          "allChromeProcessesCpuPct": 350.185,
+          "allChromeProcessesRssMb": 1337.883,
+          "smoothness": {
+            "movingFrames": 150,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 12.664,
+            "speedCv": 1.104,
+            "jumpsOver0_5m": 36
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 1,
+          "rendererEntityCreationMs": 5.2,
+          "fps": 37.154,
+          "frameMsP95": 44.7,
+          "characterUpdateMsMean": 0.04,
+          "characterUpdateMsP95": 0.1,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 3.872,
+          "mainThreadCpuPct": 4.567,
+          "allChromeProcessesCpuPct": 347.561,
+          "allChromeProcessesRssMb": 1347.047,
+          "smoothness": {
+            "movingFrames": 377,
+            "maxStepM": 0.178,
+            "meanSpeedMps": 1.378,
+            "speedCv": 0.222,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 3,
+      "n": 10,
+      "minestom": {
+        "server": {
+          "bootMs": 2580.7,
+          "processStartToReadyMs": 2746,
+          "entityCreationMs": 144.808,
+          "cpuPctWithSseConsumer": 13.793,
+          "cpuPctWithBrowserClient": 7.434,
+          "rssMb": 250.367,
+          "heapUsedMb": 85.187,
+          "heapCommittedMb": 168,
+          "avgServerTickMs": 1.585,
+          "maxServerTickMs": 64.835,
+          "maxMovementTaskMs": 22.379,
+          "rssMbAtReady": 218.926,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.471,
+          "latencyMsP95": 1.107,
+          "latencyMsMax": 3.528,
+          "bytesPerSecond": 21646,
+          "avgTickPayloadBytes": 1082,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 17.2,
+          "fps": 23.253,
+          "frameMsP95": 70.5,
+          "characterUpdateMsMean": 0.143,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": 0.898,
+          "deliveryLatencyMsP95": 6.159,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 6.448,
+          "mainThreadCpuPct": 8.6,
+          "allChromeProcessesCpuPct": 323.938,
+          "allChromeProcessesRssMb": 1352.145,
+          "smoothness": {
+            "movingFrames": 242,
+            "maxStepM": 0.19,
+            "meanSpeedMps": 1.38,
+            "speedCv": 0.203,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 12.4,
+          "fps": 24.307,
+          "frameMsP95": 75.5,
+          "characterUpdateMsMean": 0.133,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 11.532,
+          "mainThreadCpuPct": 8.759,
+          "allChromeProcessesCpuPct": 346.523,
+          "allChromeProcessesRssMb": 1354.176,
+          "smoothness": {
+            "movingFrames": 101,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 12.474,
+            "speedCv": 1.174,
+            "jumpsOver0_5m": 32
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 10,
+          "rendererEntityCreationMs": 15.9,
+          "fps": 24.693,
+          "frameMsP95": 66.9,
+          "characterUpdateMsMean": 0.131,
+          "characterUpdateMsP95": 0.2,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 7.835,
+          "mainThreadCpuPct": 8.639,
+          "allChromeProcessesCpuPct": 346.661,
+          "allChromeProcessesRssMb": 1359.438,
+          "smoothness": {
+            "movingFrames": 255,
+            "maxStepM": 0.175,
+            "meanSpeedMps": 1.368,
+            "speedCv": 0.148,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    },
+    {
+      "rep": 3,
+      "n": 50,
+      "minestom": {
+        "server": {
+          "bootMs": 2677.2,
+          "processStartToReadyMs": 2853,
+          "entityCreationMs": 181.153,
+          "cpuPctWithSseConsumer": 15.185,
+          "cpuPctWithBrowserClient": 7.437,
+          "rssMb": 265.707,
+          "heapUsedMb": 125.742,
+          "heapCommittedMb": 168,
+          "avgServerTickMs": 1.61,
+          "maxServerTickMs": 89.317,
+          "maxMovementTaskMs": 27.37,
+          "rssMbAtReady": 205.574,
+          "droppedClients": 0
+        },
+        "sse": {
+          "ticksPerSecond": 20,
+          "latencyMsP50": 0.542,
+          "latencyMsP95": 0.746,
+          "latencyMsMax": 37.645,
+          "bytesPerSecond": 96116,
+          "avgTickPayloadBytes": 4806,
+          "ticksWithIncompleteEntitySet": 0,
+          "seqGaps": 0,
+          "nonAllowlistedPayloadKeys": [],
+          "lifecycleEventsSeen": [
+            "snapshot",
+            "world.tick",
+            "entity.arrived"
+          ]
+        },
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 31.3,
+          "fps": 13.059,
+          "frameMsP95": 111.2,
+          "characterUpdateMsMean": 0.526,
+          "characterUpdateMsP95": 0.8,
+          "deliveryLatencyMsP50": 0.862,
+          "deliveryLatencyMsP95": 8.375,
+          "seqGaps": 0,
+          "payloadKeysSeen": [
+            "id",
+            "x",
+            "y",
+            "z",
+            "rotationY",
+            "activity"
+          ],
+          "jsHeapUsedMb": 12.034,
+          "mainThreadCpuPct": 13.908,
+          "allChromeProcessesCpuPct": 337.065,
+          "allChromeProcessesRssMb": 1372.02,
+          "smoothness": {
+            "movingFrames": 134,
+            "maxStepM": 0.177,
+            "meanSpeedMps": 1.383,
+            "speedCv": 0.105,
+            "jumpsOver0_5m": 0
+          }
+        }
+      },
+      "existing": {
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 21.2,
+          "fps": 10.81,
+          "frameMsP95": 159.2,
+          "characterUpdateMsMean": 0.603,
+          "characterUpdateMsP95": 0.8,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 11.521,
+          "mainThreadCpuPct": 11.68,
+          "allChromeProcessesCpuPct": 294.976,
+          "allChromeProcessesRssMb": 1375.543,
+          "smoothness": {
+            "movingFrames": 52,
+            "maxStepM": 5.769,
+            "meanSpeedMps": 12.834,
+            "speedCv": 1.185,
+            "jumpsOver0_5m": 25
+          }
+        }
+      },
+      "existingSteppedControl": {
+        "browser": {
+          "entitiesRendered": 50,
+          "rendererEntityCreationMs": 27.2,
+          "fps": 12.962,
+          "frameMsP95": 115.1,
+          "characterUpdateMsMean": 0.467,
+          "characterUpdateMsP95": 0.7,
+          "deliveryLatencyMsP50": null,
+          "deliveryLatencyMsP95": null,
+          "seqGaps": 0,
+          "payloadKeysSeen": [],
+          "jsHeapUsedMb": 8.489,
+          "mainThreadCpuPct": 13.11,
+          "allChromeProcessesCpuPct": 347.096,
+          "allChromeProcessesRssMb": 1390.203,
+          "smoothness": {
+            "movingFrames": 136,
+            "maxStepM": 0.175,
+            "meanSpeedMps": 1.376,
+            "speedCv": 0.111,
+            "jumpsOver0_5m": 0
+          }
+        }
+      }
+    }
+  ],
+  "resilience": {
+    "sseResume": {
+      "replayedCount": 20,
+      "snapshotSentInsteadOfReplay": false,
+      "seqGapsAcrossReconnect": 0
+    },
+    "staleEpoch": {
+      "resyncReason": "epoch_mismatch",
+      "snapshotDelivered": true
+    },
+    "crashRecovery": {
+      "epochBefore": "epoch-mw7n68o7",
+      "epochAfter": "epoch-mw7n6icb",
+      "entitiesBefore": 10,
+      "renderedCharactersAfter": 10,
+      "browserReconnectAttemptsWhileDown": 3,
+      "downtimeMs": 6643,
+      "browserResyncAfterServerReadyMs": 543,
+      "duplicateCharacters": false
+    }
+  }
+}

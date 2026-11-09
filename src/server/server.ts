@@ -15,19 +15,45 @@ import { TrustedExecutiveAuth, ExecutiveGrant } from '../core/TrustedExecutiveAu
 import { ProviderConnectionManager } from '../connection/ProviderConnectionManager';
 import { ProviderId } from '../connection/types';
 import { ProviderCapabilityRegistry } from '../connection/ProviderCapabilityRegistry';
+import { AuthTerminalAction } from '../connection/types';
+import { DesignIntelligenceService } from '../design/DesignIntelligenceService';
+import { PersistenceConfig } from '../core/PersistenceConfig';
+import {
+  ServerSecurityOptions,
+  buildSecurityConfig,
+  createHttpAccessControl,
+  corsOriginCallback,
+  verifyWebSocketClient,
+  injectSessionTokenMeta,
+  requireSessionToken
+} from './security';
 
 import path from 'path';
 import fs from 'fs';
 
-export function createServer(engine: OfficeEngine) {
+export function createServer(engine: OfficeEngine, securityOptions: ServerSecurityOptions = {}) {
   const app = express();
-  app.use(cors());
+  // BUG-001: Host allow-list, Origin/CSRF validation and session-token auth for state-changing requests.
+  const security = buildSecurityConfig(securityOptions);
+  app.use(createHttpAccessControl(security));
+  app.use(cors({ origin: corsOriginCallback(security) }));
   app.use(express.json());
 
   const publicDir = fs.existsSync(path.join(process.cwd(), 'public'))
     ? path.join(process.cwd(), 'public')
     : path.resolve(__dirname, '../../public');
-  app.use(express.static(publicDir));
+
+  // The UI receives the session token same-origin via a meta tag; never cached.
+  app.get(['/', '/index.html'], async (_req: Request, res: Response) => {
+    try {
+      const html = await fs.promises.readFile(path.join(publicDir, 'index.html'), 'utf-8');
+      res.set('Cache-Control', 'no-store');
+      res.type('html').send(injectSessionTokenMeta(html, security.sessionToken));
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: 'Failed to load UI' });
+    }
+  });
+  app.use(express.static(publicDir, { index: false }));
 
   // Production security & authorization guard for sensitive operations
   const requireAdminAuth = (req: Request, res: Response, next: () => void) => {
@@ -46,8 +72,12 @@ export function createServer(engine: OfficeEngine) {
   };
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ server, path: '/ws', verifyClient: verifyWebSocketClient(security) });
   const wsManager = new OfficeWebSocketManager(wss, engine);
+
+  // BUG-003: authentication-terminal output (OAuth URLs, pasted codes, session ids) is never
+  // broadcast over the shared WebSocket stream. The UI reads it through the token-protected
+  // GET /api/connections/:id/terminal/status polling endpoint.
 
   // Status & Telemetry
   app.get('/api/status', (req: Request, res: Response) => {
@@ -739,7 +769,7 @@ export function createServer(engine: OfficeEngine) {
     if (!eng) {
       return res.status(404).json({ success: false, error: 'Engagement not found' });
     }
-    const filePath = path.resolve(process.cwd(), 'workspace', engagementId, 'deliverable.md');
+    const filePath = path.resolve(PersistenceConfig.getWorkspaceDir(), engagementId, 'deliverable.md');
     try {
       const fsSync = require('fs');
       if (!fsSync.existsSync(filePath)) {
@@ -1238,6 +1268,59 @@ export function createServer(engine: OfficeEngine) {
     res.json({ success: true, state: engine.workdayScheduler.getState() });
   });
 
+  // Autonomous Workplace Behavior & Recreation Endpoints (Assignment 05)
+  app.get('/api/workplace/overview', (req: Request, res: Response) => {
+    res.json({ success: true, overview: engine.autonomousWorkplace.getWorkplaceOverview() });
+  });
+
+  app.post('/api/workplace/tick', (req: Request, res: Response) => {
+    engine.autonomousWorkplace.tick();
+    res.json({ success: true, overview: engine.autonomousWorkplace.getWorkplaceOverview() });
+  });
+
+  app.post('/api/workplace/socialize', (req: Request, res: Response) => {
+    const { initiatorId, targetId } = req.body;
+    if (!initiatorId) {
+      return res.status(400).json({ success: false, error: 'initiatorId is required' });
+    }
+    let target = targetId;
+    if (!target) {
+      const colleague = engine.autonomousWorkplace.findAvailableColleague(initiatorId);
+      if (!colleague) {
+        return res.status(409).json({ success: false, error: 'No available colleagues for conversation' });
+      }
+      target = colleague.profile.id;
+    }
+    const success = engine.autonomousWorkplace.requestSocialInteraction(initiatorId, target);
+    res.json({ success, initiatorId, targetId: target });
+  });
+
+  app.post('/api/workplace/recreation/tiki', (req: Request, res: Response) => {
+    const { agentId } = req.body;
+    if (!agentId) return res.status(400).json({ success: false, error: 'agentId is required' });
+    const slot = engine.autonomousWorkplace.claimTikiBarSlot(agentId);
+    res.json({ success: Boolean(slot), slot });
+  });
+
+  app.post('/api/workplace/recreation/lounge', (req: Request, res: Response) => {
+    const { agentId } = req.body;
+    if (!agentId) return res.status(400).json({ success: false, error: 'agentId is required' });
+    const slot = engine.autonomousWorkplace.claimLoungeSlot(agentId);
+    res.json({ success: Boolean(slot), slot });
+  });
+
+  app.post('/api/workplace/recreation/volleyball', (req: Request, res: Response) => {
+    const { agentId } = req.body;
+    if (!agentId) return res.status(400).json({ success: false, error: 'agentId is required' });
+    const success = engine.autonomousWorkplace.joinVolleyball(agentId);
+    res.json({ success, match: engine.autonomousWorkplace.getActiveVolleyballMatch() });
+  });
+
+  app.post('/api/workplace/volleyball/rally', (req: Request, res: Response) => {
+    const result = engine.autonomousWorkplace.stepVolleyballRally();
+    res.json({ success: true, ...result, match: engine.autonomousWorkplace.getActiveVolleyballMatch() });
+  });
+
   // Persistent Vector Memories
   app.get('/api/memories', (req: Request, res: Response) => {
     const { agentId, department, query, type, limit } = req.query;
@@ -1368,7 +1451,7 @@ export function createServer(engine: OfficeEngine) {
   app.get('/api/workspace', async (req: Request, res: Response) => {
     const fs = await import('fs');
     const path = await import('path');
-    const workspaceRoot = path.resolve(process.cwd(), 'workspace');
+    const workspaceRoot = PersistenceConfig.getWorkspaceDir();
 
     if (!fs.existsSync(workspaceRoot)) {
       return res.json({ success: true, tasks: [] });
@@ -1404,9 +1487,9 @@ export function createServer(engine: OfficeEngine) {
     const { taskId, fileName } = req.params;
     const safeFile = path.basename(fileName as string);
     const safeTask = path.basename(taskId as string);
-    const target = path.resolve(process.cwd(), 'workspace', safeTask, safeFile);
+    const target = path.resolve(PersistenceConfig.getWorkspaceDir(), safeTask, safeFile);
 
-    if (!target.startsWith(path.resolve(process.cwd(), 'workspace'))) {
+    if (!target.startsWith(PersistenceConfig.getWorkspaceDir())) {
       return res.status(403).json({ success: false, error: 'Access denied' });
     }
 
@@ -1709,6 +1792,72 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
+  app.post('/api/connections/:id/terminal/start', async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as ProviderId;
+      const { action } = req.body || {};
+      const manager = ProviderConnectionManager.getInstance();
+      const result = await manager.startTerminalSession(id, (action as AuthTerminalAction) || 'login');
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/connections/:id/terminal/input', async (req: Request, res: Response) => {
+    try {
+      const { sessionId, input } = req.body || {};
+      if (!sessionId || typeof input !== 'string') {
+        return res.status(400).json({ success: false, error: 'sessionId and input string are required.' });
+      }
+      const manager = ProviderConnectionManager.getInstance();
+      const success = manager.sendTerminalInput(sessionId, input);
+      res.json({ success });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/connections/:id/terminal/status', requireSessionToken(security), async (req: Request, res: Response) => {
+    try {
+      const sessionId = String(req.query.sessionId || '');
+      if (!sessionId) {
+        return res.status(400).json({ success: false, error: 'sessionId query parameter is required.' });
+      }
+      const manager = ProviderConnectionManager.getInstance();
+      const session = manager.getTerminalSession(sessionId);
+      const output = manager.getTerminalOutput(sessionId);
+      res.json({ success: true, session, output });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/connections/:id/terminal/kill', async (req: Request, res: Response) => {
+    try {
+      const { sessionId } = req.body || {};
+      if (!sessionId) {
+        return res.status(400).json({ success: false, error: 'sessionId is required.' });
+      }
+      const manager = ProviderConnectionManager.getInstance();
+      const success = manager.killTerminalSession(sessionId);
+      res.json({ success });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/connections/:id/logout', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id) as ProviderId;
+      const manager = ProviderConnectionManager.getInstance();
+      const result = await manager.disconnectProvider(id, { confirmRevoke: true });
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
   app.get('/api/models/catalog', async (req: Request, res: Response) => {
     try {
       const routingService = ModelRoutingService.getInstance();
@@ -1955,5 +2104,154 @@ export function createServer(engine: OfficeEngine) {
     }
   });
 
-  return { app, server, wsManager };
+  // ==========================================
+  // Phase 2: Design Intelligence Center Endpoints
+  // ==========================================
+  const designService = DesignIntelligenceService.getInstance(engine.taskBoard);
+
+  app.get('/api/design/categories', (_req: Request, res: Response) => {
+    try {
+      const categories = designService.getCategories();
+      res.json({ success: true, categories });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/design/themes', (_req: Request, res: Response) => {
+    try {
+      res.json({ success: true, themes: DesignIntelligenceService.THEMES });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/design/search', async (req: Request, res: Response) => {
+    try {
+      const query = String(req.query.q || req.query.query || '').trim();
+      const domain = req.query.domain ? String(req.query.domain).trim() : undefined;
+      const maxResults = req.query.maxResults ? parseInt(String(req.query.maxResults), 10) : 6;
+
+      if (!query) {
+        return res.status(400).json({ success: false, error: 'Query parameter "q" or "query" is required.' });
+      }
+
+      const results = await designService.search(query, domain, maxResults);
+      res.json({ success: true, ...results });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/design/recommend', async (req: Request, res: Response) => {
+    try {
+      const { query, variance, motion, density, projectName } = req.body;
+      if (!query || typeof query !== 'string' || query.trim().length === 0) {
+        return res.status(400).json({ success: false, error: 'Query is required for design recommendation.' });
+      }
+
+      const result = await designService.generateRecommendation(query, {
+        variance: variance !== undefined ? parseInt(String(variance), 10) : undefined,
+        motion: motion !== undefined ? parseInt(String(motion), 10) : undefined,
+        density: density !== undefined ? parseInt(String(density), 10) : undefined,
+        projectName
+      });
+
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/design/compare', (req: Request, res: Response) => {
+    try {
+      const { tokens, baseTheme } = req.body;
+      if (!tokens || typeof tokens !== 'object') {
+        return res.status(400).json({ success: false, error: 'Tokens object is required for comparison.' });
+      }
+
+      const comparison = designService.compareTokens(tokens, baseTheme || 'obsidian');
+      res.json({ success: true, ...comparison });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/design/proposals', (_req: Request, res: Response) => {
+    try {
+      const proposals = designService.getProposals();
+      res.json({ success: true, proposals });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/design/proposals', (req: Request, res: Response) => {
+    try {
+      const proposal = designService.proposeDesign(req.body);
+      res.status(201).json({ success: true, proposal });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/design/proposals/:id/review', (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const { reviewerId, decision, notes, reviewerName } = req.body;
+
+      if (!reviewerId || !decision) {
+        return res.status(400).json({ success: false, error: 'reviewerId and decision are required.' });
+      }
+      if (decision !== 'approved_by_qa' && decision !== 'rejected') {
+        return res.status(400).json({ success: false, error: 'decision must be approved_by_qa or rejected.' });
+      }
+
+      const proposal = designService.reviewProposal(id, reviewerId, decision, notes || '', reviewerName);
+      res.json({ success: true, proposal });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/design/proposals/:id/approve', (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const { approverId, approverName } = req.body;
+
+      if (!approverId) {
+        return res.status(400).json({ success: false, error: 'approverId is required.' });
+      }
+
+      const proposal = designService.approveProposal(id, approverId, approverName);
+      res.json({ success: true, proposal });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/design/decisions', (_req: Request, res: Response) => {
+    try {
+      const decisions = designService.getDecisions();
+      res.json({ success: true, decisions });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/design/request', (req: Request, res: Response) => {
+    try {
+      const { objective, requestedBy, priority } = req.body;
+      if (!objective || typeof objective !== 'string' || objective.trim().length === 0) {
+        return res.status(400).json({ success: false, error: 'Design objective is required.' });
+      }
+
+      const task = designService.requestDesignTask(objective, requestedBy || 'Human Boss', priority || 'medium');
+      res.status(201).json({ success: true, task });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  return { app, server, wsManager, sessionToken: security.sessionToken };
 }

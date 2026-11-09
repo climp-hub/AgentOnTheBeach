@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minestom POC Client</title>
+<!--
+  Independent Three.js test client for the Minestom world-backend POC.
+  Reuses the PRODUCTION renderer files read-only (served by the POC adapter from public/):
+    /vendor/three.min.js       (Three.js r128, MIT)
+    /voxel-characters.js       (Agent Office character system)
+  Modes:
+    ?mode=minestom (default)   positions streamed from the Minestom adapter over SSE
+    ?mode=local&n=N            existing Agent Office approach: positions owned in the browser
+  The client consumes only {id, x, y, z, rotationY, activity}; no world-engine data reaches the renderer.
+-->
+<style>
+  :root { --bg: #141416; --text: #f4f4f7; --muted: #a3a3ad; --accent: #8b5cf6; --ok: #4ade80; --warn: #fbbf24; --err: #ef4444; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #hud { position: fixed; top: 12px; left: 12px; background: rgba(20,20,25,0.88); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 10px 12px; min-width: 240px; }
+  #hud h1 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+  #hud .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+  #hud .row b { color: var(--text); font-family: Consolas, Menlo, monospace; font-weight: 500; }
+  #conn.ok { color: var(--ok); } #conn.warn { color: var(--warn); } #conn.err { color: var(--err); }
+</style>
+</head>
+<body>
+<div id="hud" role="status" aria-live="polite">
+  <h1>Minestom POC · <span id="mode"></span></h1>
+  <div class="row"><span>Connection</span><b id="conn">connecting</b></div>
+  <div class="row"><span>Entities</span><b id="count">0</b></div>
+  <div class="row"><span>Last seq</span><b id="seq">–</b></div>
+  <div class="row"><span>Latency p50</span><b id="lat">–</b></div>
+  <div class="row"><span>Activity (first)</span><b id="act">–</b></div>
+</div>
+<script src="/vendor/three.min.js"></script>
+<script src="/voxel-characters.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const MODE = params.get('mode') === 'local' ? 'local' : 'minestom';
+  const LOCAL_N = Math.max(1, Math.min(200, parseInt(params.get('n') || '1', 10)));
+  // stepped=1: control variant of the existing approach that advances targetPos at constant walk speed
+  // in the browser (no server), isolating the movement model from the choice of world backend.
+  const STEPPED = MODE === 'local' && params.get('stepped') === '1';
+  const WALK_SPEED_MPS = 1.4;
+  document.getElementById('mode').textContent = MODE + (STEPPED ? ' (stepped)' : '');
+
+  // Same waypoints/speed semantics as the POC server (Agent Office frame, metres).
+  const FLOOR_Y = 2.8, WP_A = [-6, FLOOR_Y, 2], WP_B = [6, FLOOR_Y, 10], LANE = 1.2, DWELL_MS = 2000;
+
+  // ---- Scene (smooth ground; no block rendering) ----
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87c5e8);
+  scene.fog = new THREE.Fog(0x87c5e8, 30, 70);
+  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+  camera.position.set(0, 14, 24);
+  camera.lookAt(0, FLOOR_Y, 6);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c79a, 0.85));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 0.9);
+  sun.position.set(10, 25, 12);
+  scene.add(sun);
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ color: 0xe8d5a3 }));
+  sand.rotation.x = -Math.PI / 2;
+  sand.position.y = FLOOR_Y - 0.01;
+  scene.add(sand);
+  const deck = new THREE.Mesh(new THREE.PlaneGeometry(22, 14), new THREE.MeshLambertMaterial({ color: 0xa0703f }));
+  deck.rotation.x = -Math.PI / 2;
+  deck.position.set(0, FLOOR_Y, 6);
+  scene.add(deck);
+  for (const [wp, color] of [[WP_A, 0x8b5cf6], [WP_B, 0x38bdf8]]) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.65, 32), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(wp[0], FLOOR_Y + 0.02, wp[2]);
+    scene.add(m);
+  }
+
+  // ---- Production character system (unmodified) ----
+  const system = window.VoxelCharacterSystem;
+  const charMgr = system.manager;
+  charMgr.setScene(scene);
+  const characters = new Map(); // stableId -> { voxel, activity }
+  const ACTIVITY_STATE = { working: 'typing', coffee_break: 'coffee_break' };
+
+  function ensureCharacter(id, x, y, z, rotationY) {
+    if (characters.has(id)) return characters.get(id);
+    const agent = { id, name: id, department: 'Engineering & Automation', level: 'WORKER' };
+    const voxel = charMgr.createOrUpdateCharacter(agent, new THREE.Vector3(x, y, z), rotationY);
+    const entry = { voxel, activity: 'walking' };
+    characters.set(id, entry);
+    bench.created.count = characters.size;
+    return entry;
+  }
+  function removeCharacter(id) {
+    if (charMgr.removeCharacter(id)) characters.delete(id);
+  }
+  function applyState(s) {
+    const e = ensureCharacter(s.id, s.x, s.y, s.z, s.rotationY);
+    e.voxel.setTargetPosition(new THREE.Vector3(s.x, s.y, s.z));
+    e.voxel.setTargetRotation(s.rotationY);
+    e.activity = s.activity;
+  }
+
+  // ---- Instrumentation (read by the benchmark through the DevTools protocol) ----
+  const bench = window.__bench = {
+    mode: MODE, created: { count: 0, ms: null }, latencyMs: [], ticksReceived: 0, eventsReceived: 0,
+    seqGaps: 0, lastSeq: null, epoch: null, resyncs: 0, reconnects: 0, connectionLog: [],
+    frameMs: [], updateMs: [], track: [], firstMoveFrames: null, lifecycle: [], payloadKeys: {}
+  };
+  const nowEpochMs = () => performance.timeOrigin + performance.now();
+  const hud = (k, v, cls) => { const el = document.getElementById(k); el.textContent = v; if (cls !== undefined) el.className = cls; };
+  const p50 = a => { if (!a.length) return null; const s = a.slice(-200).sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+
+  // ---- Data source A: Minestom adapter over SSE ----
+  function connectMinestom() {
+    const es = new EventSource('/events');
+    es.onopen = () => { bench.connectionLog.push({ t: nowEpochMs(), state: 'open' }); hud('conn', 'connected', 'ok'); };
+    es.onerror = () => {
+      bench.connectionLog.push({ t: nowEpochMs(), state: 'error' });
+      bench.reconnects++;
+      hud('conn', 'reconnecting', 'warn');
+    };
+    const track = (m) => {
+      bench.eventsReceived++;
+      if (m.epoch && bench.epoch && m.epoch !== bench.epoch) { bench.lastSeq = null; }
+      if (m.epoch) bench.epoch = m.epoch;
+      if (typeof m.seq === 'number') {
+        if (bench.lastSeq !== null && m.seq > bench.lastSeq + 1 && m.type !== 'snapshot') bench.seqGaps++;
+        bench.lastSeq = Math.max(bench.lastSeq || 0, m.seq);
+        hud('seq', String(m.seq));
+      }
+    };
+    es.addEventListener('snapshot', ev => {
+      const m = JSON.parse(ev.data); track(m);
+      const t0 = performance.now();
+      const ids = new Set(m.entities.map(s => s.id));
+      for (const id of [...characters.keys()]) if (!ids.has(id)) removeCharacter(id);
+      m.entities.forEach(applyState);
+      if (bench.created.ms === null) bench.created.ms = performance.now() - t0;
+      bench.connectionLog.push({ t: nowEpochMs(), state: 'snapshot', epoch: m.epoch, entities: m.entities.length });
+      hud('count', String(characters.size));
+    });
+    es.addEventListener('world.tick', ev => {
+      const m = JSON.parse(ev.data); track(m);
+      bench.ticksReceived++;
+      bench.latencyMs.push(nowEpochMs() - m.serverTimeUs / 1000);
+      if (bench.latencyMs.length > 5000) bench.latencyMs.shift();
+      for (const s of m.entities) { for (const k of Object.keys(s)) bench.payloadKeys[k] = true; applyState(s); }
+      const l = p50(bench.latencyMs); if (l !== null) hud('lat', l.toFixed(2) + ' ms');
+    });
+    for (const type of ['entity.spawned', 'entity.removed', 'entity.arrived']) {
+      es.addEventListener(type, ev => {
+        const m = JSON.parse(ev.data); track(m);
+        bench.lifecycle.push({ type, seq: m.seq, id: m.id || (m.entity && m.entity.id) });
+        if (type === 'entity.spawned') applyState(m.entity);
+        if (type === 'entity.removed') removeCharacter(m.id);
+      });
+    }
+    es.addEventListener('resumed', ev => { track(JSON.parse(ev.data)); bench.connectionLog.push({ t: nowEpochMs(), state: 'resumed' }); });
+    es.addEventListener('resync_required', async ev => {
+      bench.resyncs++;
+      bench.connectionLog.push({ t: nowEpochMs(), state: 'resync_required', reason: JSON.parse(ev.data).reason });
+      const snap = await fetch('/entities').then(r => r.json());
+      track(snap);
+      snap.entities.forEach(applyState);
+    });
+  }
+
+  // ---- Data source B: existing Agent Office approach (positions owned in the browser) ----
+  const local = [];
+  function startLocal() {
+    hud('conn', 'local (no server)', 'ok');
+    const t0 = performance.now();
+    for (let i = 0; i < LOCAL_N; i++) {
+      const lane = (i - (LOCAL_N - 1) / 2) * LANE;
+      const a = [WP_A[0] + lane, FLOOR_Y, WP_A[2]], b = [WP_B[0] + lane, FLOOR_Y, WP_B[2]];
+      const id = 'local-agent-' + String(i + 1).padStart(3, '0');
+      const e = ensureCharacter(id, a[0], a[1], a[2], 0);
+      local.push({ id, e, wps: [a, b], target: 1, dwellUntil: 0 });
+    }
+    bench.created.ms = performance.now() - t0;
+    hud('count', String(characters.size));
+  }
+  function stepLocal(nowMs, delta) {
+    for (const L of local) {
+      const pos = L.e.voxel.group.position;
+      const wp = L.wps[L.target];
+      if (nowMs < L.dwellUntil) continue;
+      if (!L.cursor) L.cursor = new THREE.Vector3(pos.x, pos.y, pos.z);
+      const ref = STEPPED ? L.cursor : pos;
+      if (Math.hypot(wp[0] - ref.x, wp[2] - ref.z) <= 0.2) {
+        L.e.activity = L.target === 0 ? 'working' : 'coffee_break';
+        L.dwellUntil = nowMs + DWELL_MS;
+        L.target = 1 - L.target;
+        continue;
+      }
+      L.e.activity = 'walking';
+      if (STEPPED) {
+        // Control variant: move the target at constant speed, like the POC server does per tick.
+        const dx = wp[0] - L.cursor.x, dz = wp[2] - L.cursor.z, d = Math.hypot(dx, dz);
+        const s = Math.min(d, WALK_SPEED_MPS * delta);
+        L.cursor.set(L.cursor.x + (dx / d) * s, wp[1], L.cursor.z + (dz / d) * s);
+        L.e.voxel.setTargetPosition(L.cursor);
+      } else {
+        // Same as public/index.html: assign the destination as targetPos; the character interpolates.
+        L.e.voxel.setTargetPosition(new THREE.Vector3(wp[0], wp[1], wp[2]));
+      }
+    }
+  }
+
+  // ---- Render loop (shared by both modes) ----
+  const clock = new THREE.Clock();
+  let lastFrame = performance.now();
+  function animate() {
+    requestAnimationFrame(animate);
+    const now = performance.now();
+    bench.frameMs.push(now - lastFrame); lastFrame = now;
+    if (bench.frameMs.length > 3000) bench.frameMs.shift();
+    const delta = Math.min(0.1, clock.getDelta());
+    const time = clock.elapsedTime;
+    if (MODE === 'local') stepLocal(Date.now(), delta);
+    const u0 = performance.now();
+    for (const [, e] of characters) {
+      const moving = e.activity === 'walking';
+      e.voxel.setState(moving ? 'walking' : (ACTIVITY_STATE[e.activity] || 'idle'));
+      e.voxel.update(delta, time);
+    }
+    bench.updateMs.push(performance.now() - u0);
+    if (bench.updateMs.length > 3000) bench.updateMs.shift();
+    const first = characters.values().next().value;
+    if (first) {
+      const p = first.voxel.group.position;
+      bench.track.push([now, +p.x.toFixed(4), +p.z.toFixed(4)]);
+      if (bench.track.length > 3000) bench.track.shift();
+      hud('act', first.activity);
+    }
+    renderer.render(scene, camera);
+  }
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  if (MODE === 'local') startLocal(); else connectMinestom();
+  animate();
+})();
+</script>
+</body>
+</html>

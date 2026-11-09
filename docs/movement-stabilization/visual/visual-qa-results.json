@@ -1,0 +1,441 @@
+{
+  "generatedAt": "2026-11-08T10:16:48.904Z",
+  "fpsVirtual": 30,
+  "safety": {
+    "premiumModelsAllowed": false,
+    "providerClisOnPath": false,
+    "apiKeysBlanked": true,
+    "bind": "127.0.0.1:3100",
+    "dataDir": "isolated temp copy (credentials excluded)"
+  },
+  "scenarios": {
+    "short-walk": {
+      "before": {
+        "steps": [
+          {
+            "id": "dev-devon",
+            "dest": "collab_table"
+          }
+        ],
+        "durationS": 8,
+        "metrics": {
+          "dev-devon": {
+            "frames": 240,
+            "maxStepM": 0.0003,
+            "meanSpeedMps": 0.004,
+            "speedCv": 0.067,
+            "framesOver0_5m": 0,
+            "movingDurationS": 7.47,
+            "remainingToTargetM": 11.1826,
+            "isMoving": true,
+            "animState": "walking"
+          }
+        }
+      },
+      "after": {
+        "steps": [
+          {
+            "id": "dev-devon",
+            "dest": "collab_table"
+          }
+        ],
+        "durationS": 8,
+        "metrics": {
+          "dev-devon": {
+            "frames": 240,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.198,
+            "speedCv": 0.01,
+            "framesOver0_5m": 0,
+            "movingDurationS": 5.07,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "reading"
+          }
+        }
+      }
+    },
+    "long-walk": {
+      "before": {
+        "steps": [
+          {
+            "id": "lead-alex",
+            "dest": "volleyball"
+          }
+        ],
+        "durationS": 25,
+        "metrics": {
+          "lead-alex": {
+            "frames": 750,
+            "maxStepM": 0.0003,
+            "meanSpeedMps": 0.01,
+            "speedCv": 0.002,
+            "framesOver0_5m": 0,
+            "movingDurationS": 24.97,
+            "remainingToTargetM": 28.0251,
+            "isMoving": true,
+            "animState": "walking"
+          }
+        }
+      },
+      "after": {
+        "steps": [
+          {
+            "id": "lead-alex",
+            "dest": "volleyball"
+          }
+        ],
+        "durationS": 25,
+        "metrics": {
+          "lead-alex": {
+            "frames": 750,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.197,
+            "speedCv": 0.028,
+            "framesOver0_5m": 0,
+            "movingDurationS": 12.83,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "sitting"
+          }
+        }
+      }
+    },
+    "redirect": {
+      "before": {
+        "steps": [
+          {
+            "id": "res-leo",
+            "dest": "campfire"
+          },
+          {
+            "id": "res-leo",
+            "dest": "pier_standup",
+            "atS": 3
+          }
+        ],
+        "durationS": 25,
+        "metrics": {
+          "res-leo": {
+            "frames": 750,
+            "maxStepM": 0.0003,
+            "meanSpeedMps": 0.008,
+            "speedCv": 0.142,
+            "framesOver0_5m": 0,
+            "movingDurationS": 24.97,
+            "remainingToTargetM": 23.1317,
+            "isMoving": true,
+            "animState": "walking"
+          }
+        }
+      },
+      "after": {
+        "steps": [
+          {
+            "id": "res-leo",
+            "dest": "campfire"
+          },
+          {
+            "id": "res-leo",
+            "dest": "pier_standup",
+            "atS": 3
+          }
+        ],
+        "durationS": 25,
+        "metrics": {
+          "res-leo": {
+            "frames": 750,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.198,
+            "speedCv": 0.019,
+            "framesOver0_5m": 0,
+            "movingDurationS": 12.53,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "using_laptop"
+          }
+        }
+      }
+    },
+    "multi-agent": {
+      "after": {
+        "steps": [
+          {
+            "id": "mgr-ava",
+            "dest": "pier_standup"
+          },
+          {
+            "id": "lead-marcus",
+            "dest": "pier_standup"
+          },
+          {
+            "id": "lead-alex",
+            "dest": "pier_standup"
+          },
+          {
+            "id": "dev-devon",
+            "dest": "pier_standup"
+          },
+          {
+            "id": "ops-mira",
+            "dest": "pier_standup"
+          },
+          {
+            "id": "worker-designer",
+            "dest": "pier_standup"
+          }
+        ],
+        "durationS": 20,
+        "metrics": {
+          "mgr-ava": {
+            "frames": 600,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.193,
+            "speedCv": 0.055,
+            "framesOver0_5m": 0,
+            "movingDurationS": 9.07,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "reading"
+          },
+          "lead-marcus": {
+            "frames": 600,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.196,
+            "speedCv": 0.031,
+            "framesOver0_5m": 0,
+            "movingDurationS": 8.43,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "using_laptop"
+          },
+          "lead-alex": {
+            "frames": 600,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.199,
+            "speedCv": 0.006,
+            "framesOver0_5m": 0,
+            "movingDurationS": 12.13,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "sitting"
+          },
+          "dev-devon": {
+            "frames": 600,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.199,
+            "speedCv": 0.007,
+            "framesOver0_5m": 0,
+            "movingDurationS": 8.7,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "using_laptop"
+          },
+          "ops-mira": {
+            "frames": 600,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.199,
+            "speedCv": 0.005,
+            "framesOver0_5m": 0,
+            "movingDurationS": 5.73,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "reading"
+          },
+          "worker-designer": {
+            "frames": 600,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.199,
+            "speedCv": 0.008,
+            "framesOver0_5m": 0,
+            "movingDurationS": 12,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "using_laptop"
+          }
+        }
+      }
+    },
+    "recreation-volleyball": {
+      "after": {
+        "steps": [
+          {
+            "id": "mgr-ava",
+            "dest": "volleyball"
+          },
+          {
+            "id": "lead-marcus",
+            "dest": "volleyball"
+          },
+          {
+            "id": "lead-alex",
+            "dest": "volleyball"
+          },
+          {
+            "id": "dev-devon",
+            "dest": "volleyball"
+          },
+          {
+            "id": "ops-mira",
+            "dest": "volleyball"
+          },
+          {
+            "id": "worker-designer",
+            "dest": "volleyball"
+          }
+        ],
+        "durationS": 30,
+        "metrics": {
+          "mgr-ava": {
+            "frames": 900,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.197,
+            "speedCv": 0.029,
+            "framesOver0_5m": 0,
+            "movingDurationS": 12.73,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "sitting"
+          },
+          "lead-marcus": {
+            "frames": 900,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.197,
+            "speedCv": 0.026,
+            "framesOver0_5m": 0,
+            "movingDurationS": 12.53,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "reading"
+          },
+          "lead-alex": {
+            "frames": 900,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.199,
+            "speedCv": 0.011,
+            "framesOver0_5m": 0,
+            "movingDurationS": 11.9,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "sitting"
+          },
+          "dev-devon": {
+            "frames": 900,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.198,
+            "speedCv": 0.016,
+            "framesOver0_5m": 0,
+            "movingDurationS": 14.2,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "sitting"
+          },
+          "ops-mira": {
+            "frames": 900,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.194,
+            "speedCv": 0.052,
+            "framesOver0_5m": 0,
+            "movingDurationS": 12.2,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "reading"
+          },
+          "worker-designer": {
+            "frames": 900,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.193,
+            "speedCv": 0.057,
+            "framesOver0_5m": 0,
+            "movingDurationS": 9.9,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "sitting"
+          }
+        }
+      }
+    },
+    "sit-stand": {
+      "after": {
+        "steps": [
+          {
+            "id": "lead-marcus",
+            "dest": "tiki_bar"
+          },
+          {
+            "id": "lead-marcus",
+            "dest": "workstation",
+            "atS": 20
+          }
+        ],
+        "durationS": 40,
+        "metrics": {
+          "lead-marcus": {
+            "frames": 1200,
+            "maxStepM": 0.0733,
+            "meanSpeedMps": 2.194,
+            "speedCv": 0.044,
+            "framesOver0_5m": 0,
+            "movingDurationS": 29.93,
+            "remainingToTargetM": 0,
+            "isMoving": false,
+            "animState": "using_laptop"
+          }
+        },
+        "seatCheck": {
+          "distanceToOwnChairM": 0,
+          "isMoving": false,
+          "animState": "using_laptop",
+          "isSeated": true
+        }
+      }
+    }
+  },
+  "screenshots": [
+    "short-walk-before-t0.5s.png",
+    "short-walk-before-t2s.png",
+    "short-walk-before-t8s.png",
+    "long-walk-before-t1s.png",
+    "long-walk-before-t6s.png",
+    "long-walk-before-t25s.png",
+    "redirect-before-before-change.png",
+    "redirect-before-after-change.png",
+    "redirect-before-arrived.png",
+    "short-walk-after-t0.5s.png",
+    "short-walk-after-t2s.png",
+    "short-walk-after-t8s.png",
+    "long-walk-after-t1s.png",
+    "long-walk-after-t6s.png",
+    "long-walk-after-t25s.png",
+    "redirect-after-before-change.png",
+    "redirect-after-after-change.png",
+    "redirect-after-arrived.png",
+    "multi-agent-after-walking.png",
+    "multi-agent-after-arrived.png",
+    "recreation-volleyball-after-on-court.png",
+    "sit-stand-after-0-seated.png",
+    "sit-stand-after-1-standing-walking.png",
+    "sit-stand-after-2-at-tiki-bar.png",
+    "sit-stand-after-3-back-at-desk.png",
+    "workstation-arrival-after-closeup.png"
+  ],
+  "previousAnimateDeltaInBrowser": {
+    "mean": 0.0000028571428464991704,
+    "max": 0.00009999999962747097,
+    "samples": 35
+  },
+  "agents": [
+    "mgr-ava",
+    "lead-marcus",
+    "lead-alex",
+    "dev-devon",
+    "ops-mira",
+    "worker-designer",
+    "lead-elena",
+    "res-leo",
+    "res-zara",
+    "qa-chloe"
+  ],
+  "suppressedServerRoutineShifts": 250,
+  "serverLogMatches": []
+}

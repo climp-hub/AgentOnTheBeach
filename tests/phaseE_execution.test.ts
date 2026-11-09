@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'events';
@@ -12,6 +13,7 @@ import { EngagementService } from '../src/core/EngagementService';
 import { ToolExecutionService } from '../src/core/ToolExecutionService';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 
 test('Phase E: Real Tool Execution, Scope Authorization & Attributable Records', async (t) => {
   const bus = new EventEmitter();
@@ -219,7 +221,8 @@ function queryUser(userId) {
   await t.test('6. REST APIs for tool listing, execution, and telemetry history', async () => {
     const engine = new OfficeEngine();
     engine.stopAutonomousSocialLoop();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
 
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const addr = server.address() as any;
@@ -264,6 +267,7 @@ function queryUser(userId) {
       const singleData: any = await singleRes.json();
       assert.equal(singleData.execution.id, execId);
     } finally {
+      restoreOfficeSession();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });

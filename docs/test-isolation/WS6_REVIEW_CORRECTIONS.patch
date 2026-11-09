@@ -1,0 +1,869 @@
+--- a/tests/helpers/liveDataGuard.cjs
++++ b/tests/helpers/liveDataGuard.cjs
+@@ -1,54 +1,127 @@
+ /**
+- * Live-data guard for automated tests (M0 WS-6).
++ * Live-data guard for automated tests (M0 WS-6, revised for review finding WS6-R1).
+  *
+- * Loaded with `--require` into every test process (via NODE_OPTIONS) and by the test bootstrap.
+- * Any attempt to read file *content* from, or to create / modify / delete anything under, the
+- * application's live `data/` directory throws and is logged. Metadata-only calls (stat, lstat,
+- * readdir, exists) stay allowed so that integrity checks can compare sizes and timestamps
+- * without opening files.
++ * Loaded with `--require` into every test process (via NODE_OPTIONS), by the test bootstrap and by
++ * the runner. Any attempt to read file *content* from, or to create / modify / delete anything under,
++ * a protected data directory throws `ELIVEDATA` and is logged. Metadata-only calls (stat, lstat,
++ * readdir, exists) stay allowed so that integrity checks can compare sizes and timestamps without
++ * opening files.
+  *
+- * Violations are appended to LIVE_DATA_GUARD_LOG (if set) using the unpatched fs functions.
+- * File contents are never read or logged by this module.
++ * Protected roots: the application's live `data/` directory (always), plus any directories listed in
++ * LIVE_DATA_GUARD_EXTRA_ROOTS (path-delimiter separated). Extra roots can only ADD protection; they
++ * exist so regression tests can exercise this guard against a harmless temporary dummy `data/`
++ * directory instead of the real one.
++ *
++ * Path resolution is symlink-safe:
++ *  - existing paths are compared by their canonical (realpath) location;
++ *  - for paths that do not exist yet, every existing component is walked from the filesystem root
++ *    and each symlink (including dangling ones) is followed to its target, so a new file or
++ *    directory created through a symlinked parent is attributed to where it would really land;
++ *  - symlink operations check both the link location and the link target (resolved relative to the
++ *    link's directory);
++ *  - resolution that cannot be established safely (loops, permission errors, excessive depth)
++ *    fails closed: the operation is blocked.
++ *
++ * Violations are appended to LIVE_DATA_GUARD_LOG (if set) using unpatched fs functions. File
++ * contents are never read or logged by this module.
+  */
+ 'use strict';
+ 
+ const fs = require('fs');
+ const path = require('path');
+ 
+-if (!globalThis.__OFFICE_LIVE_DATA_GUARD__) {
+-  const LIVE_DATA_DIR = path.resolve(__dirname, '..', '..', 'data');
+-  let LIVE_DATA_REAL = LIVE_DATA_DIR;
+-  try { LIVE_DATA_REAL = fs.realpathSync(LIVE_DATA_DIR); } catch { /* directory may not exist */ }
++const MAX_LINK_DEPTH = 40;
++
++function installGuard() {
++  // Unpatched primitives used for resolution and logging.
++  const lstat = fs.lstatSync;
++  const readlink = fs.readlinkSync;
++  const realpath = fs.realpathSync;
++  const appendLog = fs.appendFileSync;
++
++  const canonicalRoot = (dir) => {
++    const abs = path.resolve(dir);
++    try { return realpath(abs); } catch { return abs; }
++  };
+ 
+-  const originalAppend = fs.appendFileSync;
+-  const originalRealpath = fs.realpathSync;
++  const roots = new Set([canonicalRoot(path.resolve(__dirname, '..', '..', 'data'))]);
++  roots.add(path.resolve(__dirname, '..', '..', 'data')); // lexical form too
++  for (const extra of String(process.env.LIVE_DATA_GUARD_EXTRA_ROOTS || '').split(path.delimiter)) {
++    if (extra.trim()) { roots.add(canonicalRoot(extra.trim())); roots.add(path.resolve(extra.trim())); }
++  }
+ 
+   const toPath = (p) => {
+     if (typeof p === 'string') return p;
+     if (Buffer.isBuffer(p)) return p.toString('utf8');
+     if (p instanceof URL) return p.protocol === 'file:' ? decodeURIComponent(p.pathname) : null;
+-    return null; // file descriptors and other handles carry no path
++    return null; // file descriptors / handles carry no path; their open() was already checked
+   };
+ 
+-  const isLive = (p) => {
+-    const raw = toPath(p);
+-    if (raw === null) return false;
+-    const resolved = path.resolve(raw);
+-    const inside = (candidate, root) => candidate === root || candidate.startsWith(root + path.sep);
+-    if (inside(resolved, LIVE_DATA_DIR) || inside(resolved, LIVE_DATA_REAL)) return true;
++  /**
++   * Canonical location of `abs` (an absolute path), following every symlink component, including
++   * dangling ones. Returns null when resolution cannot be established safely.
++   */
++  const canonicalize = (abs, depth) => {
++    if (depth > MAX_LINK_DEPTH) return null;
+     try {
+-      const real = originalRealpath(resolved);
+-      if (inside(real, LIVE_DATA_DIR) || inside(real, LIVE_DATA_REAL)) return true;
+-    } catch { /* non-existent targets are judged by their resolved path */ }
++      return realpath(abs); // fast path: the full path exists
++    } catch (err) {
++      if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) return null;
++    }
++    const { root } = path.parse(abs);
++    const parts = abs.slice(root.length).split(path.sep).filter(Boolean);
++    let current = root;
++    for (let i = 0; i < parts.length; i++) {
++      const next = path.join(current, parts[i]);
++      let st;
++      try {
++        st = lstat(next);
++      } catch (err) {
++        if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {
++          // Nothing from here on exists (or `current` is a regular file, so the call cannot succeed);
++          // `current` is canonical because every earlier symlink was followed.
++          return path.join(current, ...parts.slice(i));
++        }
++        return null; // EACCES, ELOOP, ... : ambiguous, fail closed
++      }
++      if (st.isSymbolicLink()) {
++        let target;
++        try { target = readlink(next); } catch { return null; }
++        const resolvedTarget = path.resolve(current, target);
++        return canonicalize(path.join(resolvedTarget, ...parts.slice(i + 1)), depth + 1);
++      }
++      current = next;
++    }
++    return current;
++  };
++
++  const inside = (candidate) => {
++    for (const r of roots) if (candidate === r || candidate.startsWith(r + path.sep)) return true;
+     return false;
+   };
+ 
++  /** True if `p` is (or would land) inside a protected root, or if that cannot be determined. */
++  const isProtected = (p, base) => {
++    const raw = toPath(p);
++    if (raw === null) return false;
++    const abs = base ? path.resolve(base, raw) : path.resolve(raw);
++    if (inside(abs)) return true;
++    const canonical = canonicalize(abs, 0);
++    if (canonical === null) return true; // fail closed
++    return inside(canonical);
++  };
++
++  const describe = (p, base) => {
++    const raw = toPath(p);
++    return raw === null ? String(p) : (base ? path.resolve(base, raw) : path.resolve(raw));
++  };
++
+   const violation = (op, target) => {
+-    const message = `LIVE DATA GUARD: blocked ${op} on live data path ${path.resolve(String(toPath(target)))}`;
++    const message = `LIVE DATA GUARD: blocked ${op} on protected data path ${target}`;
+     const logFile = process.env.LIVE_DATA_GUARD_LOG;
+     if (logFile) {
+       try {
+-        originalAppend(logFile, JSON.stringify({ time: new Date().toISOString(), pid: process.pid, op, target: path.resolve(String(toPath(target))) }) + '\n');
++        appendLog(logFile, JSON.stringify({ time: new Date().toISOString(), pid: process.pid, op, target }) + '\n');
+       } catch { /* logging must never mask the violation */ }
+     }
+     const err = new Error(message);
+@@ -56,47 +129,68 @@
+     return err;
+   };
+ 
+-  // [name, indexes of path arguments to check]
+-  const SYNC = [
+-    ['readFileSync', [0]], ['writeFileSync', [0]], ['appendFileSync', [0]], ['openSync', [0]],
+-    ['renameSync', [0, 1]], ['copyFileSync', [0, 1]], ['cpSync', [0, 1]], ['unlinkSync', [0]],
+-    ['rmSync', [0]], ['rmdirSync', [0]], ['mkdirSync', [0]], ['mkdtempSync', [0]], ['truncateSync', [0]],
+-    ['chmodSync', [0]], ['chownSync', [0]], ['utimesSync', [0]], ['linkSync', [0, 1]], ['symlinkSync', [1]],
+-    ['createReadStream', [0]], ['createWriteStream', [0]]
+-  ];
+-  const CALLBACK = [
+-    ['readFile', [0]], ['writeFile', [0]], ['appendFile', [0]], ['open', [0]], ['rename', [0, 1]],
+-    ['copyFile', [0, 1]], ['cp', [0, 1]], ['unlink', [0]], ['rm', [0]], ['rmdir', [0]], ['mkdir', [0]],
+-    ['mkdtemp', [0]], ['truncate', [0]], ['chmod', [0]], ['chown', [0]], ['utimes', [0]], ['link', [0, 1]],
+-    ['symlink', [1]]
+-  ];
+-  const PROMISES = CALLBACK;
++  /**
++   * Checks for one call. Each check is [argIndex, kind]: 'path' = an ordinary path argument;
++   * 'linkTarget' = the target of symlink(target, linkPath), resolved relative to linkPath's directory.
++   */
++  const firstViolation = (name, args, checks) => {
++    for (const [i, kind] of checks) {
++      if (args.length <= i) continue;
++      if (kind === 'linkTarget') {
++        const linkPath = toPath(args[1]);
++        const base = linkPath === null ? undefined : path.dirname(path.resolve(linkPath));
++        if (isProtected(args[i], base)) return describe(args[i], base);
++      } else if (isProtected(args[i])) {
++        return describe(args[i]);
++      }
++    }
++    return null;
++  };
++
++  const P = (...idx) => idx.map(i => [i, 'path']);
++  const SYMLINK = [[1, 'path'], [0, 'linkTarget']];
++  const SYNC = {
++    readFileSync: P(0), writeFileSync: P(0), appendFileSync: P(0), openSync: P(0), renameSync: P(0, 1),
++    copyFileSync: P(0, 1), cpSync: P(0, 1), unlinkSync: P(0), rmSync: P(0), rmdirSync: P(0), mkdirSync: P(0),
++    mkdtempSync: P(0), truncateSync: P(0), chmodSync: P(0), lchmodSync: P(0), chownSync: P(0), lchownSync: P(0),
++    utimesSync: P(0), lutimesSync: P(0), linkSync: P(0, 1), symlinkSync: SYMLINK,
++    createReadStream: P(0), createWriteStream: P(0)
++  };
++  const ASYNC = {
++    readFile: P(0), writeFile: P(0), appendFile: P(0), open: P(0), rename: P(0, 1), copyFile: P(0, 1),
++    cp: P(0, 1), unlink: P(0), rm: P(0), rmdir: P(0), mkdir: P(0), mkdtemp: P(0), truncate: P(0),
++    chmod: P(0), lchmod: P(0), chown: P(0), lchown: P(0), utimes: P(0), lutimes: P(0), link: P(0, 1),
++    symlink: SYMLINK
++  };
+ 
+-  const wrap = (target, name, indexes, kind) => {
++  const wrap = (target, name, checks, kind) => {
+     const original = target[name];
+     if (typeof original !== 'function') return;
+     target[name] = function guarded(...args) {
+-      for (const i of indexes) {
+-        if (args.length > i && isLive(args[i])) {
+-          const err = violation(`${kind}${name}`, args[i]);
+-          if (kind === 'promises.') return Promise.reject(err);
+-          if (kind === 'callback.' && typeof args[args.length - 1] === 'function') {
+-            const cb = args[args.length - 1];
+-            process.nextTick(() => cb(err));
+-            return undefined;
+-          }
+-          throw err;
++      const hit = firstViolation(name, args, checks);
++      if (hit !== null) {
++        const err = violation(`${kind}${name}`, hit);
++        if (kind === 'promises.') return Promise.reject(err);
++        if (kind === 'callback.' && typeof args[args.length - 1] === 'function') {
++          const cb = args[args.length - 1];
++          process.nextTick(() => cb(err));
++          return undefined;
+         }
++        throw err;
+       }
+       return original.apply(this, args);
+     };
+   };
+ 
+-  for (const [name, idx] of SYNC) wrap(fs, name, idx, '');
+-  for (const [name, idx] of CALLBACK) wrap(fs, name, idx, 'callback.');
+-  if (fs.promises) for (const [name, idx] of PROMISES) wrap(fs.promises, name, idx, 'promises.');
++  for (const [name, checks] of Object.entries(SYNC)) wrap(fs, name, checks, '');
++  for (const [name, checks] of Object.entries(ASYNC)) wrap(fs, name, checks, 'callback.');
++  if (fs.promises) for (const [name, checks] of Object.entries(ASYNC)) wrap(fs.promises, name, checks, 'promises.');
+ 
+-  globalThis.__OFFICE_LIVE_DATA_GUARD__ = { liveDataDir: LIVE_DATA_DIR, isLive };
++  return { liveDataDir: path.resolve(__dirname, '..', '..', 'data'), roots: Array.from(roots), isLive: (p) => isProtected(p) };
++}
++
++if (!globalThis.__OFFICE_LIVE_DATA_GUARD__) {
++  globalThis.__OFFICE_LIVE_DATA_GUARD__ = installGuard();
+ }
+ 
+ module.exports = globalThis.__OFFICE_LIVE_DATA_GUARD__;
+--- a/tests/helpers/testDataIsolation.ts
++++ b/tests/helpers/testDataIsolation.ts
+@@ -1,5 +1,5 @@
+ /**
+- * Isolated, fixture-seeded test data directories (M0 WS-6).
++ * Isolated, fixture-seeded test data directories (M0 WS-6; manifest validation per review finding WS6-R2).
+  *
+  * Every call creates a fresh temporary directory under the OS temp dir, seeds it from the
+  * versioned fixtures after verifying their checksums, and registers it for removal at exit.
+@@ -10,6 +10,7 @@
+ import fs from 'fs';
+ import os from 'os';
+ import path from 'path';
++import { buildFixtureFiles, buildManifest } from '../fixtures/data/generate';
+ 
+ const REPO_ROOT = path.resolve(__dirname, '..', '..');
+ /** The application's live data directory. Tests must never read from or write to it. */
+@@ -22,6 +23,73 @@
+   files: Record<string, { sha256: string; bytes: number }>;
+ }
+ 
++export interface VerifiedFixtures {
++  manifest: Manifest;
++  /** Validated fixture name -> canonical source path inside the canonical fixture directory. */
++  files: Record<string, string>;
++}
++
++/** A fixture file name must be a plain `*.json` base name: no separators, no `..`, not absolute. */
++const FIXTURE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*\.json$/;
++const SHA256_HEX = /^[0-9a-f]{64}$/;
++
++const isPlainObject = (v: unknown): v is Record<string, unknown> =>
++  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
++
++function insideDir(candidate: string, dir: string): boolean {
++  return candidate === dir || candidate.startsWith(dir + path.sep);
++}
++
++/** Regular, non-symlink file whose canonical path is inside canonicalDir; returns the canonical path. */
++function containedRegularFile(dir: string, canonicalDir: string, name: string, what: string): string {
++  const candidate = path.join(dir, name);
++  let st: fs.Stats;
++  try { st = fs.lstatSync(candidate); } catch { throw new Error(`Test fixture ${what} is missing (${name}). Refusing to fall back to live data.`); }
++  if (st.isSymbolicLink()) throw new Error(`Test fixture ${what} ${name} is a symlink; fixtures must be regular files inside the fixture directory.`);
++  if (!st.isFile()) throw new Error(`Test fixture ${what} ${name} is not a regular file.`);
++  const canonical = fs.realpathSync(candidate);
++  if (!insideDir(canonical, canonicalDir) || canonical === canonicalDir) {
++    throw new Error(`Test fixture ${what} ${name} resolves outside the fixture directory.`);
++  }
++  return canonical;
++}
++
++/**
++ * Structural and semantic validation of a parsed manifest, WITHOUT touching any fixture file.
++ * The manifest must describe exactly the fixture set generated from code defaults.
++ */
++export function validateManifest(raw: unknown): Manifest {
++  if (!isPlainObject(raw)) throw new Error('Malformed fixture manifest: not an object.');
++  if (raw.fixtureVersion !== FIXTURE_VERSION) throw new Error(`Test fixture version mismatch: expected ${FIXTURE_VERSION}, found ${String(raw.fixtureVersion)}.`);
++  if (!isPlainObject(raw.files)) throw new Error('Malformed fixture manifest: "files" must be an object.');
++  const files = raw.files as Record<string, unknown>;
++  for (const name of Object.keys(files)) {
++    if (!FIXTURE_NAME.test(name) || name.includes('..') || path.isAbsolute(name) || path.basename(name) !== name) {
++      throw new Error(`Malformed fixture manifest: illegal fixture name ${JSON.stringify(name)}.`);
++    }
++    const entry = files[name];
++    if (!isPlainObject(entry) || Object.keys(entry).sort().join(',') !== 'bytes,sha256'
++      || typeof entry.sha256 !== 'string' || !SHA256_HEX.test(entry.sha256)
++      || typeof entry.bytes !== 'number' || !Number.isSafeInteger(entry.bytes) || entry.bytes < 0) {
++      throw new Error(`Malformed fixture manifest entry for ${name}.`);
++    }
++  }
++  const expected = buildManifest(buildFixtureFiles());
++  const expectedNames = Object.keys(expected.files).sort();
++  const actualNames = Object.keys(files).sort();
++  const unexpected = actualNames.filter(n => !expectedNames.includes(n));
++  const missing = expectedNames.filter(n => !actualNames.includes(n));
++  if (unexpected.length > 0) throw new Error(`Fixture manifest lists unexpected file(s): ${unexpected.join(', ')}.`);
++  if (missing.length > 0) throw new Error(`Fixture manifest is missing expected file(s): ${missing.join(', ')}.`);
++  for (const name of expectedNames) {
++    const entry = files[name] as { sha256: string; bytes: number };
++    if (entry.sha256 !== expected.files[name].sha256 || entry.bytes !== expected.files[name].bytes) {
++      throw new Error(`Fixture manifest entry for ${name} does not match the fixture generated from code defaults.`);
++    }
++  }
++  return { fixtureVersion: FIXTURE_VERSION, files: expected.files };
++}
++
+ const created = new Set<string>();
+ let cleanupRegistered = false;
+ 
+@@ -36,24 +104,45 @@
+   return target === live || target.startsWith(live + path.sep);
+ }
+ 
+-/** Reads the fixture manifest and verifies every file's SHA-256 and size. Throws on any mismatch. */
+-export function verifyFixtures(dir: string = FIXTURE_DIR): Manifest {
+-  const manifestPath = path.join(dir, 'MANIFEST.json');
+-  if (!fs.existsSync(manifestPath)) {
+-    throw new Error(`Test fixtures unavailable: ${manifestPath} is missing. Refusing to fall back to live data.`);
+-  }
+-  const manifest: Manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+-  if (manifest.fixtureVersion !== FIXTURE_VERSION) {
+-    throw new Error(`Test fixture version mismatch: expected ${FIXTURE_VERSION}, found ${manifest.fixtureVersion}.`);
++/**
++ * Verifies the fixture directory and returns the validated manifest plus canonical source paths.
++ * Order (WS6-R2): canonical directory → manifest is a contained regular file → manifest structure,
++ * names and hashes validated against the code-default fixture set → each fixture is a contained,
++ * regular, non-symlink file → only then is its content read and hashed. Throws on any problem;
++ * never falls back to live data.
++ */
++export function verifyFixtures(dir: string = FIXTURE_DIR): VerifiedFixtures {
++  let canonicalDir: string;
++  try {
++    if (!fs.lstatSync(dir).isDirectory()) throw new Error('not a directory');
++    canonicalDir = fs.realpathSync(dir);
++  } catch {
++    throw new Error(`Test fixtures unavailable: ${dir} is not a fixture directory. Refusing to fall back to live data.`);
+   }
++  let manifestPath: string;
++  try {
++    manifestPath = containedRegularFile(dir, canonicalDir, 'MANIFEST.json', 'manifest');
++  } catch (err: any) {
++    if (/is missing/.test(String(err?.message))) {
++      throw new Error(`Test fixtures unavailable: ${path.join(dir, 'MANIFEST.json')} is missing. Refusing to fall back to live data.`);
++    }
++    throw err;
++  }
++  let parsed: unknown;
++  try { parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { throw new Error('Malformed fixture manifest: not valid JSON.'); }
++  const manifest = validateManifest(parsed); // no fixture file has been touched yet
++
++  const files: Record<string, string> = {};
+   for (const [name, meta] of Object.entries(manifest.files)) {
+-    const content = fs.readFileSync(path.join(dir, name));
++    const source = containedRegularFile(dir, canonicalDir, name, 'file');
++    const content = fs.readFileSync(source);
+     const digest = crypto.createHash('sha256').update(content).digest('hex');
+     if (digest !== meta.sha256 || content.length !== meta.bytes) {
+       throw new Error(`Test fixture ${name} failed checksum verification (expected ${meta.sha256}).`);
+     }
++    files[name] = source;
+   }
+-  return manifest;
++  return { manifest, files };
+ }
+ 
+ /**
+@@ -61,14 +150,15 @@
+  * @param label short identifier included in the directory name (for diagnostics)
+  */
+ export function createIsolatedDataDir(label: string): string {
+-  const manifest = verifyFixtures();
++  const { files } = verifyFixtures();
+   const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40) || 'suite';
+   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `beach-test-${safeLabel}-`));
+   if (isLiveDataPath(dir)) {
+     throw new Error('Refusing to use the live data directory as test storage.');
+   }
+-  for (const name of Object.keys(manifest.files)) {
+-    fs.copyFileSync(path.join(FIXTURE_DIR, name), path.join(dir, name));
++  for (const [name, source] of Object.entries(files)) {
++    // `name` passed validateManifest (plain base name); `source` is the canonical, contained, regular file.
++    fs.copyFileSync(source, path.join(dir, name));
+   }
+   created.add(dir);
+   if (!cleanupRegistered) {
+--- a/tests/visual/lib/fixtureData.mjs
++++ b/tests/visual/lib/fixtureData.mjs
+@@ -1,29 +1,100 @@
+ /**
+- * Seeds a QA data directory from the versioned, checksum-verified test fixtures (M0 WS-6).
+- * Visual QA servers never copy the live data/ directory. Mirrors tests/helpers/testDataIsolation.ts.
++ * Seeds a QA data directory from the versioned, validated test fixtures (M0 WS-6; WS6-R2).
++ * Visual QA servers never copy the live data/ directory. Mirrors tests/helpers/testDataIsolation.ts:
++ *  - the manifest must be a regular, non-symlink file inside the canonical fixture directory;
++ *  - every entry must be a plain `*.json` base name (no separators, `..`, absolute paths) with a
++ *    well-formed sha256/bytes record, and the manifest must equal the manifest generated from code
++ *    defaults (tests/fixtures/data/generate.ts --print-manifest), so a modified fixture plus a
++ *    modified manifest cannot pass;
++ *  - all of this is checked BEFORE any fixture file is opened; each fixture must then be a regular,
++ *    non-symlink file inside the canonical fixture directory, and its content must match the hash.
+  */
+ import crypto from 'node:crypto';
++import { execFileSync } from 'node:child_process';
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ 
+ const HERE = path.dirname(fileURLToPath(import.meta.url));
++const REPO = path.resolve(HERE, '..', '..', '..');
+ export const FIXTURE_VERSION = 'v1';
+-export const FIXTURE_DIR = path.resolve(HERE, '..', '..', 'fixtures', 'data', FIXTURE_VERSION);
++export const FIXTURE_DIR = path.resolve(REPO, 'tests', 'fixtures', 'data', FIXTURE_VERSION);
+ 
+-/** Copies every fixture file into dataDir after verifying SHA-256 and size; throws on any mismatch. */
+-export function seedFixtureData(dataDir) {
+-  const manifestPath = path.join(FIXTURE_DIR, 'MANIFEST.json');
+-  if (!fs.existsSync(manifestPath)) {
+-    throw new Error(`Test fixtures unavailable (${manifestPath}). Refusing to fall back to live data.`);
++const FIXTURE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*\.json$/;
++const SHA256_HEX = /^[0-9a-f]{64}$/;
++const isPlainObject = v => typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
++const insideDir = (candidate, dir) => candidate === dir || candidate.startsWith(dir + path.sep);
++
++/** Manifest expected from code defaults, produced by the generator (never from committed files). */
++export function expectedManifestFromCodeDefaults() {
++  const tsxCli = path.join(REPO, 'node_modules', 'tsx', 'dist', 'cli.mjs');
++  const out = execFileSync(process.execPath, [tsxCli, path.join(REPO, 'tests', 'fixtures', 'data', 'generate.ts'), '--print-manifest'], {
++    cwd: REPO, encoding: 'utf8'
++  });
++  return JSON.parse(out);
++}
++
++function containedRegularFile(dir, canonicalDir, name, what) {
++  const candidate = path.join(dir, name);
++  let st;
++  try { st = fs.lstatSync(candidate); } catch { throw new Error(`Test fixture ${what} is missing (${name}). Refusing to fall back to live data.`); }
++  if (st.isSymbolicLink()) throw new Error(`Test fixture ${what} ${name} is a symlink; fixtures must be regular files inside the fixture directory.`);
++  if (!st.isFile()) throw new Error(`Test fixture ${what} ${name} is not a regular file.`);
++  const canonical = fs.realpathSync(candidate);
++  if (!insideDir(canonical, canonicalDir) || canonical === canonicalDir) throw new Error(`Test fixture ${what} ${name} resolves outside the fixture directory.`);
++  return canonical;
++}
++
++export function validateManifest(raw, expected) {
++  if (!isPlainObject(raw)) throw new Error('Malformed fixture manifest: not an object.');
++  if (raw.fixtureVersion !== FIXTURE_VERSION) throw new Error(`Fixture version mismatch: ${String(raw.fixtureVersion)}`);
++  if (!isPlainObject(raw.files)) throw new Error('Malformed fixture manifest: "files" must be an object.');
++  for (const name of Object.keys(raw.files)) {
++    if (!FIXTURE_NAME.test(name) || name.includes('..') || path.isAbsolute(name) || path.basename(name) !== name) {
++      throw new Error(`Malformed fixture manifest: illegal fixture name ${JSON.stringify(name)}.`);
++    }
++    const e = raw.files[name];
++    if (!isPlainObject(e) || Object.keys(e).sort().join(',') !== 'bytes,sha256' || typeof e.sha256 !== 'string' || !SHA256_HEX.test(e.sha256)
++      || typeof e.bytes !== 'number' || !Number.isSafeInteger(e.bytes) || e.bytes < 0) {
++      throw new Error(`Malformed fixture manifest entry for ${name}.`);
++    }
++  }
++  const expectedNames = Object.keys(expected.files).sort();
++  const actualNames = Object.keys(raw.files).sort();
++  const unexpected = actualNames.filter(n => !expectedNames.includes(n));
++  const missing = expectedNames.filter(n => !actualNames.includes(n));
++  if (unexpected.length) throw new Error(`Fixture manifest lists unexpected file(s): ${unexpected.join(', ')}.`);
++  if (missing.length) throw new Error(`Fixture manifest is missing expected file(s): ${missing.join(', ')}.`);
++  for (const name of expectedNames) {
++    if (raw.files[name].sha256 !== expected.files[name].sha256 || raw.files[name].bytes !== expected.files[name].bytes) {
++      throw new Error(`Fixture manifest entry for ${name} does not match the fixture generated from code defaults.`);
++    }
++  }
++  return expected.files;
++}
++
++/**
++ * Copies every validated fixture into dataDir. Options (for regression tests): `fixtureDir` (default
++ * the committed v1 directory) and `expectedManifest` (default: generated from code defaults).
++ */
++export function seedFixtureData(dataDir, { fixtureDir = FIXTURE_DIR, expectedManifest } = {}) {
++  let canonicalDir;
++  try {
++    if (!fs.lstatSync(fixtureDir).isDirectory()) throw new Error('not a directory');
++    canonicalDir = fs.realpathSync(fixtureDir);
++  } catch {
++    throw new Error(`Test fixtures unavailable (${fixtureDir}). Refusing to fall back to live data.`);
+   }
+-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+-  if (manifest.fixtureVersion !== FIXTURE_VERSION) throw new Error(`Fixture version mismatch: ${manifest.fixtureVersion}`);
+-  for (const [name, meta] of Object.entries(manifest.files)) {
+-    const content = fs.readFileSync(path.join(FIXTURE_DIR, name));
++  const manifestPath = containedRegularFile(fixtureDir, canonicalDir, 'MANIFEST.json', 'manifest');
++  let parsed;
++  try { parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { throw new Error('Malformed fixture manifest: not valid JSON.'); }
++  const files = validateManifest(parsed, expectedManifest || expectedManifestFromCodeDefaults()); // nothing else opened yet
++  for (const [name, meta] of Object.entries(files)) {
++    const source = containedRegularFile(fixtureDir, canonicalDir, name, 'file');
++    const content = fs.readFileSync(source);
+     const digest = crypto.createHash('sha256').update(content).digest('hex');
+     if (digest !== meta.sha256 || content.length !== meta.bytes) throw new Error(`Fixture ${name} failed checksum verification.`);
+     fs.writeFileSync(path.join(dataDir, name), content);
+   }
+-  return Object.keys(manifest.files);
++  return Object.keys(files);
+ }
+--- a/tests/run-all-tests.ts
++++ b/tests/run-all-tests.ts
+@@ -14,6 +14,9 @@
+  *
+  * Usage: npx tsx tests/run-all-tests.ts [suite paths...]   (default: every suite below)
+  */
++// WS6-R2: install the live-data guard in the runner process itself before any fixture is read
++// (defense in depth; fixture path validation in testDataIsolation does not rely on it).
++import './helpers/liveDataGuard.cjs';
+ import { spawnSync } from 'child_process';
+ import fs from 'fs';
+ import os from 'os';
+@@ -76,7 +79,7 @@
+ const suites = process.argv.slice(2).length > 0 ? process.argv.slice(2) : defaultSuites;
+ 
+ console.log('🏖️  Running Agent Office on the Beach test suites with isolated fixture data...');
+-const manifest = verifyFixtures(); // fail closed: no fixtures, no run
++const { manifest } = verifyFixtures(); // fail closed: no valid fixtures, no run
+ console.log(`Fixtures ${manifest.fixtureVersion}: ${Object.keys(manifest.files).join(', ')}`);
+ 
+ const guardLog = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'beach-test-guard-')), 'violations.jsonl');
+--- a/tests/fixtures/data/generate.ts
++++ b/tests/fixtures/data/generate.ts
+@@ -7,6 +7,7 @@
+  *   npx tsx tests/fixtures/data/generate.ts            # write tests/fixtures/data/v1 + MANIFEST.json
+  *   npx tsx tests/fixtures/data/generate.ts --check    # exit 1 if committed fixtures differ
+  *   npx tsx tests/fixtures/data/generate.ts --out DIR  # write into DIR (used by determinism tests)
++ *   npx tsx tests/fixtures/data/generate.ts --print-manifest  # print the manifest expected from code defaults
+  *
+  * Files that are not listed here are intentionally absent: the application creates them from its
+  * own defaults inside the isolated temporary directory on first use.
+@@ -95,7 +96,10 @@
+ 
+ if (require.main === module) {
+   const args = process.argv.slice(2);
+-  if (args.includes('--check')) {
++  if (args.includes('--print-manifest')) {
++    // Expected manifest derived from code defaults (consumed by tests/visual/lib/fixtureData.mjs).
++    process.stdout.write(stableJson(buildManifest(buildFixtureFiles())));
++  } else if (args.includes('--check')) {
+     const problems = checkFixtures();
+     if (problems.length > 0) {
+       console.error(`Fixture check failed:\n- ${problems.join('\n- ')}`);
+--- a/tests/phaseM0_test_isolation.test.ts
++++ b/tests/phaseM0_test_isolation.test.ts
+@@ -8,6 +8,8 @@
+  *  3. The live-data guard blocks content reads and all mutations (sync, callback, promise, streams),
+  *     in this process and in child processes, while metadata calls stay allowed.
+  *  4. Static checks reject live-data path construction and fallbacks anywhere under tests/.
++ *  6. Review fixes: symlink-safe guard (WS6-R1, exercised only against a temporary dummy data/ dir)
++ *     and strict fixture-manifest validation before any file access (WS6-R2).
+  *  5. The runner gives every suite its own directory, runs every suite, reports guard violations,
+  *     and verifies (metadata only) that live data/ is unchanged, excluding entries that another
+  *     process (e.g. a running dev server) is observed writing while no test runs.
+@@ -26,7 +28,9 @@
+   LIVE_DATA_DIR, FIXTURE_DIR, FIXTURE_VERSION, verifyFixtures, createIsolatedDataDir, assertIsolatedDataDir, isLiveDataPath,
+   snapshotLiveData, diffLiveData, detectConcurrentLiveWriters
+ } from './helpers/testDataIsolation';
+-import { checkFixtures, writeFixtures, buildFixtureFiles } from './fixtures/data/generate';
++import { checkFixtures, writeFixtures, buildFixtureFiles, buildManifest } from './fixtures/data/generate';
++
++const buildManifestForTest = () => buildManifest(buildFixtureFiles());
+ 
+ const REPO = path.resolve(__dirname, '..');
+ const GUARD = path.join(REPO, 'tests', 'helpers', 'liveDataGuard.cjs');
+@@ -58,7 +62,7 @@
+     } finally {
+       fs.rmSync(a, { recursive: true, force: true }); fs.rmSync(b, { recursive: true, force: true });
+     }
+-    const manifest = verifyFixtures();
++    const manifest = verifyFixtures().manifest;
+     assert.equal(manifest.fixtureVersion, FIXTURE_VERSION);
+     assert.deepEqual(Object.keys(manifest.files).sort(), Object.keys(buildFixtureFiles()).sort());
+     const org = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'company_org.json'), 'utf8'));
+@@ -86,7 +90,7 @@
+     for (const d of [d1, d2]) {
+       assert.ok(fs.realpathSync(d).startsWith(fs.realpathSync(os.tmpdir()) + path.sep), 'inside the OS temp dir');
+       assert.equal(isLiveDataPath(d), false);
+-      const manifest = verifyFixtures();
++      const manifest = verifyFixtures().manifest;
+       assert.deepEqual(fs.readdirSync(d).sort(), Object.keys(manifest.files).sort(), 'seeded with exactly the fixture files');
+       for (const [name, meta] of Object.entries(manifest.files)) {
+         const digest = crypto.createHash('sha256').update(fs.readFileSync(path.join(d, name))).digest('hex');
+@@ -255,7 +259,246 @@
+     assert.deepEqual(changed, [], `live data/ metadata unchanged (independent check; concurrently written and excluded: ${concurrent.join(', ') || 'none'})`);
+   });
+ 
+-  await t.test('11. This suite left live data/ unchanged', () => {
++  // ===========================================================================================
++  // Review finding WS6-R1: symlink-safe guard. Exercised ONLY against a temporary, repository-shaped
++  // fixture with a dummy data/ sentinel (registered via LIVE_DATA_GUARD_EXTRA_ROOTS in a child process);
++  // the real data/ directory is never targeted.
++  // ===========================================================================================
++  await t.test('12. WS6-R1: guard blocks symlink-based access to a protected data dir (sync, callback, promises)', () => {
++    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-symlink-')));
++    const fakeData = path.join(root, 'repo', 'data');
++    const outside = path.join(root, 'outside');
++    const SENTINEL = 'WS6-R1-DUMMY-SENTINEL-NOT-SECRET';
++    try {
++      fs.mkdirSync(fakeData, { recursive: true });
++      fs.mkdirSync(outside, { recursive: true });
++      fs.writeFileSync(path.join(fakeData, 'sentinel.json'), JSON.stringify({ sentinel: SENTINEL }));
++      fs.writeFileSync(path.join(outside, 'src-a.json'), '{}');
++      fs.writeFileSync(path.join(outside, 'src-b.json'), '{}');
++      fs.symlinkSync(fakeData, path.join(outside, 'dir-link'));                                 // external dir symlink -> data
++      fs.symlinkSync(path.join(fakeData, 'sentinel.json'), path.join(outside, 'file-link'));    // external file symlink -> data file
++      fs.symlinkSync(path.join(outside, 'dir-link'), path.join(outside, 'chain'));              // chained link
++      fs.symlinkSync(path.join(fakeData, 'not-yet.json'), path.join(outside, 'dangling'));      // dangling link into data
++      fs.symlinkSync(path.join(outside, 'loopB'), path.join(outside, 'loopA'));                  // ambiguous: loop
++      fs.symlinkSync(path.join(outside, 'loopA'), path.join(outside, 'loopB'));
++      const before = fs.readdirSync(fakeData).sort();
++
++      const script = path.join(root, 'cases.cjs');
++      fs.writeFileSync(script, `
++        const fs = require('fs'); const path = require('path');
++        const D = ${JSON.stringify(fakeData)}, O = ${JSON.stringify(outside)};
++        const res = {};
++        const sync = (name, fn) => { try { fn(); res[name] = 'allowed'; } catch (e) { res[name] = e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code; } };
++        const cb = (name, fn) => new Promise(r => fn((e) => { res[name] = !e ? 'allowed' : (e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code); r(); }));
++        const pr = (name, p) => p.then(() => { res[name] = 'allowed'; }, (e) => { res[name] = e.code === 'ELIVEDATA' ? 'blocked' : 'error:' + e.code; });
++        (async () => {
++          sync('symlink -> data dir', () => fs.symlinkSync(D, path.join(O, 'new-link-dir')));
++          sync('symlink -> data file', () => fs.symlinkSync(path.join(D, 'sentinel.json'), path.join(O, 'new-link-file')));
++          sync('symlink relative -> data', () => fs.symlinkSync('../repo/data', path.join(O, 'rel-link')));
++          sync('read via file symlink', () => fs.readFileSync(path.join(O, 'file-link')));
++          sync('read via dir symlink', () => fs.readFileSync(path.join(O, 'dir-link', 'sentinel.json')));
++          sync('read via chained symlink', () => fs.readFileSync(path.join(O, 'chain', 'sentinel.json')));
++          sync('read stream via dir symlink', () => fs.createReadStream(path.join(O, 'dir-link', 'sentinel.json')));
++          sync('write new file via symlinked parent', () => fs.writeFileSync(path.join(O, 'dir-link', 'new.json'), 'x'));
++          sync('write via chained parent', () => fs.writeFileSync(path.join(O, 'chain', 'chain.json'), 'x'));
++          sync('write through dangling symlink', () => fs.writeFileSync(path.join(O, 'dangling'), 'x'));
++          sync('mkdir via symlinked parent', () => fs.mkdirSync(path.join(O, 'dir-link', 'newdir')));
++          sync('mkdir recursive via symlinked parent', () => fs.mkdirSync(path.join(O, 'dir-link', 'a', 'b'), { recursive: true }));
++          sync('mkdtemp via symlinked parent', () => fs.mkdtempSync(path.join(O, 'dir-link', 'tmp-')));
++          sync('copy into symlinked parent', () => fs.copyFileSync(path.join(O, 'src-a.json'), path.join(O, 'dir-link', 'copied.json')));
++          sync('rename into symlinked parent', () => fs.renameSync(path.join(O, 'src-b.json'), path.join(O, 'dir-link', 'moved.json')));
++          sync('write stream via symlinked parent', () => fs.createWriteStream(path.join(O, 'dir-link', 'stream.json')));
++          sync('ambiguous (symlink loop) fails closed', () => fs.writeFileSync(path.join(O, 'loopA', 'x.json'), 'x'));
++          await cb('cb symlink -> data', (done) => fs.symlink(D, path.join(O, 'cb-link'), done));
++          await cb('cb write via symlinked parent', (done) => fs.writeFile(path.join(O, 'dir-link', 'cb.json'), 'x', done));
++          await cb('cb read via file symlink', (done) => fs.readFile(path.join(O, 'file-link'), done));
++          await cb('cb mkdir via symlinked parent', (done) => fs.mkdir(path.join(O, 'dir-link', 'cbdir'), done));
++          await pr('promise symlink -> data file', fs.promises.symlink(path.join(D, 'sentinel.json'), path.join(O, 'p-link')));
++          await pr('promise write via symlinked parent', fs.promises.writeFile(path.join(O, 'dir-link', 'p.json'), 'x'));
++          await pr('promise read via file symlink', fs.promises.readFile(path.join(O, 'file-link')));
++          await pr('promise mkdir via symlinked parent', fs.promises.mkdir(path.join(O, 'dir-link', 'pdir')));
++          await pr('promise mkdtemp via symlinked parent', fs.promises.mkdtemp(path.join(O, 'dir-link', 'ptmp-')));
++          // Controls: legitimate operations outside the protected dir keep working.
++          sync('control: write outside', () => fs.writeFileSync(path.join(O, 'ok.json'), '{}'));
++          sync('control: mkdir outside', () => fs.mkdirSync(path.join(O, 'okdir')));
++          sync('control: symlink outside -> outside', () => fs.symlinkSync(path.join(O, 'ok.json'), path.join(O, 'ok-link')));
++          sync('control: read through outside symlink', () => fs.readFileSync(path.join(O, 'ok-link')));
++          sync('control: metadata listing via dir symlink', () => fs.readdirSync(path.join(O, 'dir-link')));
++          process.stdout.write(JSON.stringify(res));
++        })();
++      `);
++      const guardLog = path.join(root, 'guard.jsonl');
++      const res = spawnSync(process.execPath, [script], {
++        encoding: 'utf8',
++        env: { ...process.env, LIVE_DATA_GUARD_EXTRA_ROOTS: fakeData, LIVE_DATA_GUARD_LOG: guardLog }
++      });
++      assert.equal(res.status, 0, res.stderr);
++      assert.ok(!res.stdout.includes(SENTINEL) && !res.stderr.includes(SENTINEL), 'sentinel content never reached the child output');
++      const results: Record<string, string> = JSON.parse(res.stdout);
++      const controls = Object.keys(results).filter(k => k.startsWith('control:'));
++      const attacks = Object.keys(results).filter(k => !k.startsWith('control:'));
++      assert.equal(attacks.length, 26);
++      for (const k of attacks) assert.equal(results[k], 'blocked', `expected blocked: ${k} (got ${results[k]})`);
++      for (const k of controls) assert.equal(results[k], 'allowed', `expected allowed: ${k} (got ${results[k]})`);
++      assert.deepEqual(fs.readdirSync(fakeData).sort(), before, 'nothing created inside the protected dir');
++      assert.equal(JSON.parse(fs.readFileSync(path.join(fakeData, 'sentinel.json'), 'utf8')).sentinel, SENTINEL, 'sentinel unchanged');
++      for (const l of ['new-link-dir', 'new-link-file', 'rel-link', 'cb-link', 'p-link']) assert.equal(fs.existsSync(path.join(outside, l)), false, `no link ${l}`);
++      assert.ok(fs.existsSync(path.join(outside, 'src-b.json')), 'blocked rename left the source in place');
++      assert.equal(fs.readFileSync(guardLog, 'utf8').trim().split('\n').length, attacks.length, 'every blocked operation logged');
++    } finally {
++      fs.rmSync(root, { recursive: true, force: true });
++    }
++  });
++
++  // ===========================================================================================
++  // Review finding WS6-R2: fixture manifest path validation. Harmless sentinel files in temporary
++  // directories only; credential / provider-connection files are never referenced.
++  // ===========================================================================================
++  const SENTINEL_TEXT = 'WS6-R2-OUTSIDE-SENTINEL';
++  function fixtureCopy(): { root: string; fx: string; outside: string } {
++    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-manifest-')));
++    const fx = path.join(root, 'fx');
++    fs.mkdirSync(fx);
++    for (const name of fs.readdirSync(FIXTURE_DIR)) fs.copyFileSync(path.join(FIXTURE_DIR, name), path.join(fx, name));
++    const outside = path.join(root, 'outside-sentinel.json');
++    fs.writeFileSync(outside, JSON.stringify({ sentinel: SENTINEL_TEXT }));
++    return { root, fx, outside };
++  }
++  const readManifest = (fx: string) => JSON.parse(fs.readFileSync(path.join(fx, 'MANIFEST.json'), 'utf8'));
++  const writeManifest = (fx: string, m: unknown) => fs.writeFileSync(path.join(fx, 'MANIFEST.json'), JSON.stringify(m, null, 2));
++  /** Runs fn while recording every path passed to file-access fs calls. */
++  function touchedPaths(fn: () => void): string[] {
++    const names = ['readFileSync', 'openSync', 'copyFileSync', 'lstatSync', 'statSync', 'realpathSync', 'createReadStream', 'existsSync'] as const;
++    const seen: string[] = [];
++    const saved: Record<string, any> = {};
++    for (const n of names) {
++      saved[n] = (fs as any)[n];
++      (fs as any)[n] = function (this: unknown, ...args: any[]) {
++        if (typeof args[0] === 'string') seen.push(path.resolve(args[0]));
++        if (n === 'copyFileSync' && typeof args[1] === 'string') seen.push(path.resolve(args[1]));
++        return saved[n].apply(this, args);
++      };
++    }
++    try { fn(); } catch { /* the caller asserts on the thrown error separately */ } finally {
++      for (const n of names) (fs as any)[n] = saved[n];
++    }
++    return seen;
++  }
++
++  await t.test('13. WS6-R2: illegal, unexpected or tampered manifest entries are rejected before any outside file is read', () => {
++    const cases: Array<{ name: string; mutate: (c: ReturnType<typeof fixtureCopy>) => void; error: RegExp }> = [
++      { name: '../ traversal entry', error: /illegal fixture name/, mutate: (c) => {
++        const m = readManifest(c.fx); m.files['../outside-sentinel.json'] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'absolute path entry', error: /illegal fixture name/, mutate: (c) => {
++        const m = readManifest(c.fx); m.files[c.outside] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'nested path entry', error: /illegal fixture name/, mutate: (c) => {
++        const m = readManifest(c.fx); m.files['sub/company_org.json'] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'unexpected filename', error: /unexpected file/, mutate: (c) => {
++        fs.copyFileSync(c.outside, path.join(c.fx, 'extra.json'));
++        const m = readManifest(c.fx); const content = fs.readFileSync(c.outside);
++        m.files['extra.json'] = { sha256: crypto.createHash('sha256').update(content).digest('hex'), bytes: content.length }; writeManifest(c.fx, m); } },
++      { name: 'modified fixture + self-consistent manifest', error: /does not match the fixture generated from code defaults/, mutate: (c) => {
++        const p = path.join(c.fx, 'company_org.json'); const tampered = fs.readFileSync(p, 'utf8').replace('"Security Operations"', '"Tampered Ops"');
++        fs.writeFileSync(p, tampered);
++        const m = readManifest(c.fx); m.files['company_org.json'] = { sha256: crypto.createHash('sha256').update(tampered).digest('hex'), bytes: Buffer.byteLength(tampered) }; writeManifest(c.fx, m); } },
++      { name: 'malformed: files is an array', error: /"files" must be an object/, mutate: (c) => { const m = readManifest(c.fx); m.files = []; writeManifest(c.fx, m); } },
++      { name: 'malformed: bad sha256', error: /Malformed fixture manifest entry/, mutate: (c) => { const m = readManifest(c.fx); m.files['company_org.json'].sha256 = 'XYZ'; writeManifest(c.fx, m); } },
++      { name: 'malformed: negative bytes', error: /Malformed fixture manifest entry/, mutate: (c) => { const m = readManifest(c.fx); m.files['company_org.json'].bytes = -1; writeManifest(c.fx, m); } },
++      { name: 'malformed: extra key', error: /Malformed fixture manifest entry/, mutate: (c) => { const m = readManifest(c.fx); m.files['company_org.json'].path = '../x'; writeManifest(c.fx, m); } },
++      { name: 'malformed: invalid JSON', error: /not valid JSON/, mutate: (c) => { fs.writeFileSync(path.join(c.fx, 'MANIFEST.json'), '{ not json'); } },
++      { name: 'wrong fixture version', error: /version mismatch/, mutate: (c) => { const m = readManifest(c.fx); m.fixtureVersion = 'v0'; writeManifest(c.fx, m); } },
++      { name: 'manifest is a symlink', error: /manifest MANIFEST.json is a symlink/, mutate: (c) => {
++        fs.renameSync(path.join(c.fx, 'MANIFEST.json'), path.join(c.root, 'real-manifest.json')); fs.symlinkSync(path.join(c.root, 'real-manifest.json'), path.join(c.fx, 'MANIFEST.json')); } }
++    ];
++    for (const kase of cases) {
++      const c = fixtureCopy();
++      try {
++        kase.mutate(c);
++        assert.throws(() => verifyFixtures(c.fx), kase.error, kase.name);
++        const seen = touchedPaths(() => verifyFixtures(c.fx));
++        assert.ok(!seen.includes(c.outside), `${kase.name}: outside sentinel must not be touched (validation before access)`);
++        assert.ok(!seen.includes(path.join(c.fx, 'company_org.json')), `${kase.name}: no fixture file is touched once the manifest is rejected`);
++        assert.ok(!seen.includes(path.join(c.fx, 'extra.json')), `${kase.name}: unexpected file never read`);
++      } finally {
++        fs.rmSync(c.root, { recursive: true, force: true });
++      }
++    }
++  });
++
++  await t.test('14. WS6-R2: a fixture symlink escaping the fixture directory is rejected without reading its target', () => {
++    const c = fixtureCopy();
++    try {
++      // Byte-identical target outside the fixture dir: only containment / symlink checks can catch it.
++      const escapee = path.join(c.root, 'escaped-company_org.json');
++      fs.copyFileSync(path.join(c.fx, 'company_org.json'), escapee);
++      fs.rmSync(path.join(c.fx, 'company_org.json'));
++      fs.symlinkSync(escapee, path.join(c.fx, 'company_org.json'));
++      assert.throws(() => verifyFixtures(c.fx), /is a symlink/);
++      const seen = touchedPaths(() => verifyFixtures(c.fx));
++      assert.ok(!seen.includes(escapee), 'symlink target outside the fixture dir is never read');
++      // createIsolatedDataDir uses the same verification: the committed fixtures are untouched and still pass.
++      assert.doesNotThrow(() => verifyFixtures());
++    } finally {
++      fs.rmSync(c.root, { recursive: true, force: true });
++    }
++  });
++
++  await t.test('15. WS6-R2: the visual QA fixture loader applies the same validation', () => {
++    const loader = path.join(REPO, 'tests', 'visual', 'lib', 'fixtureData.mjs');
++    const expected = buildManifestForTest();
++    const scenarios: Array<{ name: string; mutate: (c: ReturnType<typeof fixtureCopy>) => void; error: string | null }> = [
++      { name: 'valid committed copy', error: null, mutate: () => {} },
++      { name: '../ traversal entry', error: 'illegal fixture name', mutate: (c) => {
++        const m = readManifest(c.fx); m.files['../outside-sentinel.json'] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'absolute path entry', error: 'illegal fixture name', mutate: (c) => {
++        const m = readManifest(c.fx); m.files[c.outside] = { sha256: 'a'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'unexpected filename', error: 'unexpected file', mutate: (c) => {
++        fs.copyFileSync(c.outside, path.join(c.fx, 'extra.json'));
++        const m = readManifest(c.fx); m.files['extra.json'] = { sha256: 'b'.repeat(64), bytes: 1 }; writeManifest(c.fx, m); } },
++      { name: 'modified fixture + self-consistent manifest', error: 'does not match the fixture generated from code defaults', mutate: (c) => {
++        const p = path.join(c.fx, 'company_org.json'); const tampered = fs.readFileSync(p, 'utf8').replace('"Security Operations"', '"Tampered Ops"');
++        fs.writeFileSync(p, tampered);
++        const m = readManifest(c.fx); m.files['company_org.json'] = { sha256: crypto.createHash('sha256').update(tampered).digest('hex'), bytes: Buffer.byteLength(tampered) }; writeManifest(c.fx, m); } },
++      { name: 'fixture symlink escape', error: 'is a symlink', mutate: (c) => {
++        const escapee = path.join(c.root, 'escaped.json'); fs.copyFileSync(path.join(c.fx, 'company_org.json'), escapee);
++        fs.rmSync(path.join(c.fx, 'company_org.json')); fs.symlinkSync(escapee, path.join(c.fx, 'company_org.json')); } }
++    ];
++    for (const s of scenarios) {
++      const c = fixtureCopy();
++      const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-qa-seed-'));
++      try {
++        s.mutate(c);
++        const script = `
++          import fs from 'node:fs';
++          import { seedFixtureData } from ${JSON.stringify(loader)};
++          const seen = [];
++          for (const n of ['readFileSync', 'openSync', 'copyFileSync', 'lstatSync', 'realpathSync', 'createReadStream']) {
++            const orig = fs[n]; fs[n] = function (...a) { if (typeof a[0] === 'string') seen.push(a[0]); return orig.apply(this, a); };
++          }
++          let error = null;
++          try { seedFixtureData(${JSON.stringify(dest)}, { fixtureDir: ${JSON.stringify(c.fx)}, expectedManifest: ${JSON.stringify(expected)} }); }
++          catch (e) { error = String(e.message); }
++          process.stdout.write(JSON.stringify({ error, touchedOutside: seen.some(p => p.includes('outside-sentinel') || p.includes('escaped')), seeded: fs.readdirSync(${JSON.stringify(dest)}) }));
++        `;
++        const res = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', env: { ...process.env } });
++        assert.equal(res.status, 0, res.stderr);
++        const out = JSON.parse(res.stdout);
++        if (s.error === null) {
++          assert.equal(out.error, null, `${s.name}: ${out.error}`);
++          assert.deepEqual(out.seeded, ['company_org.json']);
++        } else {
++          assert.ok(String(out.error).includes(s.error), `${s.name}: expected "${s.error}", got ${out.error}`);
++          assert.equal(out.touchedOutside, false, `${s.name}: outside file must not be touched`);
++          assert.deepEqual(out.seeded, [], `${s.name}: nothing seeded`);
++        }
++      } finally {
++        fs.rmSync(c.root, { recursive: true, force: true });
++        fs.rmSync(dest, { recursive: true, force: true });
++      }
++    }
++  });
++
++  await t.test('16. This suite left live data/ unchanged', () => {
+     const concurrent = detectConcurrentLiveWriters();
+     const changed = diffLiveData(liveBefore, snapshotLiveData()).filter(n => !concurrent.includes(n));
+     assert.deepEqual(changed, [], `live data/ changed during this suite (concurrently written and excluded: ${concurrent.join(', ') || 'none'})`);

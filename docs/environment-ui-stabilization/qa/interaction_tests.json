@@ -1,0 +1,64 @@
+{
+  "viewportsTested": [
+    "2560x1440",
+    "1920x1080",
+    "1440x900",
+    "1280x800",
+    "1024x768"
+  ],
+  "stackedModalsTest": {
+    "step1StackLen": 1,
+    "step1TopId": "settings-center-modal",
+    "settingsVisibleStep1": "flex",
+    "step2StackLen": 2,
+    "step2TopId": "modal-request-design",
+    "reqDesignVisibleStep2": "flex",
+    "escHandled1": true,
+    "step3StackLen": 1,
+    "step3TopId": "settings-center-modal",
+    "reqDesignVisibleAfterEsc1": "none",
+    "settingsVisibleAfterEsc1": "flex",
+    "escHandled2": true,
+    "step4StackLen": 0,
+    "step4TopId": null,
+    "settingsVisibleAfterEsc2": "none",
+    "reqDesignVisibleAfterEsc2": "none",
+    "openModalsRemaining": [],
+    "passed": true
+  },
+  "backdropDismissalTest": {
+    "openBeforeClick": "flex",
+    "closedAfterClick": "none",
+    "authBeforeClick": "flex",
+    "authAfterClick": "flex",
+    "passed": true
+  },
+  "drawerMutualExclusionTest": {
+    "step1_telOpen": true,
+    "step1_slackOpen": false,
+    "step2_telOpen": false,
+    "step2_slackOpen": true,
+    "step3_telOpen": true,
+    "step3_slackOpen": false,
+    "passed": true
+  },
+  "focusTrappingTest": {
+    "focusableCount": 7,
+    "handledForward": true,
+    "activeAfterForward": true,
+    "handledBackward": true,
+    "activeAfterBackward": true,
+    "passed": true
+  },
+  "screenshots": [
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/header-2560x1440-after.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/header-1920x1080-after.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/header-1440x900-after.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/header-1280x800-after.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/header-1024x768-after.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/panel-settings-center.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/panel-stacked-design-request.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/panel-command-center.png",
+    "/workspaces/AgentOnTheBeach/docs/environment-ui-stabilization/qa/ui/panel-auth-terminal.png"
+  ]
+}

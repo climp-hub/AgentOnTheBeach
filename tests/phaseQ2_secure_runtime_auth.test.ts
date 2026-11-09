@@ -1,3 +1,21 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
+import { allowSandboxedNativeExecution, NATIVE_BOUNDARY } from './helpers/testEnvironment';
+// M0 WS-6: explicit, minimal native-execution declaration (executables, operations, writable locations,
+// network, isolation boundary). Undeclared executables stay denied; see tests/helpers/nativeExecGuard.cjs.
+// WS6-N2: MANUAL suite. It needs real containers from the host Docker daemon, which ordinary runs never
+// expose; it is excluded from `npm test` and runs only with
+//   OFFICE_TEST_MANUAL=1 npx tsx tests/run-all-tests.ts --manual tests/phaseQ2_secure_runtime_auth.test.ts
+// Outside a manual run this declaration is rejected (the suite fails closed instead of reaching Docker).
+allowSandboxedNativeExecution({
+  suite: "phaseQ2_secure_runtime_auth",
+  executables: ["docker"],
+  operations: "MANUAL: Docker CLI requests to the host daemon (Unix socket) starting SecureExecutionRuntime test containers; containers mount only the suite root's temporary workspace and default to --network=none.",
+  writable: ["suite"],
+  network: false,
+  boundary: NATIVE_BOUNDARY,
+  manual: { hostDocker: true }
+});
+import { createIsolatedDataDir } from './helpers/testDataIsolation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'path';
@@ -12,18 +30,11 @@ import { CommandRunnerTool } from '../src/tools/CommandRunnerTool';
 import { TaskBoard } from '../src/core/TaskBoard';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 import { PersistenceConfig } from '../src/core/PersistenceConfig';
 
 // Ensure complete test data isolation so persistent data/*.json is never mutated or touched
-const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-office-q2-data-'));
-const repoDataDir = path.resolve(process.cwd(), 'data');
-if (fs.existsSync(repoDataDir)) {
-  for (const f of fs.readdirSync(repoDataDir)) {
-    if (f.endsWith('.json')) {
-      fs.copyFileSync(path.join(repoDataDir, f), path.join(testDataDir, f));
-    }
-  }
-}
+const testDataDir = createIsolatedDataDir('beach-office-q2-data'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
 PersistenceConfig.setDataDir(testDataDir);
 
 test('Phase Q.2: Secure Execution Runtime and Trusted Executive Authorization', async (t) => {
@@ -447,7 +458,8 @@ test('Phase Q.2: Secure Execution Runtime and Trusted Executive Authorization', 
 
   await t.test('18. Server API enforces executive authorization for unblocking and status updates', async () => {
     const engine = new OfficeEngine();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
     await new Promise<void>(resolve => server.listen(0, resolve));
     const port = (server.address() as any).port;
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -511,6 +523,7 @@ test('Phase Q.2: Secure Execution Runtime and Trusted Executive Authorization', 
       assert.match(review.feedback, /\[EXECUTIVE OVERRIDE\]/);
       assert.match(review.feedback, /HUMAN_BOSS/);
     } finally {
+      restoreOfficeSession();
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
   });

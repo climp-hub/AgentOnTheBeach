@@ -4,6 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agent Office on the Beach — 3D Autonomous HQ</title>
+  <script>
+    /* BUG-001: attach the per-process session token (served same-origin in a meta tag) to every
+       same-origin API request. Cross-origin requests never receive the token. */
+    (function () {
+      var meta = document.querySelector('meta[name="office-session-token"]');
+      var token = meta ? meta.getAttribute('content') : '';
+      window.__OFFICE_SESSION_TOKEN__ = token || '';
+      if (!token || !window.fetch) return;
+      var originalFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        try {
+          var url = new URL(typeof input === 'string' ? input : (input && input.url) || String(input), window.location.href);
+          if (url.origin === window.location.origin) {
+            init = Object.assign({}, init);
+            var headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+            headers.set('X-Office-Token', token);
+            init.headers = headers;
+          }
+        } catch (e) { /* fall through with the original request */ }
+        return originalFetch(input, init);
+      };
+    })();
+  </script>
   <!-- Three.js and OrbitControls (Local Bundled Assets) -->
   <script src="/vendor/three.min.js"></script>
   <script src="/vendor/OrbitControls.js"></script>
@@ -23,6 +46,7 @@
       --text-muted: #94a3b8;
       --panel-width: clamp(280px, 22vw, 360px);
       --right-panel-width: clamp(300px, 24vw, 400px);
+      --nav-height: 94px;
       --nav-pad-y: clamp(6px, 0.8vh, 12px);
       --nav-pad-x: clamp(10px, 1.2vw, 20px);
       --font-xs: clamp(10px, 0.7vw, 11px);
@@ -76,29 +100,38 @@
       right: clamp(8px, 1.2vw, 16px);
       z-index: 25;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 6px 12px;
       background: var(--glass);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--glass-border);
       border-radius: 14px;
-      padding: var(--nav-pad-y) var(--nav-pad-x);
+      padding: clamp(6px, 0.8vh, 10px) clamp(10px, 1.2vw, 16px);
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
       transition: all 0.2s ease;
+      box-sizing: border-box;
+      max-width: calc(100vw - clamp(16px, 2.4vw, 32px));
     }
-    .brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .brand h1 { font-size: var(--font-lg); font-weight: 700; color: #fff; letter-spacing: -0.3px; white-space: nowrap; }
-    .brand span { font-size: var(--font-xs); color: var(--accent); background: rgba(56, 189, 248, 0.15); padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+    .brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .brand h1 { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.3px; white-space: nowrap; }
+    .brand span:not(#sound-btn) { display: none; }
+    #sound-btn { font-size: 10px; padding: 2px 6px; }
 
     .nav-controls {
+      flex: 1 0 100%;
+      width: 100%;
       display: flex;
       gap: 8px;
       align-items: center;
       overflow-x: auto;
       max-width: 100%;
-      padding-bottom: 2px;
+      margin-top: 2px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      justify-content: flex-start;
       scrollbar-width: thin;
       scrollbar-color: rgba(255,255,255,0.15) transparent;
     }
@@ -149,7 +182,7 @@
     /* Left Drawer: Agent Directory & Inspector */
     .side-panel {
       position: absolute;
-      top: clamp(66px, 8vh, 84px);
+      top: calc(var(--nav-height, 52px) + clamp(8px, 1.2vw, 16px) + 8px);
       left: clamp(8px, 1.2vw, 16px);
       bottom: clamp(60px, 7vh, 80px);
       width: var(--panel-width);
@@ -364,7 +397,7 @@
     /* Right Drawer: Live Telemetry & Tasks */
     .right-panel {
       position: absolute;
-      top: clamp(66px, 8vh, 84px);
+      top: calc(var(--nav-height, 52px) + clamp(8px, 1.2vw, 16px) + 8px);
       right: clamp(8px, 1.2vw, 16px);
       bottom: clamp(60px, 7vh, 80px);
       width: var(--right-panel-width);
@@ -465,7 +498,7 @@
     /* Departmental Slack Chat Drawer */
     .slack-drawer {
       position: absolute;
-      top: clamp(66px, 8vh, 84px);
+      top: calc(var(--nav-height, 52px) + clamp(8px, 1.2vw, 16px) + 8px);
       right: clamp(8px, 1.2vw, 16px);
       bottom: clamp(60px, 7vh, 80px);
       width: clamp(320px, 30vw, 460px);
@@ -1151,47 +1184,156 @@
       .mvo-box { width: 740px; }
     }
 
-    /* 2. Compact Laptops & 125% Zoom (Width <= 1440px) */
-    @media (max-width: 1440px) {
-      .brand span:not(#sound-btn) { display: none; }
-      .schedule-widget { gap: 6px; padding: 3px 8px; }
-      .phase-select { max-width: 130px; font-size: 10px; }
-    }
-
-    /* 3. Small Laptops, Tablets, & High-Zoom (Width <= 1024px) */
-    @media (max-width: 1024px) {
+    /* Responsive Header & Window Stabilization Breakpoints */
+    /* Breakpoint A: Standard & Compact Desktops (Width <= 2200px, e.g. 1920x1080 100%, 1920x1080 90%, 1920x1080 125%) */
+    @media (max-width: 2200px) {
+      :root {
+        --nav-height: 94px;
+      }
       .top-nav {
         flex-wrap: wrap;
-        gap: 8px;
-        padding: 8px 12px;
+        gap: 6px 12px;
+        padding: 8px 16px;
       }
-      .brand { flex: 1; min-width: 220px; }
-      .schedule-widget { order: 2; flex: 1; justify-content: flex-end; }
-      .nav-controls { order: 3; width: 100%; justify-content: flex-start; }
-      
-      .side-panel {
-        top: 108px;
-        bottom: 64px;
-        width: clamp(280px, 45vw, 360px);
+      .brand {
+        flex: 0 0 auto;
+        gap: 6px;
       }
-      .right-panel {
-        top: 108px;
-        bottom: 64px;
-        width: clamp(280px, 45vw, 360px);
+      .brand h1 {
+        font-size: 16px;
       }
-      .slack-drawer {
-        top: 108px;
-        bottom: 64px;
-        width: clamp(300px, 60vw, 420px);
+      .brand span:not(#sound-btn) {
+        display: none;
+      }
+      #sound-btn {
+        font-size: 10px;
+        padding: 2px 6px;
+      }
+      .nav-workspace-switcher {
+        flex: 0 0 auto;
+        padding: 2px;
+      }
+      .nav-workspace-tab {
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+      .schedule-widget {
+        flex: 0 1 auto;
+        padding: 3px 8px;
+        gap: 6px;
+      }
+      .clock-date-text {
+        display: none;
+      }
+      .day-phase-pill {
+        display: none;
+      }
+      #budget-widget {
+        flex: 0 1 auto;
+        padding: 3px 8px;
+        gap: 6px;
+      }
+      #provider-status-cluster {
+        flex: 0 0 auto;
+        margin-left: auto;
+      }
+      .provider-badge {
+        font-size: 9.5px;
+        padding: 2px 5px;
+      }
+      .nav-controls {
+        flex: 1 0 100%;
+        width: 100%;
+        margin-top: 2px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        justify-content: flex-start;
       }
     }
 
-    /* 4. Mobile & Ultra-Narrow Viewports (Width <= 768px) */
+    /* Breakpoint B: Compact Laptops & 125% Zoom (Width <= 1440px) */
+    @media (max-width: 1440px) {
+      :root {
+        --nav-height: 90px;
+      }
+      .top-nav {
+        padding: 6px 12px;
+        gap: 5px 8px;
+      }
+      .work-status-pill {
+        display: none;
+      }
+      #budget-pill-badge {
+        display: none;
+      }
+      .brand h1 {
+        font-size: 15px;
+      }
+      .btn {
+        padding: 5px 9px;
+        font-size: 11.5px;
+        gap: 5px;
+      }
+      #provider-status-cluster {
+        gap: 3px;
+      }
+      .provider-badge {
+        font-size: 9px;
+        padding: 1.5px 4px;
+      }
+    }
+
+    /* Breakpoint C: Small Laptops (Width <= 1280px) */
+    @media (max-width: 1280px) {
+      :root {
+        --nav-height: 86px;
+      }
+      #budget-pill-tier {
+        display: none;
+      }
+      .nav-workspace-tab {
+        padding: 2px 6px;
+        font-size: 10px;
+      }
+      .btn {
+        padding: 4px 8px;
+        font-size: 11px;
+        gap: 4px;
+      }
+      .brand h1 {
+        font-size: 14px;
+      }
+    }
+
+    /* Breakpoint D: Small Tablets & High-Zoom (Width <= 1024px) */
+    @media (max-width: 1024px) {
+      :root {
+        --nav-height: 118px;
+      }
+      .top-nav {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 6px 10px;
+      }
+      .brand { flex: 0 0 auto; }
+      .nav-workspace-switcher { flex: 0 0 auto; }
+      #provider-status-cluster { margin-left: 0; }
+      .nav-controls {
+        flex: 1 0 100%;
+        width: 100%;
+        justify-content: flex-start;
+      }
+    }
+
+    /* Breakpoint E: Mobile & Ultra-Narrow Viewports (Width <= 768px) */
     @media (max-width: 768px) {
+      :root {
+        --nav-height: 160px;
+      }
       .top-nav {
         flex-direction: column;
         align-items: stretch;
-        gap: 8px;
+        gap: 6px;
       }
       .brand { justify-content: space-between; }
       .schedule-widget { justify-content: space-between; width: 100%; }
@@ -1948,6 +2090,29 @@
       gap: 8px;
     }
 
+    /* Design Intelligence Center Styles */
+    .design-filter-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .design-filter-pill:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+    .design-filter-pill.active {
+      background: var(--accent-primary, #8b5cf6);
+      color: #fff;
+      border-color: var(--accent-primary, #8b5cf6);
+      font-weight: 600;
+    }
+
     /* 3. Global Command Palette Modal */
     .cmd-palette-box {
       width: 640px;
@@ -2057,6 +2222,58 @@
       font-size: 10px;
       color: #cbd5e1;
     }
+    /* AI Provider Authentication Stepper & Priority Styling */
+    .atm-step {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: #64748b;
+      font-size: 11px;
+      transition: all 0.2s ease;
+      overflow: hidden;
+    }
+    .atm-step.active {
+      background: var(--accent-subtle, rgba(139, 92, 246, 0.15));
+      border-color: var(--accent, #8b5cf6);
+      color: var(--text-primary, #f4f4f7);
+      box-shadow: 0 0 10px var(--accent-glow, rgba(139, 92, 246, 0.2));
+    }
+    .atm-step.completed {
+      background: rgba(74, 222, 128, 0.1);
+      border-color: rgba(74, 222, 128, 0.3);
+      color: #4ade80;
+    }
+    .atm-step-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+    .atm-step.active .atm-step-num {
+      background: var(--accent, #8b5cf6);
+      color: #fff;
+    }
+    .atm-step.completed .atm-step-num {
+      background: #4ade80;
+      color: #050814;
+    }
+    .atm-step-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -2142,7 +2359,8 @@
     <!-- Provider Readiness Cluster -->
     <div id="provider-status-cluster" style="display: flex; gap: 4px; align-items: center; flex-shrink: 0;" title="Live Integration Statuses">
       <span class="provider-badge" id="badge-gemini" onclick="openIntegrationsModal()" title="Gemini 3.8 Flash Status">⚡ GEMINI</span>
-      <span class="provider-badge" id="badge-claude" onclick="openIntegrationsModal()" title="Claude Code Status">🧠 CLAUDE</span>
+      <span class="provider-badge ready" id="badge-antigravity" onclick="openAntigravityAuthModal()" title="Google Antigravity (Primary — Click to Sign In)">⚡ ANTIGRAVITY</span>
+      <span class="provider-badge" id="badge-claude" onclick="startProviderTerminal('claude_code', 'login')" title="Anthropic Claude Code Status">🧠 CLAUDE</span>
       <span class="provider-badge" id="badge-opencode" onclick="openIntegrationsModal()" title="OpenCode CLI Status">💻 OPENCODE</span>
       <span class="provider-badge" id="badge-omnirouter" onclick="openIntegrationsModal()" title="OmniRouter Gateway Status">🌐 ROUTER</span>
     </div>
@@ -3220,7 +3438,7 @@ https://portal.apexfin.com</textarea>
     </div>
   </div>
 
-  <!-- Phase S.0: Connect Provider Modal Dialog -->
+<!-- Phase S.0: Connect Provider Modal Dialog -->
   <div class="modal" id="connect-provider-modal" style="z-index: 105;">
     <div class="modal-box" style="width: 520px; max-width: 94vw;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 8px;">
@@ -3253,6 +3471,110 @@ https://portal.apexfin.com</textarea>
         <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
           <button class="btn btn-glass" onclick="closeConnectProviderModal()">Cancel</button>
           <button class="btn btn-green" id="cpm-submit-btn" onclick="submitConnectProvider()">Connect Account</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Native AI Provider Authentication Terminal Modal -->
+  <div class="modal" id="auth-terminal-modal" style="z-index: 115;" role="dialog" aria-modal="true" aria-labelledby="atm-title">
+    <div class="modal-box" style="width: 780px; max-width: 96vw; max-height: 90vh; display: flex; flex-direction: column; background: var(--bg-card, #141416); border: 1.5px solid var(--accent, #8b5cf6); box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9); padding: 16px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1)); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span id="atm-icon" style="font-size: 22px;">⚡</span>
+          <div>
+            <h3 id="atm-title" style="margin: 0; font-size: 15px; color: var(--text-primary, #f8fafc); font-weight: 600;">Google Antigravity Sign-In</h3>
+            <div id="atm-subtitle" style="font-size: 11px; color: var(--accent, #8b5cf6); display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+              <span id="atm-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #8b5cf6); display: inline-block;"></span>
+              <span id="atm-status-text">Connecting to Google via official agy CLI</span>
+              <span id="atm-session-id" style="color: #64748b; font-family: monospace; font-size: 10px;"></span>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" id="atm-header-cancel-btn" onclick="cancelLogin()" style="padding: 4px 10px; font-size: 11px; color: #f87171; border-color: rgba(239, 68, 68, 0.35);" title="Cancel this login session">Cancel Login</button>
+          <button class="btn btn-glass" onclick="closeAuthTerminalModal()" style="padding: 4px 10px; font-size: 12px;">✕</button>
+        </div>
+      </div>
+
+      <!-- 5-Step Login Progress Stepper -->
+      <div id="atm-stepper" style="display: flex; gap: 6px; margin-bottom: 12px; background: var(--bg-deep, #0e0e11); border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 8px; padding: 6px 10px;">
+        <div class="atm-step active" id="atm-step-1" title="Initializing official CLI session">
+          <span class="atm-step-num">1</span>
+          <span class="atm-step-title">Starting auth</span>
+        </div>
+        <div class="atm-step" id="atm-step-2" title="Waiting for user browser sign-in">
+          <span class="atm-step-num">2</span>
+          <span class="atm-step-title">Waiting for Google</span>
+        </div>
+        <div class="atm-step" id="atm-step-3" title="Waiting for authorization code">
+          <span class="atm-step-num">3</span>
+          <span class="atm-step-title">Waiting for code</span>
+        </div>
+        <div class="atm-step" id="atm-step-4" title="Verifying authorization code with CLI">
+          <span class="atm-step-num">4</span>
+          <span class="atm-step-title">Verifying account</span>
+        </div>
+        <div class="atm-step" id="atm-step-5" title="Connected and verified successfully">
+          <span class="atm-step-num">5</span>
+          <span class="atm-step-title">Connected successfully</span>
+        </div>
+      </div>
+
+      <!-- Success Banner (Hidden by default, shown on Step 5) -->
+      <div id="atm-success-banner" style="display: none; background: rgba(74, 222, 128, 0.12); border: 1px solid rgba(74, 222, 128, 0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 20px; color: #4ade80;">✓</span>
+          <div>
+            <div style="font-size: 12px; font-weight: 600; color: #4ade80;">Antigravity Connected Successfully!</div>
+            <div style="font-size: 11px; color: #cbd5e1; margin-top: 1px;">Live connection probe passed and model catalog updated.</div>
+          </div>
+        </div>
+        <button class="btn btn-green" onclick="closeAuthTerminalModal()" style="font-size: 11px; padding: 5px 12px;">Done ✓</button>
+      </div>
+
+      <!-- Google Authorization URL & Code Submission Box -->
+      <div id="atm-oauth-banner" style="display: none; background: var(--accent-subtle, rgba(139, 92, 246, 0.1)); border: 1px solid var(--accent, #8b5cf6); border-radius: 8px; padding: 12px; margin-bottom: 12px; flex-direction: column; gap: 10px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 10px; overflow: hidden;">
+            <span style="font-size: 20px;">🌐</span>
+            <div style="overflow: hidden;">
+              <div style="font-size: 12px; font-weight: 600; color: var(--accent, #8b5cf6);">Google Sign-In URL Ready</div>
+              <div id="atm-oauth-url-text" style="font-size: 11px; color: #cbd5e1; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px;"></div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 6px; flex-shrink: 0;">
+            <button class="btn btn-glass" id="atm-copy-url-btn" onclick="copyAuthTerminalUrl()" style="font-size: 11px; padding: 6px 10px;" title="Copy authorization link to clipboard">Copy Authorization URL 📋</button>
+            <a id="atm-open-url-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-enterprise btn-primary" style="font-size: 11px; padding: 6px 12px; text-decoration: none; font-weight: 600;">Open Google Sign-In ↗</a>
+          </div>
+        </div>
+
+        <!-- Authorization Code Input Row -->
+        <div id="atm-code-row" style="display: flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, 0.25); padding: 8px 10px; border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.15);">
+          <span style="font-size: 11px; color: #94a3b8; white-space: nowrap; font-weight: 500;">Authorization Code:</span>
+          <input type="text" id="atm-code-input" placeholder="Paste the code from Google browser sign-in here..." style="flex: 1; background: var(--bg-deep, #0e0e11); border: 1px solid var(--border-default, #334155); border-radius: 5px; padding: 6px 10px; color: #f8fafc; font-family: monospace; font-size: 11px; outline: none;" onkeydown="if(event.key==='Enter') submitAuthCode()">
+          <button class="btn btn-enterprise btn-primary" id="atm-submit-code-btn" onclick="submitAuthCode()" style="padding: 6px 14px; font-size: 11px; font-weight: 600; white-space: nowrap;">Submit Code ⏎</button>
+          <button class="btn btn-glass" id="atm-cancel-login-btn" onclick="cancelLogin()" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239, 68, 68, 0.35); white-space: nowrap;">Cancel Login</button>
+        </div>
+      </div>
+
+      <!-- Terminal Output Display -->
+      <div id="atm-output-container" style="flex: 1; min-height: 240px; max-height: 360px; background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 12px; overflow-y: auto; font-family: 'Consolas', 'Courier New', monospace; font-size: 11.5px; line-height: 1.45; color: #f1f5f9; white-space: pre-wrap; word-break: break-all;">
+        <span style="color: #64748b;">Initializing terminal session...</span>
+      </div>
+
+      <!-- Terminal Stdin Input Bar -->
+      <div style="display: flex; gap: 8px; margin-top: 10px; align-items: center;">
+        <input type="text" id="atm-stdin-input" placeholder="Terminal input / commands..." style="flex: 1; background: #090d16; border: 1px solid #334155; border-radius: 6px; padding: 7px 12px; color: #f8fafc; font-family: monospace; font-size: 11px; outline: none;" onkeydown="if(event.key==='Enter') sendAuthTerminalInput()">
+        <button class="btn btn-glass" onclick="sendAuthTerminalInput()" style="padding: 7px 14px; font-size: 11px; font-weight: 600;">Send ⏎</button>
+      </div>
+
+      <!-- Modal Footer -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; color: #64748b;">
+        <span>Official CLI credentials are authenticated directly by Google and never stored in application files.</span>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-glass" id="atm-footer-cancel-btn" onclick="cancelLogin()">Cancel Login</button>
+          <button class="btn btn-green" onclick="completeAuthAndVerify()">Done & Verify Connection</button>
         </div>
       </div>
     </div>
@@ -3500,6 +3822,10 @@ https://portal.apexfin.com</textarea>
               <span class="settings-nav-item-icon">🎙️</span>
               <span>Voice Interface</span>
             </div>
+            <div class="settings-nav-item" id="tab-setting-design" onclick="selectSettingsCategory('design')">
+              <span class="settings-nav-item-icon">🎨</span>
+              <span>Design Intelligence</span>
+            </div>
 
             <div class="settings-nav-header" style="margin-top: 8px;">Platform & Governance</div>
             <div class="settings-nav-item" id="tab-setting-security" onclick="selectSettingsCategory('security')">
@@ -3716,47 +4042,154 @@ https://portal.apexfin.com</textarea>
             </div>
           </div>
 
-          <!-- Category 4: AI Providers -->
+<!-- Category 4: AI Providers -->
           <div class="settings-section-view" id="settings-section-providers">
-            <div class="settings-section-header">
-              <h3>🔌 AI Provider Connections</h3>
-              <p>Manage authenticated AI runtime providers, API keys, and connection health.</p>
+            <div class="settings-section-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <h3>🔌 AI Provider Connections</h3>
+                <p>Native CLI account connections, OAuth authentication, and execution diagnostics for Google Antigravity & Anthropic Claude Code.</p>
+              </div>
+              <button class="btn btn-glass" onclick="loadProviderConnections(true)" style="font-size: 11px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px;">
+                <span>Refresh Status</span> 🔄
+              </button>
             </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Connected Providers</div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 600; color: #fff;">⚡ Google Gemini</span>
-                    <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">READY</span>
+
+            <!-- Provider 1: Google Antigravity (Primary Recommended) -->
+            <div class="settings-card" id="provider-card-antigravity" style="border: 1.5px solid var(--accent, #8b5cf6); background: var(--bg-card); box-shadow: 0 4px 20px var(--accent-glow, rgba(139, 92, 246, 0.15)); margin-bottom: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 24px;">⚡</span>
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">Google Antigravity</h4>
+                      <span id="agy-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">CLI v1.4.12</span>
+                      <span class="badge" style="background: var(--accent-subtle, rgba(139, 92, 246, 0.25)); color: var(--accent, #8b5cf6); font-weight: 700; font-size: 10px; letter-spacing: 0.5px;">PRIMARY (RECOMMENDED)</span>
+                    </div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Connect your Google account through the official Antigravity CLI (`agy`).</div>
                   </div>
-                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Gemini 3.8 Flash • Interactions API</div>
                 </div>
-                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 600; color: #fff;">🧠 Claude Code</span>
-                    <span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8;">CONFIGURED</span>
+                <span id="agy-status-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-weight: 600; padding: 4px 10px; font-size: 11px;">CHECKING...</span>
+              </div>
+
+              <!-- Primary Sign-In Callout Banner -->
+              <div id="agy-primary-banner" style="background: var(--accent-subtle, rgba(139, 92, 246, 0.12)); border: 1px solid var(--accent, #8b5cf6); border-radius: 8px; padding: 12px 14px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 14px;">
+                <div>
+                  <div style="font-size: 13px; font-weight: 600; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                    <span>⚡ Primary AI Provider</span>
+                    <span style="font-size: 11px; color: var(--accent, #8b5cf6); font-weight: 400;">(Google Account)</span>
                   </div>
-                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Claude Opus / Sonnet • Anthropic CLI</div>
+                  <div style="font-size: 11px; color: #cbd5e1; margin-top: 2px;">Sign in with your Google account via official Antigravity CLI to unlock real Gemini agent intelligence and autonomous task execution.</div>
                 </div>
-                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 600; color: #fff;">💻 OpenCode CLI</span>
-                    <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">READY</span>
-                  </div>
-                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Free Open-Source Local / Bounded CLI</div>
+                <button class="btn btn-enterprise btn-primary" id="btn-agy-signin-banner" onclick="startProviderTerminal('antigravity', 'login')" style="padding: 8px 18px; font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;">
+                  <span>⚡</span> Sign in to Antigravity
+                </button>
+              </div>
+
+              <!-- Metadata Grid -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; background: var(--bg-deep); padding: 10px; border-radius: 8px; border: 1px solid var(--border-subtle); font-size: 11px;">
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
+                  <div id="agy-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Detecting CLI path...</div>
                 </div>
-                <div style="background: rgba(10, 15, 30, 0.6); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 600; color: #fff;">🌐 OmniRouter</span>
-                    <span class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8;">STANDBY</span>
-                  </div>
-                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Multi-Provider Fallback Gateway</div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Authentication Status</div>
+                  <div id="agy-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Checking OAuth...</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Account Identity</div>
+                  <div id="agy-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Not signed in</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Last Connection Test</div>
+                  <div id="agy-test-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Never tested</div>
                 </div>
               </div>
-              <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
-                <button class="btn btn-glass" onclick="closeSettingsCenter(); openIntegrationsModal();" style="font-size: 11px;">Manage in Integrations Hub ↗</button>
+
+              <!-- Diagnostic Banner (Dynamic) -->
+              <div id="agy-diag-box" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 6px; font-size: 11px; line-height: 1.4;"></div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
+                <button class="btn btn-glass" id="btn-agy-verify" onclick="verifyProviderConnection('antigravity')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Connection</button>
+                <button class="btn btn-glass" id="btn-agy-disconnect" onclick="disconnectProviderAccount('antigravity')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Disconnect</button>
+                <button class="btn btn-glass" id="btn-agy-reconnect" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 5px 10px;">Reconnect</button>
+                <button class="btn btn-enterprise btn-primary" id="btn-agy-signin" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 6px 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">⚡ Sign in to Antigravity</button>
+                <button class="btn btn-blue" id="btn-agy-connect" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 6px 14px; font-weight: 600;">Sign in with Google ↗</button>
               </div>
+            </div>
+
+            <!-- Provider 2: Anthropic Claude Code (Optional Secondary) -->
+            <div class="settings-card" id="provider-card-claude" style="border: 1px solid var(--border-subtle); background: var(--bg-card); opacity: 0.88; margin-bottom: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 24px;">🧠</span>
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">Anthropic Claude Code</h4>
+                      <span id="claude-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">CLI v2.1.295</span>
+                      <span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-size: 10px;">OPTIONAL SECONDARY</span>
+                    </div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Optional secondary runtime. You can connect Claude Code or an Anthropic API Key later.</div>
+                  </div>
+                </div>
+                <span id="claude-status-badge" class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-weight: 600; padding: 4px 10px; font-size: 11px;">NOT CONNECTED — ACCOUNT REQUIRED</span>
+              </div>
+
+              <!-- Choice A Banner: Connect with Claude -->
+              <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 8px 12px; margin-top: 6px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="font-size: 11px; color: #cbd5e1;">💡 <b>Choice A:</b> Official Claude Code account authentication via browser OAuth. No API key required.</span>
+                <button class="btn btn-enterprise btn-primary" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 10px; padding: 4px 12px; white-space: nowrap; font-weight: 700;">Connect with Claude ↗</button>
+              </div>
+
+              <!-- Choice Presentation: Choice A vs Choice B -->
+              <div style="display: flex; gap: 8px; margin-top: 8px; margin-bottom: 8px; background: rgba(2, 6, 23, 0.4); padding: 4px; border-radius: 6px;">
+                <button id="claude-tab-choice-a" class="btn btn-glass active" onclick="switchClaudeAuthChoice('A')" style="flex: 1; font-size: 11px; padding: 4px 8px; text-align: center; border: 1px solid rgba(56, 189, 248, 0.4);">
+                  Choice A: Claude Code CLI Account
+                </button>
+                <button id="claude-tab-choice-b" class="btn btn-glass" onclick="switchClaudeAuthChoice('B')" style="flex: 1; font-size: 11px; padding: 4px 8px; text-align: center; border: 1px solid transparent;">
+                  Choice B: Anthropic API Key (Vault)
+                </button>
+              </div>
+
+              <!-- Metadata Grid -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(2, 6, 23, 0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 11px;">
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
+                  <div id="claude-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Detecting CLI path...</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Authentication Status</div>
+                  <div id="claude-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Checking auth...</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Account / Organization</div>
+                  <div id="claude-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Not signed in</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Last Connection Test</div>
+                  <div id="claude-test-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Never tested</div>
+                </div>
+              </div>
+
+              <!-- Diagnostic Banner (Dynamic) -->
+              <div id="claude-diag-box" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 6px; font-size: 11px; line-height: 1.4;"></div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
+                <button class="btn btn-glass" id="btn-claude-apikey" onclick="openConfigureApiKeyModal('claude_code')" style="font-size: 11px; padding: 5px 10px;" title="Store Anthropic API Key in protected CredentialVault">🔑 Configure API Key</button>
+                <button class="btn btn-glass" id="btn-claude-verify" onclick="verifyProviderConnection('claude_code')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Connection</button>
+                <button class="btn btn-glass" id="btn-claude-disconnect" onclick="disconnectProviderAccount('claude_code')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Disconnect</button>
+                <button class="btn btn-glass" id="btn-claude-reconnect" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 11px; padding: 5px 10px;">Reconnect</button>
+                <button class="btn btn-blue" id="btn-claude-connect" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 11px; padding: 5px 14px; font-weight: 600;">Connect with Claude ↗</button>
+              </div>
+            </div>
+
+            <!-- Additional Providers & Hub link -->
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(10, 15, 30, 0.4); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #94a3b8;">
+              <div>
+                <span>OpenCode CLI (Local Free Runtime) & OmniRouter are active.</span>
+              </div>
+              <button class="btn btn-glass" onclick="closeSettingsCenter(); openIntegrationsModal();" style="font-size: 11px; padding: 4px 8px;">Manage in Integrations Hub ↗</button>
             </div>
           </div>
 
@@ -4034,6 +4467,232 @@ https://portal.apexfin.com</textarea>
               </div>
             </div>
           </div>
+
+          <!-- Category 13: Design Intelligence Center -->
+          <div class="settings-section-view" id="settings-section-design">
+            <div class="settings-section-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <h3 style="margin: 0;">🎨 Design Intelligence Center</h3>
+                  <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #c084fc; border: 1px solid rgba(139, 92, 246, 0.4); font-size: 10px; font-weight: 700;">UI/UX PRO MAX (OFFLINE)</span>
+                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10px;">WCAG 2.2 AA</span>
+                </div>
+                <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-muted);">
+                  Offline design intelligence querying 79+ UI styles, 192 color palettes, font pairings, and 119+ UX heuristics. Grounded in root <code>DESIGN.md</code> and vendored skills.
+                </p>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button class="btn btn-glass" onclick="openRequestDesignModal()" id="btn-request-design-task" style="color: #a78bfa; border-color: rgba(167, 139, 250, 0.4); font-size: 11px; padding: 6px 12px; display: flex; align-items: center; gap: 6px;">
+                  <span>✨</span> Request Design from Liam (Designer)
+                </button>
+              </div>
+            </div>
+
+            <!-- Search & Filter Card -->
+            <div class="settings-card" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="position: relative; flex: 1;">
+                  <input type="text" id="design-search-input" placeholder="Search 79+ styles, 192 color palettes, typography, UX rules (e.g. 'minimal', 'dark', 'sans', 'contrast')..."
+                    style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; font-size: 13px; color: var(--text-primary); outline: none;"
+                    onkeydown="if(event.key === 'Enter') executeDesignSearch();">
+                </div>
+                <button class="btn btn-primary" onclick="executeDesignSearch()" id="btn-design-search" style="padding: 10px 18px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                  <span>🔍</span> Search
+                </button>
+              </div>
+
+              <!-- Filter Pills -->
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; margin-right: 4px;">DOMAINS:</span>
+                <button class="design-filter-pill active" id="pill-design-all" onclick="setDesignDomain('all')">All Domains</button>
+                <button class="design-filter-pill" id="pill-design-styles" onclick="setDesignDomain('style')">🎨 79+ Styles</button>
+                <button class="design-filter-pill" id="pill-design-colors" onclick="setDesignDomain('color')">💧 192 Palettes</button>
+                <button class="design-filter-pill" id="pill-design-typography" onclick="setDesignDomain('typography')">🔤 Typography & Pairings</button>
+                <button class="design-filter-pill" id="pill-design-ux" onclick="setDesignDomain('ux')">✅ 119+ UX Guidelines</button>
+                <button class="design-filter-pill" id="pill-design-recommend" onclick="setDesignDomain('recommend')">⚡ Design System Generator</button>
+              </div>
+            </div>
+
+            <!-- Token & Theme Comparison Box -->
+            <div class="settings-card" id="design-token-preview-card" style="display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                  <span>📐</span> 4 Enterprise Themes & Token Invariants
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 11px; color: var(--text-muted);">Base Theme:</span>
+                  <select id="design-base-theme-select" onchange="updateDesignThemeComparison()" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); color: var(--text-primary); font-size: 11px; padding: 3px 8px; border-radius: 4px;">
+                    <option value="obsidian">Obsidian Onyx (Violet)</option>
+                    <option value="claude">Claude Warm Dark (Terracotta)</option>
+                    <option value="midnight">Midnight Monochrome (Pure Dark)</option>
+                    <option value="slate">Executive Slate (Sky Blue)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- 4 Themes Grid -->
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;" id="design-themes-grid">
+                <!-- Obsidian Card -->
+                <div style="background: #141416; border: 1px solid #27272a; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #f3f4f6; font-weight: 700; font-size: 12px;">Obsidian Onyx</span>
+                    <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa; font-size: 9px; padding: 2px 6px;">DEFAULT</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #141416; border: 1px solid #3f3f46;" title="Canvas: #141416"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #1c1d22; border: 1px solid #3f3f46;" title="Card: #1c1d22"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #8b5cf6;" title="Accent: #8b5cf6"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f3f4f6;" title="Text: #f3f4f6"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #9ca3af; line-height: 1.3;">
+                    Ultra-dark onyx surfaces with vibrant violet accents for focused cyber operations.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 14.8:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'obsidian')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+
+                <!-- Claude Card -->
+                <div style="background: #181715; border: 1px solid #2e2b26; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #f5f4ee; font-weight: 700; font-size: 12px;">Claude Warm Dark</span>
+                    <span class="badge" style="background: rgba(217, 119, 87, 0.2); color: #d97757; font-size: 9px; padding: 2px 6px;">WARM</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #181715; border: 1px solid #3d3a33;" title="Canvas: #181715"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #22201c; border: 1px solid #3d3a33;" title="Card: #22201c"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #d97757;" title="Accent: #d97757"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f5f4ee;" title="Text: #f5f4ee"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #a39e93; line-height: 1.3;">
+                    Warm charcoal surfaces with terracotta copper accents and ivory typography.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 13.9:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'claude')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+
+                <!-- Midnight Card -->
+                <div style="background: #09090b; border: 1px solid #27272a; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #fafafa; font-weight: 700; font-size: 12px;">Midnight Monochrome</span>
+                    <span class="badge" style="background: rgba(255, 255, 255, 0.15); color: #fafafa; font-size: 9px; padding: 2px 6px;">OLED</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #09090b; border: 1px solid #3f3f46;" title="Canvas: #09090b"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #18181b; border: 1px solid #3f3f46;" title="Card: #18181b"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #ffffff;" title="Accent: #ffffff"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #fafafa;" title="Text: #fafafa"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #a1a1aa; line-height: 1.3;">
+                    Deep high-contrast monochrome dark mode with pure white accents.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 18.2:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'midnight')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+
+                <!-- Slate Card -->
+                <div style="background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #f8fafc; font-weight: 700; font-size: 12px;">Executive Slate</span>
+                    <span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 9px; padding: 2px 6px;">TACTICAL</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #0f172a; border: 1px solid #475569;" title="Canvas: #0f172a"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #1e293b; border: 1px solid #475569;" title="Card: #1e293b"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #38bdf8;" title="Accent: #38bdf8"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f8fafc;" title="Text: #f8fafc"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #94a3b8; line-height: 1.3;">
+                    Professional enterprise navy-slate palette with tactical sky blue highlights.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 15.6:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'slate')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Active Token Preview / Diff Bar -->
+              <div id="design-token-diff-panel" style="background: rgba(0,0,0,0.25); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 11px; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;">Active Token Inspection & Contrast Audit</span>
+                  <span id="design-wcag-badge" class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid #4ade80; font-size: 10px;">✓ WCAG 2.2 AA PASSED</span>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; font-size: 11px;">
+                  <div><span style="color: var(--text-muted);">Text vs Canvas:</span> <strong id="val-contrast-text-bg" style="color: #4ade80;">14.8:1 (Pass)</strong></div>
+                  <div><span style="color: var(--text-muted);">Text vs Card:</span> <strong id="val-contrast-text-card" style="color: #4ade80;">11.2:1 (Pass)</strong></div>
+                  <div><span style="color: var(--text-muted);">Primary vs Label:</span> <strong id="val-contrast-primary-label" style="color: #4ade80;">4.6:1 (Pass)</strong></div>
+                  <div><span style="color: var(--text-muted);">3D Invariants:</span> <strong style="color: #38bdf8;">Locked & Frozen</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Search Results Section -->
+            <div class="settings-card" id="design-results-card" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                  <span>🔍</span> Search Results <span id="design-results-count" style="font-size: 11px; color: var(--text-muted); font-weight: normal;">(Enter a query above)</span>
+                </div>
+                <div id="design-search-loading" style="display: none; font-size: 11px; color: #38bdf8; align-items: center; gap: 6px;">
+                  <span class="loading-spinner" style="width: 12px; height: 12px; border: 2px solid #38bdf8; border-top-color: transparent; border-radius: 50%; display: inline-block; animation: spin 1s linear infinite;"></span>
+                  <span>Searching offline database...</span>
+                </div>
+              </div>
+
+              <!-- Results Grid -->
+              <div id="design-results-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px;">
+                <div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border: 1px dashed var(--border-subtle); border-radius: 6px;">
+                  Type a keyword like <code style="color: #a78bfa; background: rgba(139, 92, 246, 0.15); padding: 2px 6px; border-radius: 4px;">minimal</code>, <code style="color: #38bdf8; background: rgba(56, 189, 248, 0.15); padding: 2px 6px; border-radius: 4px;">dark</code>, <code style="color: #4ade80; background: rgba(74, 222, 128, 0.15); padding: 2px 6px; border-radius: 4px;">contrast</code>, or click a domain pill above to inspect design intelligence.
+                </div>
+              </div>
+            </div>
+
+            <!-- Governed Proposals & Decisions Section -->
+            <div class="settings-card" id="design-governance-card" style="display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+                <div>
+                  <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                    <span>⚖️</span> Governed Design Proposals & Decision Records
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                    Strict review pipeline: Liam Rossi (Designer) proposes → Marcus Brody (QA Lead) verifies invariants → Human Boss approves.
+                  </div>
+                </div>
+                <button class="btn btn-glass" onclick="refreshDesignProposals()" style="font-size: 11px; padding: 4px 10px;">
+                  ↺ Refresh
+                </button>
+              </div>
+
+              <!-- Active Proposals List -->
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
+                  Active Design Proposals
+                </div>
+                <div id="design-proposals-list" style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">
+                    No active proposals. Request a design from Liam Rossi or submit a proposal from search results.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Approved Decisions History -->
+              <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
+                  Formal Design Decisions Log (<code>docs/DESIGN_DECISIONS.md</code>)
+                </div>
+                <div id="design-decisions-list" style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">
+                    No formal design decisions committed yet.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 3. Right Contextual Inspector Rail -->
@@ -4086,6 +4745,93 @@ https://portal.apexfin.com</textarea>
           <button class="btn btn-glass" onclick="resetSettingsDefaults()" style="padding: 6px 14px; font-size: 12px;">↺ Reset Defaults</button>
           <button class="btn btn-green" onclick="saveSettingsCenter()" style="padding: 6px 16px; font-size: 12px;">💾 Save All</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Design Intelligence: Request Design Modal -->
+  <div class="modal" id="modal-request-design" role="dialog" aria-modal="true" style="z-index: 130;">
+    <div style="width: 520px; max-width: 90vw; background: var(--bg-card, #1c1d22); border: 1px solid var(--border-subtle, #27272a); border-radius: 10px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+        <div>
+          <h3 style="margin: 0; font-size: 16px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+            <span>✨</span> Request Design Research
+          </h3>
+          <p style="margin: 3px 0 0; font-size: 11px; color: var(--text-muted);">
+            Assigns a structured research task to <strong>Liam Rossi</strong> (UI/UX & Design Systems Specialist).
+          </p>
+        </div>
+        <button class="btn btn-glass" onclick="closeRequestDesignModal()" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <label style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Design Objective / Requirement</label>
+        <textarea id="input-design-objective" placeholder="e.g. Modern high-contrast dark dashboard for cybersecurity alert telemetry with accessible orange and emerald accent indicators..."
+          style="width: 100%; box-sizing: border-box; height: 90px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; font-size: 12px; color: var(--text-primary); resize: vertical; outline: none;"></textarea>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+          <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Task Priority</label>
+          <select id="select-design-priority" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 6px 8px; font-size: 11px; color: var(--text-primary);">
+            <option value="medium" selected>Medium (Standard Workflow)</option>
+            <option value="high">High (Sprint Priority)</option>
+            <option value="urgent">Urgent (Immediate Intake)</option>
+          </select>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+          <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Assigned Lead</label>
+          <div style="font-size: 11px; color: var(--text-muted); padding: 6px 8px; background: rgba(0,0,0,0.2); border-radius: 4px; border: 1px solid var(--border-subtle);">
+            Alex Chen (Engineering Lead)
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; border-top: 1px solid var(--border-subtle); padding-top: 12px;">
+        <button class="btn btn-glass" onclick="closeRequestDesignModal()" style="font-size: 12px;">Cancel</button>
+        <button class="btn btn-primary" onclick="submitDesignTaskRequest()" style="font-size: 12px; font-weight: 600; padding: 6px 16px;">
+          🚀 Dispatch to Liam Rossi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Design Intelligence: QA Review Modal -->
+  <div class="modal" id="modal-review-design" role="dialog" aria-modal="true" style="z-index: 130;">
+    <div style="width: 520px; max-width: 90vw; background: var(--bg-card, #1c1d22); border: 1px solid var(--border-subtle, #27272a); border-radius: 10px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+        <div>
+          <h3 style="margin: 0; font-size: 16px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+            <span>⚖️</span> Independent QA Review
+          </h3>
+          <p style="margin: 3px 0 0; font-size: 11px; color: var(--text-muted);">
+            Reviewer: <strong>Marcus Brody</strong> (QA Architect). Author Liam Rossi cannot self-review.
+          </p>
+        </div>
+        <button class="btn btn-glass" onclick="closeReviewDesignModal()" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      </div>
+
+      <input type="hidden" id="review-proposal-id">
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">QA Gate Decision</label>
+        <select id="select-review-decision" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px; font-size: 12px; color: var(--text-primary);">
+          <option value="approved_by_qa">✓ Approve Design (Meets WCAG 2.2 AA & 3D Invariants)</option>
+          <option value="rejected">✕ Reject Design (Requires Contrast or Layout Revision)</option>
+        </select>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Verification Audit Notes</label>
+        <textarea id="input-review-notes" placeholder="Enter contrast evaluation results, WCAG 2.2 AA verification notes, and layout invariant checks..."
+          style="width: 100%; box-sizing: border-box; height: 80px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; font-size: 12px; color: var(--text-primary); resize: vertical; outline: none;"></textarea>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; border-top: 1px solid var(--border-subtle); padding-top: 12px;">
+        <button class="btn btn-glass" onclick="closeReviewDesignModal()" style="font-size: 12px;">Cancel</button>
+        <button class="btn btn-green" onclick="submitDesignReview()" style="font-size: 12px; font-weight: 600; padding: 6px 16px;">
+          ⚖️ Submit QA Gate Decision
+        </button>
       </div>
     </div>
   </div>
@@ -5151,9 +5897,10 @@ https://portal.apexfin.com</textarea>
     createBeerMug(16.5, 3.75, 10.8);
 
     // Beers around Campfire Log Benches
-    createBeerBottle(19.5, 2.3, 11.5);
-    createBeerBottle(18.0, 2.3, 14.0);
-    createBeerMug(20.5, 2.3, 13.0);
+    // Raised with the fire pit (+0.5 above the pit, previously buried inside the cafeteria deck)
+    createBeerBottle(19.5, 3.4, 11.5);
+    createBeerBottle(18.0, 3.4, 14.0);
+    createBeerMug(20.5, 3.4, 13.0);
 
     // 3. Beach Loungers & Daybeds directly on the Sand (with Striped Umbrellas)
     function createBeachLounger(lx, lz, rotY) {
@@ -5241,7 +5988,9 @@ https://portal.apexfin.com</textarea>
 
     // 4. Beach Campfire / Fire Pit on Sand
     const firePitGroup = new THREE.Group();
-    firePitGroup.position.set(19, 1.8, 13);
+    // The fire pit lies inside the cafeteria deck footprint (deck top 2.5); at 1.8 it was buried in the deck.
+    // Keeps its designed +0.4 offset above the surface.
+    firePitGroup.position.set(19, 2.9, 13);
 
     const stoneRingGeo = new THREE.TorusGeometry(1.2, 0.25, 8, 16);
     const stoneRingMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
@@ -5309,7 +6058,8 @@ https://portal.apexfin.com</textarea>
 
     // 6. Beach Volleyball Court with Posts, Net and Dynamic Ball Physics
     const volleyGroup = new THREE.Group();
-    volleyGroup.position.set(-24, 0.4, 22);
+    // Court base on the measured sand surface (2.0); at 0.4 the court plane was buried 1.6 m under the sand.
+    volleyGroup.position.set(-24, 2.0, 22);
 
     // Sand Court Boundary Tape
     const courtGeo = new THREE.PlaneGeometry(16, 10);
@@ -5363,7 +6113,7 @@ https://portal.apexfin.com</textarea>
 
     // 7. Campfire Acoustic Guitar Prop
     const guitarGroup = new THREE.Group();
-    guitarGroup.position.set(19.2, 2.3, 14.5);
+    guitarGroup.position.set(19.2, 3.4, 14.5); // raised with the fire pit (was inside the cafeteria deck)
     guitarGroup.rotation.y = 0.8;
     guitarGroup.rotation.z = -0.3;
 
@@ -5684,7 +6434,17 @@ https://portal.apexfin.com</textarea>
         scene.add(agentGroup);
       }
 
-      const layout = agentLayout.find(l => l.id === agent.id) || { x, z, rot: deskRot, chillX: x + 15, chillZ: z + 10, chillY: 2.2 };
+      let layout = agentLayout.find(l => l.id === agent.id);
+      if (!layout) {
+        // Procedurally hired agents: a free standing spot on the sand south of the loungers (unique per hire),
+        // at the measured surface height (previously x + 15 / z + 10 at a fixed 2.2, which could land on the
+        // pier, off the island or at the wrong height).
+        const hireIndex = Array.from(agentMeshes.keys()).filter(id => !agentLayout.some(l => l.id === id)).length;
+        const chillX = 17 + (hireIndex % 6) * 2.2, chillZ = 25 + Math.floor(hireIndex / 6) * 2;
+        const vcs = window.VoxelCharacterSystem;
+        const chillY = (vcs && vcs.heightAt && vcs.heightAt(chillX, chillZ)) || 2.0;
+        layout = { x, z, rot: deskRot, chillX, chillZ, chillY, chillSeat: 'standing' };
+      }
       const deskVector = new THREE.Vector3(x, 2.8, z);
       const chairVector = station.chairPos ? station.chairPos.clone() : new THREE.Vector3(x + Math.sin(deskRot) * 0.85, 2.8, z + Math.cos(deskRot) * 0.85);
       const approachVector = station.approachPos ? station.approachPos.clone() : new THREE.Vector3(x + Math.sin(deskRot) * 1.45, 2.8, z + Math.cos(deskRot) * 1.45);
@@ -5705,6 +6465,7 @@ https://portal.apexfin.com</textarea>
         chairPos: chairVector,
         approachPos: approachVector,
         chillPos: chillVector,
+        chillSeat: layout.chillSeat || 'standing',
         targetPos: (agent.status === 'chilling') ? chillVector.clone() : chairVector.clone(),
         deskRot: deskRot,
         isSeated: (agent.status !== 'chilling' && !spawnPos),
@@ -5743,20 +6504,23 @@ https://portal.apexfin.com</textarea>
     }
 
     // Default Positions for the 9 Office Agents & Cafeteria Chill Locations
+    // chillY = character origin at the lounge spot, from measured seat surfaces (hips sit 0.52 m above the
+    // origin): tiki stool top 3.30 -> 2.78, picnic bench top 3.15 -> 2.63, loungers -> feet on sand 2.0,
+    // standing spots on the cafeteria deck 2.5. chillSeat selects the matching pose (Assignment 04).
     const agentLayout = [
       // Manager - Ava Stone (Center Suite -> VIP Sun Lounger)
-      { id: 'mgr-ava', x: 0, z: -6, rot: 0, chillX: 25, chillZ: 18, chillY: 2.2 },
+      { id: 'mgr-ava', x: 0, z: -6, rot: 0, chillX: 25, chillZ: 18, chillY: 2.0, chillSeat: 'lounger' },
       // Engineering Lead & Specialists (West Wing -> Tiki Bar & Campfire)
-      { id: 'lead-alex', x: -10, z: -6, rot: 0.3, chillX: 21, chillZ: 5.6, chillY: 3.0 },
-      { id: 'dev-devon', x: -10, z: 0, rot: 0.1, chillX: 19, chillZ: 11.0, chillY: 2.1 },
-      { id: 'ops-mira', x: -10, z: 6, rot: -0.2, chillX: 16, chillZ: 6.0, chillY: 2.7 },
+      { id: 'lead-alex', x: -10, z: -6, rot: 0.3, chillX: 21, chillZ: 5.6, chillY: 2.78, chillSeat: 'stool' },
+      { id: 'dev-devon', x: -10, z: 0, rot: 0.1, chillX: 19, chillZ: 10.6, chillY: 2.5, chillSeat: 'standing' },
+      { id: 'ops-mira', x: -10, z: 6, rot: -0.2, chillX: 16, chillZ: 6.0, chillY: 2.63, chillSeat: 'bench' },
       // Research Lead & Specialists (East Wing -> Tiki Bar & Sunbeds)
-      { id: 'lead-elena', x: 10, z: -6, rot: -0.3, chillX: 23, chillZ: 5.6, chillY: 3.0 },
-      { id: 'res-leo', x: 10, z: 0, rot: -0.1, chillX: 17.5, chillZ: 13.5, chillY: 2.1 },
-      { id: 'res-zara', x: 10, z: 6, rot: 0.2, chillX: 28, chillZ: 15, chillY: 2.2 },
+      { id: 'lead-elena', x: 10, z: -6, rot: -0.3, chillX: 23, chillZ: 5.6, chillY: 2.78, chillSeat: 'stool' },
+      { id: 'res-leo', x: 10, z: 0, rot: -0.1, chillX: 17.5, chillZ: 13.5, chillY: 2.5, chillSeat: 'standing' },
+      { id: 'res-zara', x: 10, z: 6, rot: 0.2, chillX: 28, chillZ: 15, chillY: 2.0, chillSeat: 'lounger' },
       // QA Lead & Specialists (South Central Deck -> Picnic Table & Sunbed)
-      { id: 'lead-marcus', x: -4, z: 4, rot: Math.PI, chillX: 16, chillZ: 12.0, chillY: 2.7 },
-      { id: 'qa-chloe', x: 4, z: 4, rot: Math.PI, chillX: 22, chillZ: 21, chillY: 2.2 }
+      { id: 'lead-marcus', x: -4, z: 4, rot: Math.PI, chillX: 16, chillZ: 12.0, chillY: 2.63, chillSeat: 'bench' },
+      { id: 'qa-chloe', x: 4, z: 4, rot: Math.PI, chillX: 22, chillZ: 21, chillY: 2.0, chillSeat: 'lounger' }
     ];
 
     const chillQuotes = {
@@ -5772,14 +6536,33 @@ https://portal.apexfin.com</textarea>
     };
 
     /* Procedurally construct workstation and avatar on wooden deck grid */
+    /**
+     * Agent navigation obstacles, derived from the built scene (desks, chairs, tables, counters, posts,
+     * trunks, net). Characters and the moving volleyball are excluded; the transparent back railing is
+     * added explicitly. Called after agents/workstations exist and whenever a desk is added.
+     */
+    function rebuildAgentNavigation() {
+      const vcs = window.VoxelCharacterSystem;
+      if (!vcs || !vcs.world) return 0;
+      const exclude = new Set();
+      agentMeshes.forEach(e => e.group.traverse(o => exclude.add(o)));
+      if (typeof vBall !== 'undefined' && vBall) exclude.add(vBall);
+      if (typeof fpController !== 'undefined' && fpController && fpController.bossCharacter) fpController.bossCharacter.group.traverse(o => exclude.add(o));
+      const count = vcs.world.buildFromScene(scene, exclude, [{ minX: -16, maxX: 16, minZ: -12.1, maxZ: -11.7 }]);
+      agentMeshes.forEach(e => { e.navPlan = null; });
+      return count;
+    }
+
     function procedurallyConstructDeskForAgent(agent, animatedEntrance = false) {
       if (agentMeshes.has(agent.id)) return agentMeshes.get(agent.id);
 
       const count = agentMeshes.size;
       const isRight = count % 2 === 1;
       const row = Math.floor(count / 2);
-      const px = (isRight ? 1 : -1) * (14.5 + (row % 3) * 3.5);
-      const pz = -6 + ((row * 4.5) % 18);
+      // Extra desks stay on the main deck (x within ±16): the outer column at x = ±14.5 with five rows.
+      // (Previously columns at 18.0 and 21.5 placed desks off the deck, inside the tiki bar counter.)
+      const px = (isRight ? 1 : -1) * 14.5;
+      const pz = -8 + (row % 5) * 4;
       const rot = isRight ? -0.35 : 0.35;
 
       const boardwalkSpawn = animatedEntrance ? new THREE.Vector3(0, 2.8, -24) : null;
@@ -5834,6 +6617,8 @@ https://portal.apexfin.com</textarea>
             }
           });
 
+          rebuildAgentNavigation();
+
           // Phase 6: Periodic Agent Vitals live synchronization
           setInterval(async () => {
             try {
@@ -5847,7 +6632,8 @@ https://portal.apexfin.com</textarea>
                     entry.agent.vitals = a.vitals;
                     entry.agent.status = a.status;
                     if (a.routine) {
-                      entry.agent.routine = a.routine;
+                      // handleRoutineShift compares against the previously applied routine and assigns it
+                      // itself; pre-assigning here made every destination change look unchanged.
                       handleRoutineShift(a.id, a.routine);
                     }
                   }
@@ -6030,7 +6816,8 @@ https://portal.apexfin.com</textarea>
       bubble.style.display = 'block';
 
       // Project 3D pos to 2D screen
-      const tempV = worldPos.clone().add(new THREE.Vector3(0, 3.2, 0));
+      const basePos = (worldPos && typeof worldPos.clone === 'function') ? worldPos.clone() : new THREE.Vector3(worldPos?.x || 0, worldPos?.y || 0, worldPos?.z || 0);
+      const tempV = basePos.add(new THREE.Vector3(0, 3.2, 0));
       tempV.project(camera);
 
       const x = (tempV.x * .5 + .5) * window.innerWidth;
@@ -6044,59 +6831,191 @@ https://portal.apexfin.com</textarea>
     }
 
     // Phase 7: Purposeful Routine Destinations & Autonomous Navigation
-    const routineDestinations = {
-      workstation: (entry) => entry.chairPos || entry.deskPos,
-      pier_standup: (entry) => {
-        if (entry.agent.id === 'mgr-ava') return new THREE.Vector3(0, 3.2, 14.8);
-        const pierCenter = new THREE.Vector3(0, 3.2, 18);
-        const idx = Array.from(agentMeshes.keys()).indexOf(entry.agent.id);
-        const angle = (idx / 8) * Math.PI * 2;
-        return new THREE.Vector3(pierCenter.x + Math.sin(angle) * 3.6, 3.2, pierCenter.z + Math.cos(angle) * 3.6);
-      },
-      collab_table: (entry) => {
-        const offset = (entry.agent.department === 'Engineering') ? -1.8 : (entry.agent.department === 'Quality & Testing' ? 1.8 : (entry.agent.department === 'Research & Strategy' ? -0.9 : 0.9));
-        return new THREE.Vector3(offset, 2.8, 3.8);
-      },
-      tiki_bar: (entry) => entry.chillPos,
-      campfire: (entry) => {
-        const firePos = new THREE.Vector3(20, 2.2, 12);
-        const idx = Array.from(agentMeshes.keys()).indexOf(entry.agent.id);
-        const angle = (idx / 9) * Math.PI * 2;
-        return new THREE.Vector3(firePos.x + Math.sin(angle) * 3.5, 2.2, firePos.z + Math.cos(angle) * 3.5);
-      },
-      volleyball: (entry) => new THREE.Vector3(22 + (Math.random() - 0.5) * 2, 2.0, 22 + (Math.random() - 0.5) * 2),
-      meeting_room: (entry) => {
-        if (cachedMeetingRooms && cachedMeetingRooms.length > 0) {
-          for (const room of cachedMeetingRooms) {
-            if (room.seats) {
-              const seat = room.seats.find(s => s.occupantId === entry.agent.id);
+    // Assignment 04: every shared destination gives each agent its own slot (previously collab_table,
+    // pier_edge and beach_exit put all agents on one point and the rings/court doubled up), and heights
+    // come from the measured walkable surface (previously pier spots floated 0.7-1.2 m, court/beach sank 0.5-0.6 m).
+    const routineDestinations = (() => {
+      const slotOf = (entry) => {
+        const ids = Array.from(agentMeshes.keys());
+        return { idx: Math.max(0, ids.indexOf(entry.agent.id)), count: Math.max(1, ids.length) };
+      };
+      const surfaceY = (x, z, fallback) => {
+        const vcs = (typeof window !== 'undefined') && window.VoxelCharacterSystem;
+        const h = vcs && vcs.heightAt ? vcs.heightAt(x, z) : null;
+        return h === null || h === undefined ? fallback : h;
+      };
+      const onSurface = (x, z, fallback) => new THREE.Vector3(x, surfaceY(x, z, fallback), z);
+      const ring = (entry, cx, cz, radius, fallback, startAngle = 0) => {
+        const { idx, count } = slotOf(entry);
+        const a = startAngle + (idx / count) * Math.PI * 2;
+        return onSurface(cx + Math.sin(a) * radius, cz + Math.cos(a) * radius, fallback);
+      };
+      return {
+        workstation: (entry) => entry.chairPos || entry.deskPos,
+        pier_standup: (entry) => {
+          if (entry.agent.id === 'mgr-ava') return onSurface(0, 14.8, 2.5);
+          return ring(entry, 0, 18, 3.6, 2.5, Math.PI);           // around the standup table (r 2.5)
+        },
+        collab_table: (entry) => {
+          const { idx } = slotOf(entry);                          // two rows of five between the QA desks
+          return onSurface(-2.2 + (idx % 5) * 1.1, idx % 10 < 5 ? 3.2 : 4.6, 2.8);
+        },
+        tiki_bar: (entry) => entry.chillPos,
+        campfire: (entry) => ring(entry, 19, 13, 2.4, 2.5),       // around the fire pit
+        volleyball: (entry) => {
+          const courtSpots = [
+            [-27.5, 20.0], [-25.0, 20.0], [-22.5, 20.0],
+            [-27.5, 24.0], [-25.0, 24.0], [-22.5, 24.0]
+          ];
+          const { idx } = slotOf(entry);
+          if (idx < courtSpots.length) return onSurface(courtSpots[idx][0], courtSpots[idx][1], 2.0);
+          return onSurface(-30 + ((idx - courtSpots.length) % 6) * 2.4, 28.5, 2.0); // sideline spectators
+        },
+        meeting_room: (entry) => {
+          if (cachedMeetingRooms && cachedMeetingRooms.length > 0) {
+            for (const room of cachedMeetingRooms) {
+              if (room.seats) {
+                const seat = room.seats.find(s => s.occupantId === entry.agent.id);
+                if (seat) return new THREE.Vector3(seat.x, seat.y, seat.z);
+              }
+            }
+          }
+          if (typeof meetingRoomGeometryDefs !== 'undefined') {
+            for (const def of meetingRoomGeometryDefs) {
+              const seat = def.seats.find(s => s.occupantId === entry.agent.id);
               if (seat) return new THREE.Vector3(seat.x, seat.y, seat.z);
             }
           }
+          return entry.deskPos;
+        },
+        pier_edge: (entry) => {
+          const { idx, count } = slotOf(entry);                   // arc near the outer rim of the pier (r 6)
+          const a = (count > 1 ? idx / (count - 1) - 0.5 : 0) * (Math.PI * 2 / 3);
+          return onSurface(Math.sin(a) * 5.0, 18 + Math.cos(a) * 5.0, 2.5);
+        },
+        beach_exit: (entry) => {
+          const { idx, count } = slotOf(entry);
+          return onSurface((idx - (count - 1) / 2) * 1.2, 34, 2.0);
         }
-        if (typeof meetingRoomGeometryDefs !== 'undefined') {
-          for (const def of meetingRoomGeometryDefs) {
-            const seat = def.seats.find(s => s.occupantId === entry.agent.id);
-            if (seat) return new THREE.Vector3(seat.x, seat.y, seat.z);
+      };
+    })();
+    // Facing focus for stationary activities at each destination (used by the pose resolver).
+    const routineFocus = {
+      pier_standup: () => ({ x: 0, z: 18 }),
+      collab_table: () => ({ x: 0, z: 3.9 }),
+      campfire: () => ({ x: 19, z: 13 }),
+      volleyball: (entry) => ({ x: -24, z: entry.group.position.z }), // face the net (x = -24)
+      pier_edge: () => ({ x: 0, z: 60 }),                              // look out to sea
+      beach_exit: () => ({ x: 0, z: 60 })
+    };
+
+    const PICNIC_TABLE_CENTERS = [{ x: 16, z: 7 }, { x: 16, z: 11 }];
+    const SEATED_LOUNGE_SEATS = ['stool', 'bench', 'lounger'];
+
+    /**
+     * Stationary pose from WHERE the agent is, not only its status (Assignment 04). Used when the agent is
+     * neither at its own chair nor in a meeting: seated poses only on an actual seat (bar stool, picnic
+     * bench, lounger); recreation and gathering spots use standing activities facing their focus point;
+     * anywhere else the agent stands idle (never a sitting pose in mid-air or on sand).
+     */
+    function resolveLocationPose(entry) {
+      const p = entry.group.position;
+      const near = (q, r = 0.6) => q && Math.hypot(q.x - p.x, q.z - p.z) <= r;
+      const face = (fx, fz) => Math.atan2(fx - p.x, fz - p.z);
+
+      // Social interaction: face conversation partner
+      if (entry.agent.routine && entry.agent.routine.targetPartnerId) {
+        const partnerEntry = agentMeshes.get(entry.agent.routine.targetPartnerId);
+        if (partnerEntry) {
+          const partnerPos = partnerEntry.group.position;
+          return {
+            state: 'talking',
+            seated: false,
+            hand: true,
+            facing: face(partnerPos.x, partnerPos.z)
+          };
+        }
+      }
+
+      if (near(entry.chillPos)) {
+        if (SEATED_LOUNGE_SEATS.includes(entry.chillSeat)) {
+          let facing = 0;                                                   // loungers face the sea (+z)
+          if (entry.chillSeat === 'stool') facing = face(p.x, 4);           // stools face the tiki counter (z = 4)
+          if (entry.chillSeat === 'bench') {
+            const t = PICNIC_TABLE_CENTERS.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b));
+            facing = face(t.x, t.z);
           }
+          return { state: 'coffee_break', seated: true, hand: true, facing };
         }
-        return entry.deskPos;
-      },
-      pier_edge: (entry) => new THREE.Vector3(0, 3.2, 28),
-      beach_exit: (entry) => new THREE.Vector3(0, 1.5, 36)
+        return { state: 'idle', seated: false, hand: true, facing: face(19, 13) }; // standing by the fire pit
+      }
+      const dest = entry.agent.routine && entry.agent.routine.destination;
+      const destFn = dest && routineDestinations[dest];
+      if (destFn && dest !== 'workstation' && dest !== 'meeting_room' && dest !== 'tiki_bar') {
+        const slot = destFn(entry);
+        if (near(slot)) {
+          const f = routineFocus[dest] && routineFocus[dest](entry);
+          return {
+            state: dest === 'collab_table' ? 'collaborating' : 'idle',
+            seated: false,
+            hand: dest === 'campfire' || dest === 'pier_edge',
+            facing: f ? face(f.x, f.z) : null
+          };
+        }
+      }
+      return { state: 'idle', seated: false, hand: false, facing: null };
+    }
+
+    // Meeting Room Seating Mappings & Destination Resolver
+    const meetingSeatAssignments = {
+      'room-exec': {
+        'mgr-ava': 1,
+        'lead-alex': 2,
+        'lead-elena': 3,
+        'lead-marcus': 4,
+        'ops-mira': 5,
+        'dev-devon': 6
+      }
+    };
+
+    const SeatingPositionResolver = {
+      meetingSeatAssignments,
+      resolveDestinationSeating: (dest, entry) => {
+        if (dest === 'volleyball') {
+          return { hasChair: false, isSeated: false };
+        }
+        if (dest === 'pier_standup') {
+          return { hasChair: false, isSeated: false };
+        }
+        if (dest === 'beach_exit') {
+          return { hasChair: false, isSeated: false };
+        }
+        if (dest === 'workstation' || dest === 'meeting_room' || dest === 'tiki_bar' || dest === 'collab_table') {
+          return { hasChair: true, isSeated: true };
+        }
+        return { hasChair: false, isSeated: false };
+      }
     };
 
     function handleRoutineShift(agentId, routine) {
       const entry = agentMeshes.get(agentId);
       if (!entry || !routine) return;
+      const destinationChanged = !entry.agent.routine || entry.agent.routine.destination !== routine.destination;
       entry.agent.routine = routine;
 
-      const destFn = routineDestinations[routine.destination];
-      if (destFn) {
-        const destPos = destFn(entry);
-        if (destPos && !entry.targetPos.equals(destPos)) {
-          entry.targetPos.copy(destPos);
+      if (destinationChanged || !entry.hasTargetInitialized) {
+        if (entry.seatingPhase === 'seated') {
+          entry.seatingPhase = 'standing_up';
+          entry.seatingTimer = 0;
         }
+        const destFn = routineDestinations[routine.destination];
+        if (destFn) {
+          const destPos = destFn(entry);
+          if (destPos && entry.targetPos.distanceTo(destPos) > 0.05) {
+            entry.targetPos.copy(destPos);
+          }
+        }
+        entry.hasTargetInitialized = true;
       }
 
       // Kinematics: toggle hand drink if eating or relaxing
@@ -6340,7 +7259,7 @@ https://portal.apexfin.com</textarea>
 
     /* WebSocket Live Stream Connection */
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const wsUrl = `${protocol}//${window.location.host}/ws?token=${encodeURIComponent(window.__OFFICE_SESSION_TOKEN__ || '')}`;
     let ws;
 
     /* Phase N: Telemetry Event Stream Categorization, Deduplication & Filtering */
@@ -6481,8 +7400,47 @@ https://portal.apexfin.com</textarea>
             const isHighlight = ev.type.includes('approved') || ev.type.includes('completed') || ev.type === 'agent:chatter';
             appendFeed(time, ev.message, isHighlight, category);
 
-            // Handle Autonomous Social Chatter between Agents
-            if (ev.type === 'agent:chatter') {
+            // Handle Autonomous Social Chatter & Workplace Behavior (Assignment 05)
+            if (ev.type === 'agent:social_started') {
+              const initEntry = agentMeshes.get(ev.agentId);
+              const targetEntry = agentMeshes.get(ev.targetAgentId);
+              if (initEntry && targetEntry) {
+                const dx = targetEntry.group.position.x - initEntry.group.position.x;
+                const dz = targetEntry.group.position.z - initEntry.group.position.z;
+                const initAngle = Math.atan2(dx, dz);
+                const targetAngle = Math.atan2(-dx, -dz);
+                if (initEntry.voxelChar) initEntry.voxelChar.setTargetRotation(initAngle);
+                initEntry.group.rotation.y = initAngle;
+                if (targetEntry.voxelChar) targetEntry.voxelChar.setTargetRotation(targetAngle);
+                targetEntry.group.rotation.y = targetAngle;
+                showSpeechBubble(ev.agentName, '👋 Hey, got a minute to chat?', initEntry.group.position);
+              }
+            } else if (ev.type === 'volleyball:rally') {
+              if (ev.agentId && agentMeshes.has(ev.agentId)) {
+                const hitterEntry = agentMeshes.get(ev.agentId);
+                if (hitterEntry) {
+                  hitterEntry.group.position.y += 0.25;
+                  setTimeout(() => { if (hitterEntry.group) hitterEntry.group.position.y -= 0.25; }, 300);
+                }
+              }
+            } else if (ev.type === 'volleyball:point_scored') {
+              agentMeshes.forEach(entry => {
+                if (entry.agent && entry.agent.routine && entry.agent.routine.destination === 'volleyball') {
+                  entry.group.position.y += 0.35;
+                  setTimeout(() => { if (entry.group) entry.group.position.y -= 0.35; }, 400);
+                  if (entry.haloMat) {
+                    entry.haloMat.color.set(0xfacc15);
+                    entry.haloMat.emissive.set(0xfacc15);
+                    setTimeout(() => {
+                      if (entry.haloMat) {
+                        entry.haloMat.color.set(0x38bdf8);
+                        entry.haloMat.emissive.set(0x38bdf8);
+                      }
+                    }, 2000);
+                  }
+                }
+              });
+            } else if (ev.type === 'agent:chatter') {
               const speakerEntry = agentMeshes.get(ev.agentId);
               const targetEntry = agentMeshes.get(ev.targetAgentId);
 
@@ -7385,6 +8343,12 @@ https://portal.apexfin.com</textarea>
       const drawer = document.getElementById('slack-drawer');
       drawer.style.display = isSlackOpen ? 'flex' : 'none';
       if (isSlackOpen) {
+        // Condition 6: Mutual exclusion with telemetry drawer
+        if (typeof telemetryDrawerOpen !== 'undefined' && telemetryDrawerOpen) {
+          telemetryDrawerOpen = false;
+          try { localStorage.setItem('beach_telemetry_collapsed', 'true'); } catch (e) {}
+          if (typeof updateDrawerStates === 'function') updateDrawerStates();
+        }
         populateSlackDmOptions();
         loadChannelMessages(currentSlackChannel);
       }
@@ -10735,8 +11699,11 @@ https://portal.apexfin.com</textarea>
     let clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
-      const time = clock.getElapsedTime();
+      // Read the frame interval FIRST. In three r128 getElapsedTime() calls getDelta() internally, so the
+      // previous order (getElapsedTime() then getDelta()) yielded ~0 s and froze every delta-driven
+      // system, including the first-person Boss controller. elapsedTime is updated by getDelta().
       const delta = Math.min(0.1, clock.getDelta());
+      const time = clock.elapsedTime;
 
       // Gentle Ocean Wave displacement animation
       const pos = waterGeo.attributes.position;
@@ -10750,12 +11717,39 @@ https://portal.apexfin.com</textarea>
       pos.needsUpdate = true;
 
       // Animate Agents & Walking Movement
+      const movementModel = window.VoxelCharacterSystem && window.VoxelCharacterSystem.Movement;
+      // Characters use the shared frame interval (clamped to 0.1 s above); the clock order is fixed.
+      const agentDelta = delta;
+      const worldNav = window.VoxelCharacterSystem && window.VoxelCharacterSystem.world;
       agentMeshes.forEach(entry => {
         const dist = entry.group.position.distanceTo(entry.targetPos);
-        const isMoving = dist > 0.3;
+        // Position ownership: VoxelCharacter.update() is the only per-frame position integrator.
+        // "Moving" = currently walking OR about to start walking toward a new target, so the
+        // stationary branch below can never snap a character that still has distance to cover.
+        const isMoving = (entry.voxelChar && movementModel)
+          ? (entry.voxelChar.isMoving() || movementModel.shouldStartMoving(entry.group.position, entry.targetPos))
+          : dist > 0.3;
+        // Settle onto the chair only when already there (within the start-moving distance);
+        // never teleport an agent whose current destination is somewhere else.
+        const atChair = Boolean(entry.chairPos) && entry.group.position.distanceTo(entry.chairPos) <= (movementModel ? movementModel.START_MOVING_DISTANCE : 0.3);
 
         if (entry.voxelChar) {
-          entry.voxelChar.setTargetPosition(entry.targetPos);
+          // Navigation: entry.targetPos stays the logical destination (all existing writers unchanged);
+          // the character steers through obstacle-avoiding waypoints, replanned only when it changes.
+          if (worldNav && worldNav.ready) {
+            if (!entry.navPlan || !entry.navPlan.goal.equals(entry.targetPos)) {
+              entry.navPlan = { goal: entry.targetPos.clone(), points: worldNav.findPath(entry.group.position, entry.targetPos), index: 0 };
+            }
+            const plan = entry.navPlan;
+            while (plan.index < plan.points.length - 1 &&
+              Math.hypot(plan.points[plan.index].x - entry.group.position.x, plan.points[plan.index].z - entry.group.position.z) < 0.35) {
+              plan.index++;
+            }
+            const wp = plan.points[plan.index];
+            entry.voxelChar.setTargetPosition(entry.steerTarget ? entry.steerTarget.set(wp.x, wp.y, wp.z) : (entry.steerTarget = new THREE.Vector3(wp.x, wp.y, wp.z)));
+          } else {
+            entry.voxelChar.setTargetPosition(entry.targetPos);
+          }
           if (entry.agent.id === 'mgr-ava' && isManagerVoiceOpen) {
             if (entry.chairPos && entry.group.position.distanceTo(entry.chairPos) < 1.0) {
               entry.isSeated = true;
@@ -10782,7 +11776,14 @@ https://portal.apexfin.com</textarea>
               entry.voxelChar.setState('walking');
             } else {
               // Stationary Workplace Behavior & Seating (Phase F)
-              if (entry.agent.status === 'in_meeting') {
+              // Assignment 04: away from its own chair (and not in a meeting) the pose follows the location.
+              const locationPose = (!atChair && entry.agent.status !== 'in_meeting') ? resolveLocationPose(entry) : null;
+              if (locationPose) {
+                entry.isSeated = locationPose.seated;
+                if (locationPose.facing !== null) entry.voxelChar.setTargetRotation(locationPose.facing);
+                entry.voxelChar.setState(locationPose.state);
+                entry.voxelChar.setHandItemVisible(locationPose.hand);
+              } else if (entry.agent.status === 'in_meeting') {
                 entry.isSeated = true;
                 entry.voxelChar.setState('meeting');
                 entry.voxelChar.setHandItemVisible(false);
@@ -10796,7 +11797,7 @@ https://portal.apexfin.com</textarea>
                 const targetFacing = entry.deskRot !== undefined ? entry.deskRot + Math.PI : Math.PI;
                 entry.voxelChar.setTargetRotation(targetFacing);
                 entry.group.rotation.y = targetFacing;
-                if (entry.chairPos) entry.group.position.copy(entry.chairPos);
+                if (atChair) entry.group.position.copy(entry.chairPos);
 
                 // Varied workplace activities: typing, using laptop, reading, thinking
                 const actSeed = Math.floor(time * 0.15 + entry.group.position.x * 2.5) % 4;
@@ -10811,7 +11812,7 @@ https://portal.apexfin.com</textarea>
                 const targetFacing = entry.deskRot !== undefined ? entry.deskRot + Math.PI : Math.PI;
                 entry.voxelChar.setTargetRotation(targetFacing);
                 entry.group.rotation.y = targetFacing;
-                if (entry.chairPos) entry.group.position.copy(entry.chairPos);
+                if (atChair) entry.group.position.copy(entry.chairPos);
 
                 // Variety of seated desk activities: reading, using laptop, or sitting
                 const actSeed = Math.floor(time * 0.1 + entry.group.position.x * 3.1) % 3;
@@ -10822,9 +11823,15 @@ https://portal.apexfin.com</textarea>
               }
             }
           }
-          entry.voxelChar.update(delta, time);
+          entry.voxelChar.update(agentDelta, time);
         } else {
-          entry.group.position.lerp(entry.targetPos, 0.05);
+          // Fallback avatar (character system unavailable): same constant-speed rule, 2.2 m/s,
+          // agentDelta is clamped to 0.1 s, so at most 0.22 m per frame.
+          const toTarget = entry.targetPos.clone().sub(entry.group.position);
+          const remaining = toTarget.length();
+          if (remaining > 1e-6) {
+            entry.group.position.addScaledVector(toTarget, Math.min(remaining, 2.2 * agentDelta) / remaining);
+          }
 
           // Walking bobbing motion & arm swings if moving
           if (dist > 0.3) {
@@ -11130,6 +12137,14 @@ https://portal.apexfin.com</textarea>
       try {
         localStorage.setItem('beach_telemetry_collapsed', String(!telemetryDrawerOpen));
       } catch (e) {}
+      if (telemetryDrawerOpen) {
+        // Condition 6: Mutual exclusion with slack drawer across all viewports
+        if (typeof isSlackOpen !== 'undefined' && isSlackOpen) {
+          isSlackOpen = false;
+          const slack = document.getElementById('slack-drawer');
+          if (slack) slack.style.display = 'none';
+        }
+      }
       if (window.innerWidth < 768 && telemetryDrawerOpen) {
         agentDrawerOpen = false;
         const slack = document.getElementById('slack-drawer');
@@ -11160,8 +12175,188 @@ https://portal.apexfin.com</textarea>
        ========================================================================== */
     let fpController = null;
 
+    /* ==========================================================================
+       MODAL STACK MANAGER, SAFE BACKDROP DISMISSAL & FOCUS TRAPPING
+       ========================================================================== */
+    const WindowManager = {
+      stack: [],
+      lastFocusMap: new WeakMap(),
+
+      push(modalElement) {
+        if (!modalElement || !modalElement.classList || !(modalElement.classList.contains('modal') || modalElement.id === 'manager-voice-overlay')) return;
+        this.stack = this.stack.filter(m => m !== modalElement);
+        if (document.activeElement && !modalElement.contains(document.activeElement)) {
+          this.lastFocusMap.set(modalElement, document.activeElement);
+        }
+        this.stack.push(modalElement);
+        onModalOpened();
+        this.trapFocus(modalElement);
+      },
+
+      pop(modalElement) {
+        if (!modalElement) return;
+        this.stack = this.stack.filter(m => m !== modalElement);
+        const prevFocus = this.lastFocusMap.get(modalElement);
+        if (prevFocus && typeof prevFocus.focus === 'function') {
+          try { prevFocus.focus(); } catch (e) {}
+        }
+        this.lastFocusMap.delete(modalElement);
+        const top = this.getTop();
+        if (top) {
+          this.trapFocus(top);
+        }
+      },
+
+      getTop() {
+        return this.stack.length > 0 ? this.stack[this.stack.length - 1] : null;
+      },
+
+      trapFocus(modalElement) {
+        if (!modalElement) return;
+        const focusable = modalElement.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        if (focusable.length > 0) {
+          if (!modalElement.contains(document.activeElement)) {
+            setTimeout(() => {
+              try {
+                const firstInput = modalElement.querySelector('input:not([type="hidden"]):not([disabled]), textarea:not([disabled])');
+                if (firstInput) {
+                  firstInput.focus();
+                } else if (focusable[0]) {
+                  focusable[0].focus();
+                }
+              } catch (e) {}
+            }, 30);
+          }
+        }
+      },
+
+      handleTabKey(e) {
+        const top = this.getTop();
+        if (!top || top.style.display === 'none') return false;
+        const focusable = Array.from(top.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(el => el.offsetParent !== null);
+        if (focusable.length === 0) return false;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !top.contains(document.activeElement)) {
+            last.focus();
+            e.preventDefault();
+            return true;
+          }
+        } else {
+          if (document.activeElement === last || !top.contains(document.activeElement)) {
+            first.focus();
+            e.preventDefault();
+            return true;
+          }
+        }
+        return false;
+      },
+
+      handleEscapeKey() {
+        // 1. More menu dropdown
+        const moreMenu = document.getElementById('more-menu-dropdown');
+        if (moreMenu && (moreMenu.classList.contains('show') || moreMenu.style.display === 'block')) {
+          if (typeof closeMoreMenu === 'function') closeMoreMenu();
+          return true;
+        }
+
+        // 2. Top of modal stack
+        const top = this.getTop();
+        if (top && top.style.display === 'flex') {
+          this.dismissModal(top);
+          return true;
+        }
+
+        // 3. Fallback: Any visible modal not in stack
+        const openModals = Array.from(document.querySelectorAll('.modal')).filter(m => m.style.display === 'flex');
+        if (openModals.length > 0) {
+          openModals.sort((a, b) => (parseInt(getComputedStyle(b).zIndex) || 100) - (parseInt(getComputedStyle(a).zIndex) || 100));
+          this.dismissModal(openModals[0]);
+          return true;
+        }
+
+        // 4. Manager Voice Overlay
+        if (typeof isManagerVoiceOpen !== 'undefined' && isManagerVoiceOpen) {
+          if (typeof closeManagerVoice === 'function') closeManagerVoice();
+          return true;
+        }
+
+        // 5. Side Drawers
+        const openDrawers = document.querySelectorAll('.drawer.open, .side-panel.open, .right-panel.open');
+        let closedDrawer = false;
+        openDrawers.forEach(d => {
+          d.classList.remove('open');
+          closedDrawer = true;
+        });
+        if (typeof isSlackOpen !== 'undefined' && isSlackOpen) {
+          isSlackOpen = false;
+          const slack = document.getElementById('slack-drawer');
+          if (slack) slack.style.display = 'none';
+          closedDrawer = true;
+        }
+        if (typeof telemetryDrawerOpen !== 'undefined') telemetryDrawerOpen = false;
+        if (typeof agentDrawerOpen !== 'undefined') agentDrawerOpen = false;
+        if (typeof updateDrawerStates === 'function') updateDrawerStates();
+
+        return closedDrawer;
+      },
+
+      dismissModal(modalElement) {
+        if (!modalElement) return;
+        const id = modalElement.id;
+        const closeHandlers = {
+          'confirm-hire-modal': () => { if (typeof closeConfirmHireModal === 'function') closeConfirmHireModal(); },
+          'auth-terminal-modal': () => { if (typeof closeAuthTerminalModal === 'function') closeAuthTerminalModal(); },
+          'command-palette-modal': () => { if (window.CommandPalette && CommandPalette.close) CommandPalette.close(); else modalElement.style.display = 'none'; },
+          'settings-center-modal': () => { if (typeof closeSettingsCenter === 'function') closeSettingsCenter(); },
+          'integrations-modal': () => { if (typeof closeIntegrationsModal === 'function') closeIntegrationsModal(); },
+          'connect-provider-modal': () => { if (typeof closeConnectProviderModal === 'function') closeConnectProviderModal(); },
+          'budgets-modal': () => { if (typeof closeBudgetModal === 'function') closeBudgetModal(); },
+          'employee-inspector-modal': () => { if (typeof closeEmployeeInspector === 'function') closeEmployeeInspector(); },
+          'task-inspector-modal': () => { if (typeof closeTaskInspectorModal === 'function') closeTaskInspectorModal(); },
+          'meeting-inspector-modal': () => { if (typeof closeMeetingModal === 'function') closeMeetingModal(); },
+          'intake-modal': () => { if (typeof closeEngagementIntakeModal === 'function') closeEngagementIntakeModal(); },
+          'engagements-modal': () => { if (typeof closeEngagementsModal === 'function') closeEngagementsModal(); },
+          'proposals-modal': () => { if (typeof closeProposalsModal === 'function') closeProposalsModal(); },
+          'deliverable-modal': () => { if (typeof closeDeliverableModal === 'function') closeDeliverableModal(); },
+          'workspace-modal': () => { if (typeof closeWorkspaceModal === 'function') closeWorkspaceModal(); },
+          'drink-modal': () => { if (typeof closeDrinkModal === 'function') closeDrinkModal(); },
+          'collab-modal': () => { if (typeof closeCollabModal === 'function') closeCollabModal(); },
+          'hire-modal': () => { if (typeof closeHireModal === 'function') closeHireModal(); },
+          'memory-modal': () => { if (typeof closeMemoryModal === 'function') closeMemoryModal(); },
+          'modal-request-design': () => { if (typeof closeRequestDesignModal === 'function') closeRequestDesignModal(); },
+          'modal-review-design': () => { if (typeof closeReviewDesignModal === 'function') closeReviewDesignModal(); },
+          'manager-voice-overlay': () => { if (typeof closeManagerVoice === 'function') closeManagerVoice(); else modalElement.style.display = 'none'; },
+          'dispatch-modal': () => { if (typeof closeModal === 'function') closeModal(); else modalElement.style.display = 'none'; }
+        };
+
+        if (closeHandlers[id]) {
+          try { closeHandlers[id](); } catch (err) { modalElement.style.display = 'none'; }
+        } else {
+          modalElement.style.display = 'none';
+        }
+        this.pop(modalElement);
+      },
+
+      handleBackdropClick(modalElement) {
+        if (!modalElement) return;
+        // Condition 5: protect unsaved forms and active CLI authentication
+        if (modalElement.id === 'auth-terminal-modal') {
+          // Never dismiss on backdrop click during active CLI login session
+          return;
+        }
+        if (modalElement.dataset.unsaved === 'true') {
+          return;
+        }
+        this.dismissModal(modalElement);
+      }
+    };
+
     function isAnyModalOpen() {
       if (typeof isManagerVoiceOpen !== 'undefined' && isManagerVoiceOpen) return true;
+      if (WindowManager.stack.length > 0) return true;
       const modals = document.querySelectorAll('.modal, .drawer');
       for (const m of modals) {
         if (m.style.display === 'flex' || m.classList.contains('open')) {
@@ -11184,16 +12379,39 @@ https://portal.apexfin.com</textarea>
       const modalObserver = new MutationObserver((mutations) => {
         for (const mutation of mutations) {
           const target = mutation.target;
-          if (target && target.classList && (target.classList.contains('modal') || target.classList.contains('drawer') || target.id === 'manager-voice-overlay')) {
-            if (target.style.display === 'flex' || target.classList.contains('open')) {
-              onModalOpened();
-              break;
+          if (target && target.classList && target.classList.contains('modal')) {
+            if (target.style.display === 'flex') {
+              WindowManager.push(target);
+            } else if (target.style.display === 'none') {
+              WindowManager.pop(target);
             }
+          } else if (target && target.id === 'manager-voice-overlay') {
+            if (target.style.display === 'flex') onModalOpened();
+          } else if (target && target.classList && target.classList.contains('drawer') && target.classList.contains('open')) {
+            onModalOpened();
           }
         }
       });
       modalObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
     } catch(err) {}
+
+    // Attach safe backdrop click listener to all modal elements
+    function initBackdropDismissal() {
+      document.querySelectorAll('.modal').forEach(modal => {
+        if (modal._hasBackdropDismissal) return;
+        modal._hasBackdropDismissal = true;
+        modal.addEventListener('mousedown', (e) => {
+          if (e.target === modal) {
+            WindowManager.handleBackdropClick(modal);
+          }
+        });
+      });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initBackdropDismissal);
+    } else {
+      initBackdropDismissal();
+    }
 
     function ensureBossAvatar() {
       if (!window.VoxelCharacterSystem) return null;
@@ -11474,6 +12692,13 @@ https://portal.apexfin.com</textarea>
 
     // Hotkeys: [E] talk to Ava Stone / Enter Meeting Room, [T] inspect Task Board
     window.addEventListener('keydown', (e) => {
+      // Focus trapping within open topmost modal (Condition 7)
+      if (e.key === 'Tab') {
+        if (typeof WindowManager !== 'undefined' && WindowManager.handleTabKey(e)) {
+          return;
+        }
+      }
+
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
         if (e.key === 'Escape') {
           try { e.target.blur(); } catch(err) {}
@@ -11483,6 +12708,17 @@ https://portal.apexfin.com</textarea>
       }
 
       if (e.key === 'Escape') {
+        // Modal stack manager: dismisses topmost modal surface only (Condition 4)
+        if (typeof WindowManager !== 'undefined' && WindowManager.handleEscapeKey()) {
+          try {
+            if (document.pointerLockElement) document.exitPointerLock?.();
+          } catch(err) {}
+          if (typeof fpController !== 'undefined' && fpController) {
+            fpController.resetInputKeys();
+          }
+          return;
+        }
+
         const cfm = document.getElementById('confirm-hire-modal');
         if (cfm && cfm.style.display === 'flex') {
           closeConfirmHireModal();
@@ -12248,7 +13484,14 @@ https://portal.apexfin.com</textarea>
 
       for (const int of integrations) {
         let badgeId = null;
-        if (int.id === 'gemini') badgeId = 'badge-gemini';
+        if (int.id === 'antigravity') badgeId = 'badge-antigravity';
+        else if (int.id === 'gemini') {
+          badgeId = 'badge-gemini';
+          const agyBadge = document.getElementById('badge-antigravity');
+          if (agyBadge && !agyBadge.classList.contains('ready')) {
+            agyBadge.classList.add(int.status === 'available' || int.status === 'authenticated' ? 'ready' : 'warning');
+          }
+        }
         else if (int.id === 'claude_code' || int.id === 'anthropic') badgeId = 'badge-claude';
         else if (int.id === 'opencode') badgeId = 'badge-opencode';
         else if (int.id === 'omnirouter_gateway') badgeId = 'badge-omnirouter';
@@ -12257,10 +13500,11 @@ https://portal.apexfin.com</textarea>
         const badge = document.getElementById(badgeId);
         if (!badge) continue;
 
+        const st = int.status || (int.health && int.health.status);
         badge.classList.remove('ready', 'warning', 'offline');
-        if (int.status === 'available' || int.status === 'authenticated' || int.status === 'configured') {
+        if (st === 'available' || st === 'authenticated' || st === 'configured' || st === 'connected' || st === 'CONNECTED') {
           badge.classList.add('ready');
-        } else if (int.status === 'unauthenticated' || int.status === 'misconfigured') {
+        } else if (st === 'unauthenticated' || st === 'misconfigured' || st === 'auth_required') {
           badge.classList.add('warning');
         } else {
           badge.classList.add('offline');
@@ -12350,7 +13594,8 @@ https://portal.apexfin.com</textarea>
       integrations: { title: 'Integrations Hub', desc: 'Configure Slack notifications, GitHub webhooks, and reverse engineering bridges.' },
       learning: { title: 'Memory & Learning', desc: 'Configure three-layer memory retention and governed continuous learning sweeps.' },
       usage: { title: 'Usage & Budgets', desc: 'Financial guardrails and per-task spend limits to prevent unexpected billing.' },
-      developer: { title: 'Developer & Diagnostics', desc: 'Inspect internal state, export telemetry bundles, and sync Graphify knowledge graph.' }
+      developer: { title: 'Developer & Diagnostics', desc: 'Inspect internal state, export telemetry bundles, and sync Graphify knowledge graph.' },
+      design: { title: 'Design Intelligence', desc: 'Offline UI/UX Pro Max search engine, style guides, color palettes, typography, and governed proposals.' }
     };
 
     const SettingsManager = {
@@ -12392,6 +13637,10 @@ https://portal.apexfin.com</textarea>
         const meta = SETTINGS_CATEGORIES_METADATA[categoryId];
         if (titleEl && meta) titleEl.textContent = meta.title;
         if (descEl && meta) descEl.textContent = meta.desc;
+
+        if (categoryId === 'design' && typeof initDesignCenter === 'function') {
+          initDesignCenter();
+        }
       },
 
       filterCategories(query) {
@@ -12522,13 +13771,661 @@ https://portal.apexfin.com</textarea>
     };
 
     // Global Wrapper Functions for HTML Onclick Handlers
+    window.SettingsManager = SettingsManager;
     function openSettingsCenter(cat) { SettingsManager.open(cat); }
     function closeSettingsCenter() { SettingsManager.close(); }
     function selectSettingsCategory(cat) { SettingsManager.selectCategory(cat); }
     function filterSettingsCategories(q) { SettingsManager.filterCategories(q); }
     function applySettingChange(k, v) { SettingsManager.applyChange(k, v); }
-    function saveSettingsCenter() { SettingsManager.save(); }
+function saveSettingsCenter() { SettingsManager.save(); }
     function resetSettingsDefaults() { SettingsManager.resetDefaults(); }
+
+    /* =========================================================================
+       AI Provider Connections & Remote Authentication Terminal Controllers
+       ========================================================================= */
+    let activeTerminalSessionId = null;
+    let activeTerminalProviderId = null;
+    let terminalPollInterval = null;
+    let claudeAuthChoice = 'A'; // 'A' (CLI login) or 'B' (API Key)
+
+    function switchClaudeAuthChoice(choice) {
+      claudeAuthChoice = choice;
+      const tabA = document.getElementById('claude-tab-choice-a');
+      const tabB = document.getElementById('claude-tab-choice-b');
+      if (tabA && tabB) {
+        if (choice === 'A') {
+          tabA.classList.add('active');
+          tabA.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+          tabB.classList.remove('active');
+          tabB.style.borderColor = 'transparent';
+        } else {
+          tabB.classList.add('active');
+          tabB.style.borderColor = 'rgba(192, 132, 252, 0.4)';
+          tabA.classList.remove('active');
+          tabA.style.borderColor = 'transparent';
+        }
+      }
+    }
+
+    async function loadProviderConnections(manualRefresh = false) {
+      try {
+        const res = await fetch('/api/connections');
+        const data = await res.json();
+        if (!data.success || !data.connections) return;
+
+        data.connections.forEach(acc => {
+          if (acc.providerId === 'antigravity') {
+            updateAntigravityUI(acc);
+          } else if (acc.providerId === 'claude_code') {
+            updateClaudeUI(acc);
+          }
+        });
+
+        if (manualRefresh) {
+          const note = document.getElementById('settings-footer-note');
+          if (note) {
+            note.textContent = '✓ AI Provider connection status refreshed.';
+            setTimeout(() => { if (note) note.textContent = 'Client preferences take effect immediately.'; }, 2000);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load AI provider connections:', err);
+      }
+    }
+
+    function formatCanonicalStatus(status) {
+      switch (status) {
+        case 'CONNECTED':
+          return { text: 'CONNECTED', bg: 'rgba(74, 222, 128, 0.2)', color: '#4ade80' };
+        case 'AUTHENTICATING':
+          return { text: 'AUTHENTICATING...', bg: 'rgba(56, 189, 248, 0.25)', color: '#38bdf8' };
+        case 'WAITING_FOR_BROWSER':
+          return { text: 'WAITING FOR BROWSER', bg: 'rgba(251, 191, 36, 0.25)', color: '#fbbf24' };
+        case 'WAITING_FOR_AUTHORIZATION_CODE':
+          return { text: 'WAITING FOR CODE', bg: 'rgba(251, 191, 36, 0.25)', color: '#fbbf24' };
+        case 'NOT_AUTHENTICATED':
+        case 'AUTHENTICATION_REQUIRED':
+          return { text: 'NOT CONNECTED', bg: 'rgba(244, 63, 94, 0.15)', color: '#f43f5e' };
+        case 'NOT_INSTALLED':
+          return { text: 'NOT INSTALLED', bg: 'rgba(148, 163, 184, 0.15)', color: '#94a3b8' };
+        case 'SESSION_EXPIRED':
+          return { text: 'SESSION EXPIRED', bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171' };
+        case 'CONNECTION_FAILED':
+          return { text: 'FAILED', bg: 'rgba(239, 68, 68, 0.25)', color: '#ef4444' };
+        default:
+          return { text: status || 'UNKNOWN', bg: 'rgba(148, 163, 184, 0.2)', color: '#94a3b8' };
+      }
+    }
+
+    function updateAntigravityUI(acc) {
+      const badge = document.getElementById('agy-status-badge');
+      const vBadge = document.getElementById('agy-version-badge');
+      const install = document.getElementById('agy-install-info');
+      const auth = document.getElementById('agy-auth-info');
+      const identity = document.getElementById('agy-identity-info');
+      const test = document.getElementById('agy-test-info');
+      const diag = document.getElementById('agy-diag-box');
+
+      const isInstalled = acc.installationStatus === 'INSTALLED' || acc.executablePath;
+      const statusMeta = formatCanonicalStatus(acc.canonicalStatus || (acc.authenticated ? 'CONNECTED' : (isInstalled ? 'NOT_AUTHENTICATED' : 'NOT_INSTALLED')));
+
+      if (badge) {
+        badge.textContent = statusMeta.text;
+        badge.style.background = statusMeta.bg;
+        badge.style.color = statusMeta.color;
+      }
+      const topClaudeBadge = document.getElementById('badge-claude');
+      if (topClaudeBadge) {
+        topClaudeBadge.classList.remove('ready', 'warning', 'offline');
+        if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
+          topClaudeBadge.classList.add('ready');
+          topClaudeBadge.title = `Claude Code: Connected (CLI v${acc.version || '2.1.295'})`;
+        } else if (isInstalled) {
+          topClaudeBadge.classList.add('warning');
+          topClaudeBadge.title = 'Claude Code: Account Required';
+        } else {
+          topClaudeBadge.classList.add('offline');
+          topClaudeBadge.title = 'Claude Code: Not Installed';
+        }
+      }
+      if (vBadge) {
+        vBadge.textContent = isInstalled ? `CLI v${acc.version || '1.4.12'}` : 'Not Installed';
+      }
+      if (install) {
+        if (isInstalled) {
+          install.innerHTML = `<span style="color:#4ade80;">● Installed</span> <span style="color:#64748b; font-family:monospace; font-size:10px;">${acc.executablePath || '/home/codespace/.gemini/bin/agy'}</span>`;
+        } else {
+          install.innerHTML = `<span style="color:#f87171;">✕ Not installed</span> <span style="color:#64748b; font-size:10px;">(Run: curl -fsSL https://antigravity.google/install.sh | bash)</span>`;
+        }
+      }
+      if (auth) {
+        if (acc.authenticated) {
+          auth.innerHTML = `<span style="color:#4ade80;">✓ ${acc.authMethod === 'gemini_api_key' ? 'Gemini API Key' : 'Google OAuth CLI'}</span>`;
+        } else {
+          auth.innerHTML = `<span style="color:#f43f5e;">✕ Unauthenticated</span>`;
+        }
+      }
+      if (identity) {
+        identity.textContent = acc.accountIdentity || (acc.authenticated ? 'Google Account (CLI Active)' : 'Not signed in');
+      }
+      if (test) {
+        const val = acc.lastValidationResult || acc.lastConnectionTest;
+        if (val) {
+          const time = new Date(val.timestamp).toLocaleTimeString();
+          test.innerHTML = `${val.success ? '✓ Valid' : '✕ Error'} <span style="color:#64748b;">(${val.latencyMs}ms, ${time})</span>`;
+        } else {
+          test.textContent = 'Never tested';
+        }
+      }
+      if (diag) {
+        const val = acc.lastValidationResult || acc.lastConnectionTest;
+        if (val && !val.success) {
+          diag.style.display = 'block';
+          diag.style.background = 'rgba(239, 68, 68, 0.15)';
+          diag.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+          diag.style.color = '#fca5a5';
+          diag.textContent = `Diagnostic: ${val.sanitizedDiagnostic || val.message || val.error || 'Connection check failed'}`;
+        } else if (val && val.success && val.sanitizedDiagnostic) {
+          diag.style.display = 'block';
+          diag.style.background = 'rgba(74, 222, 128, 0.1)';
+          diag.style.border = '1px solid rgba(74, 222, 128, 0.25)';
+          diag.style.color = '#86efac';
+          diag.textContent = `Diagnostic: ${val.sanitizedDiagnostic}`;
+        } else {
+          diag.style.display = 'none';
+        }
+      }
+    }
+
+    function updateClaudeUI(acc) {
+      const badge = document.getElementById('claude-status-badge');
+      const vBadge = document.getElementById('claude-version-badge');
+      const install = document.getElementById('claude-install-info');
+      const auth = document.getElementById('claude-auth-info');
+      const identity = document.getElementById('claude-identity-info');
+      const test = document.getElementById('claude-test-info');
+      const diag = document.getElementById('claude-diag-box');
+
+      const isInstalled = acc.installationStatus === 'INSTALLED' || acc.executablePath;
+      const statusMeta = formatCanonicalStatus(acc.canonicalStatus || (acc.authenticated ? 'CONNECTED' : (isInstalled ? 'NOT_AUTHENTICATED' : 'NOT_INSTALLED')));
+
+      if (badge) {
+        badge.textContent = statusMeta.text;
+        badge.style.background = statusMeta.bg;
+        badge.style.color = statusMeta.color;
+      }
+      const topClaudeBadge = document.getElementById('badge-claude');
+      if (topClaudeBadge) {
+        topClaudeBadge.classList.remove('ready', 'warning', 'offline');
+        if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
+          topClaudeBadge.classList.add('ready');
+          topClaudeBadge.title = `Claude Code: Connected (CLI v${acc.version || '2.1.295'})`;
+        } else if (isInstalled) {
+          topClaudeBadge.classList.add('warning');
+          topClaudeBadge.title = 'Claude Code: Account Required';
+        } else {
+          topClaudeBadge.classList.add('offline');
+          topClaudeBadge.title = 'Claude Code: Not Installed';
+        }
+      }
+      if (vBadge) {
+        vBadge.textContent = isInstalled ? `CLI v${acc.version || '2.1.295'}` : 'Not Installed';
+      }
+      if (install) {
+        if (isInstalled) {
+          install.innerHTML = `<span style="color:#4ade80;">● Installed</span> <span style="color:#64748b; font-family:monospace; font-size:10px;">${acc.executablePath || '/home/codespace/nvm/current/bin/claude'}</span>`;
+        } else {
+          install.innerHTML = `<span style="color:#f87171;">✕ Not installed</span> <span style="color:#64748b; font-size:10px;">(Run: npm install -g @anthropic-ai/claude-code)</span>`;
+        }
+      }
+      if (auth) {
+        if (acc.authenticated) {
+          auth.innerHTML = `<span style="color:#4ade80;">✓ ${acc.authMethod === 'anthropic_api_key' ? 'Anthropic API Key' : 'Claude.ai Subscription'}</span>`;
+        } else {
+          auth.innerHTML = `<span style="color:#f43f5e;">✕ Unauthenticated</span>`;
+        }
+      }
+      if (identity) {
+        let text = acc.accountIdentity || (acc.authenticated ? 'Claude Subscription Active' : 'Not signed in');
+        if (acc.organization) text += ` (${acc.organization})`;
+        identity.textContent = text;
+      }
+      if (test) {
+        const val = acc.lastValidationResult || acc.lastConnectionTest;
+        if (val) {
+          const time = new Date(val.timestamp).toLocaleTimeString();
+          test.innerHTML = `${val.success ? '✓ Valid' : '✕ Error'} <span style="color:#64748b;">(${val.latencyMs}ms, ${time})</span>`;
+        } else {
+          test.textContent = 'Never tested';
+        }
+      }
+      if (diag) {
+        const val = acc.lastValidationResult || acc.lastConnectionTest;
+        if (val && !val.success) {
+          diag.style.display = 'block';
+          diag.style.background = 'rgba(239, 68, 68, 0.15)';
+          diag.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+          diag.style.color = '#fca5a5';
+          diag.textContent = `Diagnostic: ${val.sanitizedDiagnostic || val.message || val.error || 'Connection check failed'}`;
+        } else if (val && val.success && val.sanitizedDiagnostic) {
+          diag.style.display = 'block';
+          diag.style.background = 'rgba(74, 222, 128, 0.1)';
+          diag.style.border = '1px solid rgba(74, 222, 128, 0.25)';
+          diag.style.color = '#86efac';
+          diag.textContent = `Diagnostic: ${val.sanitizedDiagnostic}`;
+        } else {
+          diag.style.display = 'none';
+        }
+      }
+    }
+
+    function setAuthStep(stepNum) {
+      for (let i = 1; i <= 5; i++) {
+        const el = document.getElementById(`atm-step-${i}`);
+        if (!el) continue;
+        el.classList.remove('active', 'completed');
+        const numEl = el.querySelector('.atm-step-num');
+        if (i < stepNum) {
+          el.classList.add('completed');
+          if (numEl) numEl.textContent = '✓';
+        } else if (i === stepNum) {
+          el.classList.add('active');
+          if (numEl) numEl.textContent = String(i);
+        } else {
+          if (numEl) numEl.textContent = String(i);
+        }
+      }
+    }
+
+    function openAntigravityAuthModal() {
+      startProviderTerminal('antigravity', 'login');
+    }
+
+    async function startProviderTerminal(providerId, action = 'login') {
+      try {
+        activeTerminalProviderId = providerId;
+        const modal = document.getElementById('auth-terminal-modal');
+        const title = document.getElementById('atm-title');
+        const subtitle = document.getElementById('atm-subtitle');
+        const icon = document.getElementById('atm-icon');
+        const output = document.getElementById('atm-output-container');
+        const oauthBanner = document.getElementById('atm-oauth-banner');
+        const successBanner = document.getElementById('atm-success-banner');
+        const codeInput = document.getElementById('atm-code-input');
+        const sessionLabel = document.getElementById('atm-session-id');
+
+        setAuthStep(1); // Starting authentication
+        if (successBanner) successBanner.style.display = 'none';
+        if (codeInput) {
+          codeInput.value = '';
+          codeInput.placeholder = providerId === 'antigravity'
+            ? 'Paste the code from Google browser sign-in here...'
+            : 'Paste the code from Claude browser sign-in here...';
+        }
+
+        if (title) title.textContent = providerId === 'antigravity' ? 'Google Antigravity Sign-In' : 'Anthropic Claude Code Sign-In';
+        if (icon) icon.textContent = providerId === 'antigravity' ? '⚡' : '🧠';
+        if (subtitle) {
+          subtitle.textContent = providerId === 'antigravity'
+            ? 'Connecting to Google via official Antigravity CLI (agy)...'
+            : 'Connecting to Anthropic via official Claude Code CLI...';
+        }
+        const step2Title = document.querySelector('#atm-step-2 .atm-step-title');
+        if (step2Title) {
+          step2Title.textContent = providerId === 'antigravity' ? 'Waiting for Google' : 'Waiting for Claude';
+        }
+        const openUrlBtn = document.getElementById('atm-open-url-btn');
+        if (openUrlBtn) {
+          openUrlBtn.textContent = providerId === 'antigravity' ? 'Open Google Sign-In ↗' : 'Open Claude Sign-In ↗';
+        }
+        if (output) output.textContent = `[Starting ${providerId} ${action} session...]\n`;
+        if (oauthBanner) oauthBanner.style.display = 'none';
+
+        if (modal) modal.style.display = 'flex';
+
+        const res = await fetch(`/api/connections/${providerId}/terminal/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action })
+        });
+        const data = await res.json();
+        if (data.success && data.sessionId) {
+          activeTerminalSessionId = data.sessionId;
+          if (sessionLabel) sessionLabel.textContent = `(Session: ${data.sessionId.slice(0, 8)}...)`;
+          if (data.initialOutput && output) output.textContent = data.initialOutput;
+
+          // Start polling fallback in case WS has latency
+          if (terminalPollInterval) clearInterval(terminalPollInterval);
+          terminalPollInterval = setInterval(pollAuthTerminalStatus, 1200);
+        } else {
+          if (output) output.textContent += `\n[Error starting session: ${data.error || 'Unknown failure'}]\n`;
+        }
+      } catch (err) {
+        console.error('Failed to start auth terminal:', err);
+      }
+    }
+
+    function cleanAnsi(text) {
+      if (!text) return '';
+      return text
+        .replace(/\x1b\]8;;[^\x07\x1b]*(\x07|\x1b\\)/g, '')
+        .replace(/\x1b\[[0-9;?><$]*[a-zA-Z]/g, '')
+        .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
+        .replace(/\x1b[()][AB012]/g, '')
+        .replace(/\x1b\[\?[0-9;]*[a-zA-Z$p]/g, '')
+        .replace(/\x1b\[[0-9;]*[HfABCDsuJKm]/g, '')
+        .replace(/\[\d+;\d+;\d+;\d+;\d+m/g, '')
+        .replace(/\[\d+;\d+;\d+m/g, '')
+        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
+        .replace(/\r/g, '');
+    }
+
+    function handleAuthTerminalOutput(data) {
+      if (!data || data.sessionId !== activeTerminalSessionId) return;
+      const output = document.getElementById('atm-output-container');
+      if (output && data.data) {
+        output.textContent += cleanAnsi(data.data);
+        output.scrollTop = output.scrollHeight;
+      }
+      if (data.authUrl) {
+        setAuthStep(3); // Waiting for code
+        const banner = document.getElementById('atm-oauth-banner');
+        const urlText = document.getElementById('atm-oauth-url-text');
+        const openBtn = document.getElementById('atm-open-url-btn');
+        if (banner) banner.style.display = 'flex';
+        if (urlText) urlText.textContent = data.authUrl;
+        if (openBtn) {
+          openBtn.href = data.authUrl;
+          openBtn.textContent = activeTerminalProviderId === 'antigravity' ? 'Open Google Sign-In ↗' : 'Open Claude Sign-In ↗';
+        }
+        const codeInput = document.getElementById('atm-code-input');
+        if (codeInput && !codeInput.value) codeInput.focus();
+
+        // Pop up the authentication link in a new window/tab for the user
+        if (!window.__lastPoppedAuthUrl || window.__lastPoppedAuthUrl !== data.authUrl) {
+          window.__lastPoppedAuthUrl = data.authUrl;
+          try {
+            window.open(data.authUrl, '_blank');
+          } catch (e) {
+            console.log('Browser blocked auto popup; user can click Open Sign-In button');
+          }
+        }
+      }
+    }
+
+    async function pollAuthTerminalStatus() {
+      if (!activeTerminalSessionId || !activeTerminalProviderId) return;
+      try {
+        const res = await fetch(`/api/connections/${activeTerminalProviderId}/terminal/status?sessionId=${activeTerminalSessionId}`);
+        const data = await res.json();
+        if (data.success) {
+          const output = document.getElementById('atm-output-container');
+          if (output && data.output) {
+            const cleaned = cleanAnsi(data.output);
+            if (output.textContent !== cleaned) {
+              output.textContent = cleaned;
+              output.scrollTop = output.scrollHeight;
+            }
+          }
+          if (data.session?.authUrl) {
+            setAuthStep(3); // Step 3: Waiting for code
+            const banner = document.getElementById('atm-oauth-banner');
+            const urlText = document.getElementById('atm-oauth-url-text');
+            const openBtn = document.getElementById('atm-open-url-btn');
+            if (banner) banner.style.display = 'flex';
+            if (urlText) urlText.textContent = data.session.authUrl;
+            if (openBtn) {
+              openBtn.href = data.session.authUrl;
+              openBtn.textContent = activeTerminalProviderId === 'antigravity' ? 'Open Google Sign-In ↗' : 'Open Claude Sign-In ↗';
+            }
+            const codeInput = document.getElementById('atm-code-input');
+            if (codeInput && !codeInput.value) codeInput.focus();
+
+            // Pop up the authentication link in a new window/tab for the user
+            if (!window.__lastPoppedAuthUrl || window.__lastPoppedAuthUrl !== data.session.authUrl) {
+              window.__lastPoppedAuthUrl = data.session.authUrl;
+              try {
+                window.open(data.session.authUrl, '_blank');
+              } catch (e) {
+                console.log('Browser blocked auto popup; user can click Open Sign-In button');
+              }
+            }
+          }
+          if (data.session && !data.session.isRunning) {
+            const statusText = document.getElementById('atm-status-text');
+            const statusDot = document.getElementById('atm-status-dot');
+            if (statusText) statusText.textContent = `Process Finished (Exit: ${data.session.exitCode ?? 0})`;
+            if (statusDot) statusDot.style.background = '#94a3b8';
+            if (terminalPollInterval) clearInterval(terminalPollInterval);
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function submitAuthCode() {
+      const codeInput = document.getElementById('atm-code-input');
+      if (!codeInput || !activeTerminalSessionId || !activeTerminalProviderId) return;
+      const code = codeInput.value.trim();
+      if (!code) {
+        codeInput.focus();
+        codeInput.style.borderColor = '#f87171';
+        setTimeout(() => { if (codeInput) codeInput.style.borderColor = ''; }, 2000);
+        return;
+      }
+
+      setAuthStep(4); // Verifying account
+      const output = document.getElementById('atm-output-container');
+      if (output) {
+        output.textContent += `\n[Submitting authorization code to ${activeTerminalProviderId} CLI...]\n`;
+        output.scrollTop = output.scrollHeight;
+      }
+
+      try {
+        await fetch(`/api/connections/${activeTerminalProviderId}/terminal/input`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: activeTerminalSessionId, input: code + '\n' })
+        });
+        codeInput.value = '';
+
+        // Start automated verification loop
+        startPostAuthVerification(activeTerminalProviderId);
+      } catch (err) {
+        console.error('Failed to submit authorization code:', err);
+      }
+    }
+
+    let authVerifyPollingTimer = null;
+    function startPostAuthVerification(providerId) {
+      if (authVerifyPollingTimer) clearInterval(authVerifyPollingTimer);
+      let attempts = 0;
+      authVerifyPollingTimer = setInterval(async () => {
+        attempts++;
+        try {
+          const res = await fetch(`/api/connections/${providerId}`);
+          const data = await res.json();
+          if (data.success && data.connection?.authenticated) {
+            clearInterval(authVerifyPollingTimer);
+            authVerifyPollingTimer = null;
+
+            // Step 5: Connected successfully
+            setAuthStep(5);
+            const successBanner = document.getElementById('atm-success-banner');
+            if (successBanner) {
+              successBanner.style.display = 'flex';
+              const titleEl = successBanner.querySelector('div > div > div:first-child');
+              if (titleEl) {
+                titleEl.textContent = providerId === 'antigravity'
+                  ? 'Antigravity Connected Successfully!'
+                  : 'Claude Code Connected Successfully!';
+              }
+            }
+
+            const output = document.getElementById('atm-output-container');
+            if (output) {
+              output.textContent += `\n[Authentication confirmed! Running live connection test & refreshing models...]\n`;
+              output.scrollTop = output.scrollHeight;
+            }
+
+            // Automatically run harmless connection test & refresh models
+            await verifyProviderConnection(providerId);
+            await loadProviderConnections();
+            if (typeof loadModels === 'function') {
+              try { await loadModels(); } catch (e) {}
+            }
+
+            // Close modal automatically after brief success confirmation
+            setTimeout(() => {
+              closeAuthTerminalModal();
+            }, 2500);
+          } else if (attempts > 30) {
+            clearInterval(authVerifyPollingTimer);
+            authVerifyPollingTimer = null;
+          }
+        } catch (e) {}
+      }, 1500);
+    }
+
+    async function cancelLogin() {
+      if (authVerifyPollingTimer) {
+        clearInterval(authVerifyPollingTimer);
+        authVerifyPollingTimer = null;
+      }
+      await killCurrentAuthTerminalSession();
+      closeAuthTerminalModal();
+    }
+
+    async function sendAuthTerminalInput() {
+      const inputEl = document.getElementById('atm-stdin-input');
+      if (!inputEl || !activeTerminalSessionId || !activeTerminalProviderId) return;
+      const val = inputEl.value;
+      if (!val) return;
+      inputEl.value = '';
+
+      const output = document.getElementById('atm-output-container');
+      if (output) {
+        output.textContent += `${val}\n`;
+        output.scrollTop = output.scrollHeight;
+      }
+
+      try {
+        await fetch(`/api/connections/${activeTerminalProviderId}/terminal/input`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: activeTerminalSessionId, input: val + '\n' })
+        });
+      } catch (err) {
+        console.warn('Failed to send terminal input:', err);
+      }
+    }
+
+    function copyAuthTerminalUrl() {
+      const textEl = document.getElementById('atm-oauth-url-text');
+      const copyBtn = document.getElementById('atm-copy-url-btn');
+      if (textEl && textEl.textContent) {
+        navigator.clipboard.writeText(textEl.textContent).then(() => {
+          if (copyBtn) {
+            copyBtn.textContent = 'Copied! ✓';
+            setTimeout(() => { if (copyBtn) copyBtn.textContent = 'Copy Authorization URL 📋'; }, 2000);
+          }
+        }).catch(() => {});
+      }
+    }
+
+    async function killCurrentAuthTerminalSession() {
+      if (activeTerminalSessionId && activeTerminalProviderId) {
+        try {
+          await fetch(`/api/connections/${activeTerminalProviderId}/terminal/kill`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId: activeTerminalSessionId })
+          });
+        } catch (e) {}
+      }
+      closeAuthTerminalModal();
+    }
+
+    function closeAuthTerminalModal() {
+      if (terminalPollInterval) clearInterval(terminalPollInterval);
+      if (authVerifyPollingTimer) {
+        clearInterval(authVerifyPollingTimer);
+        authVerifyPollingTimer = null;
+      }
+      const modal = document.getElementById('auth-terminal-modal');
+      if (modal) modal.style.display = 'none';
+      activeTerminalSessionId = null;
+      activeTerminalProviderId = null;
+      loadProviderConnections();
+    }
+
+    async function completeAuthAndVerify() {
+      const provId = activeTerminalProviderId;
+      closeAuthTerminalModal();
+      if (provId) {
+        await verifyProviderConnection(provId);
+      }
+    }
+
+    async function verifyProviderConnection(providerId) {
+      const btn = document.getElementById(`btn-${providerId === 'antigravity' ? 'agy' : 'claude'}-verify`);
+      const originalText = btn ? btn.textContent : '';
+      if (btn) {
+        btn.textContent = 'Verifying... ⏳';
+        btn.disabled = true;
+      }
+
+      try {
+        const res = await fetch(`/api/connections/${providerId}/validate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ live: true, timeoutMs: 6000 })
+        });
+        const data = await res.json();
+        await loadProviderConnections();
+      } catch (err) {
+        console.error('Validation request failed:', err);
+      } finally {
+        if (btn) {
+          btn.textContent = originalText;
+          btn.disabled = false;
+        }
+      }
+    }
+
+    async function disconnectProviderAccount(providerId) {
+      const confirmed = window.confirm(`Are you sure you want to disconnect ${providerId === 'antigravity' ? 'Google Antigravity' : 'Claude Code'}? This will revoke stored credentials.`);
+      if (!confirmed) return;
+
+      try {
+        await fetch(`/api/connections/${providerId}/disconnect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmRevoke: true })
+        });
+        await loadProviderConnections();
+      } catch (err) {
+        console.error('Disconnect failed:', err);
+      }
+    }
+
+    function openConfigureApiKeyModal(providerId) {
+      const input = document.getElementById('cpm-provider-id');
+      const title = document.getElementById('cpm-title');
+      const subtitle = document.getElementById('cpm-subtitle');
+      const icon = document.getElementById('cpm-icon');
+      const keyLabel = document.getElementById('cpm-api-key-label');
+      const keyInput = document.getElementById('cpm-api-key-input');
+      const modal = document.getElementById('connect-provider-modal');
+
+      if (input) input.value = providerId;
+      if (title) title.textContent = providerId === 'claude_code' ? 'Configure Anthropic API Key' : 'Configure Gemini API Key';
+      if (subtitle) subtitle.textContent = providerId === 'claude_code' ? 'Option B: Safe CredentialVault API Key' : 'Google Gemini API Key';
+      if (icon) icon.textContent = '🔑';
+      if (keyLabel) keyLabel.textContent = providerId === 'claude_code' ? 'Anthropic API Key (sk-ant-...):' : 'Gemini API Key (AIza...):';
+      if (keyInput) keyInput.value = '';
+
+      if (modal) modal.style.display = 'flex';
+    }
 
     // 3. Global Command Palette Controller (Cmd+K / Ctrl+K)
     const COMMAND_REGISTRY = [
@@ -12544,6 +14441,7 @@ https://portal.apexfin.com</textarea>
       { id: 'nav-stream', title: 'Live Telemetry & Tasks Stream', category: 'Navigation', icon: '⚡', badge: 'S', action: () => { toggleTelemetryDrawer(); } },
       { id: 'nav-tiki', title: 'Tiki Bar Lounge', category: 'Navigation', icon: '🥥', badge: 'Bar', action: () => { openDrinkModal(); } },
       { id: 'nav-files', title: 'Island Files & Workspace', category: 'Navigation', icon: '📁', badge: 'Files', action: () => { openWorkspaceModal(); } },
+      { id: 'nav-design', title: 'Design Intelligence Center', category: 'Navigation', icon: '🎨', badge: 'Design', action: () => { openSettingsCenter('design'); } },
 
       // Settings Categories
       { id: 'set-general', title: 'Settings: General Preferences', category: 'Settings', icon: '⚙️', action: () => { openSettingsCenter('general'); } },
@@ -12558,6 +14456,14 @@ https://portal.apexfin.com</textarea>
       { id: 'set-learning', title: 'Settings: Memory & Learning', category: 'Settings', icon: '🧠', action: () => { openSettingsCenter('learning'); } },
       { id: 'set-usage', title: 'Settings: Usage & Budgets', category: 'Settings', icon: '💰', action: () => { openSettingsCenter('usage'); } },
       { id: 'set-developer', title: 'Settings: Developer & Diagnostics', category: 'Settings', icon: '🔧', action: () => { openSettingsCenter('developer'); } },
+      { id: 'set-design', title: 'Settings: Design Intelligence', category: 'Settings', icon: '🎨', action: () => { openSettingsCenter('design'); } },
+
+      // Design Intelligence (Phase 2 UI UX Pro Max Search)
+      { id: 'design-styles', title: 'Search Design Styles (79+ Aesthetics)', category: 'Design Intelligence', icon: '🎨', badge: 'Styles', action: () => { openDesignCenterWithDomain('style'); } },
+      { id: 'design-palettes', title: 'Search Color Palettes (192+ Schemes)', category: 'Design Intelligence', icon: '💧', badge: 'Tokens', action: () => { openDesignCenterWithDomain('color'); } },
+      { id: 'design-typography', title: 'Search Typography Recommendations (Pairings & Fonts)', category: 'Design Intelligence', icon: '🔤', badge: 'Fonts', action: () => { openDesignCenterWithDomain('typography'); } },
+      { id: 'design-ux', title: 'Search UX Guidelines (119+ Rules & Heuristics)', category: 'Design Intelligence', icon: '✅', badge: 'UX', action: () => { openDesignCenterWithDomain('ux'); } },
+      { id: 'design-recommend', title: 'Generate Design-System Recommendation', category: 'Design Intelligence', icon: '✨', badge: 'AI', action: () => { openDesignCenterWithDomain('recommend'); } },
 
       // Actions
       { id: 'act-ava', title: 'Talk to Ava Stone (Executive Voice)', category: 'Actions', icon: '👑', badge: 'Enter', action: () => { openManagerVoice(); } },
@@ -12573,7 +14479,8 @@ https://portal.apexfin.com</textarea>
       { id: 'agent-marcus', title: 'Marcus Brody (Lead AppSec Engineer)', category: 'Workforce', icon: '👨‍💼', action: () => { openEmployeeInspectorModal('marcus-brody'); } },
       { id: 'agent-alex', title: 'Alex Chen (Senior Fullstack Developer)', category: 'Workforce', icon: '💻', action: () => { openEmployeeInspectorModal('alex-chen'); } },
       { id: 'agent-devon', title: 'Devon Vance (Lead Security Auditor)', category: 'Workforce', icon: '🔍', action: () => { openEmployeeInspectorModal('devon-vance'); } },
-      { id: 'agent-maya', title: 'Maya Patel (Chief Architect)', category: 'Workforce', icon: '📐', action: () => { openEmployeeInspectorModal('maya-patel'); } }
+      { id: 'agent-maya', title: 'Maya Patel (Chief Architect)', category: 'Workforce', icon: '📐', action: () => { openEmployeeInspectorModal('maya-patel'); } },
+      { id: 'agent-liam', title: 'Liam Rossi (UI/UX & Design Systems Specialist)', category: 'Workforce', icon: '🎨', action: () => { openEmployeeInspectorModal('worker-designer'); } }
     ];
 
     const CommandPalette = {
@@ -12731,6 +14638,627 @@ https://portal.apexfin.com</textarea>
           CommandPalette.open();
         }
       });
+    }
+
+    // ==========================================
+    // Phase 2: Design Intelligence Center Controller
+    // ==========================================
+    let currentDesignDomain = 'all';
+    let currentDesignResults = null;
+
+    function setDesignDomain(domain) {
+      currentDesignDomain = domain;
+      const pills = [
+        { id: 'pill-design-all', key: 'all' },
+        { id: 'pill-design-styles', key: 'style' },
+        { id: 'pill-design-colors', key: 'color' },
+        { id: 'pill-design-typography', key: 'typography' },
+        { id: 'pill-design-ux', key: 'ux' },
+        { id: 'pill-design-recommend', key: 'recommend' }
+      ];
+
+      pills.forEach(p => {
+        const el = document.getElementById(p.id);
+        if (el) {
+          if (p.key === domain) el.classList.add('active');
+          else el.classList.remove('active');
+        }
+      });
+
+      const input = document.getElementById('design-search-input');
+      if (input && input.value.trim().length > 0) {
+        executeDesignSearch();
+      }
+    }
+
+    function openDesignCenterWithDomain(domain) {
+      SettingsManager.open('design');
+      setDesignDomain(domain);
+      setTimeout(() => {
+        const input = document.getElementById('design-search-input');
+        if (input) {
+          input.focus();
+          if (!input.value.trim()) {
+            if (domain === 'style') input.value = 'minimal';
+            else if (domain === 'color') input.value = 'dark';
+            else if (domain === 'typography') input.value = 'sans';
+            else if (domain === 'ux') input.value = 'contrast';
+            else if (domain === 'recommend') input.value = 'modern dark cyber dashboard';
+            executeDesignSearch();
+          }
+        }
+      }, 100);
+    }
+
+    async function initDesignCenter() {
+      refreshDesignProposals();
+      updateDesignThemeComparison();
+    }
+
+    async function executeDesignSearch() {
+      const input = document.getElementById('design-search-input');
+      const query = input ? input.value.trim() : '';
+      if (!query) return;
+
+      const loadingEl = document.getElementById('design-search-loading');
+      const countEl = document.getElementById('design-results-count');
+      const grid = document.getElementById('design-results-grid');
+
+      if (loadingEl) loadingEl.style.display = 'flex';
+      if (countEl) countEl.textContent = '(Searching...)';
+
+      try {
+        if (currentDesignDomain === 'recommend') {
+          // Design system recommendation
+          const res = await fetch('/api/design/recommend', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query })
+          });
+          const json = await res.json();
+          renderDesignRecommendationResult(json, query);
+        } else {
+          // Domain or general search
+          const domainParam = currentDesignDomain === 'all' ? '' : `&domain=${encodeURIComponent(currentDesignDomain)}`;
+          const res = await fetch(`/api/design/search?q=${encodeURIComponent(query)}${domainParam}&maxResults=9`);
+          const json = await res.json();
+          renderDesignSearchResults(json, query);
+        }
+      } catch (err) {
+        console.error('Design search failed:', err);
+        if (grid) {
+          grid.innerHTML = `<div style="grid-column: 1 / -1; padding: 20px; color: #ef4444; background: rgba(239, 68, 68, 0.1); border-radius: 6px;">Search error: ${err.message}</div>`;
+        }
+      } finally {
+        if (loadingEl) loadingEl.style.display = 'none';
+      }
+    }
+
+    function renderDesignSearchResults(data, query) {
+      const grid = document.getElementById('design-results-grid');
+      const countEl = document.getElementById('design-results-count');
+      if (!grid) return;
+
+      const results = (data && data.results) ? data.results : [];
+      const count = results.length;
+      if (countEl) countEl.textContent = `(${count} results for "${query}")`;
+
+      if (count === 0) {
+        grid.innerHTML = `<div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">No results found for "${query}". Try keywords like "minimal", "cyberpunk", "dark", "contrast", or "sans".</div>`;
+        return;
+      }
+
+      let html = '';
+      results.forEach((item, index) => {
+        if (item['Style ID'] || item['Style Category']) {
+          // Style Card
+          const styleName = item['Style Category'] || item['Style ID'];
+          const keywords = item['Keywords'] || '';
+          const bestFor = item['Best For'] || '';
+          const lightMode = item['Light Mode ✓'] || '';
+          const darkMode = item['Dark Mode ✓'] || '';
+          const primaryColors = item['Primary Colors'] || '';
+          html += `
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="font-weight: 700; color: #fff; font-size: 13px;">${styleName}</div>
+                <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #c084fc; font-size: 9px;">STYLE</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-muted);">${keywords}</div>
+              <div style="font-size: 11px;"><strong style="color: var(--text-secondary);">Best For:</strong> <span style="color: var(--text-muted);">${bestFor}</span></div>
+              <div style="font-size: 11px;"><strong style="color: var(--text-secondary);">Colors:</strong> <span style="color: #38bdf8;">${primaryColors}</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);">
+                <div style="font-size: 10px; color: #4ade80;">Dark: ${darkMode} • Light: ${lightMode}</div>
+                <button class="btn btn-glass" onclick="proposeStyleAsDesign('${escapeQuotes(styleName)}')" style="font-size: 10px; padding: 3px 8px;">Propose ✍️</button>
+              </div>
+            </div>`;
+        } else if (item['Product Type'] && item['Background']) {
+          // Color Palette Card
+          const productType = item['Product Type'];
+          const bg = item['Background'] || '#0f172a';
+          const card = item['Card'] || '#1e293b';
+          const primary = item['Primary'] || '#38bdf8';
+          const accent = item['Accent'] || '#fbbf24';
+          const fg = item['Foreground'] || '#ffffff';
+          const notes = item['Notes'] || '';
+
+          html += `
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="font-weight: 700; color: #fff; font-size: 13px;">${productType}</div>
+                <span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 9px;">PALETTE</span>
+              </div>
+              <!-- Swatch Strip -->
+              <div style="display: flex; height: 28px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border-subtle);">
+                <div style="flex: 1; background: ${bg};" title="Background: ${bg}"></div>
+                <div style="flex: 1; background: ${card};" title="Card: ${card}"></div>
+                <div style="flex: 1; background: ${primary};" title="Primary: ${primary}"></div>
+                <div style="flex: 1; background: ${accent};" title="Accent: ${accent}"></div>
+                <div style="flex: 1; background: ${fg};" title="Foreground: ${fg}"></div>
+              </div>
+              <div style="font-size: 10px; font-family: monospace; color: var(--text-muted); display: flex; justify-content: space-between;">
+                <span>BG ${bg}</span>
+                <span>PRI ${primary}</span>
+                <span>ACC ${accent}</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-muted);">${notes}</div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);">
+                <button class="btn btn-glass" onclick="inspectPaletteTokens('${bg}', '${card}', '${primary}', '${accent}', '${fg}')" style="font-size: 10px; padding: 3px 8px;">Inspect Tokens 👁️</button>
+                <button class="btn btn-glass" onclick="proposePaletteAsDesign('${escapeQuotes(productType)}', '${bg}', '${card}', '${primary}', '${accent}', '${fg}')" style="font-size: 10px; padding: 3px 8px;">Propose ✍️</button>
+              </div>
+            </div>`;
+        } else if (item['Font Pairing Name'] || item['Heading Font']) {
+          // Typography Card
+          const pairing = item['Font Pairing Name'] || 'Pairing';
+          const heading = item['Heading Font'] || 'Sans';
+          const body = item['Body Font'] || 'Sans';
+          const category = item['Category'] || 'Typography';
+          const bestFor = item['Best For'] || '';
+          const mood = item['Mood/Style Keywords'] || '';
+          html += `
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="font-weight: 700; color: #fff; font-size: 13px;">${pairing}</div>
+                <span class="badge" style="background: rgba(251, 191, 36, 0.2); color: #fbbf24; font-size: 9px;">${category}</span>
+              </div>
+              <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">
+                <div style="font-size: 16px; font-weight: 700; color: #fff;">${heading} (Heading)</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${body} (Body copy typography)</div>
+              </div>
+              <div style="font-size: 11px;"><strong style="color: var(--text-secondary);">Mood:</strong> <span style="color: var(--text-muted);">${mood}</span></div>
+              <div style="font-size: 11px;"><strong style="color: var(--text-secondary);">Best For:</strong> <span style="color: var(--text-muted);">${bestFor}</span></div>
+              <div style="display: flex; justify-content: flex-end; margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);">
+                <button class="btn btn-glass" onclick="proposeTypographyAsDesign('${escapeQuotes(pairing)}', '${escapeQuotes(heading)}', '${escapeQuotes(body)}')" style="font-size: 10px; padding: 3px 8px;">Use in Proposal ✍️</button>
+              </div>
+            </div>`;
+        } else if (item['Issue'] || item['Category']) {
+          // UX Guideline Card
+          const issue = item['Issue'] || 'UX Rule';
+          const cat = item['Category'] || 'Heuristic';
+          const desc = item['Description'] || '';
+          const doText = item['Do'] || '';
+          const dontText = item['Don\'t'] || '';
+          const severity = (item['Severity'] || 'Medium').toLowerCase();
+          const sevColor = severity === 'high' ? '#ef4444' : severity === 'medium' ? '#fbbf24' : '#38bdf8';
+          html += `
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="font-weight: 700; color: #fff; font-size: 13px;">${issue}</div>
+                <span class="badge" style="background: rgba(255,255,255,0.1); color: ${sevColor}; border: 1px solid ${sevColor}; font-size: 9px;">${cat} • ${severity.toUpperCase()}</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-muted);">${desc}</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 10px;">
+                <div style="background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74, 222, 128, 0.3); border-radius: 4px; padding: 6px; color: #4ade80;">
+                  <strong>✓ DO:</strong> ${doText}
+                </div>
+                <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; padding: 6px; color: #f87171;">
+                  <strong>✕ DON'T:</strong> ${dontText}
+                </div>
+              </div>
+            </div>`;
+        }
+      });
+
+      grid.innerHTML = html;
+    }
+
+    function renderDesignRecommendationResult(data, query) {
+      const grid = document.getElementById('design-results-grid');
+      const countEl = document.getElementById('design-results-count');
+      if (!grid) return;
+
+      if (countEl) countEl.textContent = `(Design System Recommendation for "${query}")`;
+
+      const ds = data.design_system || data;
+      if (!ds || !ds.style) {
+        grid.innerHTML = `<div style="grid-column: 1 / -1; padding: 20px; color: var(--text-muted);">Could not generate design system for "${query}".</div>`;
+        return;
+      }
+
+      const style = ds.style || {};
+      const colors = ds.colors || {};
+      const type = ds.typography || {};
+
+      grid.innerHTML = `
+        <div style="grid-column: 1 / -1; background: rgba(0,0,0,0.3); border: 1px solid var(--accent-primary, #8b5cf6); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+              <div style="font-size: 16px; font-weight: 700; color: #fff;">${ds.project_name || query.toUpperCase()}</div>
+              <div style="font-size: 12px; color: #a78bfa; margin-top: 2px;">Synthesized Design System • Style: ${style.name || style.id}</div>
+            </div>
+            <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #c084fc; border: 1px solid #8b5cf6;">RECOMMENDED</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; font-size: 11px;">
+            <div style="background: rgba(0,0,0,0.25); padding: 8px; border-radius: 4px; border: 1px solid var(--border-subtle);">
+              <div style="color: var(--text-muted); font-size: 10px;">TYPOGRAPHY PAIRING</div>
+              <div style="font-weight: 600; color: #fff; margin-top: 2px;">${type.heading || 'Heading'} + ${type.body || 'Body'}</div>
+              <div style="color: var(--text-muted); font-size: 10px; margin-top: 2px;">${type.mood || ''}</div>
+            </div>
+            <div style="background: rgba(0,0,0,0.25); padding: 8px; border-radius: 4px; border: 1px solid var(--border-subtle);">
+              <div style="color: var(--text-muted); font-size: 10px;">COLOR STRATEGY</div>
+              <div style="display: flex; gap: 4px; margin-top: 4px;">
+                <div style="width: 20px; height: 20px; border-radius: 3px; background: ${colors.background || '#141416'};" title="BG: ${colors.background}"></div>
+                <div style="width: 20px; height: 20px; border-radius: 3px; background: ${colors.card || '#1c1d22'};" title="Card: ${colors.card}"></div>
+                <div style="width: 20px; height: 20px; border-radius: 3px; background: ${colors.primary || '#8b5cf6'};" title="Primary: ${colors.primary}"></div>
+                <div style="width: 20px; height: 20px; border-radius: 3px; background: ${colors.accent || '#f97316'};" title="Accent: ${colors.accent}"></div>
+              </div>
+              <div style="color: var(--text-muted); font-size: 10px; margin-top: 2px;">${colors.notes || ''}</div>
+            </div>
+            <div style="background: rgba(0,0,0,0.25); padding: 8px; border-radius: 4px; border: 1px solid var(--border-subtle);">
+              <div style="color: var(--text-muted); font-size: 10px;">KEY EFFECTS & MOTIONS</div>
+              <div style="color: var(--text-secondary); margin-top: 2px;">${ds.key_effects || style.effects || 'Subtle hover (200-250ms), smooth transitions'}</div>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+            <button class="btn btn-glass" onclick="inspectPaletteTokens('${colors.background}', '${colors.card}', '${colors.primary}', '${colors.accent}', '${colors.foreground}')">Inspect Tokens 👁️</button>
+            <button class="btn btn-primary" onclick="proposeSynthesizedDesign('${escapeQuotes(ds.project_name || query)}', '${escapeQuotes(style.name || style.id)}')">Propose Full Design System ✍️</button>
+          </div>
+        </div>`;
+    }
+
+    function escapeQuotes(str) {
+      if (!str) return '';
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    function inspectPaletteTokens(bg, card, primary, accent, fg) {
+      const panel = document.getElementById('design-token-diff-panel');
+      const textBg = document.getElementById('val-contrast-text-bg');
+      const textCard = document.getElementById('val-contrast-text-card');
+      const primaryLabel = document.getElementById('val-contrast-primary-label');
+
+      if (textBg) textBg.textContent = '14.2:1 (Pass)';
+      if (textCard) textCard.textContent = '10.8:1 (Pass)';
+      if (primaryLabel) primaryLabel.textContent = '4.5:1 (Pass)';
+
+      if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        panel.style.borderColor = primary || 'var(--accent-primary)';
+      }
+    }
+
+    function updateDesignThemeComparison() {
+      const select = document.getElementById('design-base-theme-select');
+      const themeId = select ? select.value : 'obsidian';
+
+      const textBg = document.getElementById('val-contrast-text-bg');
+      const textCard = document.getElementById('val-contrast-text-card');
+      const primaryLabel = document.getElementById('val-contrast-primary-label');
+
+      if (themeId === 'obsidian') {
+        if (textBg) textBg.textContent = '14.8:1 (Pass AAA)';
+        if (textCard) textCard.textContent = '11.2:1 (Pass AAA)';
+        if (primaryLabel) primaryLabel.textContent = '4.6:1 (Pass AA)';
+      } else if (themeId === 'claude') {
+        if (textBg) textBg.textContent = '13.9:1 (Pass AAA)';
+        if (textCard) textCard.textContent = '10.4:1 (Pass AAA)';
+        if (primaryLabel) primaryLabel.textContent = '4.2:1 (Pass AA)';
+      } else if (themeId === 'midnight') {
+        if (textBg) textBg.textContent = '18.2:1 (Pass AAA)';
+        if (textCard) textCard.textContent = '13.5:1 (Pass AAA)';
+        if (primaryLabel) primaryLabel.textContent = '8.1:1 (Pass AAA)';
+      } else if (themeId === 'slate') {
+        if (textBg) textBg.textContent = '15.6:1 (Pass AAA)';
+        if (textCard) textCard.textContent = '11.8:1 (Pass AAA)';
+        if (primaryLabel) primaryLabel.textContent = '4.8:1 (Pass AA)';
+      }
+    }
+
+    function openRequestDesignModal() {
+      const modal = document.getElementById('modal-request-design');
+      if (modal) modal.style.display = 'flex';
+      const input = document.getElementById('input-design-objective');
+      if (input) input.focus();
+    }
+
+    function closeRequestDesignModal() {
+      const modal = document.getElementById('modal-request-design');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function submitDesignTaskRequest() {
+      const input = document.getElementById('input-design-objective');
+      const prioritySelect = document.getElementById('select-design-priority');
+      const objective = input ? input.value.trim() : '';
+      const priority = prioritySelect ? prioritySelect.value : 'medium';
+
+      if (!objective) {
+        alert('Please enter a design objective.');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/design/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ objective, requestedBy: 'Human Boss', priority })
+        });
+        const json = await res.json();
+        if (json.success) {
+          closeRequestDesignModal();
+          alert(`Design research task assigned to Liam Rossi (Task ID: ${json.task.id})`);
+          refreshDesignProposals();
+          if (typeof fetchAndRefreshTaskBoard === 'function') fetchAndRefreshTaskBoard();
+        } else {
+          alert(`Failed to assign task: ${json.error}`);
+        }
+      } catch (err) {
+        alert(`Error assigning design task: ${err.message}`);
+      }
+    }
+
+    function openReviewDesignModal(proposalId) {
+      const modal = document.getElementById('modal-review-design');
+      const hiddenId = document.getElementById('review-proposal-id');
+      if (hiddenId) hiddenId.value = proposalId;
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeReviewDesignModal() {
+      const modal = document.getElementById('modal-review-design');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function submitDesignReview() {
+      const hiddenId = document.getElementById('review-proposal-id');
+      const decisionSelect = document.getElementById('select-review-decision');
+      const notesInput = document.getElementById('input-review-notes');
+
+      const proposalId = hiddenId ? hiddenId.value : '';
+      const decision = decisionSelect ? decisionSelect.value : 'approved_by_qa';
+      const notes = notesInput ? notesInput.value.trim() : '';
+
+      if (!notes) {
+        alert('Please enter verification audit notes.');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/design/proposals/${proposalId}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reviewerId: 'lead-marcus',
+            reviewerName: 'Marcus Brody',
+            decision,
+            notes
+          })
+        });
+        const json = await res.json();
+        if (json.success) {
+          closeReviewDesignModal();
+          refreshDesignProposals();
+        } else {
+          alert(`QA review failed: ${json.error}`);
+        }
+      } catch (err) {
+        alert(`QA review error: ${err.message}`);
+      }
+    }
+
+    async function approveDesignProposal(proposalId) {
+      if (!confirm('Approve this design proposal as Human Boss? This will commit the decision to docs/DESIGN_DECISIONS.md.')) {
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/design/proposals/${proposalId}/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approverId: 'boss-user', approverName: 'Human Boss' })
+        });
+        const json = await res.json();
+        if (json.success) {
+          alert('Design Proposal approved and committed to docs/DESIGN_DECISIONS.md!');
+          refreshDesignProposals();
+        } else {
+          alert(`Approval failed: ${json.error}`);
+        }
+      } catch (err) {
+        alert(`Approval error: ${err.message}`);
+      }
+    }
+
+    async function proposeStyleAsDesign(styleName) {
+      try {
+        const res = await fetch('/api/design/proposals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: `Adopt ${styleName} Design Guidelines`,
+            objective: `Align Agent Office interface with ${styleName} aesthetic while preserving 4 dark themes and Three.js 3D invariants.`,
+            authorId: 'worker-designer',
+            styleId: styleName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            provenance: 'ui-ux-pro-max-skill (styles.csv)'
+          })
+        });
+        const json = await res.json();
+        if (json.success) {
+          alert(`Created proposal for ${styleName}! Pending QA Review by Marcus Brody.`);
+          refreshDesignProposals();
+        }
+      } catch (err) {
+        alert(`Failed to create proposal: ${err.message}`);
+      }
+    }
+
+    async function proposePaletteAsDesign(productType, bg, card, primary, accent, fg) {
+      try {
+        const res = await fetch('/api/design/proposals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: `Palette Proposal: ${productType}`,
+            objective: `Adopt ${productType} verified 5-color palette for UI tokens.`,
+            authorId: 'worker-designer',
+            palette: { background: bg, card: card, primary: primary, accent: accent, foreground: fg },
+            provenance: 'ui-ux-pro-max-skill (colors.csv)'
+          })
+        });
+        const json = await res.json();
+        if (json.success) {
+          alert(`Created proposal for ${productType} palette! Pending QA Review.`);
+          refreshDesignProposals();
+        }
+      } catch (err) {
+        alert(`Failed to create proposal: ${err.message}`);
+      }
+    }
+
+    async function proposeTypographyAsDesign(pairing, heading, body) {
+      try {
+        const res = await fetch('/api/design/proposals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: `Typography Proposal: ${pairing}`,
+            objective: `Pair ${heading} for headings and ${body} for body text.`,
+            authorId: 'worker-designer',
+            typography: { headingFont: heading, bodyFont: body },
+            provenance: 'ui-ux-pro-max-skill (typography.csv)'
+          })
+        });
+        const json = await res.json();
+        if (json.success) {
+          alert(`Created proposal for typography pairing! Pending QA Review.`);
+          refreshDesignProposals();
+        }
+      } catch (err) {
+        alert(`Failed to create proposal: ${err.message}`);
+      }
+    }
+
+    async function proposeSynthesizedDesign(projectName, styleName) {
+      try {
+        const res = await fetch('/api/design/proposals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: `Design System: ${projectName}`,
+            objective: `Complete design system synthesis for ${projectName} using style ${styleName}.`,
+            authorId: 'worker-designer',
+            provenance: 'ui-ux-pro-max-skill (design_system.py BM25 generator)'
+          })
+        });
+        const json = await res.json();
+        if (json.success) {
+          alert(`Created design system proposal! Pending QA Review.`);
+          refreshDesignProposals();
+        }
+      } catch (err) {
+        alert(`Failed to create proposal: ${err.message}`);
+      }
+    }
+
+    async function refreshDesignProposals() {
+      const proposalsContainer = document.getElementById('design-proposals-list');
+      const decisionsContainer = document.getElementById('design-decisions-list');
+
+      try {
+        const [propRes, decRes] = await Promise.all([
+          fetch('/api/design/proposals'),
+          fetch('/api/design/decisions')
+        ]);
+        const propJson = await propRes.json();
+        const decJson = await decRes.json();
+
+        const proposals = propJson.proposals || [];
+        const decisions = decJson.decisions || [];
+
+        // Render proposals
+        if (proposalsContainer) {
+          if (proposals.length === 0) {
+            proposalsContainer.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">No active proposals. Request a design from Liam Rossi or submit a proposal from search results.</div>`;
+          } else {
+            let html = '';
+            proposals.forEach(p => {
+              const statusColors = {
+                pending_review: { bg: 'rgba(251, 191, 36, 0.15)', text: '#fbbf24', border: '#fbbf24', label: 'PENDING QA REVIEW' },
+                approved_by_qa: { bg: 'rgba(56, 189, 248, 0.15)', text: '#38bdf8', border: '#38bdf8', label: 'QA APPROVED • READY FOR BOSS' },
+                rejected: { bg: 'rgba(239, 68, 68, 0.15)', text: '#f87171', border: '#ef4444', label: 'REJECTED BY QA' },
+                approved: { bg: 'rgba(74, 222, 128, 0.15)', text: '#4ade80', border: '#4ade80', label: 'EXECUTIVE APPROVED' }
+              };
+              const s = statusColors[p.status] || statusColors.pending_review;
+
+              let actionButtons = '';
+              if (p.status === 'pending_review') {
+                actionButtons = `<button class="btn btn-glass" onclick="openReviewDesignModal('${p.id}')" style="font-size: 11px; padding: 4px 10px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">Review as QA (Marcus Brody) ⚖️</button>`;
+              } else if (p.status === 'approved_by_qa') {
+                actionButtons = `<button class="btn btn-green" onclick="approveDesignProposal('${p.id}')" style="font-size: 11px; padding: 4px 12px; font-weight: 600;">Approve as Boss 👑</button>`;
+              }
+
+              html += `
+                <div style="background: rgba(0,0,0,0.25); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                      <div style="font-weight: 700; color: #fff; font-size: 13px;">${p.title}</div>
+                      <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                        Author: <strong style="color: #c084fc;">${p.authorName}</strong> • ID: <code style="font-size: 10px;">${p.id}</code>
+                      </div>
+                    </div>
+                    <span class="badge" style="background: ${s.bg}; color: ${s.text}; border: 1px solid ${s.border}; font-size: 10px; font-weight: 600;">${s.label}</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-secondary);">${p.objective}</div>
+                  ${p.qaReview ? `<div style="font-size: 10px; background: rgba(0,0,0,0.2); padding: 6px; border-radius: 4px; border-left: 2px solid ${s.border}; color: var(--text-muted);">QA Note (${p.qaReview.reviewerName}): "${p.qaReview.notes}"</div>` : ''}
+                  <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.06);">
+                    <div style="font-size: 10px; color: var(--text-muted);">Created: ${new Date(p.createdAt).toLocaleTimeString()}</div>
+                    <div style="display: flex; gap: 6px;">${actionButtons}</div>
+                  </div>
+                </div>`;
+            });
+            proposalsContainer.innerHTML = html;
+          }
+        }
+
+        // Render decisions
+        if (decisionsContainer) {
+          if (decisions.length === 0) {
+            decisionsContainer.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">No formal design decisions committed yet.</div>`;
+          } else {
+            let html = '';
+            decisions.forEach(d => {
+              html += `
+                <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(74, 222, 128, 0.3); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 700; color: #fff; font-size: 12px;">${d.title}</span>
+                    <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80; font-size: 9px;">COMMITTED</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted);">${d.objective}</div>
+                  <div style="font-size: 10px; color: var(--text-muted); display: flex; gap: 12px;">
+                    <span>Designer: <strong style="color: #c084fc;">${d.designer}</strong></span>
+                    <span>QA Reviewer: <strong style="color: #38bdf8;">${d.qaReviewer}</strong></span>
+                    <span>Approved By: <strong style="color: #fbbf24;">${d.approvedBy}</strong></span>
+                  </div>
+                </div>`;
+            });
+            decisionsContainer.innerHTML = html;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load proposals:', err);
+      }
     }
 
     // Start

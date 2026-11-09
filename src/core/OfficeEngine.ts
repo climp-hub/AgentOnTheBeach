@@ -15,12 +15,13 @@ import { EvidenceValidator } from './EvidenceValidator';
 import { TrustedExecutiveAuth, ExecutiveGrant } from './TrustedExecutiveAuth';
 import { SkillRegistry } from '../skills/SkillRegistry';
 import { ContinuousLearningLifecycle } from '../learning/ContinuousLearningLifecycle';
+import { AutonomousWorkplaceManager } from './AutonomousWorkplaceManager';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
 import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand, SecurityEngagement } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
 import { TeamLeadAgent, CapacityAssessmentResult } from '../agents/TeamLeadAgent';
 import { WorkerAgent } from '../agents/WorkerAgent';
-import { ModelRoutingService } from './ModelRoutingService';
+import { ModelRoutingService, INTERNAL_PREMIUM_TASK_ALLOCATION_CENTS } from './ModelRoutingService';
 
 export class OfficeEngine {
   public bus: EventEmitter;
@@ -38,6 +39,7 @@ export class OfficeEngine {
   public conversationManager: ConversationManager;
   public skillRegistry: SkillRegistry;
   public learning: ContinuousLearningLifecycle;
+  public autonomousWorkplace: AutonomousWorkplaceManager;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
   private socialInterval: NodeJS.Timeout | null = null;
@@ -82,6 +84,13 @@ export class OfficeEngine {
     this.conversationManager = new ConversationManager();
     this.skillRegistry = SkillRegistry.getInstance();
     this.learning = ContinuousLearningLifecycle.getInstance(this.bus, this.taskBoard, this.tools, this.skillRegistry);
+    this.autonomousWorkplace = new AutonomousWorkplaceManager(
+      this.bus,
+      this.org,
+      this.taskBoard,
+      this.workdayScheduler,
+      this.meetingRoom
+    );
     this.taskBoard.setEvidenceValidator(new EvidenceValidator({
       tools: this.tools,
       findings: this.findings,
@@ -108,6 +117,7 @@ export class OfficeEngine {
 
   public stop(): void {
     this.stopAutonomousSocialLoop();
+    this.autonomousWorkplace.stop();
     this.workdayScheduler.stop();
     if (this.learning) {
       this.learning.stop();
@@ -115,56 +125,24 @@ export class OfficeEngine {
   }
 
   /**
-   * Autonomous social loop: When there is no active work, agents naturally
-   * transition to chilling mode, head to the beach cafeteria / bar, and chat
-   * with each other over cold beers, coffee, and tropical cocktails!
+   * Autonomous workplace loop: AutonomousWorkplaceManager coordinates context-aware
+   * agent social intelligence, Tiki bar and lounge breaks, beach volleyball rallies,
+   * meetings, and return-to-work routines without expensive external LLM API calls.
    */
   public startAutonomousSocialLoop(): void {
-    if (this.socialInterval) return;
-
-    this.socialInterval = setInterval(() => {
-      const activeTasks = this.taskBoard.getAllTasks().filter(t => t.status === 'in_progress' || t.status === 'assigned_to_lead');
-      const allAgents = this.org.getAllAgents();
-
-      // If no tasks are running, let idle agents autonomously take a break & chill
-      if (activeTasks.length === 0) {
-        for (const agent of allAgents) {
-          if (agent.profile.status === 'idle') {
-            agent.setStatus('chilling');
-          }
-        }
-
-        // Pick next social dialogue
-        const dialogue = this.socialDialogues[this.dialogueIndex % this.socialDialogues.length];
-        this.dialogueIndex++;
-
-        const speakerAgent = this.org.getAgent(dialogue.speaker);
-        const targetAgent = this.org.getAgent(dialogue.target);
-
-        if (speakerAgent && targetAgent) {
-          const drinkEmoji = dialogue.drink === 'beer' ? '🍺' : (dialogue.drink === 'coffee' ? '☕' : '🍹');
-          this.bus.emit('office_event', {
-            id: Math.random().toString(36).substring(2, 9),
-            type: 'agent:chatter',
-            timestamp: new Date().toISOString(),
-            agentId: speakerAgent.profile.id,
-            agentName: speakerAgent.profile.name,
-            targetAgentId: targetAgent.profile.id,
-            targetAgentName: targetAgent.profile.name,
-            drink: dialogue.drink,
-            message: `${speakerAgent.profile.name} to ${targetAgent.profile.name} (${drinkEmoji} ${dialogue.drink}): "${dialogue.message}"`
-          });
-        }
-      }
-    }, 14000);
-    this.socialInterval.unref();
+    this.autonomousWorkplace.start(3000);
   }
 
   public stopAutonomousSocialLoop(): void {
+    this.autonomousWorkplace.stop();
     if (this.socialInterval) {
       clearInterval(this.socialInterval);
       this.socialInterval = null;
     }
+  }
+
+  public getAutonomousWorkplace(): AutonomousWorkplaceManager {
+    return this.autonomousWorkplace;
   }
 
   public getRecentEvents(): OfficeEvent[] {
@@ -303,7 +281,7 @@ export class OfficeEngine {
     const authCheck = modelRouter.evaluateModelExecutionAuthorization(
       task.assignedModel,
       task.modelTier,
-      task.modelTier === 'premium' ? 15 : 0
+      task.modelTier === 'premium' ? INTERNAL_PREMIUM_TASK_ALLOCATION_CENTS : 0
     );
 
     if (!authCheck.allowed) {
@@ -343,8 +321,9 @@ export class OfficeEngine {
     }
 
     if (task.modelTier === 'premium') {
-      task.spendCents = (task.spendCents || 0) + 15;
-      modelRouter.recordSpend(15);
+      // Workers here do not report provider usage: commit the documented flat internal allocation (not a provider cost).
+      task.spendCents = (task.spendCents || 0) + INTERNAL_PREMIUM_TASK_ALLOCATION_CENTS;
+      modelRouter.recordInternalAllocation({ taskId: task.id, model: task.assignedModel, cents: INTERNAL_PREMIUM_TASK_ALLOCATION_CENTS });
     }
 
     // Consolidate deliverable

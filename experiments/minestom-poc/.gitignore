@@ -1,0 +1,2 @@
+# Maven build output (dependencies are fetched from Maven Central on build)
+server/target/

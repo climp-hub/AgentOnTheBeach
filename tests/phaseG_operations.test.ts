@@ -1,8 +1,10 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'events';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 
 test('Phase G: Autonomous Company Coordination & Executive Daily Operations', async (t) => {
   const bus = new EventEmitter();
@@ -113,7 +115,8 @@ test('Phase G: Autonomous Company Coordination & Executive Daily Operations', as
   await t.test('4. REST APIs for Executive Control, Proposals, and Telemetry', async () => {
     const engine = new OfficeEngine();
     engine.stopAutonomousSocialLoop();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
 
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const addr = server.address() as any;
@@ -148,6 +151,7 @@ test('Phase G: Autonomous Company Coordination & Executive Daily Operations', as
       assert.equal(chatData.success, true);
       assert.ok(chatData.speech.length > 20);
     } finally {
+      restoreOfficeSession();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });

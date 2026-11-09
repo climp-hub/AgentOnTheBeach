@@ -1,3 +1,4 @@
+import './helpers/testEnvironment'; // M0 WS-6: must stay the first import (live-data guard + isolated AGENT_DATA_DIR)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'events';
@@ -7,6 +8,7 @@ import { TeamLeadAgent } from '../src/agents/TeamLeadAgent';
 import { WorkerAgent } from '../src/agents/WorkerAgent';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { installOfficeSession } from './helpers/officeSession';
 import { SecurityEngagement } from '../src/core/types';
 
 test('Phase D: Department Operations, Delegation & Task Dependencies', async (t) => {
@@ -230,7 +232,8 @@ test('Phase D: Department Operations, Delegation & Task Dependencies', async (t)
   await t.test('5. REST APIs for delegation, dependency check, and status update', async () => {
     const engine = new OfficeEngine();
     engine.stopAutonomousSocialLoop();
-    const { server } = createServer(engine);
+    const { server, sessionToken } = createServer(engine);
+    const restoreOfficeSession = installOfficeSession(server, sessionToken);
 
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const addr = server.address() as any;
@@ -300,6 +303,7 @@ test('Phase D: Department Operations, Delegation & Task Dependencies', async (t)
       const depData2: any = await depRes2.json();
       assert.equal(depData2.dependencies.satisfied, true);
     } finally {
+      restoreOfficeSession();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
