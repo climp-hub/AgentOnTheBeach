@@ -36,6 +36,16 @@ export class ProviderCapabilityRegistry {
       streaming: true,
       structuredOutput: true,
       costAccounting: true // Emits token count and estimated costs in JSON mode
+    },
+    hermes: {
+      coding: true,
+      reasoning: true,
+      toolCalling: true,
+      subagentExecution: true, // Native delegated subagents and task trees
+      vision: true, // Multi-modal / vision-capable
+      streaming: true, // Real-time ACP event streaming
+      structuredOutput: true,
+      costAccounting: true // Reports tokens and session pricing
     }
   };
 
@@ -60,7 +70,8 @@ export class ProviderCapabilityRegistry {
     return {
       antigravity: { ...this.capabilities.antigravity },
       claude_code: { ...this.capabilities.claude_code },
-      opencode: { ...this.capabilities.opencode }
+      opencode: { ...this.capabilities.opencode },
+      hermes: { ...this.capabilities.hermes }
     };
   }
 

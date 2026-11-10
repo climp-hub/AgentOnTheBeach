@@ -8,6 +8,7 @@ import { HttpProbeTool } from './HttpProbeTool';
 import { CodeAuditTool } from './CodeAuditTool';
 import { PortScanTool } from './PortScanTool';
 import { UiUxSearchTool } from './UiUxSearchTool';
+import { ToolExecutionCoordinator } from '../core/ToolExecutionCoordinator';
 
 export class ToolRegistry {
   private static tools: Map<string, ITool> = new Map();
@@ -36,12 +37,62 @@ export class ToolRegistry {
     return Array.from(this.tools.values());
   }
 
+  /**
+   * Delegates directly to the single authoritative ToolExecutionCoordinator pipeline.
+   * Guarantees that agent-initiated direct calls never bypass authentication,
+   * role permissions, reviewer-class invariants, scope checks, or audit persistence.
+   */
   static async execute(toolName: string, params: Record<string, any>): Promise<ToolResult> {
-    const tool = this.tools.get(toolName);
-    if (!tool) {
-      return { success: false, output: '', error: `Tool "${toolName}" not found in registry.` };
+    const rawToolName = toolName;
+    if (typeof rawToolName !== 'string' || !rawToolName.trim()) {
+      return { success: false, output: '', error: 'Tool name must be a non-empty string.' };
     }
-    return await tool.execute(params);
+
+    const {
+      employeeId,
+      taskId,
+      engagementId,
+      hypothesisId,
+      skillId,
+      timeoutMs,
+      abortSignal,
+      isRetry,
+      recursionDepth,
+      idempotencyKey,
+      ...toolParams
+    } = params || {};
+
+    const coordinator = ToolExecutionCoordinator.getInstance();
+    const record = await coordinator.execute({
+      employeeId,
+      toolName: rawToolName,
+      toolParams,
+      taskId,
+      engagementId,
+      hypothesisId,
+      skillId,
+      timeoutMs,
+      abortSignal,
+      isRetry,
+      recursionDepth,
+      idempotencyKey,
+      throwOnPolicyError: false
+    });
+
+    return {
+      success: record.success,
+      output: record.sanitizedOutput,
+      error: record.error,
+      data: {
+        executionId: record.id,
+        guardrailStatus: record.guardrailStatus,
+        guardrailReason: record.guardrailReason,
+        fingerprint: record.fingerprint,
+        cancellationRequested: record.cancellationRequested,
+        cancellationConfirmed: record.cancellationConfirmed,
+        idempotencyKey: record.idempotencyKey,
+        ...(record.data || {})
+      }
+    };
   }
 }
-

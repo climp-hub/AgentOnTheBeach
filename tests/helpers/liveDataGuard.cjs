@@ -54,6 +54,8 @@ function installGuard() {
   const readlink = fs.readlinkSync;
   const realpath = fs.realpathSync;
   const appendLog = fs.appendFileSync;
+  const origRmSync = fs.rmSync;
+  const origMkdtempSync = fs.mkdtempSync;
 
   const canonicalRoot = (dir) => {
     const abs = path.resolve(dir);
@@ -267,7 +269,10 @@ function installGuard() {
     /** Symlink-safe canonical location of an absolute path (nearest existing ancestor; null = unsafe). */
     canonicalize: (p) => canonicalize(path.resolve(p), 0),
     /** The suite root this process is bound to (WS6-N6), or null. */
-    suiteRoot: () => currentSuiteRoot()
+    suiteRoot: () => currentSuiteRoot(),
+    /** Unpatched primitives for harness setup/cleanup of sibling test fixtures. */
+    unpatchedRmSync: (p, opts) => origRmSync(p, opts),
+    unpatchedMkdtempSync: (prefix, opts) => origMkdtempSync(prefix, opts)
   };
 }
 

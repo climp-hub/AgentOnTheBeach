@@ -9,7 +9,8 @@ export type IntegrationId =
   | 'gemini'
   | 'anthropic'
   | 'ollama'
-  | 'mock';
+  | 'mock'
+  | 'hermes';
 
 export type IntegrationStatus =
   | 'installed'
@@ -112,6 +113,7 @@ export interface IntegrationConfig {
 
 export interface ExecutionOptions {
   taskId?: string;
+  employeeId?: string;
   engagementId?: string;
   workspaceDir?: string;
   timeoutMs?: number;

@@ -913,6 +913,13 @@ export interface ToolExecutionRecord {
   startedAt: string;
   completedAt: string;
   durationMs: number;
+  guardrailStatus?: 'allowed' | 'stalled' | 'cycle_detected' | 'stall_repetition_detected' | 'cancelled' | 'timeout' | 'recursion_depth_exceeded' | 'unauthorized_retry';
+  guardrailReason?: string;
+  fingerprint?: string;
+  cancellationRequested?: boolean;
+  cancellationConfirmed?: boolean;
+  idempotencyKey?: string;
+  data?: any;
 }
 
 export interface ManagerActionCommand {

@@ -19,4 +19,8 @@ graphify-out/
 # Runtime state, operational records, and encrypted credentials
 data/
 
+# Python cache
+__pycache__/
+*.py[cod]
+
 

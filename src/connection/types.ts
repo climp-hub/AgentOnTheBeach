@@ -4,7 +4,7 @@
 
 import { DiscoveredModel, ProviderUsageReport } from '../integrations/types';
 
-export type ProviderId = 'antigravity' | 'claude_code' | 'opencode';
+export type ProviderId = 'antigravity' | 'claude_code' | 'opencode' | 'hermes';
 
 /**
  * 11-State Provider Authentication State Model

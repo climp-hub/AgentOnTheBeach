@@ -54,7 +54,7 @@ test('Phase K: Command Center UX, Integrations Hub, Model Routing & Agent Rooms'
       process.env.PATH = '/nonexistent_bin_dir';
       const badHealth = await adapter.checkHealth();
       assert.equal(badHealth.status, 'unavailable');
-      assert.ok(badHealth.message.includes('not found') || badHealth.message.includes('unavailable') || badHealth.message.includes('ENOENT'));
+      assert.ok(badHealth.message.includes('not found') || badHealth.message.includes('unavailable') || badHealth.message.includes('not available') || badHealth.message.includes('ENOENT') || badHealth.message.includes('NATIVE EXEC DENIED'));
     } finally {
       process.env.PATH = origPath;
     }
@@ -83,7 +83,7 @@ test('Phase K: Command Center UX, Integrations Hub, Model Routing & Agent Rooms'
       process.env.PATH = '/nonexistent_bin_dir';
       const badHealth = await adapter.checkHealth();
       assert.equal(badHealth.status, 'unavailable');
-      assert.ok(badHealth.message.includes('not found') || badHealth.message.includes('unavailable') || badHealth.message.includes('ENOENT'));
+      assert.ok(badHealth.message.includes('not found') || badHealth.message.includes('unavailable') || badHealth.message.includes('not available') || badHealth.message.includes('ENOENT') || badHealth.message.includes('NATIVE EXEC DENIED'));
     } finally {
       process.env.PATH = origPath;
     }

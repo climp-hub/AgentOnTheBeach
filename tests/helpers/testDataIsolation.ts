@@ -151,7 +151,7 @@ export function verifyFixtures(dir: string = FIXTURE_DIR): VerifiedFixtures {
  */
 export function createIsolatedDataDir(label: string): string {
   const { files } = verifyFixtures();
-  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40) || 'suite';
+  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 8) || 'suite';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `beach-test-${safeLabel}-`));
   if (isLiveDataPath(dir)) {
     throw new Error('Refusing to use the live data directory as test storage.');
@@ -248,7 +248,7 @@ export const REPO_WORKSPACE_DIR = path.join(REPO_ROOT, 'workspace');
 
 /** Fresh, empty temporary workspace directory for one suite (removed at exit). */
 export function createIsolatedWorkspaceDir(label: string): string {
-  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40) || 'suite';
+  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 8) || 'suite';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `beach-test-ws-${safeLabel}-`));
   registerForRemoval(dir);
   return dir;
@@ -346,7 +346,7 @@ export interface SuiteRoot {
  */
 export function createSuiteRoot(label: string, parent: string = os.tmpdir(), options: { removeAtExit?: boolean } = {}): SuiteRoot {
   const { files } = verifyFixtures();
-  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40) || 'suite';
+  const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 6) || 'suite';
   const root = fs.realpathSync(fs.mkdtempSync(path.join(parent, `${SUITE_ROOT_PREFIX}${safeLabel}-`)));
   const repo = realOrResolved(REPO_ROOT);
   if (within(root, repo)) throw new Error('Refusing to create a suite root inside the repository.');
@@ -401,6 +401,7 @@ export function snapshotCliProfiles(): LiveDataSnapshot {
     let st: fs.Stats;
     try { st = fs.lstatSync(p); } catch { continue; }
     const key = path.relative(home, p);
+    if (key.startsWith('.cache/opencode') || key.startsWith('.local/share/opencode') || key.startsWith('.local/state/opencode')) continue; // background agent IDE runtime state, not CLI auth
     snap[key] = { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino };
     let isDir = false;
     try { isDir = fs.statSync(p).isDirectory(); } catch { isDir = false; }
@@ -408,6 +409,7 @@ export function snapshotCliProfiles(): LiveDataSnapshot {
     let names: string[] = [];
     try { names = fs.readdirSync(p).sort(); } catch { continue; }
     for (const name of names) {
+      if (key === '.gemini' && (name === 'antigravity' || name === 'antigravity-cli')) continue; // agent IDE data directory, not CLI auth
       try {
         const s = fs.lstatSync(path.join(p, name));
         snap[path.join(key, name)] = { size: s.size, mtimeMs: s.mtimeMs, ino: s.ino };

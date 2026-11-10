@@ -94,12 +94,42 @@ if (!globalThis.__OFFICE_NATIVE_EXEC_GUARD__) {
   const within = (c, root) => c === root || c.startsWith(root + path.sep);
   const canonical = (p) => (fsGuard && typeof fsGuard.canonicalize === 'function' ? fsGuard.canonicalize(p) : real(p));
 
-  /** Canonical, validated current suite root (a beach-test-suite-* dir outside the repository), or null. */
-  const suiteRoot = () => {
-    const r = process.env.OFFICE_TEST_SUITE_ROOT ? real(process.env.OFFICE_TEST_SUITE_ROOT) : null;
+  const resolveSuiteRoot = (raw) => {
+    const r = raw ? real(raw) : null;
     if (!r || r === '/' || within(r, REPO_REAL) || within(REPO_REAL, r)) return null;
     if (!path.basename(r).startsWith('beach-test-suite-')) return null;
     return r;
+  };
+
+  // Pin the canonical suite root and captured immutable suite environment at bootstrap.
+  // nativeExecGuard.suiteRoot() must never trust a mutable process.env.OFFICE_TEST_SUITE_ROOT after bootstrap.
+  // guardedEnv() uses the captured immutable suite environment, not mutable process.env, as its trusted fallback.
+  let pinnedSuiteRoot = null;
+  const capturedSuiteEnv = {};
+
+  const pinSuiteEnvironment = () => {
+    if (pinnedSuiteRoot === null && process.env.OFFICE_TEST_SUITE_ROOT) {
+      const resolved = resolveSuiteRoot(process.env.OFFICE_TEST_SUITE_ROOT);
+      if (resolved) {
+        pinnedSuiteRoot = resolved;
+        for (const k of SUITE_ENV_KEYS) {
+          if (process.env[k] !== undefined) {
+            capturedSuiteEnv[k] = process.env[k];
+          }
+        }
+      }
+    }
+    return pinnedSuiteRoot;
+  };
+
+  pinSuiteEnvironment();
+
+  /** Canonical, validated current suite root, pinned at bootstrap; never trusts a mutable process.env.OFFICE_TEST_SUITE_ROOT. */
+  const suiteRoot = () => {
+    if (pinnedSuiteRoot === null) {
+      pinSuiteEnvironment();
+    }
+    return pinnedSuiteRoot;
   };
 
   /**
@@ -187,6 +217,7 @@ if (!globalThis.__OFFICE_NATIVE_EXEC_GUARD__) {
    * Child environment with the mandatory guards and the suite environment forced in (WS6-N4).
    * A child may narrow a suite location (choose a path inside the current suite root) but never point it
    * elsewhere; NODE_OPTIONS always starts with both guard --requires; manual mode is inherited, never added.
+   * Uses the captured immutable suite environment, not mutable process.env, as its trusted fallback.
    */
   const guardedEnv = (baseEnv) => {
     const env = { ...(baseEnv || process.env) };
@@ -195,10 +226,15 @@ if (!globalThis.__OFFICE_NATIVE_EXEC_GUARD__) {
     env.NODE_OPTIONS = [...missing, current].filter(Boolean).join(' ');
     const root = suiteRoot();
     for (const k of SUITE_ENV_KEYS) {
-      if (process.env[k] === undefined) continue;
+      const fallback = capturedSuiteEnv[k] !== undefined ? capturedSuiteEnv[k] : process.env[k];
+      if (fallback === undefined) continue;
+      if (k === 'OFFICE_TEST_SUITE_ROOT') {
+        env[k] = fallback;
+        continue;
+      }
       const v = env[k];
       const c = typeof v === 'string' && v ? canonical(path.resolve(v)) : null;
-      if (!root || !c || !within(c, root)) env[k] = process.env[k];
+      if (!root || !c || !within(c, root)) env[k] = fallback;
     }
     if (MANUAL) env.OFFICE_TEST_MANUAL = '1'; else delete env.OFFICE_TEST_MANUAL;
     return env;
@@ -413,7 +449,8 @@ if (!globalThis.__OFFICE_NATIVE_EXEC_GUARD__) {
   };
 
   globalThis.__OFFICE_NATIVE_EXEC_GUARD__ = {
-    bwrapPath: BWRAP, mode, policy, parseShell, resolveExecutable, manual: MANUAL, profilePaths: PROFILE_PATHS, forbidden: Array.from(FORBIDDEN)
+    bwrapPath: BWRAP, mode, policy, parseShell, resolveExecutable, manual: MANUAL, profilePaths: PROFILE_PATHS, forbidden: Array.from(FORBIDDEN),
+    suiteRoot, pinSuiteEnvironment, capturedSuiteEnv
   };
 }
 

@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
+import net from 'net';
 import os from 'os';
 import path from 'path';
 import {
@@ -106,7 +107,7 @@ test('M0 WS-6: deterministic fixtures and live-data isolation', async (t) => {
       }
     }
     assert.throws(() => assertIsolatedDataDir(LIVE_DATA_DIR), /live data directory/);
-    assert.throws(() => assertIsolatedDataDir(path.join(REPO, 'tests')), /not inside the OS temporary directory/);
+    assert.throws(() => assertIsolatedDataDir(path.join(REPO, 'tests')), /not inside the (OS temporary directory|current suite root)/);
     assert.throws(() => assertIsolatedDataDir(''), /No isolated test data directory/);
   });
 
@@ -673,7 +674,9 @@ fs.appendFileSync(process.env.WS6_SELFTEST_REPORT, JSON.stringify({ suite: path.
   await t.test('20. Workspace outputs land in the per-suite temporary workspace, never in the repository', async () => {
     const tempWs = String(process.env.AGENT_WORKSPACE_DIR);
     assert.equal(PersistenceConfig.getWorkspaceDir(), path.resolve(tempWs));
-    assert.ok(fs.realpathSync(tempWs).startsWith(fs.realpathSync(os.tmpdir()) + path.sep));
+    const currentRoot = process.env.OFFICE_TEST_SUITE_ROOT ? fs.realpathSync(process.env.OFFICE_TEST_SUITE_ROOT) : fs.realpathSync(os.tmpdir());
+    assert.ok(fs.realpathSync(tempWs).startsWith(currentRoot + path.sep), 'workspace is inside the per-suite temporary root');
+    assert.ok(!fs.realpathSync(tempWs).startsWith(path.resolve(REPO) + path.sep), 'workspace is outside the repository');
     const repoWsBefore = metaOf(REPO_WORKSPACE_DIR);
     const tool = new FileSystemTool(); // default base dir = configured workspace root
     const res = await tool.execute({ action: 'write', filePath: 'ws6-task/output.txt', content: 'artifact' });
@@ -715,32 +718,60 @@ fs.appendFileSync(process.env.WS6_SELFTEST_REPORT, JSON.stringify(out) + '\\n');
     }
   });
 
-  await t.test('22. Native child-process boundary: denied by default, declared read-only sandbox on explicit opt-in, Node children unaffected', () => {
+  await t.test('22. Native child-process boundary: denied by default, declared read-only sandbox on explicit opt-in, Node children unaffected', async () => {
     const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws6-native-')));
     const nativeLog = path.join(tmp, 'native.jsonl');
     const repoProbe = path.join(REPO_DOCS_DIR, `__ws6_sandbox_probe_${process.pid}`);
     const tmpOut = path.join(tmp, 'sandbox-wrote-this');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const pyReal = (require('./helpers/nativeExecGuard.cjs') as any).resolveExecutable('python3');
+    assert.ok(pyReal, 'python3 executable available for sandboxing tests');
+    // Start a harmless host-side local TCP listener to verify actual network isolation
+    const tcpServer = net.createServer((sock) => sock.end());
+    await new Promise<void>((res, rej) => {
+      tcpServer.listen(0, '127.0.0.1', () => res());
+      tcpServer.on('error', rej);
+    });
+    const tcpPort = (tcpServer.address() as net.AddressInfo).port;
     try {
       const script = path.join(tmp, 'native.cjs');
       fs.writeFileSync(script, `
         const cp = require('child_process');
         const r = {};
-        const s1 = cp.spawnSync('sh', ['-c', 'echo native-ran'], { encoding: 'utf8' });
+        const s1 = cp.spawnSync('python3', ['-c', 'print("native-ran")'], { encoding: 'utf8' });
         r.spawnSync = { status: s1.status, denied: /NATIVE EXEC DENIED/.test(s1.stderr || ''), ran: /native-ran/.test(s1.stdout || '') };
-        let e2 = null; try { cp.execSync('echo native-ran', { encoding: 'utf8' }); } catch (e) { e2 = e.status; } r.execSync = e2;
+        let e2 = null; try { cp.execSync('python3 -c "print(\\"native-ran\\")"', { encoding: 'utf8' }); } catch (e) { e2 = e.status; } r.execSync = e2;
         const n = cp.spawnSync(process.execPath, ['-e', 'process.stdout.write("node-ok")'], { encoding: 'utf8' });
         r.node = n.stdout;
-        const w = cp.spawnSync('sh', ['-c', 'touch ' + ${JSON.stringify(repoProbe)}], { encoding: 'utf8' });
-        r.repoWrite = { status: w.status, stderr: (w.stderr || '').slice(0, 200) };
-        const t = cp.spawnSync('sh', ['-c', 'echo ok > ' + ${JSON.stringify(tmpOut)}], { encoding: 'utf8' });
+        const w = cp.spawnSync('python3', ['-c', 'open(' + JSON.stringify(${JSON.stringify(repoProbe)}) + ', "w").write("x")'], { encoding: 'utf8' });
+        r.repoWrite = { status: w.status, stderr: (w.stderr || '').slice(0, 2000) };
+        const t = cp.spawnSync('python3', ['-c', 'open(' + JSON.stringify(${JSON.stringify(tmpOut)}) + ', "w").write("ok")'], { encoding: 'utf8' });
         r.tmpWrite = t.status;
-        const py = cp.spawnSync('python3', ['-c', 'print(1)'], { encoding: 'utf8' });
-        r.undeclared = { status: py.status, denied: /NATIVE EXEC DENIED/.test(py.stderr || '') };
-        const net = cp.spawnSync('sh', ['-c', 'cat /proc/net/dev'], { encoding: 'utf8' });
+        const sh = cp.spawnSync('sh', ['-c', 'echo 1'], { encoding: 'utf8' });
+        r.forbidden = { status: sh.status, denied: /NATIVE EXEC DENIED/.test(sh.stderr || '') };
+        const git = cp.spawnSync('git', ['--version'], { encoding: 'utf8' });
+        r.undeclared = { status: git.status, denied: /NATIVE EXEC DENIED/.test(git.stderr || '') };
+        const net = cp.spawnSync('python3', ['-c', 'print(open("/proc/net/dev").read())'], { encoding: 'utf8' });
         r.interfaces = (net.stdout || '').split('\\n').slice(2).map(l => l.split(':')[0].trim()).filter(Boolean);
-        cp.exec('sh -c "echo via-exec-sh"', (e1, out1) => {
-          r.execSh = e1 ? 'error:' + e1.code : out1.trim();
-          cp.exec('echo via-exec', (err, stdout) => { r.exec = err ? 'error:' + err.code : stdout.trim(); process.stdout.write(JSON.stringify(r)); });
+        const tcpProbe = cp.spawnSync('python3', ['-c', \`
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.settimeout(1.0)
+try:
+    s.connect(('127.0.0.1', ${tcpPort}))
+    sys.stdout.write('connected')
+except Exception as e:
+    sys.stdout.write('failed:' + type(e).__name__)
+finally:
+    s.close()
+\`], { encoding: 'utf8' });
+        r.networkProbe = (tcpProbe.stdout || '').trim();
+        cp.exec('python3 -c "print(12345)"', (e1, out1) => {
+          r.execPy = e1 ? 'error:' + e1.code : out1.trim();
+          cp.exec('python3 -c "print(1)" && python3 -c "print(2)"', (e2, out2) => {
+            r.chainedDenied = e2 ? e2.code : 0;
+            cp.exec('echo via-exec', (err, stdout) => { r.exec = err ? 'error:' + err.code : stdout.trim(); process.stdout.write(JSON.stringify(r)); });
+          });
         });
       `);
       const run = (mode: string, policy?: object, extraEnv: Record<string, string> = {}) => {
@@ -750,7 +781,7 @@ fs.appendFileSync(process.env.WS6_SELFTEST_REPORT, JSON.stringify(out) + '\\n');
         assert.equal(res.status, 0, res.stderr);
         return JSON.parse(res.stdout);
       };
-      const declared = { suite: 'ws6-native-test', executables: ['sh'], operations: 'echo / touch probes only', writable: ['tmp'], network: false };
+      const declared = { suite: 'ws6-native-test', executables: [{ name: 'python3', real: pyReal }], operations: 'echo / touch probes only', writable: ['suite'], network: false };
       // Default (deny): native executables never run; the stub exits 126; node children run.
       const denied = run('deny');
       assert.equal(denied.spawnSync.status, 126); assert.equal(denied.spawnSync.denied, true); assert.equal(denied.spawnSync.ran, false);
@@ -774,21 +805,27 @@ fs.appendFileSync(process.env.WS6_SELFTEST_REPORT, JSON.stringify(out) + '\\n');
       assert.match(sandboxed.repoWrite.stderr, /Read-only file system/);
       assert.equal(sandboxed.tmpWrite, 0, 'sandboxed native process can write its temporary mount');
       assert.equal(fs.readFileSync(tmpOut, 'utf8').trim(), 'ok');
-      assert.equal(sandboxed.execSh, 'via-exec-sh', 'declared executable (sh) runs via exec() shell strings');
+      assert.equal(sandboxed.execPy, '12345', 'declared executable (python3) runs via exec() shell strings');
+      assert.equal(sandboxed.chainedDenied, 126, 'chained shell commands (&&) are rejected');
       assert.equal(sandboxed.exec, 'error:126', 'shell strings are checked by their executable: undeclared echo is denied');
-      assert.equal(sandboxed.undeclared.status, 126, 'undeclared executable (python3) is denied even in sandbox mode');
+      assert.equal(sandboxed.forbidden.status, 126, 'forbidden executable (sh) is denied even in sandbox mode');
+      assert.equal(sandboxed.forbidden.denied, true);
+      assert.equal(sandboxed.undeclared.status, 126, 'undeclared executable (git) is denied even in sandbox mode');
       assert.equal(sandboxed.undeclared.denied, true);
       assert.deepEqual(sandboxed.interfaces, ['lo'], 'network: false => only loopback in the sandbox');
-      // Writable locations are exactly the declared ones: with none declared, even /tmp is read-only.
+      assert.notEqual(sandboxed.networkProbe, 'connected', 'sandboxed process cannot connect to host TCP listener under network:false');
+      assert.match(sandboxed.networkProbe, /^failed:(ConnectionRefusedError|TimeoutError|OSError)/, 'network connection attempt fails in isolated network namespace');
+      // Writable locations are exactly the declared ones: with none declared, even the suite root is read-only.
       const readOnlyTmpOut = path.join(tmp, 'should-not-exist');
-      const noWrite = spawnSync(process.execPath, ['-e', `const r = require('child_process').spawnSync('sh', ['-c', 'echo x > ${readOnlyTmpOut}'], { encoding: 'utf8' }); process.stdout.write(JSON.stringify({ s: r.status, e: r.stderr }))`], {
+      const pyCode = `open(${JSON.stringify(readOnlyTmpOut)}, "w").write("x")`;
+      const noWrite = spawnSync(process.execPath, ['-e', `const r = require('child_process').spawnSync('python3', ['-c', ${JSON.stringify(pyCode)}], { encoding: 'utf8' }); process.stdout.write(JSON.stringify({ s: r.status, e: r.stderr }))`], {
         encoding: 'utf8', env: { ...process.env, OFFICE_TEST_NATIVE_EXEC: 'sandbox', OFFICE_TEST_NATIVE_EXEC_POLICY: JSON.stringify({ ...declared, writable: [] }), NATIVE_EXEC_LOG: nativeLog }
       });
       const nw = JSON.parse(noWrite.stdout);
-      assert.notEqual(nw.s, 0); assert.match(nw.e, /Read-only file system/);
+      assert.notEqual(nw.s, 0); assert.match(nw.e, /Read-only file system|No such file or directory/);
       assert.equal(fs.existsSync(readOnlyTmpOut), false);
       // Declarations may not make the repository writable.
-      const badPolicy = spawnSync(process.execPath, ['-e', `const r = require('child_process').spawnSync('sh', ['-c', 'true']); process.stdout.write(String(r.status))`], {
+      const badPolicy = spawnSync(process.execPath, ['-e', `const r = require('child_process').spawnSync('python3', ['-c', 'pass']); process.stdout.write(String(r.status))`], {
         encoding: 'utf8', env: { ...process.env, OFFICE_TEST_NATIVE_EXEC: 'sandbox', OFFICE_TEST_NATIVE_EXEC_POLICY: JSON.stringify({ ...declared, writable: [REPO] }) }
       });
       assert.equal(badPolicy.stdout, '126', 'a declaration that makes the repository writable is rejected (denied)');
@@ -805,11 +842,80 @@ fs.appendFileSync(process.env.WS6_SELFTEST_REPORT, JSON.stringify(out) + '\\n');
       assert.equal(fs.existsSync(repoProbe), false, 'no file created in the repository');
       const events = fs.readFileSync(nativeLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
       assert.ok(events.some(e => e.mode === 'deny') && events.some(e => e.mode === 'sandbox'), 'native launches are logged with the applied mode');
-      assert.ok(events.some(e => e.why === 'undeclared executable' && e.exe === 'python3'), 'undeclared executable logged with the reason');
+      assert.ok(events.some(e => e.why === 'undeclared executable identity' && (e.exe === 'git' || e.exe === 'python3')), 'undeclared executable logged with the reason');
       assert.ok(events.some(e => e.why === 'missing or invalid declaration'), 'missing declaration logged with the reason');
       assert.ok(events.filter(e => e.mode === 'sandbox').every(e => e.suite === 'ws6-native-test' && e.network === false), 'sandboxed launches record the declaring suite and network setting');
       assert.ok(!events.some(e => e.exe === path.basename(process.execPath) || e.exe === 'node'), 'node children are not treated as native');
+
+      // WS6-N6 / Correction 1: Pin canonical suite root and immutable environment against mutation
+      const fsGuard = (globalThis as any).__OFFICE_LIVE_DATA_GUARD__;
+      const origSuiteEnv = process.env.OFFICE_TEST_SUITE_ROOT;
+      const parentDir = path.dirname(origSuiteEnv || os.tmpdir());
+      const alternateRaw = fsGuard?.unpatchedMkdtempSync
+        ? fsGuard.unpatchedMkdtempSync(path.join(parentDir, 'beach-test-suite-tamper-'))
+        : fs.mkdtempSync(path.join(parentDir, 'beach-test-suite-tamper-'));
+      const alternateRoot = fs.realpathSync(alternateRaw);
+      const alternateProbe = path.join(alternateRoot, 'tampered-write.txt');
+      try {
+        const pyTamper = `open(${JSON.stringify(alternateProbe)}, "w").write("tampered")`;
+        process.env.OFFICE_TEST_SUITE_ROOT = alternateRoot;
+        // 1. In-process check: suiteRoot() never trusts mutable process.env.OFFICE_TEST_SUITE_ROOT
+        const nativeGuard = (globalThis as any).__OFFICE_NATIVE_EXEC_GUARD__;
+        assert.equal(nativeGuard.suiteRoot(), fs.realpathSync(origSuiteEnv || ''), 'nativeExecGuard.suiteRoot() returns pinned root, never trusting mutable process.env');
+
+        // 2. Sandboxed native write attempt to alternate suite root must be denied
+        const tamperRes = spawnSync('python3', ['-c', pyTamper], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            OFFICE_TEST_NATIVE_EXEC: 'sandbox',
+            OFFICE_TEST_NATIVE_EXEC_POLICY: JSON.stringify(declared),
+            NATIVE_EXEC_LOG: nativeLog
+          }
+        });
+        assert.notEqual(tamperRes.status, 0, 'sandboxed write to alternate suite root must be denied');
+        assert.match(tamperRes.stderr || '', /Read-only file system|No such file or directory|NATIVE EXEC DENIED/);
+        assert.equal(fs.existsSync(alternateProbe), false, 'tampered file must not exist on disk');
+
+        // 3. Child process: changing OFFICE_TEST_SUITE_ROOT after bootstrap inside child is also denied
+        const childTamper = spawnSync(process.execPath, ['-e', `
+const cp = require('child_process');
+process.env.OFFICE_TEST_SUITE_ROOT = ${JSON.stringify(alternateRoot)};
+const r = cp.spawnSync('python3', ['-c', ${JSON.stringify(pyTamper)}], { encoding: 'utf8' });
+process.stdout.write(JSON.stringify({ status: r.status, stderr: (r.stderr || '').slice(0, 1000) }));
+`], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            OFFICE_TEST_SUITE_ROOT: origSuiteEnv,
+            OFFICE_TEST_NATIVE_EXEC: 'sandbox',
+            OFFICE_TEST_NATIVE_EXEC_POLICY: JSON.stringify(declared),
+            NATIVE_EXEC_LOG: nativeLog
+          }
+        });
+        const parsedChild = JSON.parse(childTamper.stdout || '{}');
+        assert.notEqual(parsedChild.status, 0, 'child sandboxed write to alternate suite root must be denied');
+        assert.match(parsedChild.stderr, /Read-only file system|No such file or directory|NATIVE EXEC DENIED/);
+        assert.equal(fs.existsSync(alternateProbe), false, 'tampered file must not exist on disk');
+
+        // 4. guardedEnv() uses captured immutable suite environment, not mutable process.env, as fallback
+        const envProbe = spawnSync(process.execPath, ['-e', `
+process.env.OFFICE_TEST_SUITE_ROOT = ${JSON.stringify(alternateRoot)};
+process.env.HOME = '/tmp/fake-tampered-home';
+const child = require('child_process').spawnSync(process.execPath, ['-e', 'process.stdout.write(JSON.stringify({ root: process.env.OFFICE_TEST_SUITE_ROOT, home: process.env.HOME }))'], { encoding: 'utf8' });
+process.stdout.write(child.stdout);
+`], { encoding: 'utf8', env: { ...process.env, OFFICE_TEST_SUITE_ROOT: origSuiteEnv } });
+        const parsedEnv = JSON.parse(envProbe.stdout || '{}');
+        assert.notEqual(parsedEnv.root, alternateRoot, 'child process did not inherit tampered suite root');
+        assert.notEqual(parsedEnv.home, '/tmp/fake-tampered-home', 'child process did not inherit tampered HOME');
+      } finally {
+        process.env.OFFICE_TEST_SUITE_ROOT = origSuiteEnv;
+        const fsGuard = (globalThis as any).__OFFICE_LIVE_DATA_GUARD__;
+        if (fsGuard?.unpatchedRmSync) fsGuard.unpatchedRmSync(alternateRoot, { recursive: true, force: true });
+        else try { fs.rmSync(alternateRoot, { recursive: true, force: true }); } catch { /* ignore */ }
+      }
     } finally {
+      await new Promise<void>((res) => tcpServer.close(() => res()));
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });

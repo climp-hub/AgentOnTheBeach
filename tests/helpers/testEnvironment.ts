@@ -20,17 +20,6 @@ import {
   assertIsolatedDataDir, assertIsolatedPath, assertSuiteRoot, createSuiteRoot
 } from './testDataIsolation';
 
-const guards = [path.resolve(__dirname, 'liveDataGuard.cjs'), path.resolve(__dirname, 'nativeExecGuard.cjs')];
-for (const g of guards) {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  require(g);
-  if (!(process.env.NODE_OPTIONS || '').includes(g)) {
-    process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ? process.env.NODE_OPTIONS + ' ' : ''}--require ${JSON.stringify(g)}`;
-  }
-}
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const nativeGuard: { resolveExecutable: (exe: string, env?: NodeJS.ProcessEnv, cwd?: string) => string | null; forbidden: string[]; manual: boolean } = require('./nativeExecGuard.cjs');
-
 process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 process.env.INTEGRATION_SECRET_KEY = process.env.INTEGRATION_SECRET_KEY || 'synthetic-test-sandbox-key-2026-isolated';
 process.env.OFFICE_TEST_NATIVE_EXEC = process.env.OFFICE_TEST_NATIVE_EXEC || 'deny';
@@ -56,6 +45,27 @@ for (const k of ['AGENT_WORKSPACE_DIR', 'HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HO
   fs.mkdirSync(String(process.env[k]), { recursive: true });
 }
 process.env.DESIGN_DECISIONS_DOC_PATH = assertIsolatedPath(process.env.DESIGN_DECISIONS_DOC_PATH, 'design decisions document');
+
+const guards = [path.resolve(__dirname, 'liveDataGuard.cjs'), path.resolve(__dirname, 'nativeExecGuard.cjs')];
+for (const g of guards) {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  require(g);
+  if (!(process.env.NODE_OPTIONS || '').includes(g)) {
+    process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ? process.env.NODE_OPTIONS + ' ' : ''}--require ${JSON.stringify(g)}`;
+  }
+}
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const nativeGuard: {
+  resolveExecutable: (exe: string, env?: NodeJS.ProcessEnv, cwd?: string) => string | null;
+  forbidden: string[];
+  manual: boolean;
+  suiteRoot?: () => string | null;
+  pinSuiteEnvironment?: () => string | null;
+  capturedSuiteEnv?: Record<string, string>;
+} = require('./nativeExecGuard.cjs');
+if (typeof nativeGuard.pinSuiteEnvironment === 'function') {
+  nativeGuard.pinSuiteEnvironment();
+}
 
 export const TEST_SUITE_ROOT: string = String(process.env.OFFICE_TEST_SUITE_ROOT);
 export const TEST_DATA_DIR: string = String(process.env.AGENT_DATA_DIR);

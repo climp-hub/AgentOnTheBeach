@@ -14,6 +14,7 @@ export class HttpProbeTool implements ITool {
     body?: string;
     activeProbe?: boolean;
     timeoutMs?: number;
+    abortSignal?: AbortSignal;
     scope?: EngagementScope;
     allowInternalTestFixtures?: boolean;
     testFixture?: { status: number; headers?: Record<string, string>; body?: string };
@@ -72,9 +73,17 @@ export class HttpProbeTool implements ITool {
     try {
       let response: Response | null = null;
 
+      if (params.abortSignal?.aborted) {
+        return { success: false, output: '', error: 'HTTP probe request was cancelled.' };
+      }
+
       while (redirectCount <= maxRedirects) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeout);
+        const onCallerAbort = () => controller.abort();
+        if (params.abortSignal) {
+          params.abortSignal.addEventListener('abort', onCallerAbort, { once: true });
+        }
 
         try {
           response = await fetch(currentUrl, {
@@ -89,6 +98,16 @@ export class HttpProbeTool implements ITool {
           });
         } catch (networkErr: any) {
           clearTimeout(timer);
+          if (params.abortSignal) {
+            params.abortSignal.removeEventListener('abort', onCallerAbort);
+          }
+          if (params.abortSignal?.aborted) {
+            return {
+              success: false,
+              output: '',
+              error: 'HTTP probe request was cancelled.'
+            };
+          }
           // Only permit simulated fixture for explicitly designated RFC documentation test domains (.internal)
           // in test environments or when explicitly requested
           const isInternalTestDomain = parsedUrl.hostname.endsWith('.internal') || parsedUrl.hostname.endsWith('.test');

@@ -490,3 +490,145 @@ Correction-only patch: [`WS6_F1_ISOLATION_CORRECTIONS.patch`](WS6_F1_ISOLATION_C
 10. **The running dev server (PID 2666)** uses pre-change code and live `data/`; it isn't affected by test isolation.
 
 **No user data was cleaned or overwritten.**
+
+---
+
+## 15. Hardening Follow-up: Native-Execution & Isolation Findings (WS6-N1 .. WS6-N6)
+
+Following independent security and isolation review of the WS-6 baseline, six native-execution and sandbox boundary findings (WS6-N1 through WS6-N6) were identified and resolved.
+
+### 15.1 Summary of Findings Addressed
+
+#### WS6-N1 — CLI Authentication & Profile Isolation
+- **Per-Suite Environment**: Every test suite receives a dedicated, temporary suite root containing fresh `home/` (`HOME`) and isolated XDG directories (`XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`). Real user CLI credentials and configuration directories are never mounted into or exposed to test environments.
+- **Account Profile Protection**: Real user configuration and credential paths (`~/.claude`, `~/.claude.json`, `~/.gemini`, `~/.config/opencode`, `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.cache/opencode`, `~/.docker`, `~/.ssh`, `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, `~/.config/gh`) are registered as FULL roots in `liveDataGuard.cjs`. All content reads and mutation attempts in-process are blocked (`ELIVEDATA`). In bubblewrap sandboxes, these directories are masked with `--tmpfs` (directories) and `--ro-bind /dev/null` (files).
+- **Synthetic Doubles & Manual Test Segregation**: Automated tests rely on synthetic CLI profiles, controlled mocks, or test doubles (`tests/helpers/doubles/`). Tests that require live containers or personal interactive CLI authentication (`tests/phaseQ2_secure_runtime_auth.test.ts`) are segregated into explicitly invoked manual runs requiring `OFFICE_TEST_MANUAL=1` and `--manual`.
+- **Integrity Snapshot**: Pre- and post-run metadata snapshots (`lstatSync` size, mtimeMs, inode) of all real CLI profile locations and their direct children are verified by `tests/run-all-tests.ts`, confirming real user configurations remain completely untouched.
+
+#### WS6-N2 — Docker Daemon Isolation
+- **Socket Masking & Call Refusal**: The host Docker socket paths (`/var/run/docker.sock`, `/run/docker.sock`) are masked with `--ro-bind /dev/null` in bubblewrap sandboxes, and `DOCKER_HOST`, `DOCKER_CONTEXT`, and `DOCKER_CONFIG` are unset. In Node test processes, `net.Socket.prototype.connect` intercepts direct socket connections to `/var/run/docker.sock` and destroys the socket with `EDOCKERSOCKET`.
+- **Docker CLI Test Double**: Suites exercising `docker` command generation use `tests/helpers/doubles/docker.cjs`. The double executes with Node inside the sandbox and strictly enforces container isolation policies: it rejects `--privileged`, host networking (`--net=host`), host namespaces (`--pid=host`, `--ipc=host`), device mapping, capabilities, and bind mounts originating outside the active suite root (exit 125).
+- **Manual Mode Restriction**: Host Docker socket access is permitted only during explicitly declared manual runs (`OFFICE_TEST_MANUAL=1` with `manual.hostDocker: true`).
+
+#### WS6-N3 — Bubblewrap Invocation Bypass
+- **Elimination of Direct Invocation**: Tests and child processes are prohibited from directly invoking bubblewrap. `bwrap`, `bubblewrap`, `unshare`, `nsenter`, `chroot`, `setpriv`, `capsh`, `sudo`, `su`, and container CLIs are enforced in `FORBIDDEN`.
+- **Controlled Sandbox Launch**: Only `nativeExecGuard.cjs`'s internal `sandboxArgs()` function may construct bubblewrap arguments. Tests cannot construct arbitrary sandbox mounts or pass custom flags.
+- **Process Binding Interception**: Direct bypass attempts via `ChildProcess.prototype.spawn` or `process.binding('spawn_sync' | 'process_wrap')` outside an established sandbox throw `ENATIVEEXEC`.
+
+#### WS6-N4 — Node Child-Process Guard Inheritance
+- **Forced Preload Inheritance**: All child process creation interfaces (`spawn`, `spawnSync`, `exec`, `execSync`, `execFile`, `execFileSync`, `fork`) force `--require liveDataGuard.cjs` and `--require nativeExecGuard.cjs` into `NODE_OPTIONS` and propagate validated `SUITE_ENV_KEYS`. Child processes cannot strip guards or redirect suite storage.
+- **Identity Pinning**: Executable identity is verified by resolved real path (`fs.realpathSync`), ensuring executables match declared binaries rather than impostors named `node` or `esbuild`.
+- **Refusal of Internals Exposure**: Any command attempting `--expose-internals` via command line arguments or `NODE_OPTIONS` is rejected and denied with exit code 126.
+
+#### WS6-N5 — Shell Execution Hardening
+- **POSIX Shell Subset Parser**: Shell command strings passed to `exec`, `execSync`, or options with `shell: true` are parsed with `parseShell()`.
+- **Metacharacter & Chain Denial**: Shell chaining (`;`, `&&`, `||`, `|`), command substitution (`$()`, `` ` ``), redirection (other than a trailing `< /dev/null`), environment assignments, and glob metacharacters are denied (exit code 126).
+- **Direct Execution**: Approved single commands are converted into explicit argument arrays and executed directly without invoking `/bin/sh`, enforcing identity verification and policy checks on the target binary.
+
+#### WS6-N6 — Temporary Filesystem Isolation
+- **Private `/tmp` Mounts**: Automated test sandboxes mount an isolated, empty `tmpfs` at `/tmp`. Broad writable mounts of host `/tmp` are removed.
+- **Strict Suite Root Writable Boundary**: The only writable host location permitted in sandbox declarations is the active suite root (`writable: ['suite']`).
+- **Symlink-Safe Canonicalization**: Path containment checks in `assertIsolatedPath()` and `liveDataGuard.cjs` resolve non-existent path tails to the nearest existing canonical ancestor (`guardApi.canonicalize`), ensuring non-existent paths below symlinks cannot escape the suite boundary. Cross-suite access to sibling suite roots is blocked.
+- **IPC Socket Path Limit Protection**: Suite root prefixes and labels are bounded (`safeLabel.slice(0, 6)`), ensuring nested test sub-runners do not exceed the Linux kernel 108-character `sun_path` limit for Unix domain sockets in `tsx`.
+
+#### Final Hardening Corrections (Prompt 9 Review Resolution)
+1. **Suite Root and Suite Environment Pinning at Bootstrap (Correction 1)**:
+   - In `nativeExecGuard.cjs`, `resolveSuiteRoot(raw)` resolves and validates the initial suite directory. `pinSuiteEnvironment()` runs immediately upon module load and on demand, capturing `pinnedSuiteRoot` and freezing `capturedSuiteEnv` (`OFFICE_TEST_SUITE_ROOT`, `HOME`, `XDG_*`, `TMPDIR`).
+   - `nativeExecGuard.suiteRoot()` strictly returns `pinnedSuiteRoot`, never re-evaluating or trusting a mutable `process.env.OFFICE_TEST_SUITE_ROOT` post-bootstrap.
+   - `guardedEnv(baseEnv)` utilizes `capturedSuiteEnv[k]` as the trusted fallback whenever an environment variable is omitted or references a path outside `pinnedSuiteRoot`. If `k === 'OFFICE_TEST_SUITE_ROOT'`, it unconditionally resets `env[k] = capturedSuiteEnv['OFFICE_TEST_SUITE_ROOT']`, preventing children from tampering with the suite root.
+   - In `testEnvironment.ts`, bootstrap logic ensures all `SUITE_KEYS` and `OFFICE_TEST_SUITE_ROOT` are initialized before requiring the guards and explicitly calls `nativeGuard.pinSuiteEnvironment()`.
+   - In `liveDataGuard.cjs`, unpatched file deletion and temp-dir helpers (`unpatchedRmSync`, `unpatchedMkdtempSync`) are exposed via `globalThis.__OFFICE_LIVE_DATA_GUARD__` to permit test harnesses to set up and tear down sibling test fixtures outside the active suite root without tripping `ELIVEDATA`.
+   - **Regression Verification**: Tested in `phaseM0_test_isolation.test.ts` (subtest 22):
+     - An alternate temporary directory `beach-test-suite-tamper-*` is created outside the active suite root.
+     - `process.env.OFFICE_TEST_SUITE_ROOT` is mutated in-process; `nativeGuard.suiteRoot()` is asserted to still return the pinned root.
+     - A sandboxed Python write attempt to the alternate suite root is executed and confirmed denied (exit !== 0, error matching `Read-only file system|No such file or directory|NATIVE EXEC DENIED`, zero file created on disk).
+     - A child Node process mutates `process.env.OFFICE_TEST_SUITE_ROOT` post-bootstrap; sandboxed execution is denied.
+     - A child spawned with tampered `OFFICE_TEST_SUITE_ROOT` and `HOME` is verified to have `guardedEnv()` restore the canonical captured values.
+2. **Real Network-Isolation Verification (Correction 2)**:
+   - Interface enumeration alone does not prove packet dropping or connection denial.
+   - In `phaseM0_test_isolation.test.ts` (subtest 22), a harmless host-side local TCP listener is created (`net.createServer()`) listening on `127.0.0.1:0`.
+   - The ephemeral port assigned by the OS is passed into the sandboxed Python execution.
+   - The sandboxed Python script explicitly attempts a TCP socket connection to `127.0.0.1:<port>` with a timeout.
+   - Under `network: false` (bubblewrap `--unshare-net`), the connection is verified to fail (`ConnectionRefusedError`, `TimeoutError`, or `OSError`).
+   - Assertion `assert.notEqual(sandboxed.networkProbe, 'connected')` and `assert.match(sandboxed.networkProbe, /^failed:(ConnectionRefusedError|TimeoutError|OSError)/)` strictly verify network packets cannot reach local host services. The listener is cleanly closed in `finally`.
+
+---
+
+### 15.2 Native Execution Policy Inventory
+
+All 39 automated suites run with native execution denied by default (`OFFICE_TEST_NATIVE_EXEC=deny`). Suites requiring specific executables declare them explicitly via `allowSandboxedNativeExecution()`:
+
+| Suite | Mode | Declared Executables | Test Doubles | Operations / Purpose | Writable Mounts | Network |
+|---|---|---|---|---|---|---|
+| `phaseAuditA_BUG001_api_auth` | Deny | None | None | Denied by default | None | No |
+| `phaseAuditA_BUG002_terminal_action` | Sandbox | `python3` | None | PTY bridge running temporary stub CLI | `['suite']` | No |
+| `phaseAuditA_BUG003_terminal_broadcast` | Sandbox | `python3` | None | PTY bridge running temporary stub CLI | `['suite']` | No |
+| `phaseAutonomous_workplace` | Deny | None | None | Denied by default | None | No |
+| `phaseDesign_intelligence` | Sandbox | `python3` | None | Offline BM25 UI/UX search over catalog | `[]` | No |
+| `phaseEnvironment_physics_navigation` | Deny | None | None | Denied by default | None | No |
+| `phaseE_environment_physics` | Deny | None | None | Denied by default | None | No |
+| `phaseE_execution` | Deny | None | None | Denied by default | None | No |
+| `phaseF_reporting` | Deny | None | None | Denied by default | None | No |
+| `phaseF_workplace_behaviour` | Deny | None | None | Denied by default | None | No |
+| `phaseG_operations` | Deny | None | None | Denied by default | None | No |
+| `phaseH_frontend` | Deny | None | None | Denied by default | None | No |
+| `phaseI_production_readiness` | Deny | None | None | Denied by default | None | No |
+| `phaseJ_conversational_assistant` | Deny | None | None | Denied by default | None | No |
+| `phaseK_command_center_integrations` | Deny | None | None | Offline adapter health & model catalog tests | None | No |
+| `phaseL_integration_lifecycle` | Deny | None | None | Lifecycle integration tests | None | No |
+| `phaseL1_voxel_characters` | Deny | None | None | Denied by default | None | No |
+| `phaseL2_first_person_boss` | Deny | None | None | Denied by default | None | No |
+| `phaseL2_1_visual_qa` | Deny | None | None | Denied by default | None | No |
+| `phaseM_workforce_operations` | Deny | None | None | Denied by default | None | No |
+| `phaseM0_test_isolation` | Sandbox | `python3` | None | Isolation, boundary, and guard validation | `['suite']` | No |
+| `phaseM1_live_verification` | Deny | None | None | Denied by default | None | No |
+| `phaseModelRouting_claude_accounting` | Deny | None | None | Denied by default | None | No |
+| `phaseMovement_routine_scheduling` | Deny | None | None | Denied by default | None | No |
+| `phaseMovement_stabilization` | Deny | None | None | Denied by default | None | No |
+| `phaseNative_auth` | Deny | None | None | Offline authentication validation & stubs | None | No |
+| `phaseN_visual_refinement` | Deny | None | None | Denied by default | None | No |
+| `phaseOpenSource_skills_integration` | Sandbox | `git`, `python3` | None | `git rev-parse HEAD` in submodule; offline search | `[]` | No |
+| `phaseP_workflow_intelligence` | Deny | None | None | Denied by default | None | No |
+| `phaseQ_headcount_skills` | Deny | None | None | Denied by default | None | No |
+| `phaseQ1_security_governance` | Deny | None | None | Denied by default | None | No |
+| `phaseR_continuous_learning` | Deny | None | None | Denied by default | None | No |
+| `phaseR1_learning_verification` | Deny | None | None | Denied by default | None | No |
+| `phaseS0_provider_connection` | Deny | None | None | Denied by default | None | No |
+| `phaseUI_settings_center` | Deny | None | None | Denied by default | None | No |
+| `phaseA_org` | Deny | None | None | Denied by default | None | No |
+| `phaseB_hr` | Deny | None | None | Denied by default | None | No |
+| `phaseC_intake` | Deny | None | None | Denied by default | None | No |
+| `phaseD_delegation` | Deny | None | None | Denied by default | None | No |
+| **Manual Suite:** `phaseQ2_secure_runtime_auth` | Sandbox (Manual) | `docker` | `docker.cjs` (or host docker via manual opt-in) | SecureExecutionRuntime test containers | `['suite']` | No |
+
+---
+
+### 15.3 Verification Results
+
+The hardened test isolation and native execution boundary were validated against the full test suite and build tooling:
+
+| Verification Check | Exact Command | Exit Code | Summary / Test Counts | Status |
+|---|---|---|---|---|
+| TypeScript Type-Check | `npx tsc --noEmit` | `0` | Clean type-check, 0 errors | PASS |
+| Fixture Integrity Check | `npx tsx tests/fixtures/data/generate.ts --check` | `0` | Fixtures v1 match code defaults | PASS |
+| Project Build | `npm run build` | `0` | Clean compilation | PASS |
+| Full Test Suite | `npm test` | `0` | **39/39 suites passed**, 450+ tests passed, 0 failures | PASS |
+| Regression & Isolation Suite | `npx tsx tests/phaseM0_test_isolation.test.ts` | `0` | **23/23 tests passed**, 0 guard violations | PASS |
+| Knowledge Graph AST | `graphify update .` | `0` | 6,497 nodes, 15,633 edges, 267 communities | PASS |
+
+**Integrity Assertions (Metadata Verification):**
+- **Live `data/`**: `UNCHANGED` (excluding concurrent server learning schedule updates)
+- **Repository `docs/`**: `UNCHANGED`
+- **Repository `workspace/`**: `UNCHANGED`
+- **Real CLI Profiles (`.claude`, `.gemini`, `.config/opencode`, `.docker`)**: `UNCHANGED`
+- **Live-data Guard Violations**: `0`
+- **Native Executions Audited**: Denied 100, Sandboxed 88 (test doubles 0)
+- **Workspace Artifacts**: 10 produced in temporary per-suite workspaces
+
+---
+
+### 15.4 Remaining Limitations & Operational Notes
+
+1. **Manual Suite Execution**: `tests/phaseQ2_secure_runtime_auth.test.ts` requires the host Docker daemon or test double and is excluded from standard automated CI runs. It is executed on-demand via `OFFICE_TEST_MANUAL=1 npx tsx tests/run-all-tests.ts --manual`.
+2. **BUG-014 Timing Sensitivity**: As documented in §9 and §14.7, `phaseNative_auth` subtest 13 occasionally exhibits intermittent timing variation when validating native CLI provider authentication state due to provider token lookup latency. In `npm test`, it executed cleanly (19/19 passed).
+3. **Pre-existing Decisions Entries**: Prior test entries in `docs/DESIGN_DECISIONS.md` remain unchanged; runtime tests write to temporary isolated destinations.

@@ -2362,6 +2362,7 @@
       <span class="provider-badge ready" id="badge-antigravity" onclick="openAntigravityAuthModal()" title="Google Antigravity (Primary — Click to Sign In)">⚡ ANTIGRAVITY</span>
       <span class="provider-badge" id="badge-claude" onclick="startProviderTerminal('claude_code', 'login')" title="Anthropic Claude Code Status">🧠 CLAUDE</span>
       <span class="provider-badge" id="badge-opencode" onclick="openIntegrationsModal()" title="OpenCode CLI Status">💻 OPENCODE</span>
+      <span class="provider-badge" id="badge-hermes" onclick="openIntegrationsModal()" title="NousResearch Hermes ACP Agent Status">🪶 HERMES</span>
       <span class="provider-badge" id="badge-omnirouter" onclick="openIntegrationsModal()" title="OmniRouter Gateway Status">🌐 ROUTER</span>
     </div>
 
@@ -4184,10 +4185,55 @@ https://portal.apexfin.com</textarea>
               </div>
             </div>
 
+            <!-- Provider 3: NousResearch Hermes Agent (Autonomous Runtime) -->
+            <div class="settings-card" id="provider-card-hermes" style="border: 1px solid var(--border-subtle); background: var(--bg-card); opacity: 0.95; margin-bottom: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 24px;">🪶</span>
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">NousResearch Hermes Agent</h4>
+                      <span id="hermes-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">ACP v1.0.0</span>
+                      <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10px;">AUTONOMOUS RUNTIME</span>
+                    </div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Autonomous open agent runtime with ACP stdio transport, self-improving skills & task trees.</div>
+                  </div>
+                </div>
+                <span id="hermes-status-badge" class="badge" style="background: rgba(74, 222, 128, 0.15); color: #4ade80; font-weight: 600; padding: 4px 10px; font-size: 11px;">READY — LOCAL ACP</span>
+              </div>
+
+              <!-- Metadata Grid -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(2, 6, 23, 0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 11px;">
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
+                  <div id="hermes-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">python3 -m acp_adapter.entry</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Transport & Protocol</div>
+                  <div id="hermes-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Agent Client Protocol (ACP) JSON-RPC 2.0</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Profile & Home</div>
+                  <div id="hermes-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Dedicated Office Profile (~/.hermes/agent-office)</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Resource Governor</div>
+                  <div id="hermes-gov-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Active (Concurrency, Memory & CPU Limits)</div>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
+                <button class="btn btn-glass" id="btn-hermes-apikey" onclick="openConfigureApiKeyModal('hermes')" style="font-size: 11px; padding: 5px 10px;" title="Configure optional NousResearch API key">🔑 Configure API Key</button>
+                <button class="btn btn-glass" id="btn-hermes-verify" onclick="verifyProviderConnection('hermes')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Runtime</button>
+                <button class="btn btn-glass" id="btn-hermes-disconnect" onclick="disconnectProviderAccount('hermes')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Reset Credentials</button>
+              </div>
+            </div>
+
             <!-- Additional Providers & Hub link -->
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(10, 15, 30, 0.4); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #94a3b8;">
               <div>
-                <span>OpenCode CLI (Local Free Runtime) & OmniRouter are active.</span>
+                <span>OpenCode CLI & NousResearch Hermes ACP Runtime are active.</span>
               </div>
               <button class="btn btn-glass" onclick="closeSettingsCenter(); openIntegrationsModal();" style="font-size: 11px; padding: 4px 8px;">Manage in Integrations Hub ↗</button>
             </div>
@@ -13120,7 +13166,8 @@ https://portal.apexfin.com</textarea>
       const icons = {
         'antigravity': '⚡',
         'claude_code': '🧠',
-        'opencode': '💻'
+        'opencode': '💻',
+        'hermes': '🪶'
       };
 
       const statusColors = {
@@ -13494,6 +13541,7 @@ https://portal.apexfin.com</textarea>
         }
         else if (int.id === 'claude_code' || int.id === 'anthropic') badgeId = 'badge-claude';
         else if (int.id === 'opencode') badgeId = 'badge-opencode';
+        else if (int.id === 'hermes') badgeId = 'badge-hermes';
         else if (int.id === 'omnirouter_gateway') badgeId = 'badge-omnirouter';
 
         if (!badgeId) continue;
@@ -13818,6 +13866,8 @@ function saveSettingsCenter() { SettingsManager.save(); }
             updateAntigravityUI(acc);
           } else if (acc.providerId === 'claude_code') {
             updateClaudeUI(acc);
+          } else if (acc.providerId === 'hermes') {
+            updateHermesUI(acc);
           }
         });
 
@@ -14016,6 +14066,57 @@ function saveSettingsCenter() { SettingsManager.save(); }
         } else {
           diag.style.display = 'none';
         }
+      }
+    }
+
+    function updateHermesUI(acc) {
+      const badge = document.getElementById('hermes-status-badge');
+      const vBadge = document.getElementById('hermes-version-badge');
+      const install = document.getElementById('hermes-install-info');
+      const auth = document.getElementById('hermes-auth-info');
+      const identity = document.getElementById('hermes-identity-info');
+
+      const isInstalled = acc.installationStatus === 'INSTALLED' || acc.executablePath;
+      const statusMeta = formatCanonicalStatus(acc.canonicalStatus || (acc.authenticated ? 'CONNECTED' : (isInstalled ? 'NOT_AUTHENTICATED' : 'NOT_INSTALLED')));
+
+      if (badge) {
+        badge.textContent = statusMeta.text;
+        badge.style.background = statusMeta.bg;
+        badge.style.color = statusMeta.color;
+      }
+      const topHermesBadge = document.getElementById('badge-hermes');
+      if (topHermesBadge) {
+        topHermesBadge.classList.remove('ready', 'warning', 'offline');
+        if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
+          topHermesBadge.classList.add('ready');
+          topHermesBadge.title = `Hermes Agent: Connected (ACP v${acc.version || '1.0.0'})`;
+        } else if (isInstalled) {
+          topHermesBadge.classList.add('warning');
+          topHermesBadge.title = 'Hermes Agent: Configuration Available';
+        } else {
+          topHermesBadge.classList.add('offline');
+          topHermesBadge.title = 'Hermes Agent: Not Installed';
+        }
+      }
+      if (vBadge) {
+        vBadge.textContent = isInstalled ? `ACP v${acc.version || '1.0.0'}` : 'Not Installed';
+      }
+      if (install) {
+        if (isInstalled) {
+          install.innerHTML = `<span style="color:#4ade80;">● Installed</span> <span style="color:#64748b; font-family:monospace; font-size:10px;">${acc.executablePath || 'python3 -m acp_adapter.entry'}</span>`;
+        } else {
+          install.innerHTML = `<span style="color:#f87171;">✕ Not installed</span> <span style="color:#64748b; font-size:10px;">(Run: pip install hermes-agent)</span>`;
+        }
+      }
+      if (auth) {
+        if (acc.authenticated) {
+          auth.innerHTML = `<span style="color:#4ade80;">✓ ${acc.authMethod === 'custom_api_key' ? 'API Key (CredentialVault)' : 'ACP Local Runtime'}</span>`;
+        } else {
+          auth.innerHTML = `<span style="color:#f43f5e;">✕ Unauthenticated</span>`;
+        }
+      }
+      if (identity) {
+        identity.textContent = acc.accountIdentifier || (acc.authenticated ? 'Hermes ACP Dedicated Profile' : 'Not configured');
       }
     }
 

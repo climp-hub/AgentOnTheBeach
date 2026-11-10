@@ -18,6 +18,8 @@ export class CredentialVault {
         return 'anthropic'; // Maps to Anthropic credential store
       case 'opencode':
         return 'opencode';
+      case 'hermes':
+        return 'hermes';
       default:
         throw new Error(`Unknown providerId: ${providerId}`);
     }

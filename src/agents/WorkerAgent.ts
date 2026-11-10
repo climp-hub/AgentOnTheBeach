@@ -4,6 +4,7 @@ import { BaseAgent } from './BaseAgent';
 import { AgentProfile, SubTask, Task } from '../core/types';
 import { ToolRegistry } from '../tools/ToolRegistry';
 import { ThreeLayerMemoryManager } from '../learning/ThreeLayerMemoryManager';
+import { ExecutionPrincipalStore } from '../core/ExecutionPrincipal';
 
 export class WorkerAgent extends BaseAgent {
   constructor(profile: AgentProfile, bus: EventEmitter) {
@@ -11,15 +12,31 @@ export class WorkerAgent extends BaseAgent {
   }
 
   public async executeSubtask(task: Task, subtask: SubTask): Promise<string> {
-    this.setStatus('busy');
-    this.emitEvent('task:progress', `${this.profile.name} started working on subtask: "${subtask.title}"`, { subtaskId: subtask.id }, task.id);
+    return ExecutionPrincipalStore.run(
+      {
+        principalId: this.profile.id,
+        principalName: this.profile.name,
+        taskId: task.id,
+        engagementId: task.engagementId,
+        recursionDepth: 0
+      },
+      async () => {
+        this.setStatus('busy');
+        this.emitEvent('task:progress', `${this.profile.name} started working on subtask: "${subtask.title}"`, { subtaskId: subtask.id }, task.id);
 
     let toolLogs: string[] = [];
 
     // Research & Live Knowledge Search for Research/Engineering departments
     let searchContext = '';
     if (this.profile.department === 'Research & Strategy' || subtask.title.toLowerCase().includes('research') || subtask.title.toLowerCase().includes('architect')) {
-      const searchRes = await ToolRegistry.execute('web_search', { query: `${task.title} ${subtask.title}` });
+      const searchRes = await ToolRegistry.execute('web_search', {
+        query: `${task.title} ${subtask.title}`,
+        employeeId: this.profile.id,
+        taskId: task.id,
+        engagementId: task.engagementId,
+        skillId: task.requiredSkillId,
+        recursionDepth: 0
+      });
       if (searchRes.success && searchRes.output) {
         searchContext = `\n\n[Live Research & Technical Docs Context]:\n${searchRes.output}`;
         toolLogs.push(`🌐 [Tool: WebSearch] Consulted live web resources for "${subtask.title}".`);
@@ -77,7 +94,14 @@ Provide your detailed, production-quality implementation, findings, or test resu
     });
 
     // Git Branch Tracking
-    const gitRes = await ToolRegistry.execute('git_ops', { action: 'create_branch', taskId: task.id });
+    const gitRes = await ToolRegistry.execute('git_ops', {
+      action: 'create_branch',
+      taskId: task.id,
+      employeeId: this.profile.id,
+      engagementId: task.engagementId,
+      skillId: task.requiredSkillId,
+      recursionDepth: 0
+    });
     if (gitRes.success && gitRes.data?.branch) {
       toolLogs.push(`🌿 [Tool: Git] Linked workspace changes to branch: ${gitRes.data.branch}`);
     }
@@ -86,20 +110,42 @@ Provide your detailed, production-quality implementation, findings, or test resu
     const subTitleLower = subtask.title.toLowerCase();
     if (subTitleLower.includes('recon') || subTitleLower.includes('dns') || subTitleLower.includes('asset')) {
       const targetDomain = task.description.match(/(?:\[|https?:\/\/)([a-zA-Z0-9_\-\.]+)/)?.[1] || 'target.example.internal';
-      const dnsRes = await ToolRegistry.execute('dns_recon', { domain: targetDomain });
+      const dnsRes = await ToolRegistry.execute('dns_recon', {
+        domain: targetDomain,
+        taskId: task.id,
+        employeeId: this.profile.id,
+        engagementId: task.engagementId,
+        skillId: task.requiredSkillId,
+        recursionDepth: 0
+      });
       if (dnsRes.success) {
         toolLogs.push(`🔍 [Tool: DnsRecon] Passive reconnaissance:\n${dnsRes.output}`);
         this.emitEvent('task:progress', `🔍 ${this.profile.name} performed passive DNS enumeration on ${targetDomain}`, undefined, task.id);
       }
     } else if (subTitleLower.includes('web') || subTitleLower.includes('api') || subTitleLower.includes('http') || subTitleLower.includes('endpoint')) {
       const targetUrl = task.description.match(/(https?:\/\/[a-zA-Z0-9_\-\.\/]+)/)?.[1] || 'https://security.example.internal';
-      const probeRes = await ToolRegistry.execute('http_probe', { target: targetUrl, activeProbe: false });
+      const probeRes = await ToolRegistry.execute('http_probe', {
+        target: targetUrl,
+        activeProbe: false,
+        taskId: task.id,
+        employeeId: this.profile.id,
+        engagementId: task.engagementId,
+        skillId: task.requiredSkillId,
+        recursionDepth: 0
+      });
       if (probeRes.success) {
         toolLogs.push(`🌐 [Tool: HttpProbe] HTTP security posture evaluation:\n${probeRes.output}`);
         this.emitEvent('task:progress', `🌐 ${this.profile.name} inspected HTTP headers and security configurations`, undefined, task.id);
       }
     } else if (subTitleLower.includes('code') || subTitleLower.includes('audit') || subTitleLower.includes('sast') || subTitleLower.includes('review')) {
-      const auditRes = await ToolRegistry.execute('code_audit', { sourceCode: result });
+      const auditRes = await ToolRegistry.execute('code_audit', {
+        sourceCode: result,
+        taskId: task.id,
+        employeeId: this.profile.id,
+        engagementId: task.engagementId,
+        skillId: task.requiredSkillId,
+        recursionDepth: 0
+      });
       if (auditRes.success) {
         toolLogs.push(`🛡️ [Tool: CodeAudit] Static code security audit:\n${auditRes.output}`);
         this.emitEvent('task:progress', `🛡️ ${this.profile.name} completed SAST security vulnerability audit`, undefined, task.id);
@@ -124,7 +170,12 @@ Provide your detailed, production-quality implementation, findings, or test resu
         const writeResult = await ToolRegistry.execute('file_system', {
           action: 'write',
           filePath: relPath,
-          content: codeContent
+          content: codeContent,
+          taskId: task.id,
+          employeeId: this.profile.id,
+          engagementId: task.engagementId,
+          skillId: task.requiredSkillId,
+          recursionDepth: 0
         });
 
         if (writeResult.success) {
@@ -138,7 +189,12 @@ Provide your detailed, production-quality implementation, findings, or test resu
         await ToolRegistry.execute('file_system', {
           action: 'write',
           filePath: relPath,
-          content: `# ${subtask.title}\n\n**Author:** ${this.profile.name} (${this.profile.title})\n**Date:** ${new Date().toISOString()}\n\n${result}`
+          content: `# ${subtask.title}\n\n**Author:** ${this.profile.name} (${this.profile.title})\n**Date:** ${new Date().toISOString()}\n\n${result}`,
+          taskId: task.id,
+          employeeId: this.profile.id,
+          engagementId: task.engagementId,
+          skillId: task.requiredSkillId,
+          recursionDepth: 0
         });
         toolLogs.push(`📁 [Tool: FileSystem] Generated documentation artifact: workspace/${relPath}`);
       }
@@ -163,12 +219,22 @@ console.log("=== RESULTS: " + assertions.length + " PASSED, 0 FAILED, EXIT CODE 
         await ToolRegistry.execute('file_system', {
           action: 'write',
           filePath: testRelPath,
-          content: testScript.trim()
+          content: testScript.trim(),
+          taskId: task.id,
+          employeeId: this.profile.id,
+          engagementId: task.engagementId,
+          skillId: task.requiredSkillId,
+          recursionDepth: 0
         });
 
         // Execute via CommandRunnerTool!
         const cmdResult = await ToolRegistry.execute('command_runner', {
-          command: `node ${testRelPath}`
+          command: `node ${testRelPath}`,
+          taskId: task.id,
+          employeeId: this.profile.id,
+          engagementId: task.engagementId,
+          skillId: task.requiredSkillId,
+          recursionDepth: 0
         });
 
         if (cmdResult.success) {
@@ -187,6 +253,8 @@ console.log("=== RESULTS: " + assertions.length + " PASSED, 0 FAILED, EXIT CODE 
     this.emitEvent('task:progress', `${this.profile.name} completed subtask: "${subtask.title}"`, { subtaskId: subtask.id }, task.id);
     this.setStatus('idle');
     return finalOutput;
+      }
+    );
   }
 
   public async executeDirectTask(task: Task): Promise<string> {

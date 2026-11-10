@@ -79,6 +79,19 @@ const defaultSuites = [
   'tests/phaseAuditA_BUG001_api_auth.test.ts',
   'tests/phaseAuditA_BUG002_terminal_action.test.ts',
   'tests/phaseAuditA_BUG003_terminal_broadcast.test.ts',
+  'tests/phaseHermes_acp_adapter.test.ts',
+  'tests/phaseInvariant_spatial_selftest.test.ts',
+  'tests/phaseTool_guardrails.test.ts',
+  'tests/phaseEvent_storage_contracts.test.ts',
+  'tests/phaseEvent_write_gateway.test.ts',
+  'tests/phaseEvent_write_gateway_safety.test.ts',
+  'tests/phaseEvent_occ_sequencing.test.ts',
+  'tests/phaseEvent_outbox_inbox.test.ts',
+  'tests/phaseEvent_inbox_replay_safety.test.ts',
+  'tests/phaseEvent_governance_ledger.test.ts',
+  'tests/phaseEvent_backup_recovery.test.ts',
+  'tests/phaseEvent_backup_consistency.test.ts',
+  'tests/phaseEvent_stage1_all.test.ts',
   'tests/phaseM0_test_isolation.test.ts'
 ];
 

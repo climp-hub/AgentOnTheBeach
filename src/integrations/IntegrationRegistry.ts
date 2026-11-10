@@ -9,6 +9,7 @@ import {
 import { OpenCodeAdapter } from './OpenCodeAdapter';
 import { ClaudeCodeAdapter } from './ClaudeCodeAdapter';
 import { OmniRouterGatewayAdapter } from './OmniRouterGatewayAdapter';
+import { HermesACPAdapter } from './HermesACPAdapter';
 import { CredentialStore } from './CredentialStore';
 import { PersistenceConfig } from '../core/PersistenceConfig';
 
@@ -21,6 +22,7 @@ export class IntegrationRegistry {
     this.registerAdapter(new OpenCodeAdapter());
     this.registerAdapter(new ClaudeCodeAdapter());
     this.registerAdapter(new OmniRouterGatewayAdapter());
+    this.registerAdapter(new HermesACPAdapter());
     this.loadConfigs();
   }
 

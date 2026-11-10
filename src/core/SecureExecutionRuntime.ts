@@ -1,4 +1,4 @@
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -17,6 +17,7 @@ export interface ExecutionPolicy {
   taskId?: string;
   employeeId?: string;
   isAuthorizedActiveTesting?: boolean;
+  abortSignal?: AbortSignal;
 }
 
 export interface ExecutionResult {
@@ -30,6 +31,8 @@ export interface ExecutionResult {
   containerId?: string;
   artifacts: string[];
   isolated: boolean;
+  cancellationRequested?: boolean;
+  cancellationConfirmed?: boolean;
   policy: {
     networkAllowed: boolean;
     nonRootUser: string;
@@ -205,38 +208,106 @@ export class SecureExecutionRuntime {
       '/bin/sh', '-c', command
     ];
 
+    // Pre-flight cancellation check
+    if (options?.abortSignal?.aborted) {
+      return {
+        success: false,
+        exitCode: 130,
+        stdout: '',
+        stderr: 'Execution was cancelled prior to container start.',
+        output: 'Execution was cancelled prior to container start.',
+        error: 'Execution was cancelled prior to container start.',
+        durationMs: 0,
+        containerId: containerName,
+        artifacts: [],
+        isolated: true,
+        cancellationRequested: true,
+        cancellationConfirmed: true,
+        policy: {
+          networkAllowed: allowNetwork,
+          nonRootUser,
+          capabilitiesDropped: true,
+          noNewPrivileges: true,
+          readOnlyRootfs: true,
+          resourceLimits: {
+            cpu: cpuLimit,
+            memory: memoryLimit,
+            pidsLimit,
+            timeoutMs
+          }
+        }
+      };
+    }
+
     let stdout = '';
     let stderr = '';
     let exitCode = 1;
     let timedOut = false;
+    let cancelled = false;
     let oomKilled = false;
 
     try {
-      const res = spawnSync('docker', dockerArgs, {
-        timeout: timeoutMs,
-        killSignal: 'SIGKILL',
-        encoding: 'utf8'
+      const child = spawn('docker', dockerArgs, {
+        signal: options?.abortSignal
       });
 
-      if (res.error) {
-        if ((res.error as any).code === 'ETIMEDOUT') {
+      let timeoutTimer: NodeJS.Timeout | undefined;
+      const timeoutPromise = new Promise<void>((resolve) => {
+        timeoutTimer = setTimeout(() => {
           timedOut = true;
-          // Forcefully remove container if hung
+          try {
+            child.kill('SIGKILL');
+          } catch {}
           spawnSync('docker', ['rm', '-f', containerName]);
-        }
+          resolve();
+        }, timeoutMs);
+      });
+
+      const execPromise = new Promise<{ code: number | null; signal: string | null }>((resolve) => {
+        child.stdout.on('data', (chunk) => {
+          stdout += chunk.toString();
+        });
+        child.stderr.on('data', (chunk) => {
+          stderr += chunk.toString();
+        });
+        child.on('error', (err: any) => {
+          if (err.name === 'AbortError' || err.code === 'ABORT_ERR') {
+            cancelled = true;
+          }
+        });
+        child.on('close', (code, signal) => {
+          if (timeoutTimer) clearTimeout(timeoutTimer);
+          resolve({ code, signal });
+        });
+      });
+
+      await Promise.race([execPromise, timeoutPromise]);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+
+      if (options?.abortSignal?.aborted) {
+        cancelled = true;
       }
 
-      stdout = res.stdout || '';
-      stderr = res.stderr || '';
-      exitCode = res.status !== null ? res.status : (timedOut ? 124 : 1);
+      exitCode = timedOut ? 124 : cancelled ? 130 : 0;
+      // If child finished, check stderr for failure or OOM
+      if (!timedOut && !cancelled) {
+        // Retrieve status from execPromise if resolved
+        const res = await execPromise;
+        exitCode = res.code !== null ? res.code : 1;
+      }
 
       // Check for Linux Out-Of-Memory (OOM) kill or kill signal
       if (exitCode === 137 || stderr.includes('Killed') || stderr.includes('Out of memory')) {
         oomKilled = true;
       }
     } catch (err: any) {
-      stderr = err.message || 'Container execution failure';
-      exitCode = 1;
+      if (err.name === 'AbortError' || err.code === 'ABORT_ERR' || options?.abortSignal?.aborted) {
+        cancelled = true;
+        exitCode = 130;
+      } else {
+        stderr = err.message || 'Container execution failure';
+        exitCode = 1;
+      }
     } finally {
       // Safety cleanup: Ensure container is never left running
       spawnSync('docker', ['rm', '-f', containerName]);
@@ -252,6 +323,8 @@ export class SecureExecutionRuntime {
     let errorMessage: string | undefined;
     if (timedOut) {
       errorMessage = `Container execution timed out after ${timeoutMs}ms. Process terminated and container cleaned up.`;
+    } else if (cancelled) {
+      errorMessage = 'Container execution was cancelled by caller. Container cleaned up.';
     } else if (oomKilled) {
       errorMessage = `Container terminated: Resource limit exceeded (Memory limit: ${memoryLimit}, OOMKilled).`;
     } else if (exitCode !== 0) {
@@ -259,7 +332,7 @@ export class SecureExecutionRuntime {
     }
 
     return {
-      success: exitCode === 0 && !timedOut && !oomKilled,
+      success: exitCode === 0 && !timedOut && !oomKilled && !cancelled,
       exitCode,
       stdout: stdout.trim(),
       stderr: stderr.trim(),
@@ -269,6 +342,8 @@ export class SecureExecutionRuntime {
       containerId: containerName,
       artifacts: newArtifacts,
       isolated: true,
+      cancellationRequested: cancelled || Boolean(options?.abortSignal?.aborted),
+      cancellationConfirmed: cancelled || Boolean(options?.abortSignal?.aborted),
       policy: {
         networkAllowed: allowNetwork,
         nonRootUser,

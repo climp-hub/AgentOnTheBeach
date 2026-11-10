@@ -42,7 +42,8 @@ export class CommandRunnerTool implements ITool {
         maxCpu: params.maxCpu,
         maxMemory: params.maxMemory,
         pidsLimit: params.pidsLimit,
-        image: params.image
+        image: params.image,
+        abortSignal: params.abortSignal
       });
 
       return {
@@ -56,7 +57,9 @@ export class CommandRunnerTool implements ITool {
           artifacts: result.artifacts,
           isolated: result.isolated,
           policy: result.policy,
-          durationMs: result.durationMs
+          durationMs: result.durationMs,
+          cancellationRequested: result.cancellationRequested,
+          cancellationConfirmed: result.cancellationConfirmed
         }
       };
     } catch (err: any) {
