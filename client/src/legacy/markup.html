@@ -1,0 +1,2475 @@
+
+  <!-- 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Speech bubble in 3D space -->
+  <div id="speech-bubble">
+    <div id="bubble-author" style="font-weight: 700; color: var(--accent); font-size: 11px;">Agent</div>
+    <div id="bubble-text">Working on project...</div>
+  </div>
+
+  <!-- Unified Proximity Hints Dock: vertically stacks hints without collision or overlap -->
+  <div id="proximity-hints-dock" class="proximity-hints-dock">
+    <!-- Manager Ava Proximity Hint -->
+    <div id="manager-proximity-hint" class="proximity-hint" onclick="openManagerVoice()">
+      <span style="font-size: 16px;">🎙️</span>
+      <span><b>Ava Stone (Manager)</b> is nearby — Press <b>[E]</b> or click to talk</span>
+    </div>
+
+    <!-- Phase 9: Holographic Mission Control Task Board Proximity Hint -->
+    <div id="board-proximity-hint" class="proximity-hint task-board-hint" onclick="openTaskInspectorModal()">
+      <span style="font-size: 16px;">📋</span>
+      <span><b>Mission Control Task Board</b> — Press <b>[T]</b> or click to inspect tasks</span>
+    </div>
+
+    <!-- Phase 10: Meeting Room Proximity Hint -->
+    <div id="meeting-proximity-hint" class="proximity-hint meeting-room-hint" onclick="handleMeetingHintClick()">
+      <span id="meeting-hint-icon" style="font-size: 16px;">🏛️</span>
+      <span id="meeting-hint-text"><b>Executive Boardroom</b> — Press <b>[E]</b> or click to enter meeting</span>
+    </div>
+  </div>
+
+  <!-- Phase L2: First-Person Mode HUD, Crosshair & Contextual Interaction Hints -->
+  <div id="fp-crosshair" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 999; color: rgba(255, 255, 255, 0.9); font-size: 24px; font-weight: 300; line-height: 1; user-select: none; text-shadow: 0 0 6px rgba(0,0,0,0.85);">
+    +
+  </div>
+
+  <div id="fp-interaction-hud" style="display: none; position: fixed; top: 58%; left: 50%; transform: translate(-50%, 0); pointer-events: none; z-index: 999; background: rgba(15, 23, 42, 0.94); border: 1px solid #38bdf8; border-radius: 20px; padding: 6px 16px; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7); align-items: center; gap: 8px;">
+    <span style="background: #0284c7; color: #fff; border-radius: 4px; padding: 2px 7px; font-size: 11px; font-weight: 700;">E</span>
+    <span id="fp-interaction-label">Interact</span>
+  </div>
+
+  <div id="fp-exit-hud" style="display: none; position: fixed; top: 72px; right: 20px; z-index: 1000; background: rgba(15, 23, 42, 0.88); border: 1px solid var(--glass-border); border-radius: 8px; padding: 6px 12px; font-size: 12px; color: #cbd5e1; align-items: center; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); backdrop-filter: blur(8px);">
+    <span>🎮 <b>First-Person Mode</b> <span style="font-size: 11px; opacity: 0.8;">(WASD: Move • Shift: Sprint • E: Interact • Esc: Free Mouse)</span></span>
+    <button class="btn btn-glass" onclick="exitFirstPersonMode()" style="padding: 2px 8px; font-size: 11px; border-color: rgba(239, 68, 68, 0.5); color: #f87171;">✕ Exit</button>
+  </div>
+
+  <!-- Top Navigation: frame is legacy (ResizeObserver, mode CSS); contents are React: client/src/components/TopNav.tsx -->
+  <div class="top-nav" id="top-nav"></div>
+
+  <!-- React: edge drawer tabs + campus location picker (client/src/components/CampusOverlay.tsx) -->
+  <div id="react-campus-overlay" style="display: contents"></div>
+
+  <!-- Left Drawer: Agent Directory -->
+  <!-- Drawer frame stays legacy (collapse state); contents are React: client/src/components/RosterPanel.tsx -->
+  <div class="side-panel" id="agent-drawer"></div>
+
+  <!-- Right Drawer: Live Telemetry & Tasks -->
+  <!-- Drawer frame stays legacy; contents are React: client/src/components/TelemetryPanel.tsx -->
+  <div class="right-panel" id="telemetry-drawer"></div>
+
+  <!-- Bottom Camera Preset Switcher -->
+  <div class="camera-bar">
+    <button class="cam-btn active" id="cam-office-btn" onclick="setCameraView('office', this)">🏖️ Office View</button>
+    <button class="cam-btn" id="cam-overview-btn" onclick="setCameraView('overview', this)">🌴 Full Island View</button>
+    <button class="cam-btn" id="fp-toggle-btn" onclick="toggleFirstPersonMode(this)">🎮 Boss First-Person</button>
+    <button class="cam-btn" onclick="setCameraView('mission_control', this)">📋 Mission Control</button>
+    <button class="cam-btn" onclick="setCameraView('manager', this)">👔 Manager Pavilion</button>
+    <button class="cam-btn" onclick="setCameraView('engineering', this)">💻 Engineering Bay</button>
+    <button class="cam-btn" onclick="setCameraView('research', this)">🔬 Research Lounge</button>
+    <button class="cam-btn" onclick="setCameraView('qa', this)">🛡️ QA Cabana</button>
+    <button class="cam-btn" onclick="setCameraView('standup', this)">🌊 Standup Circle</button>
+    <button class="cam-btn" onclick="setCameraView('cafeteria', this)">🍹 Beach Cafeteria & Lounge</button>
+    <button class="cam-btn" onclick="setCameraView('volleyball', this)">🏐 Volleyball Court</button>
+    <button class="cam-btn" onclick="setCameraView('garage', this)">🏎️ Buggy Garage</button>
+    <button class="cam-btn" onclick="setCameraView('boardroom', this)">🏛️ Boardroom</button>
+    <button class="cam-btn" id="cps-spatial-toggle-btn" onclick="if(window.EnvironmentReconstruction) window.EnvironmentReconstruction.toggleSpatialDebug();" title="Toggle Authoritative CPS Spatial Diagnostics Overlay (F9)">🛰️ Spatial Diagnostics (F9)</button>
+    <button class="cam-btn" onclick="setCameraView('war_room', this)">🛡️ War Room</button>
+    <button class="cam-btn" onclick="setCameraView('one_on_one', this)">👔 1-on-1</button>
+    <button class="cam-btn" onclick="setCameraView('eng_room', this)">💻 Eng Room</button>
+    <button class="cam-btn" onclick="setCameraView('research_room', this)">🧪 Research</button>
+    <button class="cam-btn" onclick="setCameraView('premium_review', this)">💎 Premium Room</button>
+  </div>
+
+  <!-- Dispatch Initiative Modal -->
+  <!-- Frame stays legacy (WindowManager: Escape/backdrop/stack); contents are React: components/modals/DispatchModal.tsx -->
+  <div class="modal" id="dispatch-modal"></div>
+
+  <!-- Cybersecurity Work Intake & Scope Authorization Modal -->
+  <div class="modal" id="intake-modal">
+    <div class="modal-box" style="width: 640px; max-width: 95vw;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin: 0; font-size: 18px; color: #fff; display: flex; align-items: center; gap: 8px;">
+          <span>🎯</span> Cybersecurity Scope Intake & Authorization
+        </h2>
+        <button class="btn btn-glass" onclick="closeEngagementIntakeModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
+        Formal cybersecurity engagement entry point. All external security targets undergo automated scope validation, default to passive reconnaissance, and are routed to the designated security lead.
+      </p>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Client Organization *</label>
+          <input type="text" id="intake-client" placeholder="e.g. Apex Financial Corp" value="Apex Financial Corp">
+        </div>
+        <div class="form-group">
+          <label>Client Contact / Requester</label>
+          <input type="text" id="intake-contact" placeholder="e.g. ciso@apexfin.com" value="security@apexfin.com">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Engagement Name *</label>
+        <input type="text" id="intake-title" placeholder="e.g. Production Web & API Security Assessment" value="Production Web & API Security Assessment">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Work Type</label>
+          <select id="intake-worktype">
+            <option value="web_api_assessment" selected>Authorized Website & API Assessment</option>
+            <option value="network_security">Network Security Assessment</option>
+            <option value="application_security">Application Security Review</option>
+            <option value="source_code_review">Source-Code Review</option>
+            <option value="binary_malware_analysis">Malware / Binary Analysis</option>
+            <option value="digital_forensics">Digital Forensics Analysis</option>
+            <option value="threat_intel">Threat Intelligence Research</option>
+            <option value="security_architecture">Security Architecture Review</option>
+            <option value="internal_engineering">Internal Engineering & Automation</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Priority</label>
+          <select id="intake-priority">
+            <option value="high" selected>High Priority</option>
+            <option value="urgent">Urgent / Critical</option>
+            <option value="medium">Medium Priority</option>
+            <option value="low">Low Priority</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>In-Scope Target URLs & Hosts (one per line or comma-separated) *</label>
+        <textarea id="intake-targets" style="height: 60px;" placeholder="https://api.apexfin.com, https://portal.apexfin.com">https://api.apexfin.com
+https://portal.apexfin.com</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Explicit Exclusions / Out-of-Scope (one per line or comma-separated)</label>
+        <textarea id="intake-exclusions" style="height: 50px;" placeholder="https://billing.apexfin.com, /api/v1/delete-account">https://billing.apexfin.com</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Engagement Description & Acceptance Criteria</label>
+        <textarea id="intake-desc" style="height: 60px;">Comprehensive offensive security review focusing on authentication boundaries, parameter tampering, and API endpoint exposure within approved scope.</textarea>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
+          <input type="checkbox" id="intake-authorize-immediate" checked style="width: auto; margin: 0;">
+          <span><b>Executive Scope Authorization</b> (Authorize engagement immediately under Boss authority)</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+          <input type="checkbox" id="intake-active-testing" style="width: auto; margin: 0;">
+          <span><b>Authorize Active Security Probing</b> (Allow active HTTP probes / port scans; unchecked = passive OSINT & DNS only)</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+          <input type="checkbox" id="intake-auto-delegate" checked style="width: auto; margin: 0;">
+          <span><b>Autonomous Lead Delegation</b> (Trigger team lead to decompose tasks onto Task Board)</span>
+        </label>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn btn-glass" onclick="closeEngagementIntakeModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitEngagementIntake()">🚀 Submit & Launch Engagement</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cybersecurity Engagements Modal -->
+  <div class="modal" id="engagements-modal">
+    <div class="modal-box" style="width: 860px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 20px;">🛡️</span>
+          <div>
+            <h2 style="margin: 0; font-size: 18px; color: #fff;">Cybersecurity Engagements & Deliverables</h2>
+            <div style="font-size: 11px; color: var(--text-muted);">Authoritative client engagements, scopes, findings & reports</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-green" onclick="openEngagementIntakeModal()" style="padding: 5px 12px; font-size: 11px;">➕ New Scope Intake</button>
+          <button class="btn btn-glass" onclick="loadEngagementsList()" style="padding: 5px 10px; font-size: 11px;">🔄 Refresh</button>
+          <button class="btn btn-glass" onclick="closeEngagementsModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Filters Row -->
+      <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+        <select id="engagements-filter-status" onchange="renderFilteredEngagements()" style="padding: 6px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 11px;">
+          <option value="ALL">All Statuses</option>
+          <option value="draft">Draft (Pending Authorization)</option>
+          <option value="authorized">Authorized</option>
+          <option value="in_progress">In Progress</option>
+          <option value="review">Under QA Review</option>
+          <option value="completed">Completed Deliverables</option>
+        </select>
+        <input type="text" id="engagements-search" oninput="renderFilteredEngagements()" placeholder="Search by client, target, or title..." style="flex: 1; min-width: 180px; padding: 6px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 11px;">
+      </div>
+
+      <!-- Engagements List Container -->
+      <div id="engagements-cards-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; min-height: 280px;">
+        <!-- Populated via loadEngagementsList() -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Proposals & Executive Approvals Dashboard Modal -->
+  <!-- Frame stays legacy (WindowManager); contents are React: components/modals/ProposalsModal.tsx -->
+  <div class="modal" id="proposals-modal" role="dialog" aria-modal="true" aria-labelledby="proposals-modal-title"></div>
+
+  <!-- Executive Confirmation Modal Dialog for Consequential Actions -->
+  <div class="modal" id="confirm-hire-modal" role="dialog" aria-modal="true" aria-labelledby="cfm-title" style="z-index: 120;">
+    <div class="modal-box" style="width: 500px; max-width: 92vw;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg class="lucide-icon text-warning" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+          <div>
+            <h3 id="cfm-title" style="margin: 0; font-size: 15px; color: #fff;">Confirm Personnel Onboarding</h3>
+            <div style="font-size: 10px; color: var(--text-secondary);">Executive Authorization Gate • Physical Workstation Construction</div>
+          </div>
+        </div>
+        <button class="btn-enterprise btn-ghost" onclick="closeConfirmHireModal()" aria-label="Cancel">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12px; color: #cbd5e1;">
+        <div style="background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 10px 12px;">
+          <div style="font-weight: 600; color: #fff; font-size: 13px;" id="cfm-role-title">Security Specialist</div>
+          <div style="color: var(--text-secondary); font-size: 11px; margin-top: 2px;">
+            Department: <b id="cfm-department" style="color: #c084fc;">Security Operations</b> • Seniority: <span id="cfm-seniority" style="color: #38bdf8;">SENIOR</span>
+          </div>
+        </div>
+
+        <div class="decision-consequences-box">
+          <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <div>
+            <b>Consequences of Approval:</b>
+            <ul style="margin: 4px 0 0 16px; padding: 0;">
+              <li>Procedurally builds a physical desk & computer terminal on the beach deck.</li>
+              <li>Spawns a persistent voxel character with vitals and task capacity.</li>
+              <li>Allocates LLM token quota and increases active organizational payroll by +1 headcount.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+        <button class="btn-enterprise btn-outline" onclick="closeConfirmHireModal()">Cancel</button>
+        <button class="btn-enterprise btn-primary" id="cfm-confirm-btn" onclick="executeConfirmedHire()">
+          <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Confirm Onboarding & Build Workstation
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Client Deliverable Report Modal -->
+  <div class="modal" id="deliverable-modal">
+    <div class="modal-box" style="width: 880px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">📄</span>
+          <div>
+            <h2 id="deliverable-modal-title" style="margin: 0; font-size: 17px; color: #fff;">Client Security Deliverable</h2>
+            <div id="deliverable-modal-sub" style="font-size: 11px; color: var(--accent);">deliverable.md • Formal Executive Assessment Report</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="copyDeliverableContent()" style="padding: 5px 12px; font-size: 11px;">📋 Copy Report</button>
+          <button class="btn btn-glass" onclick="recompileDeliverableReport()" style="padding: 5px 12px; font-size: 11px;">🔄 Re-compile Report</button>
+          <button class="btn btn-glass" onclick="closeDeliverableModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <div id="deliverable-content" class="deliverable-view">
+        <!-- Loaded via viewDeliverableReport(engagementId) -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace File Viewer Modal -->
+  <div class="modal" id="workspace-modal">
+    <div class="modal-box" style="width: 780px; max-width: 95%; max-height: 85vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <h2 style="margin: 0; font-size: 18px;">📁 Autonomous Workspace & Real Code Files</h2>
+        <button class="btn btn-glass" onclick="closeWorkspaceModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 240px 1fr; gap: 14px; flex: 1; min-height: 380px; overflow: hidden;">
+        <div style="background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; overflow-y: auto;" id="workspace-file-tree">
+          <div style="color: var(--text-muted); font-size: 12px;">Loading workspace files...</div>
+        </div>
+        <div style="background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; overflow: hidden;">
+          <div id="file-viewer-header" style="font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--glass-border);">Select a file to inspect</div>
+          <pre id="file-viewer-content" style="flex: 1; overflow: auto; font-family: monospace; font-size: 11px; color: #e2e8f0; white-space: pre-wrap; line-height: 1.5;">// File contents will appear here</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tiki Bar Drink Order Modal -->
+  <div class="modal" id="drink-modal">
+    <div class="modal-box" style="width: 500px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <h2 style="margin: 0; font-size: 18px;">🥥 Beachfront Tiki Bar Menu</h2>
+        <button class="btn btn-glass" onclick="closeDrinkModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
+        Treat an agent to a beachfront beverage! Drinks activate temporary personality boosts and stimulate social dialogue.
+      </p>
+      <div class="form-group">
+        <label>Recipient Employee</label>
+        <select id="drink-agent-select">
+          <!-- Populated dynamically -->
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Select Tropical Beverage</label>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;">
+          <button class="btn btn-glass drink-choice-btn active" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('beer', this)">
+            🍺 <b>Craft Cold IPA</b><br><span style="font-size: 10px; color: #fbbf24;">+25% Creative Ideation</span>
+          </button>
+          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('espresso', this)">
+            ☕ <b>Espresso Tonic</b><br><span style="font-size: 10px; color: #38bdf8;">+50% Token Velocity</span>
+          </button>
+          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('coconut', this)">
+            🥥 <b>Coconut Mocktail</b><br><span style="font-size: 10px; color: #4ade80;">+30% Calm QA Focus</span>
+          </button>
+          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('cocktail', this)">
+            🍹 <b>Sunset Punch</b><br><span style="font-size: 10px; color: #f43f5e;">Sparks Social Banter</span>
+          </button>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
+        <button class="btn btn-glass" onclick="closeDrinkModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitDrinkOrder()">Order Drink</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 3 & 8: Slack-Style Corporate Chat & Inter-Agent Communication Drawer -->
+  <div class="slack-drawer" id="slack-drawer">
+    <div class="slack-header">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 16px;">💬</span>
+        <b style="color: #fff; font-size: 13px;">Beach Slack</b>
+        <span id="active-channel-name" style="color: var(--accent); font-size: 11px; font-weight: 600;">#general</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <button class="btn btn-glass" onclick="openCollabModal()" title="Start Cross-Agent Collaboration" style="padding: 3px 8px; font-size: 10px; border-color: rgba(245,158,11,0.4); color: #f59e0b;">🤝 Collaborate</button>
+        <button class="btn btn-glass" onclick="toggleSlackDrawer()" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      </div>
+    </div>
+    <div class="slack-channels">
+      <button class="channel-tab active" onclick="switchChannel('#general', this)">#general</button>
+      <button class="channel-tab" onclick="switchChannel('#engineering', this)">#engineering</button>
+      <button class="channel-tab" onclick="switchChannel('#security', this)">#security</button>
+      <button class="channel-tab" onclick="switchChannel('#qa', this)">#qa</button>
+      <button class="channel-tab" onclick="switchChannel('#research', this)">#research</button>
+      <button class="channel-tab" onclick="switchChannel('#management', this)">#management</button>
+      <button class="channel-tab" onclick="switchChannel('#watercooler-tiki', this)">#watercooler-tiki</button>
+    </div>
+    <div class="slack-dm-bar" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: rgba(0,0,0,0.18); border-bottom: 1px solid var(--glass-border); font-size: 11px;">
+      <span style="color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase;">Direct Message:</span>
+      <select id="slack-dm-select" onchange="selectDmRecipient(this.value)" style="flex: 1; background: rgba(0,0,0,0.5); color: #cbd5e1; border: 1px solid var(--glass-border); border-radius: 4px; padding: 2px 6px; font-size: 11px; outline: none;">
+        <option value="">-- Choose Agent to DM --</option>
+      </select>
+    </div>
+    <div class="slack-messages" id="slack-messages">
+      <!-- Populated dynamically -->
+    </div>
+    <div class="slack-input-box">
+      <input type="text" id="slack-input" placeholder="Message #general as Boss Ava / User..." onkeydown="if(event.key==='Enter') sendSlackMessage()">
+      <button class="btn btn-green" onclick="sendSlackMessage()" style="padding: 6px 12px; font-size: 11px;">Send</button>
+    </div>
+  </div>
+
+  <!-- Phase 8: Cross-Agent Collaboration Modal -->
+  <div class="modal" id="collab-modal">
+    <div class="modal-box" style="width: 520px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin: 0; font-size: 18px;">🤝 Initiate Cross-Agent Collaboration</h2>
+        <button class="btn btn-glass" onclick="closeCollabModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+        Order two agents to leave their workstations and meet at the beach cabana table. They will walk across the deck, face each other, and exchange technical dialogue grounded in their personalities and real company state.
+      </p>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label>Requester Agent</label>
+          <select id="collab-requester"></select>
+        </div>
+        <div class="form-group">
+          <label>Partner Agent</label>
+          <select id="collab-target"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Discussion Topic / Architectural Reason</label>
+        <input type="text" id="collab-reason" placeholder="e.g. Distributed Redis locking PR review" value="Distributed Redis locking PR review">
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label>Channel</label>
+          <select id="collab-channel">
+            <option value="#engineering" selected>#engineering</option>
+            <option value="#security">#security</option>
+            <option value="#qa">#qa</option>
+            <option value="#research">#research</option>
+            <option value="#management">#management</option>
+            <option value="#general">#general</option>
+          </select>
+        </div>
+        <div class="form-group" style="display: flex; align-items: center; margin-top: 22px;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #fff; font-size: 12px;">
+            <input type="checkbox" id="collab-urgent" style="width: 16px; height: 16px;">
+            <span style="color: #f59e0b; font-weight: 600;">🚨 Urgent Priority</span>
+          </label>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+        <button class="btn btn-glass" onclick="closeCollabModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitCollaboration()">Start Collaboration</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase M: In-World Employee Inspector Modal -->
+  <div class="modal" id="employee-inspector-modal">
+    <div class="modal-box" style="max-width: 620px; width: 95%;">
+      <!-- Header -->
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div id="emp-insp-avatar" style="width: 48px; height: 48px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 26px;">
+            🧑‍💻
+          </div>
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <h2 id="emp-insp-name" style="margin: 0; font-size: 18px; color: #fff;">Agent Name</h2>
+              <span id="emp-insp-dept" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 600; text-transform: uppercase;">ENGINEERING</span>
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
+              <span id="emp-insp-role">Lead Engineer</span> • <span id="emp-insp-id" style="font-family: monospace; color: rgba(255,255,255,0.6);">lead-dave</span>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span id="emp-insp-status-badge" style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8;">
+            ▲ WORKING
+          </span>
+          <button class="btn btn-glass" onclick="closeEmployeeInspector()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Body / Metadata Grid -->
+      <div style="margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px;">
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Assigned AI Engine</div>
+          <div id="emp-insp-model" style="font-weight: 600; color: #fff; margin-top: 4px; font-family: monospace;">claude-3-7-sonnet</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Stamina & Mood</div>
+          <div id="emp-insp-vitals" style="font-weight: 600; color: #4ade80; margin-top: 4px;">⚡ 95% Energy • Normal</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Assigned Workstation</div>
+          <div id="emp-insp-workstation" style="font-weight: 600; color: #38bdf8; margin-top: 4px; font-family: monospace;">ws-lead-dave</div>
+          <div id="emp-insp-zone" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Engineering & Systems Lab</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Workplace Status & Posture</div>
+          <div id="emp-insp-posture" style="font-weight: 600; color: #4ade80; margin-top: 4px;">🪑 Seated at Desk</div>
+          <div id="emp-insp-activity" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Typing / Reviewing</div>
+        </div>
+      </div>
+
+      <!-- Active Task Card -->
+      <div style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Active Task Assignment
+        </div>
+        <div id="emp-insp-task-card" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px;">
+          <div id="emp-insp-task-empty" style="color: var(--text-muted); font-style: italic; font-size: 13px;">
+            No active initiative currently assigned. Specialist is available for dispatch.
+          </div>
+          <div id="emp-insp-task-content" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <div id="emp-insp-task-title" style="font-weight: 700; font-size: 14px; color: #fff;">Implement Core Feature</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                  ID: <span id="emp-insp-task-id" style="font-family: monospace;">task-12345</span> • Priority: <span id="emp-insp-task-priority" style="text-transform: uppercase; font-weight: 600;">HIGH</span>
+                </div>
+              </div>
+              <span id="emp-insp-task-status" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 600;">IN_PROGRESS</span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div style="margin-top: 10px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">
+                <span>Subtask Execution Progress</span>
+                <span id="emp-insp-task-progress-label">50%</span>
+              </div>
+              <div style="height: 6px; width: 100%; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                <div id="emp-insp-task-progress-bar" style="height: 100%; width: 50%; background: #38bdf8; border-radius: 3px; transition: width 0.3s;"></div>
+              </div>
+            </div>
+
+            <!-- Blocked Notice (conditional) -->
+            <div id="emp-insp-task-blocker-box" style="display: none; margin-top: 10px; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 6px; padding: 8px 10px; color: #fca5a5; font-size: 12px;">
+              <strong>🛑 Blocker:</strong> <span id="emp-insp-task-blocker-text">Waiting on review feedback</span>
+            </div>
+
+            <!-- Deliverable Notice (conditional) -->
+            <div id="emp-insp-task-deliverable-box" style="display: none; margin-top: 10px; background: rgba(74, 222, 128, 0.15); border: 1px solid #4ade80; border-radius: 6px; padding: 8px 10px; color: #86efac; font-size: 12px;">
+              <strong>✓ Deliverable:</strong> <span id="emp-insp-task-deliverable-text">Artifact delivered</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Authoritative CPS GPS-Style Spatial Tracking Panel -->
+      <div id="emp-insp-gps-card" style="margin-top: 14px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 12px; position: relative; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px; margin-bottom: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 16px;">🛰️</span>
+            <span style="font-weight: 700; font-size: 12px; color: #38bdf8; letter-spacing: 0.5px; text-transform: uppercase;">Campus Positioning System (CPS)</span>
+          </div>
+          <span id="emp-insp-gps-fix" style="font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 12px; background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid #4ade80;">
+            ● 3D LOCK [±0.05m]
+          </span>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">
+          <div style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;">
+            <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase;">World Coordinates (X, Y, Z)</div>
+            <div id="emp-insp-gps-coords" style="font-family: monospace; font-weight: bold; color: #fff; margin-top: 2px; font-size: 12px;">X: 0.00 | Y: 2.80 | Z: 0.00</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;">
+            <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase;">Zone & Campus Building</div>
+            <div id="emp-insp-gps-zone" style="font-weight: 600; color: #38bdf8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Main Campus Central Deck</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;">
+            <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase;">Heading & Direction</div>
+            <div id="emp-insp-gps-heading" style="font-family: monospace; font-weight: bold; color: #fbbf24; margin-top: 2px;">0° (North)</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;">
+            <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase;">Movement State</div>
+            <div id="emp-insp-gps-movement" style="font-weight: 600; color: #4ade80; margin-top: 2px;">SEATED AT WORKSTATION</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;">
+            <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase;">Active Destination</div>
+            <div id="emp-insp-gps-destination" style="font-weight: 600; color: #cbd5e1; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Assigned Workstation</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;">
+            <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase;">Distance to Target</div>
+            <div id="emp-insp-gps-distance" style="font-family: monospace; font-weight: bold; color: #a78bfa; margin-top: 2px;">0.00m (Arrived)</div>
+          </div>
+        </div>
+        <div style="margin-top: 10px; display: flex; gap: 8px;">
+          <button class="btn btn-glass" id="emp-insp-locate-btn" onclick="focusAgent(currentInspectedAgentId)" style="flex: 1; font-size: 11px; padding: 6px 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+            🎯 Locate & Focus in 3D
+          </button>
+          <button class="btn btn-glass" id="emp-insp-route-btn" onclick="toggleRouteVisualization(currentInspectedAgentId)" style="flex: 1; font-size: 11px; padding: 6px 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+            🗺️ Toggle Route Trail
+          </button>
+        </div>
+      </div>
+
+      <!-- Phase N: Detailed Vitals & Routine Dossier -->
+      <div id="emp-insp-dossier" style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Physiological Vitals & Routine
+        </div>
+        <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span id="emp-insp-mood-pill" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(74, 222, 128, 0.15); color: #4ade80; font-weight: 600;">😊 Normal</span>
+            <span id="emp-insp-pace-tag" style="font-size: 11px; color: var(--text-muted);">📈 1.0x Pace</span>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 11px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
+                <span>Energy</span>
+                <span id="emp-insp-energy-val">100%</span>
+              </div>
+              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                <div id="emp-insp-energy-bar" style="height: 100%; width: 100%; background: #4ade80; border-radius: 2px;"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
+                <span>Focus</span>
+                <span id="emp-insp-focus-val">100%</span>
+              </div>
+              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                <div id="emp-insp-focus-bar" style="height: 100%; width: 100%; background: #38bdf8; border-radius: 2px;"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
+                <span>Stress</span>
+                <span id="emp-insp-stress-val">0%</span>
+              </div>
+              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                <div id="emp-insp-stress-bar" style="height: 100%; width: 0%; background: #f87171; border-radius: 2px;"></div>
+              </div>
+            </div>
+          </div>
+          <div id="emp-insp-routine-row" style="margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+            <span id="emp-insp-routine-act">🧭 Standard Workstation Protocol</span>
+            <span id="emp-insp-routine-dest" style="color: var(--accent);">📍 Workstation</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase N: Persona & Behavioral Quirks -->
+      <div id="emp-insp-persona-card" style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Persona & Behavioral Quirks
+        </div>
+        <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span id="emp-insp-archetype" style="font-weight: 600; color: #fff;">🎭 Specialist</span>
+            <span id="emp-insp-hangout" style="font-size: 11px; color: var(--accent);">🍹 Beach Bar</span>
+          </div>
+          <div id="emp-insp-quirk" style="font-style: italic; color: #cbd5e1; margin-top: 4px; font-size: 11px;">“Focused on delivering robust systems.”</div>
+        </div>
+      </div>
+
+      <!-- Attributable Activity -->
+      <div style="margin-top: 14px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+          Attributable Operational Activity
+        </div>
+        <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px; color: #e2e8f0; max-height: 80px; overflow-y: auto;">
+          <div id="emp-insp-activity">> System ready. Standing by.</div>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--glass-border); padding-top: 12px;">
+        <button class="btn btn-glass" onclick="focusAgent(currentInspectedAgentId)" title="Focus camera on specialist workstation in 3D">🎯 Focus in 3D</button>
+        <button class="btn btn-glass" style="background: rgba(56, 189, 248, 0.2); border-color: #38bdf8; color: #38bdf8;" onclick="openAgentTerminal(currentInspectedAgentId)" title="Open live execution terminal for this employee">💻 Live Terminal</button>
+        <button id="emp-insp-view-task-btn" class="btn btn-glass" style="display: none;" onclick="viewTaskInTaskBoard()">📋 View in Task Board</button>
+        <button class="btn btn-green" onclick="closeEmployeeInspector()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 9: Holographic Company Task Board Inspector Modal -->
+  <!-- Frame stays legacy (WindowManager); contents are React: components/modals/TaskInspectorModal.tsx -->
+  <div class="modal" id="task-inspector-modal"></div>
+
+  <!-- Phase 10: Physical Meeting Room & Live Session Inspector Modal -->
+  <div class="modal" id="meeting-inspector-modal">
+    <div class="modal-box meeting-inspector-box">
+      <!-- Modal Header -->
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span id="meeting-modal-icon" style="font-size: 26px;">🏛️</span>
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <h2 id="meeting-modal-title" style="margin: 0; font-size: 18px; color: #fff;">Executive Boardroom</h2>
+              <span id="meeting-modal-status-badge" class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); font-size: 11px;">STANDBY</span>
+              <span id="meeting-boss-present-badge" class="badge" style="background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); font-size: 11px; display: none;">👑 Boss Present</span>
+            </div>
+            <div id="meeting-modal-desc" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">Room Capacity: 7 Seats | Physical 3D Meeting Space</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="toggleBossPresenceInActiveRoom()" id="meeting-boss-toggle-btn" style="font-size: 11px; padding: 5px 10px;">👑 Join as Boss</button>
+          <button class="btn btn-glass" onclick="closeMeetingModal()" style="padding: 4px 10px; font-size: 14px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Room Action / Control Strip -->
+      <div id="meeting-modal-control-bar" style="display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 8px 12px; margin-top: 10px; border: 1px solid rgba(255,255,255,0.06);">
+        <div id="meeting-modal-agenda-text" style="font-size: 12px; color: #cbd5e1; flex: 1;">
+          <b style="color: var(--accent);">Topic:</b> <span id="meeting-active-agenda">No active meeting in session. Ready for convening.</span>
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn btn-glass" onclick="openStartMeetingPrompt()" id="meeting-start-btn" style="font-size: 11px; padding: 4px 10px; color: #38bdf8;">⚡ Schedule Meeting</button>
+          <button class="btn btn-glass" onclick="quickCallWarRoomFromModal()" id="meeting-war-room-btn" style="font-size: 11px; padding: 4px 10px; color: #ef4444;">🛡️ Call War Room</button>
+          <button class="btn btn-glass" onclick="concludeActiveMeetingFromModal()" id="meeting-conclude-btn" style="font-size: 11px; padding: 4px 10px; color: #4ade80; display: none;">✅ Conclude Session</button>
+        </div>
+      </div>
+
+      <!-- Main Split Layout -->
+      <div class="meeting-inspector-layout">
+        <!-- Left: Seating & Decisions -->
+        <div class="meeting-sidebar-pane">
+          <!-- Room Seating Chart -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">🪑 Room Seats & Attendees</span>
+              <span id="meeting-attendee-count" style="font-size: 11px; color: #38bdf8;">0 Seated</span>
+            </div>
+            <div id="meeting-seats-list" style="display: flex; flex-direction: column; gap: 6px;">
+              <!-- Dynamically populated seats -->
+            </div>
+          </div>
+
+          <!-- Structured Decisions -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; flex: 1; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 12px; font-weight: 700; color: #4ade80; text-transform: uppercase;">⚖️ Structured Decisions</span>
+              <button class="btn btn-glass" onclick="openMakeDecisionPrompt()" id="meeting-add-decision-btn" style="font-size: 10px; padding: 2px 8px; display: none;">+ Issue Decision</button>
+            </div>
+            <div id="meeting-decisions-list" style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="font-size: 11px; color: var(--text-muted); font-style: italic;">No decisions recorded yet for this session.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Meeting Transcript & Boss Participation -->
+        <div style="display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0;">
+          <div class="meeting-transcript-pane" id="meeting-transcript-log">
+            <!-- Transcript entries dynamically populated -->
+          </div>
+
+          <!-- Boss Participation Console -->
+          <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid var(--glass-border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 11px; font-weight: 700; color: #fbbf24;">👑 Boss Executive Input</span>
+              <span style="font-size: 10px; color: var(--text-muted);">Voice & Text Directives to Room</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button class="btn btn-glass" id="meeting-mic-btn" onclick="toggleBossMeetingVoice()" title="Speak to Meeting Room via Microphone" style="padding: 6px 12px; font-size: 14px; border-color: rgba(251, 191, 36, 0.4);">🎙️</button>
+              <input type="text" id="meeting-boss-input" placeholder="Speak or type: 'What is the risk?' or 'Patch immediately and have QA validate'..." onkeydown="if(event.key==='Enter') sendBossMeetingSpeech()" style="flex: 1; background: #090d16; color: #fff; border: 1px solid var(--glass-border); border-radius: 6px; padding: 8px 12px; font-size: 12px; outline: none;">
+              <button class="btn btn-glass" onclick="sendBossMeetingSpeech()" style="background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.5); color: #fbbf24; font-size: 11px; padding: 8px 14px;">Speak</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 3: Dynamic HR Agent Hiring Modal -->
+  <div class="modal" id="hire-modal">
+    <div class="modal-box" style="width: 520px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin: 0; font-size: 18px;">➕ Recruit New Beach Agent</h2>
+        <button class="btn btn-glass" onclick="closeHireModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+        Hire a new autonomous AI agent. When recruited, a hardwood desk, swivel chair, glowing monitor, and personalized mug are procedurally built on the deck, and your new agent walks in from the boardwalk.
+      </p>
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="hire-name" placeholder="e.g. Maya Sterling" value="Maya Sterling">
+      </div>
+      <div class="form-group">
+        <label>Job Title</label>
+        <input type="text" id="hire-title" placeholder="e.g. Senior Distributed Systems Engineer" value="Senior Distributed Systems Engineer">
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Department</label>
+          <select id="hire-dept">
+            <option value="Engineering" selected>Engineering</option>
+            <option value="Research & Strategy">Research & Strategy</option>
+            <option value="Quality & Testing">Quality & Testing</option>
+            <option value="Product & Design">Product & Design</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Role Level</label>
+          <select id="hire-level">
+            <option value="WORKER" selected>Specialist Worker</option>
+            <option value="TEAM_LEAD">Department Team Lead</option>
+          </select>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Avatar Emoji</label>
+          <input type="text" id="hire-avatar" value="🚀">
+        </div>
+        <div class="form-group">
+          <label>LLM Provider & Model</label>
+          <select id="hire-provider">
+            <option value="opencode:muse-spark-1.3-contributor-free" selected>OpenCode (muse-spark free)</option>
+            <option value="opencode:fledge-alpha-free">OpenCode (fledge-alpha free)</option>
+            <option value="ollama:llama3">Ollama (llama3 local)</option>
+            <option value="openai:gpt-4o-mini">OpenAI / Compatible</option>
+            <option value="mock:mock-agent">Mock Provider (Fast)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>System Persona & Core Skills</label>
+        <textarea id="hire-prompt">You are Maya Sterling, Senior Distributed Systems Engineer. You architect rock-solid consensus algorithms and distributed caches while enjoying tropical island life.</textarea>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+        <button class="btn btn-glass" onclick="closeHireModal()">Cancel</button>
+        <button class="btn btn-green" onclick="submitHireAgent()">🔨 Hire & Build Workstation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 3: Persistent Vector Memory Bank Modal -->
+  <div class="modal" id="memory-modal">
+    <div class="modal-box" style="width: 740px; max-width: 95%; max-height: 85vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin: 0; font-size: 18px;">🧠 Persistent Vector Memory Bank</h2>
+        <button class="btn btn-glass" onclick="closeMemoryModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+        Cross-initiative persistent memory stream with vector and semantic relevance search. Stores technical milestones, PR sign-offs, and beach social memories.
+      </p>
+      <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+        <input type="text" id="memory-search-input" placeholder="Search memories (e.g. redis, tiki bar, zero defect, campfire, benchmark)..." style="flex: 1; padding: 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; color: #fff; font-size: 12px; outline: none;" onkeydown="if(event.key==='Enter') searchMemories()">
+        <button class="btn btn-glass" onclick="searchMemories()">🔍 Search</button>
+        <button class="btn btn-glass" onclick="loadAllMemories()">Refresh All</button>
+      </div>
+      <div id="memory-cards-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; min-height: 280px;">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase K: Integrations & Model Catalog Modal -->
+  <div class="modal" id="integrations-modal">
+    <div class="modal-box" style="width: 880px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">🔌</span>
+          <div>
+            <h2 style="margin: 0; font-size: 17px; color: #fff;">Integrations Hub & Model Routing</h2>
+            <div style="font-size: 11px; color: var(--accent);">CLI Adapters • Local Gateways • Cloud Providers • Normalized Model Discovery</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="loadIntegrationsData()" style="padding: 5px 12px; font-size: 11px;">🔄 Refresh</button>
+          <button class="btn btn-glass" onclick="closeIntegrationsModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
+        <!-- Phase S.0: Unified AI Provider Account Connection & Authentication Center -->
+        <div id="ai-connections-section" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 18px;">🔐</span>
+              <div>
+                <div style="font-size: 14px; font-weight: 700; color: #fff;">AI Provider Account Connections & Authentication</div>
+                <div style="font-size: 10px; color: #38bdf8;">Unified runtime authentication & model access for Google Antigravity, Claude Code, and OpenCode</div>
+              </div>
+            </div>
+            <button class="btn btn-glass" onclick="loadConnectionsData()" style="padding: 3px 8px; font-size: 10px;">↻ Sync Accounts</button>
+          </div>
+          <div id="ai-connections-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">
+            <!-- Dynamically populated via loadConnectionsData() -->
+          </div>
+        </div>
+
+        <!-- Adapter Cards Grid -->
+        <div class="integration-grid" id="integrations-cards-grid">
+          <!-- Dynamically populated via loadIntegrationsData() -->
+        </div>
+
+        <!-- Discovered Model Catalog -->
+        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div style="font-size: 13px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px;">
+              <span>🤖</span> Normalized Model Catalog (<span id="model-catalog-count">0</span> Available)
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <select id="catalog-tier-filter" onchange="filterModelCatalog()" style="background: #020617; color: #fff; border: 1px solid var(--glass-border); border-radius: 6px; padding: 4px 8px; font-size: 11px;">
+                <option value="ALL">All Tiers</option>
+                <option value="free">Free Only (Local/Zero Cost)</option>
+                <option value="premium">Premium Only (High Reasoning)</option>
+              </select>
+            </div>
+          </div>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted); text-align: left;">
+                  <th style="padding: 6px 8px;">Model</th>
+                  <th style="padding: 6px 8px;">Provider</th>
+                  <th style="padding: 6px 8px;">Tier</th>
+                  <th style="padding: 6px 8px;">Context</th>
+                  <th style="padding: 6px 8px;">Capabilities</th>
+                  <th style="padding: 6px 8px;">Pricing</th>
+                </tr>
+              </thead>
+              <tbody id="model-catalog-tbody">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- Phase S.0: Connect Provider Modal Dialog -->
+  <div class="modal" id="connect-provider-modal" style="z-index: 105;">
+    <div class="modal-box" style="width: 520px; max-width: 94vw;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span id="cpm-icon" style="font-size: 20px;">🔐</span>
+          <div>
+            <h3 id="cpm-title" style="margin: 0; font-size: 15px; color: #fff;">Connect AI Provider</h3>
+            <div id="cpm-subtitle" style="font-size: 11px; color: #38bdf8;">Configure authentication credentials</div>
+          </div>
+        </div>
+        <button class="btn btn-glass" onclick="closeConnectProviderModal()" style="padding: 4px 10px;">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px; font-size: 12px;">
+        <input type="hidden" id="cpm-provider-id" value="">
+
+        <div id="cpm-oauth-box" style="display: none; background: rgba(0,0,0,0.35); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 8px; padding: 10px;">
+          <div style="font-weight: 600; color: #fbbf24; margin-bottom: 4px;">Terminal OAuth Instructions</div>
+          <div id="cpm-oauth-instructions" style="color: #cbd5e1; font-size: 11px; line-height: 1.5; white-space: pre-line;"></div>
+        </div>
+
+        <div id="cpm-api-key-box" style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="font-weight: 600; color: #cbd5e1;" id="cpm-api-key-label">API Key / Token:</label>
+          <input type="password" id="cpm-api-key-input" placeholder="Paste credential (encrypted with AES-256-GCM)..." style="padding: 8px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 12px; outline: none;">
+          <div style="font-size: 10px; color: #94a3b8;">Credentials are stored in a protected server vault with AES-256-GCM encryption and never exposed in browser logs.</div>
+        </div>
+
+        <div id="cpm-feedback" style="display: none; padding: 8px; border-radius: 6px; font-size: 11px;"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+          <button class="btn btn-glass" onclick="closeConnectProviderModal()">Cancel</button>
+          <button class="btn btn-green" id="cpm-submit-btn" onclick="submitConnectProvider()">Connect Account</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Native AI Provider Authentication Terminal Modal -->
+  <div class="modal" id="auth-terminal-modal" style="z-index: 115;" role="dialog" aria-modal="true" aria-labelledby="atm-title">
+    <div class="modal-box" style="width: 780px; max-width: 96vw; max-height: 90vh; display: flex; flex-direction: column; background: var(--bg-card, #141416); border: 1.5px solid var(--accent, #8b5cf6); box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9); padding: 16px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1)); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span id="atm-icon" style="font-size: 22px;">⚡</span>
+          <div>
+            <h3 id="atm-title" style="margin: 0; font-size: 15px; color: var(--text-primary, #f8fafc); font-weight: 600;">Google Antigravity Sign-In</h3>
+            <div id="atm-subtitle" style="font-size: 11px; color: var(--accent, #8b5cf6); display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+              <span id="atm-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #8b5cf6); display: inline-block;"></span>
+              <span id="atm-status-text">Connecting to Google via official agy CLI</span>
+              <span id="atm-session-id" style="color: #64748b; font-family: monospace; font-size: 10px;"></span>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" id="atm-header-cancel-btn" onclick="cancelLogin()" style="padding: 4px 10px; font-size: 11px; color: #f87171; border-color: rgba(239, 68, 68, 0.35);" title="Cancel this login session">Cancel Login</button>
+          <button class="btn btn-glass" onclick="closeAuthTerminalModal()" style="padding: 4px 10px; font-size: 12px;">✕</button>
+        </div>
+      </div>
+
+      <!-- 5-Step Login Progress Stepper -->
+      <div id="atm-stepper" style="display: flex; gap: 6px; margin-bottom: 12px; background: var(--bg-deep, #0e0e11); border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 8px; padding: 6px 10px;">
+        <div class="atm-step active" id="atm-step-1" title="Initializing official CLI session">
+          <span class="atm-step-num">1</span>
+          <span class="atm-step-title">Starting auth</span>
+        </div>
+        <div class="atm-step" id="atm-step-2" title="Waiting for user browser sign-in">
+          <span class="atm-step-num">2</span>
+          <span class="atm-step-title">Waiting for Google</span>
+        </div>
+        <div class="atm-step" id="atm-step-3" title="Waiting for authorization code">
+          <span class="atm-step-num">3</span>
+          <span class="atm-step-title">Waiting for code</span>
+        </div>
+        <div class="atm-step" id="atm-step-4" title="Verifying authorization code with CLI">
+          <span class="atm-step-num">4</span>
+          <span class="atm-step-title">Verifying account</span>
+        </div>
+        <div class="atm-step" id="atm-step-5" title="Connected and verified successfully">
+          <span class="atm-step-num">5</span>
+          <span class="atm-step-title">Connected successfully</span>
+        </div>
+      </div>
+
+      <!-- Success Banner (Hidden by default, shown on Step 5) -->
+      <div id="atm-success-banner" style="display: none; background: rgba(74, 222, 128, 0.12); border: 1px solid rgba(74, 222, 128, 0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 20px; color: #4ade80;">✓</span>
+          <div>
+            <div style="font-size: 12px; font-weight: 600; color: #4ade80;">Antigravity Connected Successfully!</div>
+            <div style="font-size: 11px; color: #cbd5e1; margin-top: 1px;">Live connection probe passed and model catalog updated.</div>
+          </div>
+        </div>
+        <button class="btn btn-green" onclick="closeAuthTerminalModal()" style="font-size: 11px; padding: 5px 12px;">Done ✓</button>
+      </div>
+
+      <!-- Google Authorization URL & Code Submission Box -->
+      <div id="atm-oauth-banner" style="display: none; background: var(--accent-subtle, rgba(139, 92, 246, 0.1)); border: 1px solid var(--accent, #8b5cf6); border-radius: 8px; padding: 12px; margin-bottom: 12px; flex-direction: column; gap: 10px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 10px; overflow: hidden;">
+            <span style="font-size: 20px;">🌐</span>
+            <div style="overflow: hidden;">
+              <div style="font-size: 12px; font-weight: 600; color: var(--accent, #8b5cf6);">Google Sign-In URL Ready</div>
+              <div id="atm-oauth-url-text" style="font-size: 11px; color: #cbd5e1; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px;"></div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 6px; flex-shrink: 0;">
+            <button class="btn btn-glass" id="atm-copy-url-btn" onclick="copyAuthTerminalUrl()" style="font-size: 11px; padding: 6px 10px;" title="Copy authorization link to clipboard">Copy Authorization URL 📋</button>
+            <a id="atm-open-url-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-enterprise btn-primary" style="font-size: 11px; padding: 6px 12px; text-decoration: none; font-weight: 600;">Open Google Sign-In ↗</a>
+          </div>
+        </div>
+
+        <!-- Authorization Code Input Row -->
+        <div id="atm-code-row" style="display: flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, 0.25); padding: 8px 10px; border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.15);">
+          <span style="font-size: 11px; color: #94a3b8; white-space: nowrap; font-weight: 500;">Authorization Code:</span>
+          <input type="text" id="atm-code-input" placeholder="Paste the code from Google browser sign-in here..." style="flex: 1; background: var(--bg-deep, #0e0e11); border: 1px solid var(--border-default, #334155); border-radius: 5px; padding: 6px 10px; color: #f8fafc; font-family: monospace; font-size: 11px; outline: none;" onkeydown="if(event.key==='Enter') submitAuthCode()">
+          <button class="btn btn-enterprise btn-primary" id="atm-submit-code-btn" onclick="submitAuthCode()" style="padding: 6px 14px; font-size: 11px; font-weight: 600; white-space: nowrap;">Submit Code ⏎</button>
+          <button class="btn btn-glass" id="atm-cancel-login-btn" onclick="cancelLogin()" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239, 68, 68, 0.35); white-space: nowrap;">Cancel Login</button>
+        </div>
+      </div>
+
+      <!-- Terminal Output Display -->
+      <div id="atm-output-container" style="flex: 1; min-height: 240px; max-height: 360px; background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 12px; overflow-y: auto; font-family: 'Consolas', 'Courier New', monospace; font-size: 11.5px; line-height: 1.45; color: #f1f5f9; white-space: pre-wrap; word-break: break-all;">
+        <span style="color: #64748b;">Initializing terminal session...</span>
+      </div>
+
+      <!-- Terminal Stdin Input Bar -->
+      <div style="display: flex; gap: 8px; margin-top: 10px; align-items: center;">
+        <input type="text" id="atm-stdin-input" placeholder="Terminal input / commands..." style="flex: 1; background: #090d16; border: 1px solid #334155; border-radius: 6px; padding: 7px 12px; color: #f8fafc; font-family: monospace; font-size: 11px; outline: none;" onkeydown="if(event.key==='Enter') sendAuthTerminalInput()">
+        <button class="btn btn-glass" onclick="sendAuthTerminalInput()" style="padding: 7px 14px; font-size: 11px; font-weight: 600;">Send ⏎</button>
+      </div>
+
+      <!-- Modal Footer -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; color: #64748b;">
+        <span>Official CLI credentials are authenticated directly by Google and never stored in application files.</span>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-glass" id="atm-footer-cancel-btn" onclick="cancelLogin()">Cancel Login</button>
+          <button class="btn btn-green" onclick="completeAuthAndVerify()">Done & Verify Connection</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project SELF: Agent Terminal Modal (Windows Live Execution Console) -->
+  <div class="modal" id="agent-terminal-modal" style="z-index: 125;" role="dialog" aria-modal="true" aria-labelledby="term-win-title">
+    <div class="modal-box terminal-window-box" id="terminal-window-container">
+      <!-- Windows Title Bar -->
+      <div class="term-title-bar">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 14px;">💻</span>
+          <span id="term-win-title" style="font-weight: 600; font-size: 13px; color: #f1f5f9;">Agent Terminal — Devon Brooks (Senior Systems Engineer)</span>
+          <span id="term-win-status-badge" class="term-status-badge" style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 12px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);">● IDLE</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 2px;">
+          <button class="term-win-btn" onclick="minimizeAgentTerminal()" title="Minimize">─</button>
+          <button class="term-win-btn" onclick="toggleMaximizeAgentTerminal()" title="Maximize / Restore" id="term-btn-max">□</button>
+          <button class="term-win-btn term-win-btn-close" onclick="closeAgentTerminal()" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+
+      <!-- Global Workforce Switcher Bar (10 Employees) -->
+      <div class="term-tabs-bar" id="terminal-employee-tabs" role="tablist">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Terminal Toolbar -->
+      <div class="term-toolbar">
+        <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+          <span style="font-size: 11px; color: #64748b; margin-right: 4px; font-weight: 600;">Stream:</span>
+          <button class="term-filter-btn active" data-filter="all" onclick="setTerminalFilter('all')">All</button>
+          <button class="term-filter-btn" data-filter="stdout" onclick="setTerminalFilter('stdout')">Stdout</button>
+          <button class="term-filter-btn" data-filter="stderr" onclick="setTerminalFilter('stderr')">Stderr</button>
+          <button class="term-filter-btn" data-filter="tool" onclick="setTerminalFilter('tool')">Tools</button>
+          <button class="term-filter-btn" data-filter="system" onclick="setTerminalFilter('system')">System</button>
+          <button class="term-filter-btn" data-filter="model" onclick="setTerminalFilter('model')">Model</button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <input type="text" id="term-search-input" placeholder="🔍 Search output..." oninput="filterTerminalOutput()" style="background: #09090b; border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; padding: 4px 8px; color: #fff; font-size: 11px; width: 160px;">
+          <button class="btn btn-glass" id="term-autoscroll-toggle" onclick="toggleTerminalAutoScroll()" style="font-size: 11px; padding: 4px 8px; color: #38bdf8;" title="Auto-scroll to latest event">Auto-scroll: ON</button>
+          <button class="btn btn-glass" onclick="copyTerminalOutput()" style="font-size: 11px; padding: 4px 8px;" title="Copy displayed output to clipboard">📋 Copy</button>
+          <button class="btn btn-glass" onclick="downloadTerminalLog()" style="font-size: 11px; padding: 4px 8px;" title="Export complete execution log">💾 Download .log</button>
+          <button class="btn btn-glass" onclick="clearTerminalDisplay()" style="font-size: 11px; padding: 4px 8px;" title="Clear local screen">🧹 Clear</button>
+          <button class="btn btn-glass" onclick="focusTerminalEmployeeIn3D()" style="font-size: 11px; padding: 4px 8px; background: rgba(56, 189, 248, 0.15); border-color: #38bdf8; color: #38bdf8;" title="Focus camera on this employee in 3D office">🏝️ Focus in 3D</button>
+        </div>
+      </div>
+
+      <!-- Main Body: Screen + Context Drawer -->
+      <div style="flex: 1; display: flex; overflow: hidden; min-height: 0;">
+        <!-- Left: Console Output Screen -->
+        <div class="term-screen" id="terminal-screen" tabindex="0" role="region" aria-label="Agent live terminal execution stream">
+          <!-- Live events streamed here -->
+        </div>
+
+        <!-- Right: Execution Context Drawer -->
+        <div class="term-sidebar" id="terminal-sidebar">
+          <!-- Employee Card -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span id="term-ctx-avatar" style="font-size: 24px;">⚡</span>
+              <div>
+                <div id="term-ctx-name" style="font-weight: 700; color: #fff; font-size: 12px;">Devon Brooks</div>
+                <div id="term-ctx-role" style="color: #94a3b8; font-size: 10px;">Senior Systems Engineer</div>
+              </div>
+            </div>
+            <div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: center;">
+              <span id="term-ctx-dept" style="font-size: 10px; color: #38bdf8; text-transform: uppercase; font-weight: 600;">ENGINEERING</span>
+              <span id="term-ctx-state" style="font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(100, 116, 139, 0.2); color: #94a3b8; font-weight: 700;">IDLE</span>
+            </div>
+            <div id="term-ctx-timer-row" style="margin-top: 6px; font-size: 10px; color: #64748b; display: flex; justify-content: space-between;">
+              <span>Elapsed:</span>
+              <span id="term-ctx-elapsed" style="font-family: monospace; color: #cbd5e1;">00:00:00</span>
+            </div>
+          </div>
+
+          <!-- Active Task Section -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+            <div style="color: #64748b; font-size: 10px; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Active Task</div>
+            <div id="term-ctx-task-id" style="font-family: monospace; color: #38bdf8; font-size: 11px; font-weight: 600;">None</div>
+            <div id="term-ctx-task-title" style="color: #cbd5e1; font-size: 11px; margin-top: 2px; line-height: 1.3;">Standing by for task assignment</div>
+            <button id="term-ctx-view-task-btn" class="btn btn-glass" style="display: none; width: 100%; margin-top: 8px; font-size: 10px; padding: 4px 6px;" onclick="viewTerminalTaskInBoard()">📋 Open in Task Board</button>
+          </div>
+
+          <!-- Active Model & Provider -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+            <div style="color: #64748b; font-size: 10px; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Model Engine & Routing</div>
+            <div id="term-ctx-provider" style="color: #c084fc; font-weight: 600; font-size: 11px;">Google Antigravity</div>
+            <div id="term-ctx-model" style="font-family: monospace; color: #94a3b8; font-size: 10px; margin-top: 2px;">gemini-2.5-flash</div>
+          </div>
+
+          <!-- Sandbox Process Info -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+            <div style="color: #64748b; font-size: 10px; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Sandbox Process</div>
+            <div id="term-ctx-process" style="font-family: monospace; color: #cbd5e1; font-size: 10px; word-break: break-all;">None</div>
+            <div id="term-ctx-command" style="font-family: monospace; color: #64748b; font-size: 10px; margin-top: 4px; word-break: break-all; max-height: 48px; overflow-y: auto;"></div>
+          </div>
+
+          <!-- Generated Artifacts & Deliverables -->
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px; flex: 1; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span style="color: #64748b; font-size: 10px; text-transform: uppercase; font-weight: 700;">Deliverable Artifacts</span>
+              <span id="term-ctx-artifact-count" style="font-size: 10px; color: #4ade80; font-weight: 700;">0</span>
+            </div>
+            <div id="term-ctx-artifacts-list" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;">
+              <div style="color: #64748b; font-size: 10px;">No artifacts recorded yet</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Windows Status Bar -->
+      <div class="term-status-bar">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span id="term-status-sse" style="display: flex; align-items: center; gap: 5px;">
+            <span style="width: 7px; height: 7px; border-radius: 50%; background: #4ade80; display: inline-block;"></span>
+            <span>Live Stream Connected</span>
+          </span>
+          <span style="color: rgba(255,255,255,0.15);">|</span>
+          <span id="term-status-events">Events: 0 recorded</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span>Project SELF Live Observability</span>
+          <span style="color: rgba(255,255,255,0.15);">|</span>
+          <span>Press <strong>[T]</strong> to toggle • <strong>[Esc]</strong> to close</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase K: Usage & Budget Policy Controls Modal -->
+  <div class="modal" id="budgets-modal">
+    <div class="modal-box" style="width: 820px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">💰</span>
+          <div>
+            <h2 style="margin: 0; font-size: 17px; color: #fff;">Usage & Budget Policy Controls</h2>
+            <div style="font-size: 11px; color: #fbbf24;">Spend Caps • Per-Task Limits • Premium Room Access • Personnel Model Allocation</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-glass" onclick="loadBudgetData()" style="padding: 5px 12px; font-size: 11px;">🔄 Refresh</button>
+          <button class="btn btn-glass" onclick="closeBudgetModal()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
+        <!-- KPI Summary Bar -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Monthly Budget Cap</div>
+            <div id="budget-kpi-monthly" style="font-size: 18px; font-weight: 700; color: #38bdf8; margin-top: 2px;">$25.00</div>
+          </div>
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Per-Task Max Cap</div>
+            <div id="budget-kpi-task-cap" style="font-size: 18px; font-weight: 700; color: #a78bfa; margin-top: 2px;">$2.00</div>
+          </div>
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Spent Month-To-Date</div>
+            <div id="budget-kpi-spent" style="font-size: 18px; font-weight: 700; color: #4ade80; margin-top: 2px;">$0.00</div>
+          </div>
+          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
+            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Remaining Balance</div>
+            <div id="budget-kpi-remaining" style="font-size: 18px; font-weight: 700; color: #34d399; margin-top: 2px;">$25.00</div>
+          </div>
+        </div>
+
+        <!-- Budget Controls Configuration Box -->
+        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
+          <div style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 10px;">⚙️ Budget Policy Settings</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div class="form-group" style="margin: 0;">
+              <label>Monthly Budget Cap (USD $)</label>
+              <input type="number" step="0.50" id="budget-input-monthly" value="25.00">
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label>Per-Task Maximum Cap (USD $)</label>
+              <input type="number" step="0.10" id="budget-input-task-cap" value="2.00">
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
+              <input type="checkbox" id="budget-allow-premium" checked style="width: auto; margin: 0;">
+              <span><b>Allow Premium Models & Paid Inference</b> (When disabled, paid requests require approval and are prevented from silently falling back)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+              <input type="checkbox" id="budget-require-approval-toggle" checked style="width: auto; margin: 0;">
+              <span><b>Require Executive Boss Approval for Tasks Above Per-Task Cap</b></span>
+            </label>
+          </div>
+          <div style="display: flex; justify-content: flex-end;">
+            <button class="btn btn-green" onclick="saveBudgetConfig()" style="padding: 6px 14px;">💾 Update Budget Policy</button>
+          </div>
+        </div>
+
+        <!-- Personnel Model Allocation Section -->
+        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
+          <div style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 10px;">👥 Employee Reasoning Engine Assignment</div>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted); text-align: left;">
+                  <th style="padding: 6px 8px;">Employee</th>
+                  <th style="padding: 6px 8px;">Role & Department</th>
+                  <th style="padding: 6px 8px;">Assigned Model</th>
+                  <th style="padding: 6px 8px;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="agent-model-assignment-tbody">
+                <!-- Dynamically populated via loadBudgetData() -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Direct Voice & Executive Manager Interaction Overlay -->
+  <div class="manager-voice-modal" id="manager-voice-overlay">
+    <div class="mvo-box">
+      <!-- Header -->
+      <div class="mvo-header">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="mvo-avatar-badge">👑</div>
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: #fff;">Ava Stone</div>
+            <div style="font-size: 11px; color: var(--accent-orange);">Chief of Staff &amp; General Manager • Primary Point of Contact</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div id="mvo-status-pill" class="mvo-status-pill idle">
+            <span class="mvo-status-dot"></span>
+            <span id="mvo-status-text">READY</span>
+          </div>
+          <button class="btn btn-glass" onclick="toggleTtsMute()" id="mvo-mute-btn" title="Toggle Voice Audio">🔊</button>
+          <button class="btn btn-glass" onclick="closeManagerVoice()" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Native Mac / System Voice Configuration Row -->
+      <div class="mvo-voice-config-row">
+        <div style="display: flex; align-items: center; gap: 6px; font-size: 11px;">
+          <span>🎙️ System Voice:</span>
+          <span id="mvo-active-voice-desc" style="color: var(--accent); font-weight: 600;">Detecting Mac System Voice...</span>
+        </div>
+        <select id="mvo-voice-select" onchange="VoiceService.setVoice(this.value)" class="mvo-voice-select">
+          <option value="auto">Auto (Apple/Mac System Voice)</option>
+        </select>
+      </div>
+
+      <!-- Model Reasoning Configuration Row -->
+      <div class="mvo-voice-config-row" style="margin-top: 4px;">
+        <div style="display: flex; align-items: center; gap: 6px; font-size: 11px;">
+          <span>🤖 Reasoning Model:</span>
+          <span id="mvo-active-model-desc" style="color: #38bdf8; font-weight: 600;">Discovering live providers...</span>
+        </div>
+        <select id="mvo-model-select" onchange="changeManagerModel(this.value)" class="mvo-voice-select">
+          <option value="auto">🔄 Auto Capability Routing</option>
+          <option value="agy::gemini-3.8-flash-high">✨ Antigravity Gemini 3.8 Flash</option>
+        </select>
+      </div>
+      <!-- Conversation Thread Controls -->
+      <div class="mvo-thread-bar">
+        <span style="color: var(--text-muted); font-weight: 600;">🧵 Thread:</span>
+        <select id="mvo-session-select" onchange="switchAvaSession(this.value)" class="mvo-voice-select" style="flex:1; min-width:150px;">
+          <option value="boss-primary">Owner Executive Session</option>
+        </select>
+        <button type="button" id="mvo-new-thread-btn" class="mvo-thread-btn" onclick="createNewAvaSession()">+ New</button>
+        <button type="button" id="mvo-clear-thread-btn" class="mvo-thread-btn" onclick="clearCurrentAvaSession()">Clear</button>
+      </div>
+
+      <!-- Live Executive Telemetry Summary Bar -->
+      <div class="mvo-telemetry-bar" id="mvo-telemetry-bar">
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-agents">--</span> Agents</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-tasks">--</span> Tasks</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-engagements">--</span> Engagements</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-proposals">--</span> Proposals</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-blockers">--</span> Blockers</div>
+        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-phase">--</span> Phase</div>
+      </div>
+
+      <!-- Waveform Visualizer -->
+      <div class="mvo-waveform-container">
+        <canvas id="mvo-waveform-canvas" width="600" height="42"></canvas>
+      </div>
+
+      <!-- Transcript Box -->
+      <div class="mvo-transcript-box" id="mvo-transcript-box">
+        <div class="mvo-msg manager">
+          <div class="mvo-msg-sender">👑 Ava Stone (Executive)</div>
+          <div class="mvo-msg-body">Good day, Boss. I'm connected directly to our real-time office state and task boards. How can I assist you with company operations?</div>
+        </div>
+      </div>
+
+      <!-- Quick Prompt Chips -->
+      <div class="mvo-chips-row">
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Give me today\'s briefing.')">📋 Daily Briefing</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('What is the status of our active security engagements and findings?')">🛡️ Security Engagements</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Are there any pending proposals or hires requiring executive approval?')">⚖️ Review Proposals</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('What\'s happening today?')">⚡ Status Update</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Are there any critical issues or blocked tasks?')">🚨 Blocker Check</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Create a high priority task for Engineering: Performance benchmarking and load test')">🎯 Create Task</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Convene morning standup on the pier')">🌅 Convene Standup</button>
+        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Order a round of tropical cocktails for the team!')">🍹 Order Drinks</button>
+      </div>
+
+      <!-- Input & Mic Controls -->
+      <div class="mvo-controls-row">
+        <button id="mvo-mic-btn" class="mvo-mic-btn" onclick="toggleVoiceRecording()" title="Click to speak (Microphone)">
+          <span id="mvo-mic-icon">🎙️</span>
+        </button>
+        <div style="flex: 1; display: flex; gap: 8px; align-items: center;">
+          <input type="text" id="manager-voice-input" class="mvo-input" placeholder="Ask Ava about org status, employees, architecture, or delegate tasks..." onkeydown="if(event.key==='Enter') submitManagerInput()">
+          <button type="button" id="mvo-stop-btn" class="mvo-stop-btn" onclick="abortActiveAvaRequest()" title="Interrupt active response">⏹ Stop</button>
+          <button class="btn btn-green" onclick="submitManagerInput()" style="padding: 10px 18px; font-weight: 600;">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Centralized Settings Center Modal (Obsidian / Antigravity Inspired) -->
+  <div class="modal" id="settings-center-modal" role="dialog" aria-modal="true" aria-labelledby="settings-center-title">
+    <div class="settings-modal-box">
+      <!-- Header -->
+      <div class="settings-header">
+        <div class="settings-header-title">
+          <span style="font-size: 20px;">⚙️</span>
+          <div>
+            <h2 id="settings-center-title">Settings Center</h2>
+            <div class="settings-header-subtitle">System Preferences, AI Governance & Workspace Policies</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <kbd class="kbd-shortcut" title="Keyboard Shortcut">⌘,</kbd>
+          <button class="btn btn-glass" onclick="closeSettingsCenter()" title="Close Settings (Esc)" style="padding: 4px 10px;">✕</button>
+        </div>
+      </div>
+
+      <!-- Body: 3-Column Obsidian Layout -->
+      <div class="settings-body">
+        <!-- 1. Left Sidebar Navigation -->
+        <div class="settings-sidebar">
+          <div class="settings-sidebar-filter">
+            <input type="text" id="settings-nav-filter" class="settings-filter-input" placeholder="Filter settings..." oninput="filterSettingsCategories(this.value)">
+          </div>
+
+          <div class="settings-nav-group">
+            <div class="settings-nav-header">Preferences</div>
+            <div class="settings-nav-item active" id="tab-setting-general" onclick="selectSettingsCategory('general')">
+              <span class="settings-nav-item-icon">⚙️</span>
+              <span>General</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-appearance" onclick="selectSettingsCategory('appearance')">
+              <span class="settings-nav-item-icon">🎨</span>
+              <span>Appearance</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-workspace" onclick="selectSettingsCategory('workspace')">
+              <span class="settings-nav-item-icon">🏝️</span>
+              <span>Workspace</span>
+            </div>
+
+            <div class="settings-nav-header" style="margin-top: 8px;">AI & Workforce</div>
+            <div class="settings-nav-item" id="tab-setting-providers" onclick="selectSettingsCategory('providers')">
+              <span class="settings-nav-item-icon">🔌</span>
+              <span>AI Providers</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-models" onclick="selectSettingsCategory('models')">
+              <span class="settings-nav-item-icon">🌐</span>
+              <span>Model Routing</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-workforce" onclick="selectSettingsCategory('workforce')">
+              <span class="settings-nav-item-icon">👥</span>
+              <span>Agents & Workforce</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-voice" onclick="selectSettingsCategory('voice')">
+              <span class="settings-nav-item-icon">🎙️</span>
+              <span>Voice Interface</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-design" onclick="selectSettingsCategory('design')">
+              <span class="settings-nav-item-icon">🎨</span>
+              <span>Design Intelligence</span>
+            </div>
+
+            <div class="settings-nav-header" style="margin-top: 8px;">Platform & Governance</div>
+            <div class="settings-nav-item" id="tab-setting-security" onclick="selectSettingsCategory('security')">
+              <span class="settings-nav-item-icon">🛡️</span>
+              <span>Security & Auth</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-integrations" onclick="selectSettingsCategory('integrations')">
+              <span class="settings-nav-item-icon">⚡</span>
+              <span>Integrations Hub</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-learning" onclick="selectSettingsCategory('learning')">
+              <span class="settings-nav-item-icon">🧠</span>
+              <span>Memory & Learning</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-usage" onclick="selectSettingsCategory('usage')">
+              <span class="settings-nav-item-icon">💰</span>
+              <span>Usage & Budgets</span>
+            </div>
+            <div class="settings-nav-item" id="tab-setting-developer" onclick="selectSettingsCategory('developer')">
+              <span class="settings-nav-item-icon">🔧</span>
+              <span>Developer & Diagnostics</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Main Content Canvas -->
+        <div class="settings-main-pane" id="settings-main-pane">
+          <!-- Category 1: General -->
+          <div class="settings-section-view active" id="settings-section-general">
+            <div class="settings-section-header">
+              <h3>⚙️ General Preferences</h3>
+              <p>Configure regional localization, system clock formatting, and browser alert behavior.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Localization & Clock</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">System Timezone</div>
+                  <div class="settings-field-help">Autonomous Office standard operating timezone.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-timezone" onchange="applySettingChange('timezone', this.value)">
+                    <option value="Asia/Kolkata" selected>Asia/Kolkata (IST Standard)</option>
+                    <option value="UTC">UTC (Universal Time)</option>
+                    <option value="America/New_York">America/New_York (EST)</option>
+                    <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Time Display Format</div>
+                  <div class="settings-field-help">Clock rendering format across top navigation and logs.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-time-format" onchange="applySettingChange('timeFormat', this.value)">
+                    <option value="12h" selected>12-hour (09:00 AM)</option>
+                    <option value="24h">24-hour (09:00)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Live Telemetry Cadence</div>
+                  <div class="settings-field-help">Background polling and health synchronization interval.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-refresh" onchange="applySettingChange('autoRefreshIntervalSec', this.value)">
+                    <option value="5">5 seconds (High Frequency)</option>
+                    <option value="10" selected>10 seconds (Standard)</option>
+                    <option value="30">30 seconds (Low Bandwidth)</option>
+                    <option value="60">60 seconds (Minimal)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-title">Notifications & Signals</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Desktop Notifications</div>
+                  <div class="settings-field-help">Display system notifications for task completions and blockers.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-desktop-notif" onchange="applySettingChange('desktopNotifications', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Audio Chimes</div>
+                  <div class="settings-field-help">Play subtle chime when proposals arrive or critical alerts trigger.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-sound-alerts" checked onchange="applySettingChange('soundAlerts', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 2: Appearance -->
+          <div class="settings-section-view" id="settings-section-appearance">
+            <div class="settings-section-header">
+              <h3>🎨 Appearance & Visual Styling</h3>
+              <p>Customize dashboard theme tokens, UI density, accent colors, and animations.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Theme & Palette</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Color Theme</div>
+                  <div class="settings-field-help">Enterprise glassmorphic dark palette with optimized contrast.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-theme" onchange="applySettingChange('theme', this.value)">
+                    <option value="dark" selected>Deep Cyan Dark (Default)</option>
+                    <option value="slate">Midnight Slate</option>
+                    <option value="sunset">Warm Sunset Amber</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Interface Density</div>
+                  <div class="settings-field-help">Padding and compact scaling for navigation, lists, and drawers.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-density" onchange="applySettingChange('density', this.value)">
+                    <option value="compact">Compact (High-Density)</option>
+                    <option value="comfortable" selected>Comfortable (Balanced)</option>
+                    <option value="spacious">Spacious (Accessible)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Reduced Motion</div>
+                  <div class="settings-field-help">Disable intense 3D camera sweeps and visual pulse effects.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-reduced-motion" onchange="applySettingChange('reducedMotion', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 3: Workspace -->
+          <div class="settings-section-view" id="settings-section-workspace">
+            <div class="settings-section-header">
+              <h3>🏝️ Workspace & Audio Environment</h3>
+              <p>Configure 3D camera defaults, ocean waves soundscape, and panel states.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">3D Scene & Camera</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Default Camera View</div>
+                  <div class="settings-field-help">Initial viewport when loading or resetting the workspace.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-camera" onchange="applySettingChange('defaultCameraPreset', this.value)">
+                    <option value="office" selected>Office View (Focused)</option>
+                    <option value="overview">Full Island Overview</option>
+                    <option value="mission_control">Mission Control HUD</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Drawer State Memory</div>
+                  <div class="settings-field-help">Remember collapsed/expanded states of Roster and Stream panels.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-drawer-memory" checked onchange="applySettingChange('drawerMemory', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-title">Ocean Waves Soundscape</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Ambient Audio Volume</div>
+                  <div class="settings-field-help">Procedural synthesized ocean waves ambiance.</div>
+                </div>
+                <div class="settings-field-control" style="width: 140px;">
+                  <input type="range" id="setting-opt-volume" min="0" max="100" value="35" style="width: 100%;" oninput="applySettingChange('ambientAudioVolume', this.value / 100)">
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Autoplay Ocean Sound</div>
+                  <div class="settings-field-help">Automatically start ocean waves when user interacts with page.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-audio-autoplay" onchange="applySettingChange('ambientAudioAutoPlay', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+<!-- Category 4: AI Providers -->
+          <div class="settings-section-view" id="settings-section-providers">
+            <div class="settings-section-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <h3>🔌 AI Provider Connections</h3>
+                <p>Native CLI account connections, OAuth authentication, and execution diagnostics for Google Antigravity & Anthropic Claude Code.</p>
+              </div>
+              <button class="btn btn-glass" onclick="loadProviderConnections(true)" style="font-size: 11px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px;">
+                <span>Refresh Status</span> 🔄
+              </button>
+            </div>
+
+            <!-- Provider 1: Google Antigravity (Primary Recommended) -->
+            <div class="settings-card" id="provider-card-antigravity" style="border: 1.5px solid var(--accent, #8b5cf6); background: var(--bg-card); box-shadow: 0 4px 20px var(--accent-glow, rgba(139, 92, 246, 0.15)); margin-bottom: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 24px;">⚡</span>
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">Google Antigravity</h4>
+                      <span id="agy-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">CLI v1.4.12</span>
+                      <span class="badge" style="background: var(--accent-subtle, rgba(139, 92, 246, 0.25)); color: var(--accent, #8b5cf6); font-weight: 700; font-size: 10px; letter-spacing: 0.5px;">PRIMARY (RECOMMENDED)</span>
+                    </div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Connect your Google account through the official Antigravity CLI (`agy`).</div>
+                  </div>
+                </div>
+                <span id="agy-status-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-weight: 600; padding: 4px 10px; font-size: 11px;">CHECKING...</span>
+              </div>
+
+              <!-- Primary Sign-In Callout Banner -->
+              <div id="agy-primary-banner" style="background: var(--accent-subtle, rgba(139, 92, 246, 0.12)); border: 1px solid var(--accent, #8b5cf6); border-radius: 8px; padding: 12px 14px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 14px;">
+                <div>
+                  <div style="font-size: 13px; font-weight: 600; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                    <span>⚡ Primary AI Provider</span>
+                    <span style="font-size: 11px; color: var(--accent, #8b5cf6); font-weight: 400;">(Google Account)</span>
+                  </div>
+                  <div style="font-size: 11px; color: #cbd5e1; margin-top: 2px;">Sign in with your Google account via official Antigravity CLI to unlock real Gemini agent intelligence and autonomous task execution.</div>
+                </div>
+                <button class="btn btn-enterprise btn-primary" id="btn-agy-signin-banner" onclick="startProviderTerminal('antigravity', 'login')" style="padding: 8px 18px; font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;">
+                  <span>⚡</span> Sign in to Antigravity
+                </button>
+              </div>
+
+              <!-- Metadata Grid -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; background: var(--bg-deep); padding: 10px; border-radius: 8px; border: 1px solid var(--border-subtle); font-size: 11px;">
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
+                  <div id="agy-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Detecting CLI path...</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Authentication Status</div>
+                  <div id="agy-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Checking OAuth...</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Account Identity</div>
+                  <div id="agy-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Not signed in</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Last Connection Test</div>
+                  <div id="agy-test-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Never tested</div>
+                </div>
+              </div>
+
+              <!-- Diagnostic Banner (Dynamic) -->
+              <div id="agy-diag-box" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 6px; font-size: 11px; line-height: 1.4;"></div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
+                <button class="btn btn-glass" id="btn-agy-verify" onclick="verifyProviderConnection('antigravity')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Connection</button>
+                <button class="btn btn-glass" id="btn-agy-disconnect" onclick="disconnectProviderAccount('antigravity')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Disconnect</button>
+                <button class="btn btn-glass" id="btn-agy-reconnect" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 5px 10px;">Reconnect</button>
+                <button class="btn btn-enterprise btn-primary" id="btn-agy-signin" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 6px 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">⚡ Sign in to Antigravity</button>
+                <button class="btn btn-blue" id="btn-agy-connect" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 6px 14px; font-weight: 600;">Sign in with Google ↗</button>
+              </div>
+            </div>
+
+            <!-- Provider 2: Anthropic Claude Code (Optional Secondary) -->
+            <div class="settings-card" id="provider-card-claude" style="border: 1px solid var(--border-subtle); background: var(--bg-card); opacity: 0.88; margin-bottom: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 24px;">🧠</span>
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">Anthropic Claude Code</h4>
+                      <span id="claude-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">CLI v2.1.295</span>
+                      <span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-size: 10px;">OPTIONAL SECONDARY</span>
+                    </div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Optional secondary runtime. You can connect Claude Code or an Anthropic API Key later.</div>
+                  </div>
+                </div>
+                <span id="claude-status-badge" class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-weight: 600; padding: 4px 10px; font-size: 11px;">NOT CONNECTED — ACCOUNT REQUIRED</span>
+              </div>
+
+              <!-- Choice A Banner: Connect with Claude -->
+              <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 8px 12px; margin-top: 6px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="font-size: 11px; color: #cbd5e1;">💡 <b>Choice A:</b> Official Claude Code account authentication via browser OAuth. No API key required.</span>
+                <button class="btn btn-enterprise btn-primary" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 10px; padding: 4px 12px; white-space: nowrap; font-weight: 700;">Connect with Claude ↗</button>
+              </div>
+
+              <!-- Choice Presentation: Choice A vs Choice B -->
+              <div style="display: flex; gap: 8px; margin-top: 8px; margin-bottom: 8px; background: rgba(2, 6, 23, 0.4); padding: 4px; border-radius: 6px;">
+                <button id="claude-tab-choice-a" class="btn btn-glass active" onclick="switchClaudeAuthChoice('A')" style="flex: 1; font-size: 11px; padding: 4px 8px; text-align: center; border: 1px solid rgba(56, 189, 248, 0.4);">
+                  Choice A: Claude Code CLI Account
+                </button>
+                <button id="claude-tab-choice-b" class="btn btn-glass" onclick="switchClaudeAuthChoice('B')" style="flex: 1; font-size: 11px; padding: 4px 8px; text-align: center; border: 1px solid transparent;">
+                  Choice B: Anthropic API Key (Vault)
+                </button>
+              </div>
+
+              <!-- Metadata Grid -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(2, 6, 23, 0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 11px;">
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
+                  <div id="claude-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Detecting CLI path...</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Authentication Status</div>
+                  <div id="claude-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Checking auth...</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Account / Organization</div>
+                  <div id="claude-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Not signed in</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Last Connection Test</div>
+                  <div id="claude-test-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Never tested</div>
+                </div>
+              </div>
+
+              <!-- Diagnostic Banner (Dynamic) -->
+              <div id="claude-diag-box" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 6px; font-size: 11px; line-height: 1.4;"></div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
+                <button class="btn btn-glass" id="btn-claude-apikey" onclick="openConfigureApiKeyModal('claude_code')" style="font-size: 11px; padding: 5px 10px;" title="Store Anthropic API Key in protected CredentialVault">🔑 Configure API Key</button>
+                <button class="btn btn-glass" id="btn-claude-verify" onclick="verifyProviderConnection('claude_code')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Connection</button>
+                <button class="btn btn-glass" id="btn-claude-disconnect" onclick="disconnectProviderAccount('claude_code')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Disconnect</button>
+                <button class="btn btn-glass" id="btn-claude-reconnect" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 11px; padding: 5px 10px;">Reconnect</button>
+                <button class="btn btn-blue" id="btn-claude-connect" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 11px; padding: 5px 14px; font-weight: 600;">Connect with Claude ↗</button>
+              </div>
+            </div>
+
+            <!-- Provider 3: NousResearch Hermes Agent (Autonomous Runtime) -->
+            <div class="settings-card" id="provider-card-hermes" style="border: 1px solid var(--border-subtle); background: var(--bg-card); opacity: 0.95; margin-bottom: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 24px;">🪶</span>
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">NousResearch Hermes Agent</h4>
+                      <span id="hermes-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">ACP v1.0.0</span>
+                      <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10px;">AUTONOMOUS RUNTIME</span>
+                    </div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Autonomous open agent runtime with ACP stdio transport, self-improving skills & task trees.</div>
+                  </div>
+                </div>
+                <span id="hermes-status-badge" class="badge" style="background: rgba(74, 222, 128, 0.15); color: #4ade80; font-weight: 600; padding: 4px 10px; font-size: 11px;">READY — LOCAL ACP</span>
+              </div>
+
+              <!-- Metadata Grid -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(2, 6, 23, 0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 11px;">
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
+                  <div id="hermes-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">python3 -m acp_adapter.entry</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Transport & Protocol</div>
+                  <div id="hermes-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Agent Client Protocol (ACP) JSON-RPC 2.0</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Profile & Home</div>
+                  <div id="hermes-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Dedicated Office Profile (~/.hermes/agent-office)</div>
+                </div>
+                <div>
+                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Resource Governor</div>
+                  <div id="hermes-gov-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Active (Concurrency, Memory & CPU Limits)</div>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
+                <button class="btn btn-glass" id="btn-hermes-apikey" onclick="openConfigureApiKeyModal('hermes')" style="font-size: 11px; padding: 5px 10px;" title="Configure optional NousResearch API key">🔑 Configure API Key</button>
+                <button class="btn btn-glass" id="btn-hermes-verify" onclick="verifyProviderConnection('hermes')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Runtime</button>
+                <button class="btn btn-glass" id="btn-hermes-disconnect" onclick="disconnectProviderAccount('hermes')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Reset Credentials</button>
+              </div>
+            </div>
+
+            <!-- Additional Providers & Hub link -->
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(10, 15, 30, 0.4); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #94a3b8;">
+              <div>
+                <span>OpenCode CLI & NousResearch Hermes ACP Runtime are active.</span>
+              </div>
+              <button class="btn btn-glass" onclick="closeSettingsCenter(); openIntegrationsModal();" style="font-size: 11px; padding: 4px 8px;">Manage in Integrations Hub ↗</button>
+            </div>
+          </div>
+
+          <!-- Category 5: Model Routing -->
+          <div class="settings-section-view" id="settings-section-models">
+            <div class="settings-section-header">
+              <h3>🌐 Model Routing & Tiering</h3>
+              <p>Assign default models to executive, lead, and worker roles with failover policies.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Default Model Allocation</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Executive Manager (Ava Stone)</div>
+                  <div class="settings-field-help">The model Ava runs on. Saved on the server (shared by everyone); Reset to defaults does not change it.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-model-exec" onchange="SettingsManager.setExecModel(this.value)" aria-label="Ava's model">
+                    <option value="">Loading models…</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card" id="setting-managed-openrouter" aria-live="polite"></div>
+          </div>
+
+          <!-- Category 6: Agents & Workforce -->
+          <div class="settings-section-view" id="settings-section-workforce">
+            <div class="settings-section-header">
+              <h3>👥 Agents & Workforce Operations</h3>
+              <p>Decide what employees do between assignments and see where the workforce is right now.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Idle Behaviour</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Idle workers go chill</div>
+                  <div class="settings-field-help">Employees with no assignment head to their favourite hangout (volleyball court, tiki bar or ocean lounge) instead of standing at their desks, and come straight back when a task, meeting or blocker needs them.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-idle-chill" checked onchange="SettingsManager.setIdleChill({ enabled: this.checked })" aria-label="Idle workers go chill">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Chill after</div>
+                  <div class="settings-field-help">How long an employee stays idle at the desk before going to chill.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-idle-chill-after" onchange="SettingsManager.setIdleChill({ afterSeconds: Number(this.value) })">
+                    <option value="0">Immediately</option>
+                    <option value="10">10 seconds</option>
+                    <option value="20" selected>20 seconds</option>
+                    <option value="60">1 minute</option>
+                    <option value="120">2 minutes</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-live-row" id="settings-workforce-live">Loading live workforce status…</div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Operations</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Operating hours</div>
+                  <div class="settings-field-help">The office runs continuously; there is no night shutdown.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="settings-badge" id="settings-operating-hours">24/7</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 7: Voice Interface -->
+          <div class="settings-section-view" id="settings-section-voice">
+            <div class="settings-section-header">
+              <h3>🎙️ Voice Interface & Audio Synthesis</h3>
+              <p>How Ava sounds when she speaks and how your speech is shown while you talk.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Speech Synthesizer</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Executive Voice Persona</div>
+                  <div class="settings-field-help">Neural speech model for Ava Stone vocal briefings.</div>
+                </div>
+                <div class="settings-field-control">
+                  <select class="settings-select" id="setting-opt-voice-persona" onchange="applySettingChange('voicePersona', this.value)">
+                    <option value="ava_executive" selected>Ava Stone (Crisp Executive)</option>
+                    <option value="ava_warm">Ava Stone (Warm Collaborative)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Live Speech Transcription</div>
+                  <div class="settings-field-help">Show real-time streaming text as Boss speaks into microphone.</div>
+                </div>
+                <div class="settings-field-control">
+                  <label class="settings-switch">
+                    <input type="checkbox" id="setting-opt-voice-transcript" checked onchange="applySettingChange('liveTranscription', this.checked)">
+                    <span class="settings-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 8: Security & Auth -->
+          <div class="settings-section-view" id="settings-section-security">
+            <div class="settings-section-header">
+              <h3>🛡️ Security, Governance & Audit</h3>
+              <p>Strict controls for ScopeValidator, Executive Grants, and Docker execution isolation.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Boundary Enforcement</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">ScopeValidator Active Testing Gate</div>
+                  <div class="settings-field-help">Active tests strictly require verified Executive Engagement approval.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ENFORCED</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Independent QA Review Requirement</div>
+                  <div class="settings-field-help">Prevents authors from reviewing their own deliverables.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ENFORCED</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Docker Sandbox Command Isolation</div>
+                  <div class="settings-field-help">Development tools run in isolated ephemeral containers with no-new-privileges.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ACTIVE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 9: Integrations Hub -->
+          <div class="settings-section-view" id="settings-section-integrations">
+            <div class="settings-section-header">
+              <h3>⚡ External Integrations & Tool Bridges</h3>
+              <p>Tool bridges available to the workforce.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Connected Tool Bridges</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">REA Reverse Engineering Tools</div>
+                  <div class="settings-field-help">Native, managed, and web artifact decompilation bridge.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">AVAILABLE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 10: Memory & Learning -->
+          <div class="settings-section-view" id="settings-section-learning">
+            <div class="settings-section-header">
+              <h3>🧠 Continuous Learning & Memory</h3>
+              <p>Configure three-layer memory retention and governed self-improvement sweeps.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Continuous Learning Engine</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Scheduled Sweep Cadence</div>
+                  <div class="settings-field-help">Autonomous knowledge acquisition and proposal evaluation schedule.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa;">DAILY AT 18:00 IST</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Three-Layer Memory Retention</div>
+                  <div class="settings-field-help">Working (in-memory), Episodic (conversations), Procedural (verified skills).</div>
+                </div>
+                <div class="settings-field-control">
+                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ACTIVE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 11: Usage & Budgets -->
+          <div class="settings-section-view" id="settings-section-usage">
+            <div class="settings-section-header">
+              <h3>💰 Usage, Budgets & Spend Caps</h3>
+              <p>Financial guardrails to prevent unexpected inference and API billing.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">Spend Limits</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Monthly Spend Cap</div>
+                  <div class="settings-field-help">Hard financial ceiling for all AI inferences.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span style="font-weight: 700; color: #38bdf8;" id="settings-budget-monthly">…</span>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Per-Task Maximum Cap</div>
+                  <div class="settings-field-help">Tasks exceeding this require explicit Human Boss approval.</div>
+                </div>
+                <div class="settings-field-control">
+                  <span style="font-weight: 700; color: #a78bfa;" id="settings-budget-task">…</span>
+                </div>
+              </div>
+              <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
+                <button class="btn btn-glass" onclick="closeSettingsCenter(); openBudgetModal();" style="font-size: 11px;">Configure in Budget Modal ↗</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 12: Developer & Diagnostics -->
+          <div class="settings-section-view" id="settings-section-developer">
+            <div class="settings-section-header">
+              <h3>🔧 Developer Tools & Diagnostics</h3>
+              <p>Local browser state for this viewer.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title">System Diagnostics</div>
+              <div class="settings-field-row">
+                <div class="settings-field-info">
+                  <div class="settings-field-label">Client Cache & LocalStorage</div>
+                  <div class="settings-field-help">Reset all browser preferences without altering server records.</div>
+                </div>
+                <div class="settings-field-control">
+                  <button class="btn btn-glass" onclick="clearClientSettings()" style="font-size: 11px; color: #f87171;">Clear Client Cache</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category 13: Design Intelligence Center -->
+          <div class="settings-section-view" id="settings-section-design">
+            <div class="settings-section-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <h3 style="margin: 0;">🎨 Design Intelligence Center</h3>
+                  <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #c084fc; border: 1px solid rgba(139, 92, 246, 0.4); font-size: 10px; font-weight: 700;">UI/UX PRO MAX (OFFLINE)</span>
+                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10px;">WCAG 2.2 AA</span>
+                </div>
+                <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-muted);">
+                  Offline design intelligence querying 79+ UI styles, 192 color palettes, font pairings, and 119+ UX heuristics. Grounded in root <code>DESIGN.md</code> and vendored skills.
+                </p>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button class="btn btn-glass" onclick="openRequestDesignModal()" id="btn-request-design-task" style="color: #a78bfa; border-color: rgba(167, 139, 250, 0.4); font-size: 11px; padding: 6px 12px; display: flex; align-items: center; gap: 6px;">
+                  <span>✨</span> Request Design from Liam (Designer)
+                </button>
+              </div>
+            </div>
+
+            <!-- Search & Filter Card -->
+            <div class="settings-card" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="position: relative; flex: 1;">
+                  <input type="text" id="design-search-input" placeholder="Search 79+ styles, 192 color palettes, typography, UX rules (e.g. 'minimal', 'dark', 'sans', 'contrast')..."
+                    style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; font-size: 13px; color: var(--text-primary); outline: none;"
+                    onkeydown="if(event.key === 'Enter') executeDesignSearch();">
+                </div>
+                <button class="btn btn-primary" onclick="executeDesignSearch()" id="btn-design-search" style="padding: 10px 18px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                  <span>🔍</span> Search
+                </button>
+              </div>
+
+              <!-- Filter Pills -->
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; margin-right: 4px;">DOMAINS:</span>
+                <button class="design-filter-pill active" id="pill-design-all" onclick="setDesignDomain('all')">All Domains</button>
+                <button class="design-filter-pill" id="pill-design-styles" onclick="setDesignDomain('style')">🎨 79+ Styles</button>
+                <button class="design-filter-pill" id="pill-design-colors" onclick="setDesignDomain('color')">💧 192 Palettes</button>
+                <button class="design-filter-pill" id="pill-design-typography" onclick="setDesignDomain('typography')">🔤 Typography & Pairings</button>
+                <button class="design-filter-pill" id="pill-design-ux" onclick="setDesignDomain('ux')">✅ 119+ UX Guidelines</button>
+                <button class="design-filter-pill" id="pill-design-recommend" onclick="setDesignDomain('recommend')">⚡ Design System Generator</button>
+              </div>
+            </div>
+
+            <!-- Token & Theme Comparison Box -->
+            <div class="settings-card" id="design-token-preview-card" style="display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                  <span>📐</span> 4 Enterprise Themes & Token Invariants
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 11px; color: var(--text-muted);">Base Theme:</span>
+                  <select id="design-base-theme-select" onchange="updateDesignThemeComparison()" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); color: var(--text-primary); font-size: 11px; padding: 3px 8px; border-radius: 4px;">
+                    <option value="obsidian">Obsidian Onyx (Violet)</option>
+                    <option value="claude">Claude Warm Dark (Terracotta)</option>
+                    <option value="midnight">Midnight Monochrome (Pure Dark)</option>
+                    <option value="slate">Executive Slate (Sky Blue)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- 4 Themes Grid -->
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;" id="design-themes-grid">
+                <!-- Obsidian Card -->
+                <div style="background: #141416; border: 1px solid #27272a; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #f3f4f6; font-weight: 700; font-size: 12px;">Obsidian Onyx</span>
+                    <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa; font-size: 9px; padding: 2px 6px;">DEFAULT</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #141416; border: 1px solid #3f3f46;" title="Canvas: #141416"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #1c1d22; border: 1px solid #3f3f46;" title="Card: #1c1d22"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #8b5cf6;" title="Accent: #8b5cf6"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f3f4f6;" title="Text: #f3f4f6"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #9ca3af; line-height: 1.3;">
+                    Ultra-dark onyx surfaces with vibrant violet accents for focused cyber operations.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 14.8:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'obsidian')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+
+                <!-- Claude Card -->
+                <div style="background: #181715; border: 1px solid #2e2b26; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #f5f4ee; font-weight: 700; font-size: 12px;">Claude Warm Dark</span>
+                    <span class="badge" style="background: rgba(217, 119, 87, 0.2); color: #d97757; font-size: 9px; padding: 2px 6px;">WARM</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #181715; border: 1px solid #3d3a33;" title="Canvas: #181715"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #22201c; border: 1px solid #3d3a33;" title="Card: #22201c"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #d97757;" title="Accent: #d97757"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f5f4ee;" title="Text: #f5f4ee"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #a39e93; line-height: 1.3;">
+                    Warm charcoal surfaces with terracotta copper accents and ivory typography.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 13.9:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'claude')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+
+                <!-- Midnight Card -->
+                <div style="background: #09090b; border: 1px solid #27272a; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #fafafa; font-weight: 700; font-size: 12px;">Midnight Monochrome</span>
+                    <span class="badge" style="background: rgba(255, 255, 255, 0.15); color: #fafafa; font-size: 9px; padding: 2px 6px;">OLED</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #09090b; border: 1px solid #3f3f46;" title="Canvas: #09090b"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #18181b; border: 1px solid #3f3f46;" title="Card: #18181b"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #ffffff;" title="Accent: #ffffff"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #fafafa;" title="Text: #fafafa"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #a1a1aa; line-height: 1.3;">
+                    Deep high-contrast monochrome dark mode with pure white accents.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 18.2:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'midnight')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+
+                <!-- Slate Card -->
+                <div style="background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #f8fafc; font-weight: 700; font-size: 12px;">Executive Slate</span>
+                    <span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 9px; padding: 2px 6px;">TACTICAL</span>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #0f172a; border: 1px solid #475569;" title="Canvas: #0f172a"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #1e293b; border: 1px solid #475569;" title="Card: #1e293b"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #38bdf8;" title="Accent: #38bdf8"></div>
+                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f8fafc;" title="Text: #f8fafc"></div>
+                  </div>
+                  <div style="font-size: 10px; color: #94a3b8; line-height: 1.3;">
+                    Professional enterprise navy-slate palette with tactical sky blue highlights.
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
+                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 15.6:1 (AAA)</span>
+                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'slate')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Active Token Preview / Diff Bar -->
+              <div id="design-token-diff-panel" style="background: rgba(0,0,0,0.25); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 11px; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;">Active Token Inspection & Contrast Audit</span>
+                  <span id="design-wcag-badge" class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid #4ade80; font-size: 10px;">✓ WCAG 2.2 AA PASSED</span>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; font-size: 11px;">
+                  <div><span style="color: var(--text-muted);">Text vs Canvas:</span> <strong id="val-contrast-text-bg" style="color: #4ade80;">14.8:1 (Pass)</strong></div>
+                  <div><span style="color: var(--text-muted);">Text vs Card:</span> <strong id="val-contrast-text-card" style="color: #4ade80;">11.2:1 (Pass)</strong></div>
+                  <div><span style="color: var(--text-muted);">Primary vs Label:</span> <strong id="val-contrast-primary-label" style="color: #4ade80;">4.6:1 (Pass)</strong></div>
+                  <div><span style="color: var(--text-muted);">3D Invariants:</span> <strong style="color: #38bdf8;">Locked & Frozen</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Search Results Section -->
+            <div class="settings-card" id="design-results-card" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                  <span>🔍</span> Search Results <span id="design-results-count" style="font-size: 11px; color: var(--text-muted); font-weight: normal;">(Enter a query above)</span>
+                </div>
+                <div id="design-search-loading" style="display: none; font-size: 11px; color: #38bdf8; align-items: center; gap: 6px;">
+                  <span class="loading-spinner" style="width: 12px; height: 12px; border: 2px solid #38bdf8; border-top-color: transparent; border-radius: 50%; display: inline-block; animation: spin 1s linear infinite;"></span>
+                  <span>Searching offline database...</span>
+                </div>
+              </div>
+
+              <!-- Results Grid -->
+              <div id="design-results-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px;">
+                <div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border: 1px dashed var(--border-subtle); border-radius: 6px;">
+                  Type a keyword like <code style="color: #a78bfa; background: rgba(139, 92, 246, 0.15); padding: 2px 6px; border-radius: 4px;">minimal</code>, <code style="color: #38bdf8; background: rgba(56, 189, 248, 0.15); padding: 2px 6px; border-radius: 4px;">dark</code>, <code style="color: #4ade80; background: rgba(74, 222, 128, 0.15); padding: 2px 6px; border-radius: 4px;">contrast</code>, or click a domain pill above to inspect design intelligence.
+                </div>
+              </div>
+            </div>
+
+            <!-- Governed Proposals & Decisions Section -->
+            <div class="settings-card" id="design-governance-card" style="display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+                <div>
+                  <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                    <span>⚖️</span> Governed Design Proposals & Decision Records
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                    Strict review pipeline: Liam Rossi (Designer) proposes → Marcus Brody (QA Lead) verifies invariants → Human Boss approves.
+                  </div>
+                </div>
+                <button class="btn btn-glass" onclick="refreshDesignProposals()" style="font-size: 11px; padding: 4px 10px;">
+                  ↺ Refresh
+                </button>
+              </div>
+
+              <!-- Active Proposals List -->
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
+                  Active Design Proposals
+                </div>
+                <div id="design-proposals-list" style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">
+                    No active proposals. Request a design from Liam Rossi or submit a proposal from search results.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Approved Decisions History -->
+              <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
+                  Formal Design Decisions Log (<code>docs/DESIGN_DECISIONS.md</code>)
+                </div>
+                <div id="design-decisions-list" style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">
+                    No formal design decisions committed yet.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Right Contextual Inspector Rail -->
+        <div class="settings-context-rail">
+          <div class="settings-context-card">
+            <div class="settings-context-title" id="settings-context-title">General Preferences</div>
+            <div class="settings-context-body" id="settings-context-desc">Configure system localization, timezone handling, and browser notifications.</div>
+          </div>
+
+          <div class="settings-context-card">
+            <div class="settings-context-title">Service Health</div>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 11px;">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-muted);">WebSocket:</span>
+                <span style="font-weight: 600;" id="settings-health-ws">—</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-muted);">Runtime:</span>
+                <span style="color: #38bdf8; font-weight: 600;" id="settings-health-runtime">—</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-muted);">Timezone:</span>
+                <span style="color: #fbbf24; font-weight: 600;" id="settings-health-tz">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-context-card">
+            <div class="settings-context-title">Governance Note</div>
+            <div class="settings-context-body">
+              Client visual preferences are stored safely in browser localStorage. Security, budget, and learning policies are governed by Executive Grants.
+            </div>
+          </div>
+
+          <div class="settings-context-card">
+            <div class="settings-context-title">Keyboard Shortcuts</div>
+            <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px;">
+              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">⌘,</kbd> <span>Settings</span></div>
+              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">⌘K</kbd> <span>Command Palette</span></div>
+              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">Esc</kbd> <span>Close</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Action Bar -->
+      <div class="settings-footer">
+        <div class="settings-footer-note" id="settings-footer-note" role="status">Changes save automatically.</div>
+        <div class="settings-footer-actions">
+          <button class="btn btn-glass" onclick="resetSettingsDefaults()" style="padding: 6px 14px; font-size: 12px;">↺ Reset to defaults</button>
+          <button class="btn btn-green" onclick="saveSettingsCenter()" style="padding: 6px 16px; font-size: 12px;">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Design Intelligence: Request Design Modal -->
+  <div class="modal" id="modal-request-design" role="dialog" aria-modal="true" style="z-index: 130;">
+    <div style="width: 520px; max-width: 90vw; background: var(--bg-card, #1c1d22); border: 1px solid var(--border-subtle, #27272a); border-radius: 10px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+        <div>
+          <h3 style="margin: 0; font-size: 16px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+            <span>✨</span> Request Design Research
+          </h3>
+          <p style="margin: 3px 0 0; font-size: 11px; color: var(--text-muted);">
+            Assigns a structured research task to <strong>Liam Rossi</strong> (UI/UX & Design Systems Specialist).
+          </p>
+        </div>
+        <button class="btn btn-glass" onclick="closeRequestDesignModal()" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <label style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Design Objective / Requirement</label>
+        <textarea id="input-design-objective" placeholder="e.g. Modern high-contrast dark dashboard for cybersecurity alert telemetry with accessible orange and emerald accent indicators..."
+          style="width: 100%; box-sizing: border-box; height: 90px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; font-size: 12px; color: var(--text-primary); resize: vertical; outline: none;"></textarea>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+          <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Task Priority</label>
+          <select id="select-design-priority" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 6px 8px; font-size: 11px; color: var(--text-primary);">
+            <option value="medium" selected>Medium (Standard Workflow)</option>
+            <option value="high">High (Sprint Priority)</option>
+            <option value="urgent">Urgent (Immediate Intake)</option>
+          </select>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+          <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Assigned Lead</label>
+          <div style="font-size: 11px; color: var(--text-muted); padding: 6px 8px; background: rgba(0,0,0,0.2); border-radius: 4px; border: 1px solid var(--border-subtle);">
+            Alex Chen (Engineering Lead)
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; border-top: 1px solid var(--border-subtle); padding-top: 12px;">
+        <button class="btn btn-glass" onclick="closeRequestDesignModal()" style="font-size: 12px;">Cancel</button>
+        <button class="btn btn-primary" onclick="submitDesignTaskRequest()" style="font-size: 12px; font-weight: 600; padding: 6px 16px;">
+          🚀 Dispatch to Liam Rossi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Design Intelligence: QA Review Modal -->
+  <div class="modal" id="modal-review-design" role="dialog" aria-modal="true" style="z-index: 130;">
+    <div style="width: 520px; max-width: 90vw; background: var(--bg-card, #1c1d22); border: 1px solid var(--border-subtle, #27272a); border-radius: 10px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
+        <div>
+          <h3 style="margin: 0; font-size: 16px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+            <span>⚖️</span> Independent QA Review
+          </h3>
+          <p style="margin: 3px 0 0; font-size: 11px; color: var(--text-muted);">
+            Reviewer: <strong>Marcus Brody</strong> (QA Architect). Author Liam Rossi cannot self-review.
+          </p>
+        </div>
+        <button class="btn btn-glass" onclick="closeReviewDesignModal()" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      </div>
+
+      <input type="hidden" id="review-proposal-id">
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">QA Gate Decision</label>
+        <select id="select-review-decision" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px; font-size: 12px; color: var(--text-primary);">
+          <option value="approved_by_qa">✓ Approve Design (Meets WCAG 2.2 AA & 3D Invariants)</option>
+          <option value="rejected">✕ Reject Design (Requires Contrast or Layout Revision)</option>
+        </select>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Verification Audit Notes</label>
+        <textarea id="input-review-notes" placeholder="Enter contrast evaluation results, WCAG 2.2 AA verification notes, and layout invariant checks..."
+          style="width: 100%; box-sizing: border-box; height: 80px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; font-size: 12px; color: var(--text-primary); resize: vertical; outline: none;"></textarea>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; border-top: 1px solid var(--border-subtle); padding-top: 12px;">
+        <button class="btn btn-glass" onclick="closeReviewDesignModal()" style="font-size: 12px;">Cancel</button>
+        <button class="btn btn-green" onclick="submitDesignReview()" style="font-size: 12px; font-weight: 600; padding: 6px 16px;">
+          ⚖️ Submit QA Gate Decision
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Command Palette Modal (Linear / Raycast Inspired) -->
+  <div class="modal" id="command-palette-modal" role="dialog" aria-modal="true" aria-labelledby="cmd-palette-input">
+    <div class="cmd-palette-box">
+      <div class="cmd-input-container">
+        <span style="font-size: 16px; color: var(--color-primary);">🔍</span>
+        <input type="text" id="cmd-palette-input" class="cmd-search-input" placeholder="Type a command, page, agent, or setting... (Esc to exit)" autocomplete="off" spellcheck="false" oninput="filterCommandPalette(this.value)" onkeydown="handleCommandPaletteKeydown(event)">
+        <kbd class="kbd-shortcut" onclick="closeCommandPalette()" style="cursor: pointer;">ESC</kbd>
+      </div>
+
+      <div id="cmd-palette-results" class="cmd-palette-results">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div class="cmd-palette-footer">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> to navigate</span>
+        <span><kbd>↵</kbd> to select</span>
+        <span><kbd>esc</kbd> to dismiss</span>
+      </div>
+    </div>
+  </div>

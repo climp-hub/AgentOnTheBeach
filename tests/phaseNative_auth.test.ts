@@ -46,6 +46,7 @@ import { ProviderConnectionManager } from '../src/connection/ProviderConnectionM
 import { AuthTerminalService } from '../src/connection/AuthTerminalService';
 import { CredentialVault } from '../src/connection/CredentialVault';
 import { ModelRoutingService } from '../src/core/ModelRoutingService';
+import { readFrontendSource, frontendSourceExists, hasElementId } from './helpers/frontendSource';
 
 test('Native AI Provider Authentication & Connection Suite', async (t) => {
   // Ensure clean credential vault state before tests
@@ -334,44 +335,43 @@ test('Native AI Provider Authentication & Connection Suite', async (t) => {
   // 15. Frontend UI integration in public/index.html
   // =========================================================================
   await t.test('15. public/index.html contains enterprise provider cards, 11-state badges, and terminal modal', () => {
-    const htmlPath = path.join(process.cwd(), 'public', 'index.html');
-    const html = fs.readFileSync(htmlPath, 'utf-8');
+    const html = readFrontendSource();
 
     // Provider cards in Settings Center
-    assert.ok(html.includes('id="provider-card-antigravity"'), 'Must contain Google Antigravity card');
-    assert.ok(html.includes('id="provider-card-claude"'), 'Must contain Anthropic Claude Code card');
-    assert.ok(html.includes('id="agy-status-badge"'), 'Must contain Antigravity status badge');
-    assert.ok(html.includes('id="claude-status-badge"'), 'Must contain Claude Code status badge');
+    assert.ok(hasElementId(html, 'provider-card-antigravity'), 'Must contain Google Antigravity card');
+    assert.ok(hasElementId(html, 'provider-card-claude'), 'Must contain Anthropic Claude Code card');
+    assert.ok(hasElementId(html, 'agy-status-badge'), 'Must contain Antigravity status badge');
+    assert.ok(hasElementId(html, 'claude-status-badge'), 'Must contain Claude Code status badge');
 
     // Claude Code Option A vs Option B
-    assert.ok(html.includes('id="claude-tab-choice-a"'), 'Must contain Option A tab (CLI Login)');
-    assert.ok(html.includes('id="claude-tab-choice-b"'), 'Must contain Option B tab (API Key Vault)');
+    assert.ok(hasElementId(html, 'claude-tab-choice-a'), 'Must contain Option A tab (CLI Login)');
+    assert.ok(hasElementId(html, 'claude-tab-choice-b'), 'Must contain Option B tab (API Key Vault)');
 
     // Prioritized Google Antigravity Sign-In Controls
-    assert.ok(html.includes('id="btn-agy-signin"'), 'Must contain Sign in to Antigravity button');
-    assert.ok(html.includes('id="btn-agy-connect"'), 'Must contain Connect with Google button');
+    assert.ok(hasElementId(html, 'btn-agy-signin'), 'Must contain Sign in to Antigravity button');
+    assert.ok(hasElementId(html, 'btn-agy-connect'), 'Must contain Connect with Google button');
     assert.ok(html.includes('PRIMARY (RECOMMENDED)'), 'Antigravity must be marked as PRIMARY (RECOMMENDED)');
     assert.ok(html.includes('OPTIONAL SECONDARY'), 'Claude Code must be marked as OPTIONAL SECONDARY');
 
     // Interactive Remote Terminal Modal with 5-Step Progress & Code Input
-    assert.ok(html.includes('id="auth-terminal-modal"'), 'Must contain Authentication Terminal Modal');
-    assert.ok(html.includes('id="atm-stepper"'), 'Must contain 5-step login progress stepper');
-    assert.ok(html.includes('id="atm-step-1"'), 'Must contain Step 1: Starting authentication');
-    assert.ok(html.includes('id="atm-step-2"'), 'Must contain Step 2: Waiting for Google');
-    assert.ok(html.includes('id="atm-step-3"'), 'Must contain Step 3: Waiting for code');
-    assert.ok(html.includes('id="atm-step-4"'), 'Must contain Step 4: Verifying account');
-    assert.ok(html.includes('id="atm-step-5"'), 'Must contain Step 5: Connected successfully');
-    assert.ok(html.includes('id="atm-code-input"'), 'Must contain authorization code input field');
-    assert.ok(html.includes('id="atm-submit-code-btn"'), 'Must contain Submit Code button');
-    assert.ok(html.includes('id="atm-cancel-login-btn"'), 'Must contain Cancel Login button');
-    assert.ok(html.includes('id="atm-output-container"'), 'Must contain Terminal output container');
-    assert.ok(html.includes('id="atm-stdin-input"'), 'Must contain Terminal stdin input bar');
-    assert.ok(html.includes('id="atm-oauth-banner"'), 'Must contain Remote OAuth URL Banner');
+    assert.ok(hasElementId(html, 'auth-terminal-modal'), 'Must contain Authentication Terminal Modal');
+    assert.ok(hasElementId(html, 'atm-stepper'), 'Must contain 5-step login progress stepper');
+    assert.ok(hasElementId(html, 'atm-step-1'), 'Must contain Step 1: Starting authentication');
+    assert.ok(hasElementId(html, 'atm-step-2'), 'Must contain Step 2: Waiting for Google');
+    assert.ok(hasElementId(html, 'atm-step-3'), 'Must contain Step 3: Waiting for code');
+    assert.ok(hasElementId(html, 'atm-step-4'), 'Must contain Step 4: Verifying account');
+    assert.ok(hasElementId(html, 'atm-step-5'), 'Must contain Step 5: Connected successfully');
+    assert.ok(hasElementId(html, 'atm-code-input'), 'Must contain authorization code input field');
+    assert.ok(hasElementId(html, 'atm-submit-code-btn'), 'Must contain Submit Code button');
+    assert.ok(hasElementId(html, 'atm-cancel-login-btn'), 'Must contain Cancel Login button');
+    assert.ok(hasElementId(html, 'atm-output-container'), 'Must contain Terminal output container');
+    assert.ok(hasElementId(html, 'atm-stdin-input'), 'Must contain Terminal stdin input bar');
+    assert.ok(hasElementId(html, 'atm-oauth-banner'), 'Must contain Remote OAuth URL Banner');
     assert.ok(html.includes('copyAuthTerminalUrl'), 'Must contain Copy URL function');
     assert.ok(html.includes('killCurrentAuthTerminalSession'), 'Must contain Terminate session function');
 
     // Client controller functions
-    assert.ok(html.includes('id="badge-antigravity"'), 'Must contain top bar Antigravity badge');
+    assert.ok(hasElementId(html, 'badge-antigravity'), 'Must contain top bar Antigravity badge');
     assert.ok(html.includes('function openAntigravityAuthModal'), 'Must define openAntigravityAuthModal');
     assert.ok(html.includes('function loadProviderConnections'), 'Must define loadProviderConnections');
     assert.ok(html.includes('function startProviderTerminal'), 'Must define startProviderTerminal');

@@ -128,7 +128,8 @@ test('Phase E: 3D Environment Physics & Character Interaction Overhaul', async (
     const researchHit = colMgr.checkCollision(new THREE.Vector3(20, 2.8, -4), 0.40);
     assert.strictEqual(researchHit.hasCollision, true, 'Research Lab table must block movement');
 
-    const premiumHit = colMgr.checkCollision(new THREE.Vector3(0, 2.8, -15), 0.40);
+    // Premium Review Room table sits in the Zone E north-east quarter (moved off the entrance promenade at (0, -15))
+    const premiumHit = colMgr.checkCollision(new THREE.Vector3(9.5, 2.8, -17), 0.40);
     assert.strictEqual(premiumHit.hasCollision, true, 'Premium review table must block movement');
 
     // Tiki Counter & Task Board

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { readFrontendSource, frontendSourceExists, hasElementId } from './helpers/frontendSource';
 
 /**
  * Phase UI: Modernization & Centralized Settings Center Test Suite
@@ -16,42 +17,39 @@ import path from 'node:path';
  */
 
 test('Phase UI: Centralized Settings Center & Command Palette Architecture', async (t) => {
-  const htmlPath = path.resolve(__dirname, '../public/index.html');
-  assert.ok(fs.existsSync(htmlPath), 'public/index.html must exist');
-  const html = fs.readFileSync(htmlPath, 'utf8');
+  assert.ok(frontendSourceExists(), 'public/index.html must exist');
+  const html = readFrontendSource();
 
   // ===========================================================================
   // 1. Modernized Top Navigation & Workspace Switcher
   // ===========================================================================
-  await t.test('1. Modernized Top Nav contains Workspace Switcher, Global Search pill, and preserved buttons', () => {
-    // Workspace switcher tabs
-    assert.ok(html.includes('id="workspace-switcher"'), 'Must have workspace-switcher container');
-    assert.ok(html.includes('id="tab-ws-office"'), 'Must have Office workspace tab');
-    assert.ok(html.includes('id="tab-ws-workspace"'), 'Must have Workspace tab');
-    assert.ok(html.includes('id="tab-ws-workforce"'), 'Must have Workforce tab');
-    assert.ok(html.includes('id="tab-ws-intelligence"'), 'Must have Intelligence tab');
+  await t.test('1. Modernized Top Nav contains Global Search pill and one control per function', () => {
+    // The workspace-tab row was removed: every tab duplicated a navbar button (Tasks, Roster, Slack,
+    // Stream, Terminal, Settings) or the Office View camera preset.
+    assert.ok(!hasElementId(html, 'workspace-switcher'), 'Workspace tab row must not return (it duplicated navbar buttons)');
+    assert.ok(hasElementId(html, 'nav-terminal-btn'), 'Agent Terminal must have its own navbar button');
 
     // Global Command Palette Search Pill
-    assert.ok(html.includes('id="global-search-btn"'), 'Must have Global Search trigger button');
+    assert.ok(hasElementId(html, 'global-search-btn'), 'Must have Global Search trigger button');
     assert.ok(html.includes('openCommandPalette()'), 'Search button must trigger openCommandPalette()');
     assert.ok(html.includes('⌘K'), 'Search button must display ⌘K shortcut hint');
 
-    // Settings Center nav button
-    assert.ok(html.includes('id="settings-center-btn"'), 'Must have settings-center-btn in top nav');
-    assert.ok(html.includes('openSettingsCenter()'), 'Settings button must trigger openSettingsCenter()');
+    // Settings lives in the More menu (single entry, ⌘, shortcut)
+    assert.ok(html.includes("label: 'Settings', hint: '⌘,', run: () => callLegacy('openSettingsCenter')"), 'More menu must offer Settings (⌘,)');
+    assert.ok(/function openSettingsCenter\(/.test(html), 'openSettingsCenter() must exist');
 
     // Strict preservation of legacy controls required by earlier phases
     assert.ok(html.includes('👑 Talk to Ava'), 'Must preserve Talk to Ava button');
     assert.ok(html.includes('📋 Tasks'), 'Must preserve Tasks button');
     assert.ok(html.includes('🛡️ Engagements'), 'Must preserve Engagements button');
-    assert.ok(html.includes('id="proposals-nav-btn"'), 'Must preserve proposals-nav-btn');
-    assert.ok(html.includes('id="proposals-badge"'), 'Must preserve proposals-badge');
-    assert.ok(html.includes('id="agent-drawer-btn"'), 'Must preserve agent-drawer-btn');
-    assert.ok(html.includes('id="telemetry-drawer-btn"'), 'Must preserve telemetry-drawer-btn');
+    assert.ok(hasElementId(html, 'proposals-nav-btn'), 'Must preserve proposals-nav-btn');
+    assert.ok(hasElementId(html, 'proposals-badge'), 'Must preserve proposals-badge');
+    assert.ok(hasElementId(html, 'agent-drawer-btn'), 'Must preserve agent-drawer-btn');
+    assert.ok(hasElementId(html, 'telemetry-drawer-btn'), 'Must preserve telemetry-drawer-btn');
     assert.ok(html.includes('🚀 Dispatch'), 'Must preserve Dispatch button');
-    assert.ok(html.includes('id="more-menu-btn"'), 'Must preserve more-menu-btn');
-    assert.ok(html.includes('id="more-menu-dropdown"'), 'Must preserve more-menu-dropdown');
-    assert.ok(html.includes('id="sound-btn"'), 'Must preserve ocean sound toggle button');
+    assert.ok(hasElementId(html, 'more-menu-btn'), 'Must preserve more-menu-btn');
+    assert.ok(hasElementId(html, 'more-menu-dropdown'), 'Must preserve more-menu-dropdown');
+    assert.ok(hasElementId(html, 'sound-btn'), 'Must preserve ocean sound toggle (More menu)');
   });
 
   // ===========================================================================
@@ -59,18 +57,18 @@ test('Phase UI: Centralized Settings Center & Command Palette Architecture', asy
   // ===========================================================================
   await t.test('2. Settings Center modal implements Obsidian 3-pane architecture with 12 categories', () => {
     // Modal container
-    assert.ok(html.includes('id="settings-center-modal"'), 'Must contain settings-center-modal element');
+    assert.ok(hasElementId(html, 'settings-center-modal'), 'Must contain settings-center-modal element');
     assert.ok(html.includes('role="dialog"'), 'Settings modal must have role=dialog');
     assert.ok(html.includes('aria-modal="true"'), 'Settings modal must have aria-modal=true');
-    assert.ok(html.includes('id="settings-center-title"'), 'Must have settings-center-title');
+    assert.ok(hasElementId(html, 'settings-center-title'), 'Must have settings-center-title');
 
     // 3-Pane Layout Elements
     assert.ok(html.includes('class="settings-sidebar"'), 'Must have left navigation sidebar');
-    assert.ok(html.includes('id="settings-nav-filter"'), 'Must have search filter input in sidebar');
+    assert.ok(hasElementId(html, 'settings-nav-filter'), 'Must have search filter input in sidebar');
     assert.ok(html.includes('class="settings-main-pane"'), 'Must have central configuration canvas');
     assert.ok(html.includes('class="settings-context-rail"'), 'Must have right contextual inspector rail');
-    assert.ok(html.includes('id="settings-context-title"'), 'Must have contextual inspector title');
-    assert.ok(html.includes('id="settings-context-desc"'), 'Must have contextual inspector description');
+    assert.ok(hasElementId(html, 'settings-context-title'), 'Must have contextual inspector title');
+    assert.ok(hasElementId(html, 'settings-context-desc'), 'Must have contextual inspector description');
     assert.ok(html.includes('class="settings-footer"'), 'Must have footer action bar');
 
     // 12 Sidebar Category Nav Tabs
@@ -97,26 +95,27 @@ test('Phase UI: Centralized Settings Center & Command Palette Architecture', asy
   // ===========================================================================
   await t.test('3. Settings sections contain typed form controls and enterprise cards', () => {
     // General
-    assert.ok(html.includes('id="setting-opt-timezone"'), 'General section must have timezone selector');
-    assert.ok(html.includes('id="setting-opt-time-format"'), 'General section must have time format selector');
-    assert.ok(html.includes('id="setting-opt-refresh"'), 'General section must have telemetry refresh cadence');
-    assert.ok(html.includes('id="setting-opt-desktop-notif"'), 'General section must have desktop notification toggle');
-    assert.ok(html.includes('id="setting-opt-sound-alerts"'), 'General section must have audio chime toggle');
+    assert.ok(hasElementId(html, 'setting-opt-timezone'), 'General section must have timezone selector');
+    assert.ok(hasElementId(html, 'setting-opt-time-format'), 'General section must have time format selector');
+    assert.ok(hasElementId(html, 'setting-opt-refresh'), 'General section must have telemetry refresh cadence');
+    assert.ok(hasElementId(html, 'setting-opt-desktop-notif'), 'General section must have desktop notification toggle');
+    assert.ok(hasElementId(html, 'setting-opt-sound-alerts'), 'General section must have audio chime toggle');
 
     // Appearance
-    assert.ok(html.includes('id="setting-opt-theme"'), 'Appearance section must have theme selector');
-    assert.ok(html.includes('id="setting-opt-density"'), 'Appearance section must have density selector');
-    assert.ok(html.includes('id="setting-opt-reduced-motion"'), 'Appearance section must have reduced motion toggle');
+    assert.ok(hasElementId(html, 'setting-opt-theme'), 'Appearance section must have theme selector');
+    assert.ok(hasElementId(html, 'setting-opt-density'), 'Appearance section must have density selector');
+    assert.ok(hasElementId(html, 'setting-opt-reduced-motion'), 'Appearance section must have reduced motion toggle');
 
     // Workspace & Audio
-    assert.ok(html.includes('id="setting-opt-camera"'), 'Workspace section must have camera preset selector');
-    assert.ok(html.includes('id="setting-opt-drawer-memory"'), 'Workspace section must have drawer memory toggle');
-    assert.ok(html.includes('id="setting-opt-volume"'), 'Workspace section must have ocean volume slider');
-    assert.ok(html.includes('id="setting-opt-audio-autoplay"'), 'Workspace section must have audio autoplay toggle');
+    assert.ok(hasElementId(html, 'setting-opt-camera'), 'Workspace section must have camera preset selector');
+    assert.ok(hasElementId(html, 'setting-opt-drawer-memory'), 'Workspace section must have drawer memory toggle');
+    assert.ok(hasElementId(html, 'setting-opt-volume'), 'Workspace section must have ocean volume slider');
+    assert.ok(hasElementId(html, 'setting-opt-audio-autoplay'), 'Workspace section must have audio autoplay toggle');
 
     // Models & Security
-    assert.ok(html.includes('id="setting-opt-model-exec"'), 'Models section must have executive model selector');
-    assert.ok(html.includes('id="setting-opt-failover"'), 'Models section must have failover policy selector');
+    assert.ok(hasElementId(html, 'setting-opt-model-exec'), 'Models section must have executive model selector');
+    // The failover selector was removed: no backend implemented it (see tests/settings_contract.test.ts)
+    assert.ok(!hasElementId(html, 'setting-opt-failover'), 'Models section must not show an unimplemented failover selector');
     assert.ok(html.includes('ScopeValidator Active Testing Gate'), 'Security section must document ScopeValidator gate');
     assert.ok(html.includes('Independent QA Review Requirement'), 'Security section must document independent QA constraint');
   });
@@ -125,9 +124,9 @@ test('Phase UI: Centralized Settings Center & Command Palette Architecture', asy
   // 4. Global Command Palette (Cmd+K / Ctrl+K)
   // ===========================================================================
   await t.test('4. Global Command Palette contains search input, results container, and keyboard navigation hints', () => {
-    assert.ok(html.includes('id="command-palette-modal"'), 'Must contain command-palette-modal');
-    assert.ok(html.includes('id="cmd-palette-input"'), 'Must contain command search input');
-    assert.ok(html.includes('id="cmd-palette-results"'), 'Must contain results container');
+    assert.ok(hasElementId(html, 'command-palette-modal'), 'Must contain command-palette-modal');
+    assert.ok(hasElementId(html, 'cmd-palette-input'), 'Must contain command search input');
+    assert.ok(hasElementId(html, 'cmd-palette-results'), 'Must contain results container');
     assert.ok(html.includes('class="cmd-palette-footer"'), 'Must contain command palette keyboard footer');
     assert.ok(html.includes('to navigate'), 'Footer must contain arrow navigation hint');
     assert.ok(html.includes('to select'), 'Footer must contain enter selection hint');
@@ -138,7 +137,8 @@ test('Phase UI: Centralized Settings Center & Command Palette Architecture', asy
   // 5. JavaScript Controllers & Preference Persistence
   // ===========================================================================
   await t.test('5. JavaScript controllers expose navigation, category switching, search, and preference persistence', () => {
-    assert.ok(html.includes('function switchWorkspaceTab'), 'Must define switchWorkspaceTab');
+    // switchWorkspaceTab was removed with the duplicated workspace-tab row (see client/src/components/TopNav.tsx)
+    assert.ok(!html.includes('function switchWorkspaceTab'), 'Workspace tab controller must not return');
     assert.ok(html.includes('const SettingsManager ='), 'Must define SettingsManager controller');
     assert.ok(html.includes('function openSettingsCenter'), 'Must define openSettingsCenter wrapper');
     assert.ok(html.includes('function closeSettingsCenter'), 'Must define closeSettingsCenter wrapper');

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent on the Beach — 3D Autonomous HQ</title>
+  <script>
+    /* BUG-001: attach the per-process session token (served same-origin in a meta tag) to every
+       same-origin API request. Cross-origin requests never receive the token. */
+    (function () {
+      var meta = document.querySelector('meta[name="office-session-token"]');
+      var token = meta ? meta.getAttribute('content') : '';
+      window.__OFFICE_SESSION_TOKEN__ = token || '';
+      if (!token || !window.fetch) return;
+      var originalFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        try {
+          var url = new URL(typeof input === 'string' ? input : (input && input.url) || String(input), window.location.href);
+          if (url.origin === window.location.origin) {
+            init = Object.assign({}, init);
+            var headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+            headers.set('X-Office-Token', token);
+            init.headers = headers;
+          }
+        } catch (e) { /* fall through with the original request */ }
+        return originalFetch(input, init);
+      };
+    })();
+  </script>
+  <!-- Legacy globals the runtime expects before it boots (classic scripts, served by Express from public/) -->
+  <script src="/vendor/three.min.js"></script>
+  <script src="/vendor/OrbitControls.js"></script>
+  <script src="/voxel-characters.js"></script>
+  <script src="/environment-reconstruction.js"></script>
+  <script src="/beach-buggy.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

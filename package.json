@@ -5,11 +5,14 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "cli": "tsx src/index.ts",
-    "server": "tsx src/index.ts server",
+    "server": "npm run build:client && tsx src/index.ts server",
     "org": "tsx src/index.ts org",
     "standup": "tsx src/index.ts standup",
-    "build": "tsc",
-    "test": "tsx tests/run-all-tests.ts"
+    "build": "tsc && npm run build:client",
+    "test": "tsx tests/run-all-tests.ts",
+    "build:client": "vite build --config client/vite.config.ts",
+    "dev:client": "vite --config client/vite.config.ts",
+    "typecheck:client": "tsc -p client/tsconfig.json"
   },
   "keywords": [],
   "author": "",
@@ -24,7 +27,9 @@
     "express": "^5.2.1",
     "inquirer": "^8.2.5",
     "uuid": "^14.0.2",
-    "ws": "^8.22.0"
+    "ws": "^8.22.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -37,6 +42,10 @@
     "three": "^0.128.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.6"
   }
 }

@@ -4,11 +4,13 @@ import path from 'path';
 import os from 'os';
 import { Department, EvidenceVerdict, SubTask, Task, TaskEvidence, TaskEvidenceRecord, TaskPriority, TaskReview, TaskStatus } from './types';
 import { TaskPersistence } from './TaskPersistence';
+import { BlockedWorkforceRecovery } from './BlockedWorkforceRecovery';
 import { PersistenceConfig } from './PersistenceConfig';
 import { EvidenceValidator } from './EvidenceValidator';
 import { TrustedExecutiveAuth, ExecutiveGrant } from './TrustedExecutiveAuth';
 
 export class TaskBoard {
+  private static readonly BLOCKED_ESCALATION_WINDOW_MS = 15 * 60 * 1000;
   private tasks: Map<string, Task> = new Map();
   private bus: EventEmitter;
   private evidenceValidator: EvidenceValidator = new EvidenceValidator();
@@ -178,6 +180,7 @@ export class TaskBoard {
       if (!depCheck.satisfied) {
         task.status = 'blocked';
         task.blockReason = `Cannot transition to "${status}": blocked by prerequisites: ${depCheck.pendingTasks.map(t => t.title).join(', ')}`;
+        this.applyBlockedRecoveryMetadata(task, `Resolve prerequisites: ${depCheck.reasons.join('; ')}`);
         task.updatedAt = new Date().toISOString();
         this.persist();
 
@@ -193,8 +196,6 @@ export class TaskBoard {
       }
     }
 
-    task.status = status;
-    task.updatedAt = new Date().toISOString();
     if (status === 'completed') {
       // Phase Q & Q.2: Check for unresolved blocking reviewer findings
       const blockingReview = task.reviews.find(r => r.isReviewerClass && r.status === 'rejected' && r.isBlocking !== false);
@@ -208,6 +209,17 @@ export class TaskBoard {
         blockingReview.isBlocking = false;
         blockingReview.feedback += `\n[EXECUTIVE RISK ACCEPTED]: Formally resolved and signed off by ${verification.identityType} (${verification.principalId}) - Reason: ${verification.grant.reason} [Grant: ${verification.grant.grantId}].`;
       }
+    }
+
+    if (status !== 'blocked') this.resolveBlockedRecovery(task, status);
+    task.status = status;
+    task.updatedAt = new Date().toISOString();
+    if (status === 'blocked') {
+      task.blockReason ||= logMessage;
+      this.applyBlockedRecoveryMetadata(task, logMessage || task.blockReason || 'Lead must classify the blocker and define a recovery action.');
+    }
+    if (status === 'completed') {
+      task.executionStatus = 'completed';
       task.blockReason = undefined;
       // Phase P: Evidence verification guard - completion claim alone defaults to unproven if no evidence attached
       if (!task.evidence) {
@@ -268,14 +280,91 @@ export class TaskBoard {
     return task;
   }
 
+  private applyBlockedRecoveryMetadata(task: Task, recoveryAction: string): void {
+    const now = Date.now();
+    if (!task.blockedAt || task.escalationStatus === 'resolved') {
+      task.blockedAt = new Date(now).toISOString();
+      task.escalationDeadline = new Date(now + TaskBoard.BLOCKED_ESCALATION_WINDOW_MS).toISOString();
+      task.escalationStatus = 'pending';
+      task.escalatedAt = undefined;
+      task.escalationTrigger = undefined;
+      task.recoveryOwnerId = undefined;
+    }
+    task.recoveryOwnerId ||= task.assignedLeadId || task.assignedManagerId || task.assignedWorkerId || 'mgr-ava';
+    task.recoveryAction = recoveryAction;
+    task.executionStatus = 'blocked';
+  }
+
+  private resolveBlockedRecovery(task: Task, status: TaskStatus): void {
+    if (task.status !== 'blocked') return;
+    task.blockReason = undefined;
+    if (task.escalationStatus) task.escalationStatus = 'resolved';
+    if (task.executionStatus === 'blocked' || task.executionStatus === 'failed') {
+      task.executionStatus = status === 'in_progress' ? 'running' : undefined;
+    }
+  }
+
+  /** Escalate every overdue blocker during the normal workplace tick. */
+  public escalateOverdueBlockedTasks(nowMs: number = Date.now()): Task[] {
+    const escalated: Task[] = [];
+    const recovery = new BlockedWorkforceRecovery();
+    let tasks: Task[] | undefined;
+    let changed = false;
+    for (const task of this.tasks.values()) {
+      if (task.status !== 'blocked' || task.escalationStatus === 'escalated') continue;
+      const classification = recovery.classifyBlockedTask(task, tasks ??= this.getAllTasks());
+
+      if (!Number.isFinite(Date.parse(task.blockedAt || ''))) {
+        const lastUpdate = Date.parse(task.updatedAt) || Date.parse(task.createdAt);
+        task.blockedAt = new Date(Number.isFinite(lastUpdate) ? lastUpdate : nowMs).toISOString();
+        changed = true;
+      }
+      if (!task.recoveryOwnerId || !task.recoveryAction || !Number.isFinite(Date.parse(task.escalationDeadline || '')) || task.escalationStatus !== 'pending') {
+        const blockedAtMs = Date.parse(task.blockedAt || '');
+        task.recoveryOwnerId ||= task.assignedLeadId || task.assignedManagerId || task.assignedWorkerId || 'mgr-ava';
+        task.recoveryAction ||= classification.recommendedAction;
+        if (!Number.isFinite(Date.parse(task.escalationDeadline || ''))) {
+          task.escalationDeadline = new Date(
+            (Number.isFinite(blockedAtMs) ? blockedAtMs : nowMs) + TaskBoard.BLOCKED_ESCALATION_WINDOW_MS
+          ).toISOString();
+        }
+        task.escalationStatus = 'pending';
+        changed = true;
+      }
+
+      if (classification.escalationRequired || Date.parse(task.escalationDeadline!) <= nowMs) {
+        if (!classification.hasValidOwner) task.recoveryOwnerId = 'mgr-ava';
+        task.escalationStatus = 'escalated';
+        task.escalatedAt = new Date(nowMs).toISOString();
+        task.escalationTrigger = classification.escalationRequired ? 'immediate' : 'deadline';
+        escalated.push(task);
+        changed = true;
+      }
+    }
+
+    if (changed) this.persist();
+    if (escalated.length > 0) {
+      this.bus.emit('office_event', {
+        id: Math.random().toString(36).substring(2, 9),
+        type: 'task:blockers_escalated',
+        timestamp: new Date(nowMs).toISOString(),
+        message: `Escalated ${escalated.length} overdue blocked task(s) to their recovery owners.`,
+        data: { taskIds: escalated.map(task => task.id), owners: escalated.map(task => ({
+          taskId: task.id, ownerId: task.recoveryOwnerId
+        })) }
+      });
+    }
+    return escalated;
+  }
+
   private evaluateDownstreamTasks(completedTaskId: string): void {
     const downstream = this.getDependentTasks(completedTaskId);
     for (const dep of downstream) {
       if (dep.status === 'blocked' && dep.blockReason?.includes('prerequisites')) {
         const check = this.checkDependencies(dep.id);
         if (check.satisfied) {
+          this.resolveBlockedRecovery(dep, 'backlog');
           dep.status = 'backlog';
-          dep.blockReason = undefined;
           dep.updatedAt = new Date().toISOString();
           this.bus.emit('office_event', {
             id: Math.random().toString(36).substring(2, 9),
@@ -545,6 +634,7 @@ export class TaskBoard {
     if (review.isReviewerClass && review.status === 'rejected') {
       task.status = 'blocked';
       task.blockReason = `Blocking finding from independent reviewer ${review.reviewerName}: ${review.feedback}`;
+      this.applyBlockedRecoveryMetadata(task, task.blockReason);
     }
 
     this.persist();
@@ -556,6 +646,7 @@ export class TaskBoard {
 
     task.status = 'blocked';
     task.blockReason = reason;
+    this.applyBlockedRecoveryMetadata(task, reason);
     task.updatedAt = new Date().toISOString();
     this.persist();
 
@@ -585,6 +676,12 @@ export class TaskBoard {
     const task = this.tasks.get(id);
     if (!task) throw new Error(`Task with ID ${id} not found.`);
 
+    if (resumeStatus === 'blocked') throw new Error('An unblock must resume to a non-blocked status.');
+    const dependencies = this.checkDependencies(id);
+    if (resumeStatus !== 'backlog' && !dependencies.satisfied) {
+      throw new Error(`Unresolved prerequisites: ${dependencies.reasons.join(', ')}`);
+    }
+
     // Phase Q.1 & Q.2: Enforce that blocking reviewer findings cannot be bypassed via unblockTask without Chief Executive authorization
     const blockingReview = task.reviews.find(r => r.isReviewerClass && r.status === 'rejected' && r.isBlocking !== false);
     if (blockingReview) {
@@ -599,6 +696,7 @@ export class TaskBoard {
       blockingReview.feedback += `\n[EXECUTIVE OVERRIDE]: Unblocked and resumed by ${verification.identityType} (${verification.principalId}) - Reason: ${verification.grant.reason} [Grant: ${verification.grant.grantId}].`;
     }
 
+    this.resolveBlockedRecovery(task, resumeStatus);
     task.status = resumeStatus;
     task.blockReason = undefined;
     task.updatedAt = new Date().toISOString();

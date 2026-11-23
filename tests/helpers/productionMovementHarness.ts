@@ -9,6 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import * as THREE from 'three';
+import { readFrontendSource, frontendSourceExists } from './frontendSource';
 
 const ROOT = process.cwd();
 
@@ -57,7 +58,7 @@ export interface RoutineHarness {
 }
 
 export function loadRoutineHarness(sys: ProductionCharacterSystem = loadCharacterSystem()): RoutineHarness {
-  const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
+  const html = readFrontendSource();
   // routineDestinations is an IIFE: `const routineDestinations = (() => { ... })();`
   const destinations = extractBalanced(html, 'const routineDestinations = (() => {') + ')()';
   const handle = extractBalanced(html, 'function handleRoutineShift(agentId, routine) {');

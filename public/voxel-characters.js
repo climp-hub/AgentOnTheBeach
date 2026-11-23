@@ -1,5 +1,5 @@
 /**
- * Voxel Character System for Agent Office on the Beach
+ * Voxel Character System for Agent on the Beach
  * Phase L1 Visual Architecture
  * Polished, custom-designed block characters with explicit joint pivots,
  * deterministic appearance generation, and rich animation state machine.
@@ -57,8 +57,9 @@
   // static axis-aligned obstacles derived from scene meshes and grid A* navigation.
   // ===========================================================================
   const VERTICAL_SPEED_MPS = 3.0;   // bounded rate for level changes (deck edges have no stairs)
-  const AGENT_RADIUS = 0.3;
+  const AGENT_RADIUS = 0.35;         // Authoritative CPS collision capsule radius (0.7m diameter)
   const NAV_CELL = 0.5;
+  const SAND_COST = 3;               // A* step-cost multiplier on open sand: agents prefer boardwalks
   const NAV_BOUNDS = { minX: -46, maxX: 46, minZ: -34, maxZ: 46 };
   const MEETING_TERRACES = [
     { minX: 13, maxX: 23, minZ: -16, maxZ: -8 }, { minX: -9, maxX: -3, minZ: -14, maxZ: -8 },
@@ -66,18 +67,192 @@
     { minX: 16, maxX: 24, minZ: -8, maxZ: 0 }, { minX: -4, maxX: 4, minZ: -19, maxZ: -11 }
   ];
 
-  /** Top surface height of the walkable environment at (x, z), or null over open water. */
+  /** Top surface height of the walkable environment at (x, z), or null over open water.
+   * Project SELF: Unified Campus Physical Integrity & CPS Elevation Datum
+   * Decks Datum: y = 2.80m (Zone A, Central Deck, Mission Control, Zone E, Terraces, Walkways & Skybridges)
+   * Boardwalks & Cafeteria Datum: y = 2.50m (South Pier, Zone D, East Cafeteria, South Beach Boardwalks)
+   * Dedicated Buggy Garage Slab: y = 2.05m
+   * Island Sand Datum: y = 2.00m (Terrain r <= 45m, sloping to water at r = 55m)
+   */
   function heightAt(x, z) {
-    if (Math.abs(x) <= 16 && Math.abs(z) <= 12) return 2.8;                       // main deck
-    for (const t of MEETING_TERRACES) if (x >= t.minX && x <= t.maxX && z >= t.minZ && z <= t.maxZ) return 2.8;
-    if (Math.abs(x) <= 2 && z >= 9 && z <= 17) return 2.5;                         // pier walkway
-    if (x * x + (z - 18) * (z - 18) <= 36) return 2.5;                             // round pier
-    if (x >= 13 && x <= 29 && z >= 1 && z <= 15) return 2.5;                       // cafeteria deck
+    // 1. Zone A: Engineering & Automation Bay (Expanded Coastal Terrace 16m x 16m) & Connector
+    if (x >= -32.0 && x <= -16.0 && z >= 3.0 && z <= 19.0) return 2.8;
+    if (x >= -18.0 && x <= -14.0 && z >= 6.8 && z <= 9.2) return 2.8;
+
+    // 2. Zone B: IT & Cloud Operations Centre (Expanded 12m x 12m) & Walkway Connector
+    if (x >= -29.0 && x <= -17.0 && z >= -11.0 && z <= 1.0) return 2.8;
+    if (x >= -19.0 && x <= -17.0 && z >= -6.0 && z <= -4.0) return 2.8;
+
+    // 3. West Inter-Zone Promenade: Direct connection between Zone A (Eng Bay) and Zone B (IT Ops)
+    if (x >= -24.5 && x <= -21.5 && z >= 0.0 && z <= 4.0) return 2.8;
+
+    // 4. Zone C: Research & Threat Intelligence Lab (relocated east of the Executive Boardroom terrace;
+    //    entered from the East Flank Garden Walkway at x 23.5–26.0)
+    if (x >= 23.5 && x <= 35.5 && z >= -20.0 && z <= -8.0) return 2.8;
+
+    // 5. Northwest Coastal Skybridge: Connects Zone B (IT Ops) to Zone E (Grand Collaboration Pavilion)
+    if (x >= -21.0 && x <= -13.0 && z >= -17.0 && z <= -10.0) return 2.8;
+
+    // 6. (Removed) "Northeast Research Skybridge" x [13, 19] z [-18, -15]: it was walkable but never built
+    //    (agents walked on air) and led into the old, boardroom-overlapping Zone C footprint.
+
+    // 7. Research Lab Boardwalk (East Flank): cafeteria deck (z >= 0, y 2.5) -> Zone C entrance (z = -8).
+    //    Built in public/legacy/campus-walkways.js; flush with the research terrace to its west.
+    if (x >= 24.0 && x <= 26.4 && z >= -8.0 && z <= 0.0) return 2.8;
+
+    // 8. Mission Control Operational Command Complex & Forecourt
+    if (x >= -12.0 && x <= 12.0 && z >= -24.0 && z <= -6.0) return 2.8;
+    if (x >= -3.5 && x <= 3.5 && z >= -9.5 && z <= -5.5) return 2.8;
+
+    // 9. Zone E: Grand Collaboration Pavilion (North Oceanview Plateau Extension) & Connector
+    if (x >= -14.5 && x <= 14.5 && z >= -32.5 && z <= -14.0) return 2.8;
+    if (x >= -3.5 && x <= 3.5 && z >= -14.0 && z <= -11.5) return 2.8;
+
+    // 10. Main Central Deck & Executive Meeting Terraces
+    if (Math.abs(x) <= 16.5 && Math.abs(z) <= 12.5) return 2.8;
+    for (const t of MEETING_TERRACES) {
+      if (x >= t.minX && x <= t.maxX && z >= t.minZ && z <= t.maxZ) return 2.8;
+    }
+
+    // 11. Zone D: QA & Security Operations Pavilion (South Pier Terrace)
+    if (x >= -12.0 && x <= 12.0 && z >= 14.0 && z <= 26.0) return 2.5;
+
+    // 12. South Coast Beachfront Boardwalks
+    if (x >= -18.0 && x <= -11.0 && z >= 18.0 && z <= 22.0) return 2.5;
+    if (x >= 11.0 && x <= 16.0 && z >= 18.0 && z <= 22.0) return 2.5;
+
+    // 13. South Boardwalk Pier & Standup Circle
+    if (Math.abs(x) <= 2.5 && z >= 9.0 && z <= 17.5) {
+      // Smooth 2.8m -> 2.5m ramp transition at deck junction
+      if (z <= 12.5) return 2.8 - 0.3 * Math.max(0, (z - 11.5));
+      return 2.5;
+    }
+    if (x * x + (z - 18.0) * (z - 18.0) <= 36.0) return 2.5;
+
+    // 14. East Cafeteria & Tiki Lounge Deck
+    if (x >= 13.0 && x <= 31.0 && z >= 0.0 && z <= 21.4) {
+      // Smooth 2.8m -> 2.5m ramp transition at deck junction
+      if (x <= 14.5 && z <= 12.5) return 2.8 - 0.3 * Math.max(0, (x - 13.0) / 1.5);
+      return 2.5;
+    }
+
+    // 15. Dedicated Beach Buggy Garage & Speed Shop Depot Slab
+    if (x >= -24.0 && x <= -12.0 && z >= -30.0 && z <= -21.0) return 2.05;
+
+    // 16. Relocated Southwest Beach Volleyball Sand Court Flat
+    if (x >= -38.0 && x <= -18.0 && z >= 28.0 && z <= 44.0) return 2.0;
+
+    // 17. Island Sand Terrain
     const r = Math.hypot(x, z);
-    if (r <= 45) return 2.0;                                                        // island sand
-    if (r <= 55) return 2.0 - 6 * (r - 45) / 10;                                    // sand slope
+    if (r <= 45.0) return 2.0;
+    if (r <= 55.0) return 2.0 - 6.0 * (r - 45.0) / 10.0;
     return null;
   }
+
+  // Master Registry of Immutable Rigid Obstacles across Campus (Structures, Balustrades, Walls, Furniture)
+  const CAMPUS_RIGID_OBSTACLES = [
+    // 1. Core Workstation Desks
+    { id: 'desk-mgr-ava', minX: -1.3, maxX: 1.3, minZ: -6.9, maxZ: -5.1 },
+    { id: 'desk-lead-alex', minX: -11.3, maxX: -8.7, minZ: -6.9, maxZ: -5.1 },
+    { id: 'desk-dev-devon', minX: -11.3, maxX: -8.7, minZ: -0.9, maxZ: 0.9 },
+    { id: 'desk-ops-mira', minX: -11.3, maxX: -8.7, minZ: 5.1, maxZ: 6.9 },
+    { id: 'desk-lead-elena', minX: 8.7, maxX: 11.3, minZ: -6.9, maxZ: -5.1 },
+    { id: 'desk-res-leo', minX: 8.7, maxX: 11.3, minZ: -0.9, maxZ: 0.9 },
+    { id: 'desk-res-zara', minX: 8.7, maxX: 11.3, minZ: 5.1, maxZ: 6.9 },
+    { id: 'desk-lead-marcus', minX: -5.3, maxX: -2.7, minZ: 3.1, maxZ: 4.9 },
+    { id: 'desk-qa-chloe', minX: 2.7, maxX: 5.3, minZ: 3.1, maxZ: 4.9 },
+
+    // 2. Central Deck Task Board & Glass Back Railing
+    { id: 'obstacle-task-board', minX: -5.6, maxX: 5.6, minZ: -11.2, maxZ: -9.8 },
+    { id: 'railing-back-deck', minX: -16.0, maxX: 16.0, minZ: -12.1, maxZ: -11.7 },
+
+    // 3. Meeting Room Tables & Railings
+    { id: 'table-room-exec', minX: 18 - 1.8, maxX: 18 + 1.8, minZ: -12 - 0.8, maxZ: -12 + 0.8 },
+    { id: 'table-room-1on1', minX: -6 - 0.9, maxX: -6 + 0.9, minZ: -11 - 0.9, maxZ: -11 + 0.9 },
+    { id: 'table-room-security', minX: -20 - 0.8, maxX: -20 + 0.8, minZ: -4 - 1.6, maxZ: -4 + 1.6 },
+    { id: 'table-room-eng', minX: -20 - 1.7, maxX: -20 + 1.7, minZ: -12 - 0.8, maxZ: -12 + 0.8 },
+    { id: 'table-room-research', minX: 20 - 1.4, maxX: 20 + 1.4, minZ: -4 - 1.4, maxZ: -4 + 1.4 },
+    { id: 'table-room-premium-review', minX: 9.5 - 1.3, maxX: 9.5 + 1.3, minZ: -17 - 1.3, maxZ: -17 + 1.3 },
+
+    // 4. Dedicated Northwest Beach Buggy Garage Workshop (x=-18, z=-25)
+    { id: 'obstacle-garage-back-wall', minX: -23.5, maxX: -14.5, minZ: -29.4, maxZ: -28.4 },
+    { id: 'obstacle-garage-west-wall', minX: -23.5, maxX: -22.3, minZ: -29.4, maxZ: -21.6 },
+    { id: 'obstacle-garage-lift', minX: -19.2, maxX: -16.8, minZ: -26.5, maxZ: -23.5 },
+    { id: 'obstacle-garage-workbench', minX: -22.5, maxX: -19.5, minZ: -28.6, maxZ: -27.0 },
+    { id: 'obstacle-garage-tire-rack', minX: -22.5, maxX: -21.0, minZ: -26.0, maxZ: -23.0 },
+    { id: 'obstacle-garage-drums', minX: -22.5, maxX: -20.5, minZ: -23.0, maxZ: -21.6 },
+    { id: 'obstacle-garage-drums-east', minX: -16.8, maxX: -15.3, minZ: -22.6, maxZ: -21.3 },
+    { id: 'obstacle-garage-tire-rack-east', minX: -15.9, maxX: -14.7, minZ: -28.6, maxZ: -25.4 },
+
+    // 5. Zone A (Engineering Bay 16m x 16m) Perimeter Balustrades & Equipment
+    { id: 'balustrade-eng-west', minX: -32.3, maxX: -31.7, minZ: 2.8, maxZ: 19.2 },
+    { id: 'balustrade-eng-north', minX: -32.2, maxX: -15.8, minZ: 2.7, maxZ: 3.3 },
+    { id: 'balustrade-eng-south', minX: -32.2, maxX: -15.8, minZ: 18.7, maxZ: 19.3 },
+    { id: 'table-eng-workbench', minX: -25.75, maxX: -22.25, minZ: 9.25, maxZ: 12.75 },
+    { id: 'ws-eng-mason', minX: -27.2, maxX: -24.8, minZ: 5.4, maxZ: 6.6 },
+    { id: 'ws-eng-orion', minX: -20.7, maxX: -18.3, minZ: 5.4, maxZ: 6.6 },
+    { id: 'ws-eng-kai', minX: -27.2, maxX: -24.8, minZ: 15.4, maxZ: 16.6 },
+    { id: 'ws-eng-talia', minX: -20.7, maxX: -18.3, minZ: 15.9, maxZ: 17.1 },
+    { id: 'ws-eng-liam', minX: -20.2, maxX: -17.8, minZ: 12.4, maxZ: 13.6 },
+    { id: 'obstacle-eng-server', minX: -31.9, maxX: -30.9, minZ: 15.4, maxZ: 16.6 },
+    { id: 'obstacle-eng-optics-1', minX: -31.9, maxX: -30.9, minZ: 5.4, maxZ: 6.6 },
+    { id: 'obstacle-eng-optics-2', minX: -31.9, maxX: -30.9, minZ: 10.4, maxZ: 11.6 },
+
+    // 6. Zone B (IT & Cloud Ops 12m x 12m) Perimeter Balustrades
+    { id: 'balustrade-ops-west', minX: -29.3, maxX: -28.7, minZ: -11.2, maxZ: 1.2 },
+    { id: 'balustrade-ops-north', minX: -29.2, maxX: -21.0, minZ: -11.3, maxZ: -10.7 },
+    { id: 'balustrade-ops-south', minX: -29.2, maxX: -24.5, minZ: 0.7, maxZ: 1.3 },
+    { id: 'obstacle-ops-servers', minX: -28.6, maxX: -27.0, minZ: -9.5, maxZ: -1.5 },
+
+    // 7. Skybridges & Inter-Zone Walkways Handrails
+    { id: 'railing-west-link-west', minX: -24.6, maxX: -24.2, minZ: 0.0, maxZ: 4.0 },
+    { id: 'railing-west-link-east', minX: -21.8, maxX: -21.4, minZ: 0.0, maxZ: 4.0 },
+    { id: 'railing-lab-boardwalk-east', minX: 26.4, maxX: 26.7, minZ: -8.0, maxZ: -0.6 },
+    { id: 'railing-nw-skybridge', minX: -21.2, maxX: -13.0, minZ: -17.2, maxZ: -10.0 },
+
+    // 7b. Zone C Research & Threat Intelligence Lab (x [23.5, 35.5], z [-20, -8]) — see public/legacy/research-lab.js
+    { id: 'res-lab-rail-north', minX: 23.5, maxX: 35.5, minZ: -20.0, maxZ: -19.6 },
+    { id: 'res-lab-rail-east', minX: 35.1, maxX: 35.5, minZ: -20.0, maxZ: -8.0 },
+    { id: 'res-lab-rail-south', minX: 26.0, maxX: 35.5, minZ: -8.4, maxZ: -8.0 },
+    { id: 'res-lab-rail-west-n', minX: 23.5, maxX: 23.9, minZ: -20.0, maxZ: -18.5 },
+    { id: 'res-lab-rail-west-s', minX: 23.5, maxX: 23.9, minZ: -9.5, maxZ: -8.5 },
+    { id: 'res-lab-intel-wall', minX: 23.85, maxX: 24.7, minZ: -18.5, maxZ: -9.5 },
+    { id: 'res-lab-bench', minX: 24.85, maxX: 34.35, minZ: -19.3, maxZ: -18.25 },
+    { id: 'res-lab-hex-table', minX: 28.0, maxX: 31.0, minZ: -15.5, maxZ: -12.5 },
+    { id: 'res-lab-bookshelf', minX: 34.7, maxX: 35.3, minZ: -17.0, maxZ: -13.2 },
+    { id: 'res-lab-sofa-east', minX: 34.2, maxX: 35.2, minZ: -12.8, maxZ: -8.7 },
+    { id: 'res-lab-sofa-south', minX: 30.8, maxX: 34.3, minZ: -9.4, maxZ: -8.3 },
+    { id: 'res-lab-coffee-table', minX: 32.4, maxX: 33.6, minZ: -11.4, maxZ: -10.2 },
+    { id: 'res-lab-whiteboard', minX: 28.5, maxX: 30.9, minZ: -8.75, maxZ: -8.35 },
+    { id: 'res-lab-planter-ne', minX: 34.45, maxX: 35.25, minZ: -19.65, maxZ: -16.95 },
+    { id: 'res-lab-planter-sw', minX: 24.15, maxX: 24.95, minZ: -10.25, maxZ: -9.45 },
+
+    // 8. Zone E (Grand Collaboration Pavilion) Balustrades & Furniture
+    { id: 'balustrade-collab-north', minX: -14.6, maxX: 14.6, minZ: -32.6, maxZ: -32.0 },
+    { id: 'balustrade-collab-west', minX: -14.6, maxX: -14.0, minZ: -32.4, maxZ: -14.0 },
+    { id: 'balustrade-collab-east', minX: 14.0, maxX: 14.6, minZ: -32.4, maxZ: -14.0 },
+    { id: 'table-collab-grand', minX: -2.4, maxX: 2.4, minZ: -21.4, maxZ: -16.6 },
+    { id: 'screen-collab-display', minX: -2.4, maxX: 2.4, minZ: -22.8, maxZ: -22.2 },
+    { id: 'wall-mission-control', minX: -5.8, maxX: 5.8, minZ: -10.8, maxZ: -10.0 },
+    { id: 'consoles-mission-control', minX: -7.0, maxX: 7.0, minZ: -10.8, maxZ: -8.8 },
+
+    // 9. Chilling Area & Beach Social Oasis
+    { id: 'obstacle-tiki-counter', minX: 19.5, maxX: 26.5, minZ: 3.0, maxZ: 5.5 },
+    { id: 'obstacle-tiki-back', minX: 20.0, maxX: 26.0, minZ: 1.0, maxZ: 2.2 },
+    { id: 'obstacle-dj-booth', minX: 24.5, maxX: 28.5, minZ: 10.5, maxZ: 14.5 },
+    { id: 'obstacle-fire-pit-hearth', minX: 17.6, maxX: 20.4, minZ: 11.6, maxZ: 14.4 },
+    { id: 'obstacle-firewood-cradle', minX: 21.2, maxX: 22.6, minZ: 13.8, maxZ: 15.2 },
+    { id: 'obstacle-surfboard-rack', minX: 23.0, maxX: 24.2, minZ: 21.5, maxZ: 23.0 },
+    { id: 'obstacle-lounger-1', minX: 24.2, maxX: 26.8, minZ: 23.2, maxZ: 25.8 },
+    { id: 'obstacle-lounger-2', minX: 27.7, maxX: 30.3, minZ: 22.2, maxZ: 24.8 },
+    { id: 'obstacle-lounger-3', minX: 31.2, maxX: 33.8, minZ: 20.7, maxZ: 23.3 },
+    { id: 'obstacle-dining-tables', minX: 13.5, maxX: 17.5, minZ: 6.5, maxZ: 10.5 },
+
+    // 10. Relocated Beach Volleyball Court (x=-28, z=36)
+    { id: 'obstacle-volleyball-net', minX: -28.4, maxX: -27.6, minZ: 30.4, maxZ: 41.6 },
+    { id: 'obstacle-volleyball-referee', minX: -28.8, maxX: -27.2, minZ: 28.8, maxZ: 30.5 },
+    { id: 'obstacle-volleyball-bleachers', minX: -32.5, maxX: -23.5, minZ: 41.8, maxZ: 43.8 }
+  ];
 
   class WorldNavigation {
     constructor() {
@@ -93,7 +268,7 @@
     /** Walkable for agents: on land, inside the island (away from the slope) and clear of obstacles. */
     isWalkable(x, z) {
       const h = heightAt(x, z);
-      if (h === null || (h <= 2.0 && Math.hypot(x, z) > 44)) return false;
+      if (h === null || (h <= 2.0 && Math.hypot(x, z) > 44 && !(x >= -38.0 && x <= -18.0 && z >= 28.0 && z <= 44.0))) return false;
       if (!this.blocked) return true;
       const c = this.cell(x, z);
       return c !== null && !this.blocked[c];
@@ -119,16 +294,16 @@
         while (p) { if (!p.visible || exclude.has(p)) { visible = false; break; } p = p.parent; }
         if (!visible) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
-        if (m && m.transparent && m.opacity < 0.3) return;
+        if (m && m.transparent && m.opacity < 0.15) return;
         box.setFromObject(o);
         if (!isFinite(box.min.x)) return;
         box.getSize(size);
-        if (size.x > 12 || size.z > 12) return;                         // floors, decks, terrain, ocean
+        if (size.x > 14 && size.z > 14) return;                         // floors, decks, terrain, ocean
         if (Math.max(size.x, size.z) < 0.25) return;                    // mugs, bottles, small props
         const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
         const floor = heightAt(cx, cz);
         if (floor === null) return;
-        if (size.y <= 1.2 && size.x >= 3 && size.z >= 3) return;        // thin broad surfaces = floors
+        if (size.y <= 0.35 && size.x >= 3 && size.z >= 3) return;        // thin broad surfaces = floors
         if (box.max.y < floor + 0.15 || box.min.y > floor + 1.7) return; // below feet / above heads
         list.push({ minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z });
       });
@@ -145,11 +320,14 @@
 
     rebuild() {
       const blocked = new Uint8Array(this.cols * this.rows);
+      const sand = new Uint8Array(this.cols * this.rows);
       for (let c = 0; c < blocked.length; c++) {
         const p = this.cellCenter(c);
         const h = heightAt(p.x, p.z);
         if (h === null || (h <= 2.0 && Math.hypot(p.x, p.z) > 44)) blocked[c] = 1;
+        else if (h <= 2.05) sand[c] = 1;
       }
+      this.sand = sand;
       const r = AGENT_RADIUS;
       for (const o of this.obstacles) {
         for (let x = o.minX - r; x <= o.maxX + r + 1e-9; x += NAV_CELL / 2) {
@@ -176,13 +354,20 @@
       return best;
     }
 
-    lineOfSight(a, b) {
+    lineOfSight(a, b, allowSand = true) {
       const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / (NAV_CELL / 2)));
       for (let k = 0; k <= n; k++) {
         const c = this.cell(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n);
         if (c === null || this.blocked[c]) return false;
+        if (!allowSand && this.sand && this.sand[c]) return false;
       }
       return true;
+    }
+
+    /** True when (x, z) is open beach sand rather than a deck/boardwalk. */
+    onSand(x, z) {
+      const c = this.cell(x, z);
+      return c !== null && Boolean(this.sand && this.sand[c]);
     }
 
     /**
@@ -197,7 +382,10 @@
       // Short hops (settling into a chair from its approach point, re-targeting nearby) stay direct;
       // otherwise a seated agent inside its desk clearance would be routed out and back.
       if (Math.hypot(to.x - from.x, to.z - from.z) <= 1.2) return [goal];
-      const direct = this.lineOfSight(from, to);
+      // Deck-to-deck trips stay on the boardwalk network: no straight shortcut across the beach
+      // (which also meant stepping 0.8 m straight up a deck edge). Trips to/from the sand are unaffected.
+      const allowSand = this.onSand(from.x, from.z) || this.onSand(to.x, to.z);
+      const direct = this.lineOfSight(from, to, allowSand);
       if (direct) return [goal];
       const s = this.nearestFree(from.x, from.z), g = this.nearestFree(to.x, to.z);
       if (s === null || g === null) return [goal];
@@ -222,7 +410,8 @@
           const n = nj * cols + ni;
           if (this.blocked[n] || closed[n]) continue;
           if (di && dj && (this.blocked[cj * cols + ni] || this.blocked[nj * cols + ci])) continue; // no corner cutting
-          const cost = gScore[c] + (di && dj ? 1.41421356 : 1) * NAV_CELL;
+          // Sand costs SAND_COST x a boardwalk step, so routes follow walkways unless the detour is huge.
+          const cost = gScore[c] + (di && dj ? 1.41421356 : 1) * NAV_CELL * (this.sand && this.sand[n] ? SAND_COST : 1);
           if (cost < gScore[n]) { gScore[n] = cost; came[n] = c; push(cost + hfn(n) * 1.0001, n); }
         }
       }
@@ -236,7 +425,7 @@
       let anchor = pts[0], k = 1;
       while (k < pts.length) {
         let far = k;
-        while (far + 1 < pts.length && this.lineOfSight(anchor, pts[far + 1])) far++;
+        while (far + 1 < pts.length && this.lineOfSight(anchor, pts[far + 1], allowSand)) far++;
         out.push(pts[far]);
         anchor = pts[far];
         k = far + 1;
@@ -268,6 +457,8 @@
     'quality & testing': 0x4ade80,
     'hr & recruitment': 0xf43f5e,
     'it & operations': 0x06b6d4,
+    'environment reconstruction & spatial engineering': 0x06b6d4,
+    'environment reconstruction': 0x06b6d4,
     'product & design': 0xf59e0b
   };
 
@@ -1010,6 +1201,9 @@
       this.lastStep = null;
       this.isSelected = false;
       this.isSitting = false;
+      this.collisionRadius = 0.35; // Authoritative CPS collision capsule radius (0.7m diameter)
+      this.collisionHeight = 1.80; // Standard character physical height
+      this.groundContactPoint = new THREE.Vector3(0, 0, 0); // Reference point at soles of feet
 
       this.group = new THREE.Group();
       this.group.name = `voxel_char_${id}`;
@@ -1548,6 +1742,17 @@
           // to the target height (e.g. a seat) on the final approach. Vertical rate is bounded.
           const p = this.group.position, t = this.targetPosition;
           step = stepTowards({ x: p.x, y: 0, z: p.z }, { x: t.x, y: 0, z: t.z }, this.walkSpeedMps, deltaTime);
+          // Rigid material collision boundary: prevent stepping or sliding inside obstacles
+          if (this.worldNav && this.worldNav.ready && !this.worldNav.isWalkable(step.x, step.z)) {
+            if (this.worldNav.isWalkable(step.x, p.z)) {
+              step.z = p.z;
+            } else if (this.worldNav.isWalkable(p.x, step.z)) {
+              step.x = p.x;
+            } else {
+              step.x = p.x;
+              step.z = p.z;
+            }
+          }
           const ground = this.heightProvider(step.x, step.z);
           const desiredY = (step.arrived || step.remaining < 0.6 || ground === null) ? t.y : ground;
           const maxDy = VERTICAL_SPEED_MPS * Math.min(Math.max(deltaTime || 0, 0), MAX_FRAME_DT_S);
@@ -1574,6 +1779,23 @@
         while (diff < -Math.PI) diff += Math.PI * 2;
         while (diff > Math.PI) diff -= Math.PI * 2;
         this.group.rotation.y += diff * Math.min(1.0, deltaTime * 6.0);
+
+        // Ground recovery & non-clipping posture enforcement:
+        if (this.heightProvider && !this.isSitting) {
+          const groundY = this.heightProvider(this.group.position.x, this.group.position.z);
+          if (groundY !== null && Math.abs(this.group.position.y - groundY) > 0.04) {
+            const maxDy = VERTICAL_SPEED_MPS * Math.min(Math.max(deltaTime || 0, 0), MAX_FRAME_DT_S);
+            this.group.position.y += Math.max(-maxDy, Math.min(maxDy, groundY - this.group.position.y));
+          }
+        }
+      }
+
+      // Safe recovery mechanism for invalid or off-island coordinates
+      if (!Number.isFinite(this.group.position.x) || !Number.isFinite(this.group.position.y) || !Number.isFinite(this.group.position.z) || Math.hypot(this.group.position.x, this.group.position.z) > 55) {
+        console.warn(`[VoxelCharacter] Safe recovery triggered for entity "${this.id}": restoring to valid campus deck coordinates.`);
+        this.group.position.set(0, 2.80, 0);
+        this.targetPosition.set(0, 2.80, 0);
+        this._isMovingLocomotion = false;
       }
 
       const movedDist = Math.hypot(this.group.position.x - prevX, this.group.position.z - prevZ);
@@ -2001,6 +2223,7 @@
       const appearance = customAppearance || generateEmployeeAppearance(agent);
       const character = new VoxelCharacter(id, name, appearance, globalCache);
       character.heightProvider = heightAt; // agents follow the measured walkable surface
+      character.worldNav = worldNavigation;
 
       if (spawnPosition) {
         character.group.position.copy(spawnPosition);
@@ -2111,6 +2334,76 @@
     update(deltaTime, elapsedTime) {
       for (const char of this.characters.values()) {
         char.update(deltaTime, elapsedTime);
+      }
+      this.resolveCharacterCollisions();
+    }
+
+    /**
+     * Resolves character-to-character collisions and prevents overlapping/clipping
+     * in the 3D scene (adapted from hermes-office NavigationSystem & CharacterController).
+     */
+    resolveCharacterCollisions(minSeparation = 0.85) {
+      const chars = Array.from(this.characters.values());
+      const n = chars.length;
+      if (n < 2) return;
+
+      for (let i = 0; i < n; i++) {
+        const c1 = chars[i];
+        if (!c1 || !c1.group) continue;
+        const p1 = c1.group.position;
+        const isMoving1 = Boolean(c1._isMovingLocomotion);
+
+        for (let j = i + 1; j < n; j++) {
+          const c2 = chars[j];
+          if (!c2 || !c2.group) continue;
+          const p2 = c2.group.position;
+          const isMoving2 = Boolean(c2._isMovingLocomotion);
+
+          let dx = p1.x - p2.x;
+          let dz = p1.z - p2.z;
+          let d = Math.hypot(dx, dz);
+
+          if (d < minSeparation) {
+            if (d < 1e-4) {
+              // Deterministic dispersal along golden angle to avoid zero-vector lock
+              const angle = (i * 2.399963) % (2 * Math.PI);
+              dx = Math.cos(angle) * 0.05;
+              dz = Math.sin(angle) * 0.05;
+              d = 0.05;
+            }
+
+            const overlap = minSeparation - d;
+            const normX = dx / d;
+            const normZ = dz / d;
+
+            // If one character is stationary (e.g. seated at a desk), deflect only the moving character
+            if (isMoving1 && !isMoving2) {
+              p1.x += normX * overlap;
+              p1.z += normZ * overlap;
+            } else if (!isMoving1 && isMoving2) {
+              p2.x -= normX * overlap;
+              p2.z -= normZ * overlap;
+            } else {
+              // Both moving or both stationary: share the separation nudge equally
+              const half = overlap * 0.5;
+              p1.x += normX * half;
+              p1.z += normZ * half;
+              p2.x -= normX * half;
+              p2.z -= normZ * half;
+            }
+
+            // World boundary clamping: island navigable perimeter
+            if (p1.x < -36.0) p1.x = -36.0;
+            if (p1.x > 36.0) p1.x = 36.0;
+            if (p1.z < -30.0) p1.z = -30.0;
+            if (p1.z > 36.0) p1.z = 36.0;
+
+            if (p2.x < -36.0) p2.x = -36.0;
+            if (p2.x > 36.0) p2.x = 36.0;
+            if (p2.z < -30.0) p2.z = -30.0;
+            if (p2.z > 36.0) p2.z = 36.0;
+          }
+        }
       }
     }
 
@@ -2260,52 +2553,10 @@
     }
 
     initDefaultObstacles() {
-      const deskPositions = [
-        { id: 'desk-mgr-ava', x: 0, z: -6 },
-        { id: 'desk-lead-alex', x: -10, z: -6 },
-        { id: 'desk-dev-devon', x: -10, z: 0 },
-        { id: 'desk-ops-mira', x: -10, z: 6 },
-        { id: 'desk-lead-elena', x: 10, z: -6 },
-        { id: 'desk-res-leo', x: 10, z: 0 },
-        { id: 'desk-res-zara', x: 10, z: 6 },
-        { id: 'desk-lead-marcus', x: -4, z: 4 },
-        { id: 'desk-qa-chloe', x: 4, z: 4 }
-      ];
-
-      for (const d of deskPositions) {
-        this.obstacles.push({
-          id: d.id,
-          minX: d.x - 1.3,
-          maxX: d.x + 1.3,
-          minZ: d.z - 0.9,
-          maxZ: d.z + 0.9
-        });
+      // Ingest all master campus rigid obstacles (desks, walls, balustrades, tables, barriers)
+      for (const obs of CAMPUS_RIGID_OBSTACLES) {
+        this.obstacles.push(obs);
       }
-
-      this.obstacles.push({
-        id: 'obstacle-tiki-counter',
-        minX: 19.5,
-        maxX: 26.5,
-        minZ: 3.0,
-        maxZ: 5.0
-      });
-
-      this.obstacles.push({
-        id: 'obstacle-task-board',
-        minX: -4.5,
-        maxX: 4.5,
-        minZ: -11.2,
-        maxZ: -10.0
-      });
-
-      // Meeting Room Tables & Railings
-      this.obstacles.push({ id: 'table-room-exec', minX: 18 - 1.8, maxX: 18 + 1.8, minZ: -12 - 0.8, maxZ: -12 + 0.8 });
-      this.obstacles.push({ id: 'table-room-1on1', minX: -6 - 0.9, maxX: -6 + 0.9, minZ: -11 - 0.9, maxZ: -11 + 0.9 });
-      this.obstacles.push({ id: 'table-room-security', minX: -20 - 0.8, maxX: -20 + 0.8, minZ: -4 - 1.6, maxZ: -4 + 1.6 });
-      this.obstacles.push({ id: 'table-room-eng', minX: -20 - 1.7, maxX: -20 + 1.7, minZ: -12 - 0.8, maxZ: -12 + 0.8 });
-      this.obstacles.push({ id: 'table-room-research', minX: 20 - 1.4, maxX: 20 + 1.4, minZ: -4 - 1.4, maxZ: -4 + 1.4 });
-      this.obstacles.push({ id: 'table-room-premium-review', minX: -1.3, maxX: 1.3, minZ: -15 - 1.3, maxZ: -15 + 1.3 });
-      this.obstacles.push({ id: 'railing-back-deck', minX: -16.0, maxX: 16.0, minZ: -12.1, maxZ: -11.7 });
     }
 
     addObstacle(obstacle) {
@@ -2412,7 +2663,7 @@
 
     checkCollision(testPos) {
       const r = this.playerRadius;
-      if (testPos.x < -36.0 || testPos.x > 36.0 || testPos.z < -24.0 || testPos.z > 36.0) {
+      if (testPos.x < -38.0 || testPos.x > 38.0 || testPos.z < -34.0 || testPos.z > 46.0) {
         return true;
       }
       for (const obs of this.obstacles) {
@@ -2737,6 +2988,7 @@
     WorldNavigation,
     world: worldNavigation,
     heightAt,
+    CAMPUS_RIGID_OBSTACLES,
     SKIN_TONES,
     HAIR_COLORS,
     DEPARTMENT_ACCENTS,

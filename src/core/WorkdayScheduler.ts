@@ -68,15 +68,15 @@ export class WorkdayScheduler {
       defaultStart: [14, 0]
     },
     SUNSET_LOUNGE: {
-      title: 'Golden Hour Sunset Lounge',
-      emoji: '🔥',
-      desc: 'Campfire gathering with cold beers, acoustic guitar strums, and blue-sky visioning as the sun sinks below the waves.',
+      title: 'Golden Hour Operations',
+      emoji: '🌇',
+      desc: 'Golden hour at Beach HQ. Autonomous operations continue 24/7 while available teammates socialize nearby.',
       defaultStart: [17, 0]
     },
     NIGHT_REST: {
-      title: 'Night Camp & Stargazing',
+      title: 'Continuous 24/7 Operations',
       emoji: '🌌',
-      desc: 'Warm campfire glowing under tropical stars with gentle ocean surf. Systems run background health checks.',
+      desc: '24/7 continuous autonomous operations at Beach HQ under tropical stars. All teams remain active and available.',
       defaultStart: [19, 0]
     }
   };
@@ -202,6 +202,10 @@ export class WorkdayScheduler {
     }
   }
 
+  public tick(): void {
+    this.advanceTime();
+  }
+
   private advanceTime(): void {
     let currentDateString = '';
 
@@ -246,7 +250,9 @@ export class WorkdayScheduler {
       const prevPhase = this.currentPhase;
       this.currentPhase = newPhase;
       this.currentDayPhase = newDayPhase;
-      this.handlePhaseTransition(prevPhase, newPhase);
+      if (newPhase !== prevPhase) {
+        this.handlePhaseTransition(prevPhase, newPhase);
+      }
     }
 
     // Phase 6: Evolve internal Agent Vitals
@@ -289,18 +295,6 @@ export class WorkdayScheduler {
         state: this.getState()
       }
     });
-
-    const allAgents = this.org.getAllAgents();
-    const activeTasks = this.taskBoard ? this.taskBoard.getAllTasks().filter(t => t.status !== 'completed') : [];
-    const schedState = {
-      hour: this.simulatedHour,
-      minute: this.simulatedMinute,
-      phase: this.currentPhase,
-      dayPhase: this.currentDayPhase
-    };
-    for (const agent of allAgents) {
-      agent.evaluateDailyRoutine(schedState, activeTasks as any);
-    }
   }
 
   public calculatePhase(hour: number, minute: number): WorkdayPhase {
@@ -317,7 +311,8 @@ export class WorkdayScheduler {
     } else if (totalMinutes >= 17 * 60 && totalMinutes < 19 * 60) {
       return 'SUNSET_LOUNGE';
     } else {
-      return 'NIGHT_REST';
+      // 24/7 Continuous Operations: night & early morning hours operate continuously without REST/office closure
+      return 'DEEP_FOCUS';
     }
   }
 
@@ -341,46 +336,47 @@ export class WorkdayScheduler {
     }
   }
 
-  public calculateWorkStatus(hour: number): WorkStatus {
-    return (hour >= 9 && hour < 18) ? 'WORKDAY ACTIVE' : 'AFTER HOURS';
+  public calculateWorkStatus(_hour: number): WorkStatus {
+    // 24/7 continuous autonomous organization: office never closes for after-hours
+    return 'WORKDAY ACTIVE';
   }
 
   private handlePhaseTransition(prev: WorkdayPhase, next: WorkdayPhase): void {
-    const info = this.phaseDetails[next];
+    const normalizedNext: WorkdayPhase = next === 'NIGHT_REST' ? 'DEEP_FOCUS' : next;
+    const info = this.phaseDetails[normalizedNext];
     
-    // Coordinate Agent physical/work statuses
+    // Coordinate Agent physical/work statuses (never interrupt active tasks, never force automatic night rest)
     const allAgents = this.org.getAllAgents();
-    const activeTasks = this.taskBoard ? this.taskBoard.getAllTasks().filter(t => t.status !== 'completed') : [];
+    const activeTasks = this.taskBoard ? this.taskBoard.getAllTasks().filter(t => t.status !== 'completed' && t.status !== 'rejected' && (t as any).executionStatus !== 'failed') : [];
 
     for (const agent of allAgents) {
-      // 1. Invariant: Never interrupt an agent who is actively working on a task or an urgent/high priority initiative
+      // 1. Invariant: Never interrupt an agent who has an active authorized assignment or is actively working
       const hasActiveTask = activeTasks.some(t =>
-        (t.assignedWorkerId === agent.profile.id || t.assignedLeadId === agent.profile.id) &&
-        (t.status === 'in_progress' || t.executionStatus === 'running' || t.priority === 'urgent' || t.priority === 'high')
+        (t.assignedWorkerId === agent.profile.id || t.assignedLeadId === agent.profile.id || (agent.profile.level === 'MANAGER' && (t as any).assignedManagerId === agent.profile.id)) &&
+        (t.status === 'in_progress' || t.status === 'assigned_to_lead' || t.status === 'delegated_to_worker' || t.status === 'worker_submitted' || t.status === 'review_by_lead' || t.status === 'review_by_manager' || t.status === 'blocked' || (t as any).executionStatus === 'running' || t.priority === 'urgent' || t.priority === 'high')
       );
-      if (agent.profile.status === 'busy' || hasActiveTask) {
+      if (agent.profile.status === 'busy' || agent.profile.status === 'reviewing' || agent.profile.status === 'waiting_approval' || hasActiveTask) {
         continue;
       }
 
       // 2. Invariant: Do not interrupt an active authorized meeting
-      if (agent.profile.status === 'in_meeting' && next !== 'STANDUP') {
+      if (agent.profile.status === 'in_meeting' && normalizedNext !== 'STANDUP') {
         continue;
       }
 
-      if (next === 'STANDUP') {
+      if (normalizedNext === 'STANDUP') {
         agent.setStatus('in_meeting');
-      } else if (next === 'DEEP_FOCUS') {
-        agent.setStatus('idle');
-      } else if (next === 'LUNCH' || next === 'SUNSET_LOUNGE') {
-        agent.setStatus('chilling');
-      } else if (next === 'REVIEW_QA') {
+      } else if (normalizedNext === 'REVIEW_QA') {
         if (agent.profile.level === 'TEAM_LEAD' || agent.profile.department === 'Quality & Testing') {
           agent.setStatus('reviewing');
         } else {
           agent.setStatus('idle');
         }
-      } else if (next === 'NIGHT_REST') {
-        agent.setStatus('chilling');
+      } else {
+        // DEEP_FOCUS, LUNCH, SUNSET_LOUNGE: unassigned agents stay available/idle 24/7 unless already on an explicit break
+        if (agent.profile.status === 'in_meeting') {
+          agent.setStatus('idle');
+        }
       }
     }
 
@@ -391,7 +387,7 @@ export class WorkdayScheduler {
       message: `${info.emoji} Workday Phase Shift: ${info.title} (${this.formatTimeString()}) — ${info.desc}`,
       data: {
         prevPhase: prev,
-        newPhase: next,
+        newPhase: normalizedNext,
         dayPhase: this.currentDayPhase,
         state: this.getState()
       }
@@ -434,7 +430,9 @@ export class WorkdayScheduler {
    * @internal For automated testing only.
    */
   public setPhase(phase: WorkdayPhase): void {
-    const info = this.phaseDetails[phase];
+    // 24/7 Continuous Operations: disallow entering NIGHT_REST
+    const normalizedPhase: WorkdayPhase = phase === 'NIGHT_REST' ? 'DEEP_FOCUS' : phase;
+    const info = this.phaseDetails[normalizedPhase];
     if (!info) return;
 
     this.isRealTime = false;
@@ -442,9 +440,9 @@ export class WorkdayScheduler {
     this.simulatedMinute = info.defaultStart[1];
     this.simulatedSecond = 0;
     const prev = this.currentPhase;
-    this.currentPhase = phase;
+    this.currentPhase = normalizedPhase;
     this.currentDayPhase = this.calculateDayPhase(this.simulatedHour, this.simulatedMinute);
-    this.handlePhaseTransition(prev, phase);
+    this.handlePhaseTransition(prev, normalizedPhase);
   }
 
   /**
@@ -554,11 +552,13 @@ export class WorkdayScheduler {
   }
 
   public isWorkHours(): boolean {
-    return this.simulatedHour >= 9 && this.simulatedHour < 18;
+    // 24/7 Continuous Operations: office is active at all hours
+    return true;
   }
 
   public isAfterHours(): boolean {
-    return !this.isWorkHours();
+    // 24/7 Continuous Operations: never after-hours closed
+    return false;
   }
 
   public getDateString(): string {
@@ -583,10 +583,11 @@ export class WorkdayScheduler {
   }
 
   public getState(): ScheduleState {
-    const info = this.phaseDetails[this.currentPhase];
+    const activePhase: WorkdayPhase = this.currentPhase === 'NIGHT_REST' ? 'DEEP_FOCUS' : this.currentPhase;
+    const info = this.phaseDetails[activePhase];
     const timeDecimal = Number((this.simulatedHour + this.simulatedMinute / 60 + this.simulatedSecond / 3600).toFixed(4));
-    const isWorkHours = this.simulatedHour >= 9 && this.simulatedHour < 18;
-    const isAfterHours = !isWorkHours;
+    const isWorkHours = true;
+    const isAfterHours = false;
 
     const dateComponents = this.isRealTime 
       ? WorkdayScheduler.getZonedTimeComponents(new Date(), this.timezone)
@@ -614,7 +615,7 @@ export class WorkdayScheduler {
       workStatus: this.calculateWorkStatus(this.simulatedHour),
       isWorkHours,
       isAfterHours,
-      phase: this.currentPhase,
+      phase: activePhase,
       phaseTitle: info.title,
       phaseDescription: info.desc,
       speedMultiplier: this.speedMultiplier,

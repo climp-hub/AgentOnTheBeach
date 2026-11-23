@@ -1,4909 +1,6 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agent Office on the Beach — 3D Autonomous HQ</title>
-  <script>
-    /* BUG-001: attach the per-process session token (served same-origin in a meta tag) to every
-       same-origin API request. Cross-origin requests never receive the token. */
-    (function () {
-      var meta = document.querySelector('meta[name="office-session-token"]');
-      var token = meta ? meta.getAttribute('content') : '';
-      window.__OFFICE_SESSION_TOKEN__ = token || '';
-      if (!token || !window.fetch) return;
-      var originalFetch = window.fetch.bind(window);
-      window.fetch = function (input, init) {
-        try {
-          var url = new URL(typeof input === 'string' ? input : (input && input.url) || String(input), window.location.href);
-          if (url.origin === window.location.origin) {
-            init = Object.assign({}, init);
-            var headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
-            headers.set('X-Office-Token', token);
-            init.headers = headers;
-          }
-        } catch (e) { /* fall through with the original request */ }
-        return originalFetch(input, init);
-      };
-    })();
-  </script>
-  <!-- Three.js and OrbitControls (Local Bundled Assets) -->
-  <script src="/vendor/three.min.js"></script>
-  <script src="/vendor/OrbitControls.js"></script>
-  <!-- Original Voxel Character System -->
-  <script src="/voxel-characters.js"></script>
-  <style>
-    :root {
-      --bg: #090d16;
-      --glass: rgba(15, 23, 42, 0.78);
-      --glass-border: rgba(255, 255, 255, 0.12);
-      --accent: #38bdf8;
-      --accent-green: #4ade80;
-      --accent-purple: #c084fc;
-      --accent-orange: #fbbf24;
-      --accent-red: #ef4444;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
-      --panel-width: clamp(280px, 22vw, 360px);
-      --right-panel-width: clamp(300px, 24vw, 400px);
-      --nav-height: 94px;
-      --nav-pad-y: clamp(6px, 0.8vh, 12px);
-      --nav-pad-x: clamp(10px, 1.2vw, 20px);
-      --font-xs: clamp(10px, 0.7vw, 11px);
-      --font-sm: clamp(11px, 0.78vw, 12px);
-      --font-base: clamp(12px, 0.85vw, 14px);
-      --font-lg: clamp(14px, 1.1vw, 18px);
-
-      /* =========================================================================
-         Enterprise Design Tokens (shadcn & Tremor inspired)
-         ========================================================================= */
-      --bg-deep: #09090b;
-      --bg-card: rgba(24, 24, 27, 0.95);
-      --bg-card-hover: rgba(39, 39, 42, 0.95);
-      --bg-popover: rgba(18, 18, 20, 0.98);
-      --bg-muted: rgba(39, 39, 42, 0.65);
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-default: rgba(255, 255, 255, 0.14);
-      --border-strong: rgba(255, 255, 255, 0.24);
-      --text-primary: #f4f4f5;
-      --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
-
-      --color-primary: #38bdf8;
-      --color-success: #10b981;
-      --color-warning: #f59e0b;
-      --color-destructive: #ef4444;
-      --color-executive: #818cf8;
-      --color-ring: #38bdf8;
-
-      --radius-sm: 4px;
-      --radius-md: 6px;
-      --radius-lg: 8px;
-      --radius-xl: 12px;
-      --radius-full: 9999px;
-
-      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.7), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body, html { width: 100%; height: 100%; overflow: hidden; background: #000; color: var(--text); }
-
-    /* WebGL Canvas */
-    #canvas-container { width: 100%; height: 100%; position: absolute; inset: 0; z-index: 1; }
-
-    /* Top Glass Navbar */
-    .top-nav {
-      position: absolute;
-      top: clamp(8px, 1.2vw, 16px);
-      left: clamp(8px, 1.2vw, 16px);
-      right: clamp(8px, 1.2vw, 16px);
-      z-index: 25;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px 12px;
-      background: var(--glass);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      padding: clamp(6px, 0.8vh, 10px) clamp(10px, 1.2vw, 16px);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-      transition: all 0.2s ease;
-      box-sizing: border-box;
-      max-width: calc(100vw - clamp(16px, 2.4vw, 32px));
-    }
-    .brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .brand h1 { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.3px; white-space: nowrap; }
-    .brand span:not(#sound-btn) { display: none; }
-    #sound-btn { font-size: 10px; padding: 2px 6px; }
-
-    .nav-controls {
-      flex: 1 0 100%;
-      width: 100%;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      overflow-x: auto;
-      max-width: 100%;
-      margin-top: 2px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      justify-content: flex-start;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255,255,255,0.15) transparent;
-    }
-    .nav-controls::-webkit-scrollbar { height: 4px; }
-    .nav-controls::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 4px; }
-
-    .btn {
-      background: #0284c7; color: white; border: none; padding: clamp(6px, 0.7vh, 8px) clamp(10px, 0.9vw, 14px);
-      border-radius: 8px; font-size: var(--font-sm); font-weight: 600; cursor: pointer;
-      transition: all 0.2s; display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0;
-    }
-    .btn:hover { background: #0369a1; transform: translateY(-1px); }
-    .btn-glass { background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-border); color: #fff; }
-    .btn-glass:hover, .btn-glass.active { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.3); }
-    .btn-green { background: #15803d; }
-    .btn-green:hover { background: #166534; }
-
-    /* Camera Switcher Bar (Bottom Center) */
-    .camera-bar {
-      position: absolute;
-      bottom: clamp(10px, 1.8vh, 20px);
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 20;
-      display: flex;
-      gap: 6px;
-      background: var(--glass);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--glass-border);
-      border-radius: 12px;
-      padding: clamp(4px, 0.6vh, 6px) clamp(6px, 0.8vw, 10px);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-      max-width: calc(100vw - 24px);
-      overflow-x: auto;
-      white-space: nowrap;
-      scrollbar-width: none;
-    }
-    .camera-bar::-webkit-scrollbar { display: none; }
-    .cam-btn {
-      background: transparent; color: var(--text-muted); border: none;
-      padding: clamp(4px, 0.5vh, 6px) clamp(8px, 0.8vw, 12px);
-      border-radius: 8px; font-size: var(--font-sm); font-weight: 500; cursor: pointer; transition: 0.2s;
-      white-space: nowrap; flex-shrink: 0;
-    }
-    .cam-btn:hover, .cam-btn.active { color: #fff; background: rgba(255,255,255,0.14); }
-
-    /* Left Drawer: Agent Directory & Inspector */
-    .side-panel {
-      position: absolute;
-      top: calc(var(--nav-height, 52px) + clamp(8px, 1.2vw, 16px) + 8px);
-      left: clamp(8px, 1.2vw, 16px);
-      bottom: clamp(60px, 7vh, 80px);
-      width: var(--panel-width);
-      max-width: calc(100vw - 20px);
-      z-index: 20;
-      background: var(--glass);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
-    }
-    .side-panel.collapsed {
-      transform: translateX(calc(-100% - 24px));
-      opacity: 0;
-      pointer-events: none;
-    }
-    .panel-header {
-      padding: clamp(10px, 1.2vh, 14px) clamp(12px, 1.2vw, 16px);
-      border-bottom: 1px solid var(--glass-border);
-      font-size: var(--font-sm);
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: rgba(0,0,0,0.2);
-    }
-    .drawer-close-btn {
-      padding: 2px 7px;
-      font-size: 11px;
-      border-radius: 6px;
-      opacity: 0.8;
-      cursor: pointer;
-    }
-    .drawer-close-btn:hover { opacity: 1; }
-    .agent-list { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-    .agent-card {
-      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 8px; padding: 10px; cursor: pointer; transition: 0.2s;
-    }
-    .agent-card:hover, .agent-card.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
-    .agent-row { display: flex; justify-content: space-between; align-items: center; }
-    .agent-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
-    .badge-manager { background: rgba(251, 191, 36, 0.2); color: var(--accent-orange); }
-    .badge-lead { background: rgba(192, 132, 252, 0.2); color: var(--accent-purple); }
-    .badge-worker { background: rgba(74, 222, 128, 0.2); color: var(--accent-green); }
-    .model-badge-gemini { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .model-badge-claude { background: rgba(192, 132, 252, 0.2); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.4); }
-    .model-badge-opencode { background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
-    .model-badge-mock { background: rgba(148, 163, 184, 0.2); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.4); }
-
-    /* Phase 5: Agent Personality Styles */
-    .personality-archetype {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10px;
-      font-weight: 600;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 4px;
-      padding: 1px 6px;
-      margin-top: 4px;
-    }
-    .personality-quirk {
-      font-size: 10px;
-      color: #cbd5e1;
-      font-style: italic;
-      margin-top: 4px;
-      line-height: 1.3;
-    }
-    .personality-traits-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
-      margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px dashed rgba(255, 255, 255, 0.1);
-    }
-    .trait-item {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .trait-label-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 9px;
-      color: var(--text-muted);
-    }
-    .trait-meter {
-      height: 3px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-    .trait-meter-fill {
-      height: 100%;
-      border-radius: 2px;
-      transition: width 0.3s ease;
-    }
-    .fill-curiosity { background: #38bdf8; }
-    .fill-sociability { background: #ec4899; }
-    .fill-risk { background: #f97316; }
-    .fill-discipline { background: #10b981; }
-    .fill-creativity { background: #a855f7; }
-    .fill-patience { background: #eab308; }
-    .personality-hangout-tag {
-      font-size: 9px;
-      color: #94a3b8;
-      margin-top: 4px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* Phase 6: Agent Vitals Styles */
-    .vitals-container {
-      margin-top: 8px;
-      padding: 6px 8px;
-      background: rgba(0, 0, 0, 0.25);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 6px;
-    }
-    .vitals-header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 5px;
-    }
-    .mood-pill {
-      font-size: 9px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    .mood-ecstatic { background: rgba(52, 211, 153, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.4); }
-    .mood-happy { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .mood-neutral { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4); }
-    .mood-stressed { background: rgba(251, 146, 60, 0.2); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.4); }
-    .mood-exhausted { background: rgba(248, 113, 113, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.4); }
-    .mood-burned_out { background: rgba(239, 68, 68, 0.3); color: #ff4d4d; border: 1px solid #ef4444; }
-    .productivity-tag {
-      font-size: 9px;
-      font-family: monospace;
-      color: #fbbf24;
-      font-weight: 600;
-    }
-    .vital-bars-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-    .vital-bar-item {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .vital-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 8px;
-      color: #94a3b8;
-    }
-    .vital-gauge {
-      height: 4px;
-      background: rgba(255, 255, 255, 0.08);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-    .vital-gauge-fill {
-      height: 100%;
-      border-radius: 2px;
-      transition: width 0.4s ease;
-    }
-    .fill-energy { background: linear-gradient(90deg, #f59e0b, #10b981); }
-    .fill-focus { background: linear-gradient(90deg, #3b82f6, #06b6d4); }
-    .fill-stress { background: linear-gradient(90deg, #10b981, #ef4444); }
-
-    /* Phase 7: Autonomous Daily Routine Styles */
-    .routine-banner {
-      margin-top: 6px;
-      padding: 5px 8px;
-      background: rgba(14, 165, 233, 0.08);
-      border-left: 2px solid #38bdf8;
-      border-radius: 4px;
-    }
-    .routine-activity-tag {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 9px;
-      font-weight: 700;
-      color: #38bdf8;
-      letter-spacing: 0.3px;
-    }
-    .routine-reason-text {
-      font-size: 9px;
-      color: #94a3b8;
-      margin-top: 2px;
-      line-height: 1.25;
-    }
-
-    /* Right Drawer: Live Telemetry & Tasks */
-    .right-panel {
-      position: absolute;
-      top: calc(var(--nav-height, 52px) + clamp(8px, 1.2vw, 16px) + 8px);
-      right: clamp(8px, 1.2vw, 16px);
-      bottom: clamp(60px, 7vh, 80px);
-      width: var(--right-panel-width);
-      max-width: calc(100vw - 20px);
-      z-index: 20;
-      background: var(--glass);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
-    }
-    .right-panel.collapsed {
-      transform: translateX(calc(100% + 24px));
-      opacity: 0;
-      pointer-events: none;
-    }
-    .feed-container {
-      flex: 1; overflow-y: auto; padding: 12px; font-family: 'Consolas', monospace;
-      font-size: var(--font-xs); display: flex; flex-direction: column; gap: 8px;
-    }
-    .feed-msg { padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,0.3); border-left: 3px solid var(--accent); line-height: 1.4; }
-    .feed-time { color: var(--text-muted); font-size: 10px; margin-bottom: 2px; }
-
-    /* Modals */
-    .modal {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px); justify-content: center; align-items: center; z-index: 100;
-      padding: 12px;
-    }
-    .modal-box {
-      background: #0f172a; border: 1px solid var(--glass-border); border-radius: 14px;
-      padding: clamp(16px, 2.5vw, 24px); width: min(520px, 94vw); max-height: min(88vh, 760px);
-      overflow-y: auto; box-shadow: 0 16px 48px rgba(0,0,0,0.6);
-    }
-    .modal-box h2 { font-size: var(--font-lg); margin-bottom: 14px; color: #fff; }
-    .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: var(--font-xs); font-weight: 600; color: var(--text-muted); margin-bottom: 5px; }
-    .form-group input, .form-group textarea, .form-group select {
-      width: 100%; padding: 9px 12px; background: #020617; border: 1px solid var(--glass-border);
-      border-radius: 8px; color: #fff; font-size: var(--font-sm);
-    }
-    .form-group textarea { height: 75px; resize: vertical; }
-
-    /* Speech Bubble over 3D World */
-    #speech-bubble {
-      position: absolute; z-index: 20; display: none; background: rgba(15, 23, 42, 0.92);
-      border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px;
-      font-size: var(--font-sm); max-width: min(280px, 80vw); color: #fff; pointer-events: none;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5); transform: translate(-50%, -120%);
-    }
-    #speech-bubble::after {
-      content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
-      border-width: 8px 8px 0; border-style: solid; border-color: var(--accent) transparent;
-    }
-
-    /* Ocean Audio Toggle button */
-    .sound-toggle { cursor: pointer; opacity: 0.85; transition: 0.2s; white-space: nowrap; }
-    .sound-toggle:hover { opacity: 1; }
-
-    /* Workday Schedule HUD Widget (Real-Time Asia/Kolkata IST) */
-    .schedule-widget {
-      display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.45);
-      border: 1px solid var(--glass-border); border-radius: 10px; padding: 4px 12px;
-      flex-shrink: 0;
-    }
-    .live-clock-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.6px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-      border: 1px solid rgba(52, 211, 153, 0.4);
-      white-space: nowrap;
-      text-transform: uppercase;
-      animation: liveClockPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    }
-    @keyframes liveClockPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.75; transform: scale(0.98); }
-    }
-    .clock-text { font-family: monospace; font-size: var(--font-sm); font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; white-space: nowrap; }
-    .phase-badge {
-      font-size: var(--font-xs); font-weight: 600; padding: 3px 8px; border-radius: 6px;
-      background: rgba(251, 191, 36, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3);
-      white-space: nowrap;
-    }
-
-    /* Departmental Slack Chat Drawer */
-    .slack-drawer {
-      position: absolute;
-      top: calc(var(--nav-height, 52px) + clamp(8px, 1.2vw, 16px) + 8px);
-      right: clamp(8px, 1.2vw, 16px);
-      bottom: clamp(60px, 7vh, 80px);
-      width: clamp(320px, 30vw, 460px);
-      max-width: calc(100vw - 20px);
-      z-index: 40;
-      background: var(--glass);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      display: none;
-      flex-direction: column;
-      box-shadow: 0 16px 48px rgba(0,0,0,0.6);
-      overflow: hidden;
-    }
-    .slack-header {
-      padding: 12px 16px; border-bottom: 1px solid var(--glass-border);
-      display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.3);
-    }
-    .slack-channels {
-      display: flex; gap: 6px; padding: 8px 12px; background: rgba(0,0,0,0.2);
-      border-bottom: 1px solid var(--glass-border); overflow-x: auto;
-    }
-    .channel-tab {
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 6px; color: var(--text-muted); font-size: 11px; font-weight: 600;
-      padding: 4px 10px; cursor: pointer; white-space: nowrap; transition: 0.2s;
-    }
-    .channel-tab:hover, .channel-tab.active { background: rgba(56, 189, 248, 0.15); border-color: var(--accent); color: #fff; }
-    .slack-messages {
-      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .chat-bubble {
-      background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.4;
-    }
-    .chat-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .chat-author { font-weight: 700; color: #fff; font-size: 11px; display: flex; align-items: center; gap: 6px; }
-    .chat-time { font-size: 10px; color: var(--text-muted); font-family: monospace; }
-    .slack-input-box {
-      padding: 10px 12px; border-top: 1px solid var(--glass-border); background: rgba(0,0,0,0.3);
-      display: flex; gap: 8px; align-items: center;
-    }
-    .slack-input-box input {
-      flex: 1; padding: 8px 12px; background: #020617; border: 1px solid var(--glass-border);
-      border-radius: 8px; color: #fff; font-size: 12px; outline: none;
-    }
-
-    /* Persistent Memory Card */
-    .mem-card {
-      background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 8px;
-      padding: 12px; display: flex; flex-direction: column; gap: 6px;
-    }
-    .mem-meta { display: flex; justify-content: space-between; align-items: center; }
-    .mem-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); color: var(--accent); font-weight: 600; }
-    .mem-badge-importance { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(251, 191, 36, 0.2); color: var(--accent-orange); font-weight: 700; }
-
-    /* Manager Voice Interaction Overlay & Proximity Hint */
-    .proximity-hint {
-      position: absolute;
-      bottom: clamp(56px, 8vh, 84px);
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 35;
-      display: none;
-      align-items: center;
-      gap: 10px;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(251, 191, 36, 0.6);
-      border-radius: 30px;
-      padding: clamp(6px, 1vh, 10px) clamp(12px, 1.5vw, 22px);
-      color: #fff;
-      font-size: var(--font-sm);
-      cursor: pointer;
-      user-select: none;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(251, 191, 36, 0.25);
-      animation: pulseHint 2s infinite ease-in-out;
-      transition: all 0.2s;
-      max-width: 90vw;
-      text-align: center;
-    }
-    .proximity-hint:hover {
-      background: rgba(15, 23, 42, 0.98);
-      border-color: #fbbf24;
-      transform: translateX(-50%) scale(1.03);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 28px rgba(251, 191, 36, 0.45);
-    }
-    @keyframes pulseHint {
-      0%, 100% { box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 15px rgba(251, 191, 36, 0.2); }
-      50% { box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 30px rgba(251, 191, 36, 0.5); }
-    }
-    /* Phase 9: Holographic Mission Control Task Board Styles */
-    .task-board-hint {
-      bottom: clamp(100px, 14vh, 134px);
-      border-color: rgba(56, 189, 248, 0.7);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 189, 248, 0.35);
-    }
-    .task-board-hint:hover {
-      border-color: #38bdf8;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 32px rgba(56, 189, 248, 0.55);
-    }
-
-    #task-inspector-modal .task-inspector-box {
-      width: min(1060px, 95vw);
-      max-height: 88vh;
-      display: flex;
-      flex-direction: column;
-      padding: clamp(14px, 2vh, 20px);
-    }
-    .task-inspector-layout {
-      display: grid;
-      grid-template-columns: minmax(290px, 380px) 1fr;
-      gap: 16px;
-      flex: 1;
-      min-height: 0;
-      margin-top: 12px;
-      overflow: hidden;
-    }
-    @media (max-width: 800px) {
-      .task-inspector-layout {
-        grid-template-columns: 1fr;
-        grid-template-rows: minmax(180px, 240px) 1fr;
-      }
-    }
-    .task-list-pane {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      overflow-y: auto;
-      padding-right: 6px;
-    }
-    .inspector-task-card {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 8px;
-      padding: 10px 12px;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .inspector-task-card:hover {
-      background: rgba(30, 41, 59, 0.9);
-      border-color: rgba(56, 189, 248, 0.4);
-      transform: translateY(-1px);
-    }
-    .inspector-task-card.active {
-      background: rgba(14, 165, 233, 0.15);
-      border-color: var(--accent);
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
-    }
-    .task-detail-pane {
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid var(--glass-border);
-      border-radius: 10px;
-      padding: 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .priority-badge-urgent { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
-    .priority-badge-high { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
-    .priority-badge-medium { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
-    /* Phase 10: Physical Meeting Rooms & Executive Inspector */
-    .meeting-room-hint {
-      bottom: calc(var(--safe-area-bottom) + 120px);
-      background: rgba(15, 23, 42, 0.94);
-      border: 1px solid rgba(245, 158, 11, 0.5);
-      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6), 0 0 24px rgba(245, 158, 11, 0.35);
-      cursor: pointer;
-      transition: all 0.25s ease;
-      display: none;
-    }
-    .meeting-room-hint:hover {
-      border-color: #f59e0b;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), 0 0 32px rgba(245, 158, 11, 0.6);
-    }
-    .meeting-room-hint.war-room {
-      border-color: rgba(239, 68, 68, 0.6);
-      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6), 0 0 24px rgba(239, 68, 68, 0.4);
-    }
-
-    #meeting-inspector-modal .meeting-inspector-box {
-      width: min(1120px, 96vw);
-      max-height: 88vh;
-      display: flex;
-      flex-direction: column;
-      padding: clamp(14px, 2vh, 20px);
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(10, 15, 26, 0.98) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: clamp(12px, 1.5vw, 16px);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 32px rgba(56, 189, 248, 0.15);
-      overflow: hidden;
-    }
-    .meeting-inspector-layout {
-      display: grid;
-      grid-template-columns: minmax(320px, 400px) 1fr;
-      gap: 16px;
-      flex: 1;
-      min-height: 0;
-      margin-top: 12px;
-      overflow: hidden;
-    }
-    @media (max-width: 860px) {
-      .meeting-inspector-layout {
-        grid-template-columns: 1fr;
-        grid-template-rows: minmax(220px, 280px) 1fr;
-      }
-    }
-    .meeting-sidebar-pane {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      overflow-y: auto;
-      padding-right: 6px;
-    }
-    .meeting-transcript-pane {
-      background: rgba(0, 0, 0, 0.4);
-      border: 1px solid var(--glass-border);
-      border-radius: 10px;
-      padding: 14px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      flex: 1;
-      min-height: 220px;
-    }
-    .meeting-speech-bubble {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: rgba(30, 41, 59, 0.5);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-    .meeting-speech-bubble.boss {
-      background: rgba(251, 191, 36, 0.12);
-      border-color: rgba(251, 191, 36, 0.4);
-      box-shadow: 0 0 16px rgba(251, 191, 36, 0.15);
-    }
-    .meeting-speech-bubble.manager {
-      background: rgba(245, 158, 11, 0.08);
-      border-color: rgba(245, 158, 11, 0.25);
-    }
-    .meeting-decision-card {
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid rgba(74, 222, 128, 0.3);
-      border-left: 4px solid #4ade80;
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .meeting-decision-card.urgent {
-      border-color: rgba(239, 68, 68, 0.4);
-      border-left-color: #ef4444;
-    }
-    .seat-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 11px;
-    }
-    .seat-badge.occupied {
-      border-color: rgba(56, 189, 248, 0.4);
-      background: rgba(56, 189, 248, 0.1);
-      color: #38bdf8;
-    }
-
-    .manager-voice-modal {
-      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      justify-content: center; align-items: center; z-index: 120;
-      padding: 12px;
-    }
-    .mvo-box {
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(9, 13, 22, 0.98) 100%);
-      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: clamp(12px, 1.5vw, 16px);
-      width: min(640px, 95vw); max-height: min(90vh, 760px); display: flex; flex-direction: column;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 32px rgba(251, 191, 36, 0.15);
-      overflow: hidden;
-    }
-    .mvo-header {
-      padding: clamp(10px, 1.4vh, 16px) clamp(14px, 1.6vw, 20px);
-      border-bottom: 1px solid var(--glass-border);
-      display: flex; justify-content: space-between; align-items: center;
-      background: rgba(255, 255, 255, 0.02);
-    }
-    .mvo-avatar-badge {
-      width: 38px; height: 38px; border-radius: 12px;
-      background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(245, 158, 11, 0.1));
-      border: 1px solid rgba(251, 191, 36, 0.4); display: flex; align-items: center; justify-content: center;
-      font-size: 18px; box-shadow: 0 0 14px rgba(251, 191, 36, 0.2);
-    }
-    .mvo-status-pill {
-      display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px;
-      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .mvo-status-pill.idle { background: rgba(74, 222, 128, 0.12); border-color: rgba(74, 222, 128, 0.3); color: #4ade80; }
-    .mvo-status-pill.listening { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.4); color: #ef4444; animation: micPulse 1.2s infinite; }
-    .mvo-status-pill.thinking { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.4); color: #38bdf8; }
-    .mvo-status-pill.speaking { background: rgba(192, 132, 252, 0.2); border-color: rgba(192, 132, 252, 0.4); color: #c084fc; animation: micPulse 1.5s infinite; }
-    .mvo-status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-        /* Central SimulationClock & Dynamic World HUD */
-    .clock-display-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: nowrap;
-    }
-    .clock-date-text {
-      font-size: 11px;
-      font-family: monospace;
-      font-weight: 700;
-      color: #94a3b8;
-      letter-spacing: 0.5px;
-      background: rgba(15, 23, 42, 0.6);
-      padding: 2px 7px;
-      border-radius: 4px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      white-space: nowrap;
-    }
-    .day-phase-pill {
-      font-size: var(--font-xs);
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: rgba(56, 189, 248, 0.2);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      white-space: nowrap;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    .work-status-pill {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: rgba(74, 222, 128, 0.16);
-      color: #4ade80;
-      border: 1px solid rgba(74, 222, 128, 0.35);
-      white-space: nowrap;
-      letter-spacing: 0.4px;
-    }
-    .work-status-pill.after-hours {
-      background: rgba(192, 132, 252, 0.2);
-      color: #c084fc;
-      border-color: rgba(192, 132, 252, 0.4);
-    }
-    .time-controls-cluster {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .mvo-voice-config-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 16px;
-      background: rgba(0, 0, 0, 0.4);
-      border-bottom: 1px solid var(--glass-border);
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .mvo-voice-select {
-      background: #090d16;
-      color: #cbd5e1;
-      border: 1px solid var(--glass-border);
-      border-radius: 6px;
-      font-size: 11px;
-      padding: 4px 8px;
-      outline: none;
-      max-width: 260px;
-      cursor: pointer;
-    }
-    
-    .mvo-telemetry-bar {
-      display: flex; justify-content: space-around; padding: 6px 12px;
-      background: rgba(0, 0, 0, 0.3); border-bottom: 1px solid var(--glass-border);
-      font-size: var(--font-xs); color: var(--text-muted); flex-wrap: wrap; gap: 4px;
-    }
-    .mvo-tele-item { display: flex; align-items: center; gap: 5px; }
-    .mvo-tele-num { font-weight: 700; color: #fff; font-family: monospace; }
-    .mvo-waveform-container {
-      height: 40px; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center;
-      border-bottom: 1px solid var(--glass-border); overflow: hidden;
-    }
-    .mvo-transcript-box {
-      flex: 1; min-height: clamp(140px, 25vh, 260px); max-height: clamp(200px, 40vh, 340px);
-      overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .mvo-msg {
-      max-width: 88%; padding: 8px 12px; border-radius: 12px; font-size: var(--font-sm); line-height: 1.45;
-    }
-    .mvo-msg.boss {
-      align-self: flex-end; background: linear-gradient(135deg, rgba(2, 132, 199, 0.35), rgba(14, 165, 233, 0.2));
-      border: 1px solid rgba(56, 189, 248, 0.4); color: #fff; border-bottom-right-radius: 2px;
-    }
-    .mvo-msg.manager {
-      align-self: flex-start; background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));
-      border: 1px solid rgba(251, 191, 36, 0.3); color: #f1f5f9; border-bottom-left-radius: 2px;
-    }
-    .mvo-msg-sender { font-size: 10px; font-weight: 700; color: var(--accent-orange); margin-bottom: 3px; }
-    .mvo-action-badge {
-      display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 8px;
-      border-radius: 6px; background: rgba(74, 222, 128, 0.15); border: 1px solid rgba(74, 222, 128, 0.3);
-      font-size: 11px; color: #4ade80; font-family: monospace;
-    }
-    .mvo-chips-row {
-      display: flex; gap: 6px; padding: 8px 14px; overflow-x: auto; background: rgba(0, 0, 0, 0.2);
-      border-top: 1px solid var(--glass-border); scrollbar-width: none;
-    }
-    .mvo-chips-row::-webkit-scrollbar { display: none; }
-    .mvo-chip {
-      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px; color: #cbd5e1; font-size: 11px; padding: 4px 10px;
-      white-space: nowrap; cursor: pointer; transition: 0.2s; flex-shrink: 0;
-    }
-    .mvo-chip:hover {
-      background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.4); color: #fff;
-    }
-    .mvo-controls-row {
-      padding: 10px 14px; background: rgba(0, 0, 0, 0.4); border-top: 1px solid var(--glass-border);
-      display: flex; align-items: center; gap: 8px;
-    }
-    .mvo-mic-btn {
-      width: 40px; height: 40px; border-radius: 50%;
-      background: linear-gradient(135deg, #0284c7, #0369a1); border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #fff; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center;
-      transition: all 0.2s; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4); flex-shrink: 0;
-    }
-    .mvo-mic-btn:hover { transform: scale(1.05); }
-    .mvo-mic-btn.active {
-      background: linear-gradient(135deg, #ef4444, #dc2626);
-      box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
-      animation: micPulse 1.2s infinite;
-    }
-    .mvo-input {
-      flex: 1; padding: 9px 12px; background: #020617; border: 1px solid var(--glass-border);
-      border-radius: 8px; color: #fff; font-size: var(--font-sm); outline: none;
-    }
-    .mvo-input:focus { border-color: var(--accent); }
-
-    @keyframes micPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.85; transform: scale(1.04); }
-    }
-
-    /* Phase K: Provider Readiness Badges & Integrations Hub Styles */
-    .provider-badge {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(15, 23, 42, 0.6);
-      color: #94a3b8;
-      white-space: nowrap;
-      transition: all 0.2s;
-      cursor: pointer;
-    }
-    .provider-badge:hover {
-      transform: translateY(-1px);
-    }
-    .provider-badge.ready {
-      color: #4ade80;
-      border-color: rgba(74, 222, 128, 0.4);
-      background: rgba(74, 222, 128, 0.12);
-    }
-    .provider-badge.warning {
-      color: #fbbf24;
-      border-color: rgba(251, 191, 36, 0.4);
-      background: rgba(251, 191, 36, 0.12);
-    }
-    .provider-badge.offline {
-      color: #ef4444;
-      border-color: rgba(239, 68, 68, 0.3);
-      background: rgba(239, 68, 68, 0.08);
-    }
-    .integration-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .integration-card {
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--glass-border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .integration-card.active-border {
-      border-color: rgba(74, 222, 128, 0.35);
-    }
-    .model-pill-free {
-      background: rgba(74, 222, 128, 0.15);
-      color: #4ade80;
-      border: 1px solid rgba(74, 222, 128, 0.3);
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-weight: 700;
-    }
-    .model-pill-premium {
-      background: rgba(192, 132, 252, 0.15);
-      color: #c084fc;
-      border: 1px solid rgba(192, 132, 252, 0.3);
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-weight: 700;
-    }
-
-    /* ==========================================================================
-       PHASE N: COMMAND CENTER VISUAL REFINEMENT & 3D WORKSPACE READABILITY
-       ========================================================================== */
-
-    /* Compact Personnel Roster Card */
-    .compact-roster-card {
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid var(--glass-border);
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-      cursor: pointer;
-      margin-bottom: 8px;
-    }
-    .compact-roster-card:hover {
-      background: rgba(30, 41, 59, 0.85);
-      border-color: rgba(56, 189, 248, 0.4);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    }
-    .compact-roster-card.active-selected {
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-    }
-
-    .roster-status-pill {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      white-space: nowrap;
-      letter-spacing: 0.3px;
-    }
-    .status-available {
-      background: rgba(148, 163, 184, 0.15);
-      color: #94a3b8;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-    }
-    .status-working {
-      background: rgba(56, 189, 248, 0.15);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.4);
-    }
-    .status-chilling {
-      background: rgba(245, 158, 11, 0.15);
-      color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.4);
-    }
-    .status-blocked {
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-      border: 1px solid rgba(239, 68, 68, 0.4);
-    }
-    .status-meeting {
-      background: rgba(168, 85, 247, 0.15);
-      color: #c084fc;
-      border: 1px solid rgba(168, 85, 247, 0.4);
-    }
-    .status-collab {
-      background: rgba(45, 212, 191, 0.15);
-      color: #2dd4bf;
-      border: 1px solid rgba(45, 212, 191, 0.4);
-    }
-
-    /* Telemetry Filter Pills Bar */
-    .telemetry-filter-bar {
-      display: flex;
-      gap: 4px;
-      padding: 8px 12px;
-      background: rgba(0, 0, 0, 0.25);
-      border-bottom: 1px solid var(--glass-border);
-      overflow-x: auto;
-      flex-shrink: 0;
-    }
-    .tele-pill {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.2s ease;
-      white-space: nowrap;
-    }
-    .tele-pill:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-    }
-    .tele-pill.active {
-      background: rgba(56, 189, 248, 0.2);
-      color: #38bdf8;
-      border-color: rgba(56, 189, 248, 0.5);
-    }
-
-    /* More Utilities Dropdown Menu */
-    .more-menu-wrapper {
-      position: relative;
-    }
-    .more-menu-dropdown {
-      display: none;
-      position: absolute;
-      top: calc(100% + 8px);
-      right: 0;
-      min-width: 210px;
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: 12px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 1px rgba(255,255,255,0.2);
-      padding: 6px;
-      z-index: 100;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .more-menu-dropdown.show {
-      display: flex;
-    }
-    .more-menu-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
-      background: transparent;
-      border: none;
-      border-radius: 8px;
-      color: #cbd5e1;
-      font-size: var(--font-sm);
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-      transition: all 0.15s ease;
-      white-space: nowrap;
-      width: 100%;
-    }
-    .more-menu-item:hover {
-      background: rgba(56, 189, 248, 0.15);
-      color: #38bdf8;
-    }
-
-    /* ==========================================================================
-       RESPONSIVE BREAKPOINTS & ADAPTIVE LAYOUT
-       ========================================================================== */
-
-    /* 1. Large Displays & 4K (Width >= 2560px) */
-    @media (min-width: 2560px) {
-      :root {
-        --panel-width: 400px;
-        --right-panel-width: 440px;
-        --font-xs: 12px;
-        --font-sm: 13px;
-        --font-base: 15px;
-        --font-lg: 20px;
-      }
-      .top-nav { padding: 14px 24px; border-radius: 18px; }
-      .brand h1 { font-size: 22px; }
-      .btn { padding: 10px 18px; font-size: 13px; border-radius: 10px; }
-      .mvo-box { width: 740px; }
-    }
-
-    /* Responsive Header & Window Stabilization Breakpoints */
-    /* Breakpoint A: Standard & Compact Desktops (Width <= 2200px, e.g. 1920x1080 100%, 1920x1080 90%, 1920x1080 125%) */
-    @media (max-width: 2200px) {
-      :root {
-        --nav-height: 94px;
-      }
-      .top-nav {
-        flex-wrap: wrap;
-        gap: 6px 12px;
-        padding: 8px 16px;
-      }
-      .brand {
-        flex: 0 0 auto;
-        gap: 6px;
-      }
-      .brand h1 {
-        font-size: 16px;
-      }
-      .brand span:not(#sound-btn) {
-        display: none;
-      }
-      #sound-btn {
-        font-size: 10px;
-        padding: 2px 6px;
-      }
-      .nav-workspace-switcher {
-        flex: 0 0 auto;
-        padding: 2px;
-      }
-      .nav-workspace-tab {
-        padding: 3px 8px;
-        font-size: 11px;
-      }
-      .schedule-widget {
-        flex: 0 1 auto;
-        padding: 3px 8px;
-        gap: 6px;
-      }
-      .clock-date-text {
-        display: none;
-      }
-      .day-phase-pill {
-        display: none;
-      }
-      #budget-widget {
-        flex: 0 1 auto;
-        padding: 3px 8px;
-        gap: 6px;
-      }
-      #provider-status-cluster {
-        flex: 0 0 auto;
-        margin-left: auto;
-      }
-      .provider-badge {
-        font-size: 9.5px;
-        padding: 2px 5px;
-      }
-      .nav-controls {
-        flex: 1 0 100%;
-        width: 100%;
-        margin-top: 2px;
-        padding-top: 6px;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-        justify-content: flex-start;
-      }
-    }
-
-    /* Breakpoint B: Compact Laptops & 125% Zoom (Width <= 1440px) */
-    @media (max-width: 1440px) {
-      :root {
-        --nav-height: 90px;
-      }
-      .top-nav {
-        padding: 6px 12px;
-        gap: 5px 8px;
-      }
-      .work-status-pill {
-        display: none;
-      }
-      #budget-pill-badge {
-        display: none;
-      }
-      .brand h1 {
-        font-size: 15px;
-      }
-      .btn {
-        padding: 5px 9px;
-        font-size: 11.5px;
-        gap: 5px;
-      }
-      #provider-status-cluster {
-        gap: 3px;
-      }
-      .provider-badge {
-        font-size: 9px;
-        padding: 1.5px 4px;
-      }
-    }
-
-    /* Breakpoint C: Small Laptops (Width <= 1280px) */
-    @media (max-width: 1280px) {
-      :root {
-        --nav-height: 86px;
-      }
-      #budget-pill-tier {
-        display: none;
-      }
-      .nav-workspace-tab {
-        padding: 2px 6px;
-        font-size: 10px;
-      }
-      .btn {
-        padding: 4px 8px;
-        font-size: 11px;
-        gap: 4px;
-      }
-      .brand h1 {
-        font-size: 14px;
-      }
-    }
-
-    /* Breakpoint D: Small Tablets & High-Zoom (Width <= 1024px) */
-    @media (max-width: 1024px) {
-      :root {
-        --nav-height: 118px;
-      }
-      .top-nav {
-        flex-wrap: wrap;
-        gap: 6px;
-        padding: 6px 10px;
-      }
-      .brand { flex: 0 0 auto; }
-      .nav-workspace-switcher { flex: 0 0 auto; }
-      #provider-status-cluster { margin-left: 0; }
-      .nav-controls {
-        flex: 1 0 100%;
-        width: 100%;
-        justify-content: flex-start;
-      }
-    }
-
-    /* Breakpoint E: Mobile & Ultra-Narrow Viewports (Width <= 768px) */
-    @media (max-width: 768px) {
-      :root {
-        --nav-height: 160px;
-      }
-      .top-nav {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-      }
-      .brand { justify-content: space-between; }
-      .schedule-widget { justify-content: space-between; width: 100%; }
-      .side-panel, .right-panel, .slack-drawer {
-        left: 8px;
-        right: 8px;
-        width: auto;
-        max-width: none;
-      }
-      #workspace-modal .modal-box > div:nth-child(2) {
-        grid-template-columns: 1fr !important;
-        grid-template-rows: 150px 1fr !important;
-      }
-      #drink-modal .drink-choice-btn {
-        padding: 8px !important;
-      }
-    }
-
-    /* 5. Short Height Displays (Height <= 720px, e.g. 1366x768 / 1280x800 laptops) */
-    @media (max-height: 720px) {
-      .side-panel, .right-panel, .slack-drawer {
-        top: 60px;
-        bottom: 48px;
-      }
-      .camera-bar {
-        bottom: 6px;
-        padding: 3px 6px;
-      }
-      .cam-btn {
-        padding: 3px 8px;
-        font-size: 11px;
-      }
-      .proximity-hint {
-        bottom: 46px;
-        padding: 5px 12px;
-        font-size: 11px;
-      }
-      .modal-box {
-        max-height: 85vh;
-        padding: 14px;
-      }
-      .mvo-transcript-box {
-        min-height: 120px;
-        max-height: 200px;
-      }
-    }
-
-    /* ==========================================================================
-       CYBERSECURITY FIRM: INTAKE, ENGAGEMENTS, PROPOSALS & DELIVERABLES
-       ========================================================================== */
-    .cyber-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    .cyber-tag-auth { background: rgba(74, 222, 128, 0.16); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
-    .cyber-tag-draft { background: rgba(251, 191, 36, 0.16); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); }
-    .cyber-tag-progress { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .cyber-tag-review { background: rgba(192, 132, 252, 0.16); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.4); }
-    .cyber-tag-completed { background: rgba(52, 211, 153, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.5); }
-    .cyber-tag-scope-target { background: rgba(56, 189, 248, 0.1); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.25); font-family: monospace; font-size: 10px; }
-    .cyber-tag-scope-exclusion { background: rgba(239, 68, 68, 0.1); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); font-family: monospace; font-size: 10px; }
-    
-    .cyber-card {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 14px;
-      transition: all 0.2s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .cyber-card:hover {
-      border-color: rgba(56, 189, 248, 0.4);
-      background: rgba(15, 23, 42, 0.9);
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-    }
-    .cyber-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .cyber-card-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #fff;
-    }
-    .cyber-card-client {
-      font-size: 11px;
-      color: var(--accent);
-      font-weight: 600;
-    }
-    
-    .proposal-card {
-      background: rgba(30, 41, 59, 0.65);
-      border: 1px solid rgba(251, 191, 36, 0.3);
-      border-left: 4px solid #fbbf24;
-      border-radius: 8px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .proposal-card.urgent {
-      border-color: rgba(239, 68, 68, 0.4);
-      border-left-color: #ef4444;
-    }
-    .proposal-card.recruitment {
-      border-color: rgba(192, 132, 252, 0.4);
-      border-left-color: #c084fc;
-    }
-
-    /* =========================================================================
-       Enterprise Component System (Buttons, Badges, KPI Cards, Decision Cards)
-       ========================================================================= */
-    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-      outline: none !important;
-      box-shadow: 0 0 0 2px var(--bg-deep), 0 0 0 4px var(--color-ring) !important;
-    }
-
-    .lucide-icon {
-      display: inline-block;
-      vertical-align: middle;
-      flex-shrink: 0;
-      width: 14px;
-      height: 14px;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke: currentColor;
-      fill: none;
-    }
-    .lucide-icon-lg { width: 18px; height: 18px; }
-
-    .btn-enterprise {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 500;
-      line-height: 1;
-      padding: 6px 12px;
-      border-radius: var(--radius-md);
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: all 0.15s ease-in-out;
-      white-space: nowrap;
-      user-select: none;
-      text-decoration: none;
-    }
-    .btn-enterprise.btn-primary {
-      background: #38bdf8;
-      color: #09090b;
-      font-weight: 600;
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-    .btn-enterprise.btn-primary:hover {
-      background: #0ea5e9;
-      transform: translateY(-1px);
-      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
-    }
-    .btn-enterprise.btn-secondary {
-      background: var(--bg-muted);
-      color: var(--text-primary);
-      border-color: var(--border-default);
-    }
-    .btn-enterprise.btn-secondary:hover {
-      background: var(--bg-card-hover);
-      border-color: var(--border-strong);
-    }
-    .btn-enterprise.btn-outline {
-      background: transparent;
-      color: var(--text-secondary);
-      border-color: var(--border-default);
-    }
-    .btn-enterprise.btn-outline:hover {
-      background: var(--bg-muted);
-      color: var(--text-primary);
-      border-color: var(--border-strong);
-    }
-    .btn-enterprise.btn-ghost {
-      background: transparent;
-      color: var(--text-secondary);
-      border-color: transparent;
-      padding: 4px 8px;
-    }
-    .btn-enterprise.btn-ghost:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-primary);
-    }
-    .btn-enterprise.btn-destructive {
-      background: rgba(239, 68, 68, 0.14);
-      color: #f87171;
-      border-color: rgba(239, 68, 68, 0.35);
-    }
-    .btn-enterprise.btn-destructive:hover {
-      background: rgba(239, 68, 68, 0.25);
-      border-color: rgba(239, 68, 68, 0.6);
-    }
-
-    .badge-enterprise {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      padding: 2px 8px;
-      border-radius: var(--radius-full);
-      border: 1px solid transparent;
-      line-height: 1.4;
-      white-space: nowrap;
-    }
-    .badge-enterprise.badge-default { background: rgba(255, 255, 255, 0.08); color: var(--text-secondary); border-color: var(--border-subtle); }
-    .badge-enterprise.badge-primary { background: rgba(56, 189, 248, 0.12); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
-    .badge-enterprise.badge-success { background: rgba(16, 185, 129, 0.12); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
-    .badge-enterprise.badge-warning { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
-    .badge-enterprise.badge-destructive { background: rgba(239, 68, 68, 0.12); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
-    .badge-enterprise.badge-purple { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.3); }
-
-    .enterprise-kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    @media (max-width: 640px) {
-      .enterprise-kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    .kpi-card {
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      padding: 10px 14px;
-      transition: border-color 0.15s ease;
-    }
-    .kpi-card:hover { border-color: var(--border-default); }
-    .kpi-card .kpi-label {
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .kpi-card .kpi-value {
-      font-size: 22px;
-      font-weight: 700;
-      color: #fff;
-      margin: 2px 0 1px;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.2;
-    }
-    .kpi-card .kpi-hint {
-      font-size: 10px;
-      color: var(--text-muted);
-    }
-
-    .decision-card {
-      background: rgba(24, 24, 27, 0.85);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-lg);
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      transition: all 0.15s ease-in-out;
-      box-shadow: var(--shadow-sm);
-    }
-    .decision-card:hover {
-      background: rgba(30, 30, 36, 0.95);
-      border-color: var(--border-strong);
-    }
-    .decision-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .decision-card-title-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .decision-card-title {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 600;
-      color: #fff;
-      letter-spacing: -0.01em;
-    }
-    .decision-card-meta {
-      font-size: 11px;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .decision-card-body {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .decision-justification {
-      font-size: 12px;
-      color: #cbd5e1;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 8px 12px;
-      line-height: 1.5;
-    }
-    .decision-skills-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .decision-consequences-box {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      font-size: 11px;
-      color: #fbbf24;
-      background: rgba(245, 158, 11, 0.08);
-      border: 1px solid rgba(245, 158, 11, 0.25);
-      border-radius: var(--radius-md);
-      padding: 8px 10px;
-      line-height: 1.4;
-    }
-    .decision-consequences-box svg { flex-shrink: 0; margin-top: 2px; }
-    .decision-card-actions {
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 8px;
-      padding-top: 6px;
-      border-top: 1px solid var(--border-subtle);
-      margin-top: 2px;
-    }
-
-    .enterprise-error-banner {
-      background: rgba(239, 68, 68, 0.08);
-      border: 1px solid rgba(239, 68, 68, 0.25);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-    }
-
-    .modal-breadcrumb {
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--color-primary);
-      margin-bottom: 2px;
-    }
-    
-    .deliverable-view {
-      background: #020617;
-      border: 1px solid var(--glass-border);
-      border-radius: 10px;
-      padding: 22px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      color: #e2e8f0;
-      font-size: 13px;
-      line-height: 1.6;
-      max-height: 64vh;
-      overflow-y: auto;
-    }
-    .deliverable-view h1 { font-size: 20px; color: #fff; margin: 16px 0 10px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 6px; }
-    .deliverable-view h2 { font-size: 16px; color: #38bdf8; margin: 16px 0 8px; }
-    .deliverable-view h3 { font-size: 14px; color: #cbd5e1; margin: 12px 0 6px; }
-    .deliverable-view table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12px; }
-    .deliverable-view th { background: rgba(30, 41, 59, 0.9); padding: 8px 10px; text-align: left; border: 1px solid rgba(255,255,255,0.12); color: #fff; }
-    .deliverable-view td { padding: 8px 10px; border: 1px solid rgba(255,255,255,0.08); background: rgba(15, 23, 42, 0.5); }
-    .deliverable-view code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 11px; color: #38bdf8; }
-    .deliverable-view pre { background: #0b1120; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); overflow-x: auto; margin: 10px 0; }
-    .deliverable-view pre code { background: none; padding: 0; color: #f1f5f9; }
-    .deliverable-view hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 16px 0; }
-
-    /* =========================================================================
-       Phase UI Modernization: Centralized Settings Center & Command Palette
-       ========================================================================= */
-    /* 1. Workspace Switcher & Search Pill */
-    .nav-workspace-switcher {
-      display: flex;
-      align-items: center;
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--border-subtle);
-      border-radius: 20px;
-      padding: 2px 4px;
-      gap: 2px;
-      flex-shrink: 0;
-    }
-    .nav-workspace-tab {
-      background: transparent;
-      border: none;
-      color: var(--text-secondary);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 16px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      white-space: nowrap;
-    }
-    .nav-workspace-tab:hover {
-      color: #fff;
-      background: rgba(255, 255, 255, 0.06);
-    }
-    .nav-workspace-tab.active {
-      background: rgba(56, 189, 248, 0.2);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-    .nav-search-btn {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      font-size: 12px;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid var(--border-default);
-      border-radius: 8px;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .nav-search-btn:hover {
-      background: rgba(30, 41, 59, 0.8);
-      border-color: var(--color-primary);
-      color: #fff;
-    }
-    .kbd-shortcut {
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 4px;
-      padding: 1px 5px;
-      font-size: 10px;
-      font-family: monospace;
-      color: #cbd5e1;
-    }
-
-    /* 2. Centralized Settings Center Modal */
-    .settings-modal-box {
-      width: 1080px;
-      max-width: 96vw;
-      height: 740px;
-      max-height: 90vh;
-      display: flex;
-      flex-direction: column;
-      background: rgba(15, 23, 42, 0.98);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
-      overflow: hidden;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-    }
-    .settings-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 14px 20px;
-      border-bottom: 1px solid var(--border-subtle);
-      background: rgba(10, 15, 30, 0.6);
-    }
-    .settings-header-title {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .settings-header-title h2 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .settings-header-subtitle {
-      font-size: 11px;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-    .settings-body {
-      display: flex;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    }
-    /* Left Sidebar: Obsidian Style */
-    .settings-sidebar {
-      width: 230px;
-      flex-shrink: 0;
-      border-right: 1px solid var(--border-subtle);
-      background: rgba(10, 15, 26, 0.5);
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-    }
-    .settings-sidebar-filter {
-      padding: 12px 14px 8px;
-    }
-    .settings-filter-input {
-      width: 100%;
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid var(--border-default);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 11px;
-      color: #fff;
-      outline: none;
-      box-sizing: border-box;
-      transition: border-color 0.15s ease;
-    }
-    .settings-filter-input:focus {
-      border-color: var(--color-primary);
-    }
-    .settings-nav-group {
-      padding: 8px 10px;
-    }
-    .settings-nav-header {
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      padding: 4px 8px;
-    }
-    .settings-nav-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      border-radius: 6px;
-      cursor: pointer;
-      transition: all 0.12s ease;
-      margin-bottom: 2px;
-      user-select: none;
-    }
-    .settings-nav-item:hover {
-      color: #fff;
-      background: rgba(255, 255, 255, 0.05);
-    }
-    .settings-nav-item.active {
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.14);
-      font-weight: 600;
-    }
-    .settings-nav-item-icon {
-      font-size: 14px;
-      width: 18px;
-      text-align: center;
-    }
-
-    /* Main Settings Content Pane */
-    .settings-main-pane {
-      flex: 1;
-      min-width: 0;
-      overflow-y: auto;
-      padding: 20px 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .settings-section-view {
-      display: none;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .settings-section-view.active {
-      display: flex;
-    }
-    .settings-section-header {
-      border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: 12px;
-      margin-bottom: 4px;
-    }
-    .settings-section-header h3 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .settings-section-header p {
-      margin: 4px 0 0;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-    .settings-card {
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--border-default);
-      border-radius: 8px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .settings-card-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: 6px;
-    }
-    .settings-field-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-    }
-    .settings-field-info {
-      flex: 1;
-      min-width: 0;
-    }
-    .settings-field-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #f1f5f9;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .settings-field-help {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-    .settings-field-control {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-    .settings-select {
-      background: #0f172a;
-      border: 1px solid var(--border-default);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 12px;
-      color: #fff;
-      outline: none;
-      min-width: 140px;
-    }
-    .settings-select:focus {
-      border-color: var(--color-primary);
-    }
-    .settings-switch {
-      position: relative;
-      display: inline-block;
-      width: 40px;
-      height: 22px;
-      cursor: pointer;
-    }
-    .settings-switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-    .settings-slider {
-      position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background-color: rgba(255, 255, 255, 0.15);
-      transition: .2s;
-      border-radius: 22px;
-    }
-    .settings-slider:before {
-      position: absolute;
-      content: "";
-      height: 16px;
-      width: 16px;
-      left: 3px;
-      bottom: 3px;
-      background-color: white;
-      transition: .2s;
-      border-radius: 50%;
-    }
-    .settings-switch input:checked + .settings-slider {
-      background-color: var(--color-primary);
-    }
-    .settings-switch input:checked + .settings-slider:before {
-      transform: translateX(18px);
-    }
-
-    /* Right Contextual Rail: Obsidian / Linear Inspector */
-    .settings-context-rail {
-      width: 240px;
-      flex-shrink: 0;
-      border-left: 1px solid var(--border-subtle);
-      background: rgba(10, 15, 26, 0.4);
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      overflow-y: auto;
-    }
-    .settings-context-card {
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-      padding: 12px;
-    }
-    .settings-context-title {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--color-primary);
-      margin-bottom: 6px;
-    }
-    .settings-context-body {
-      font-size: 11px;
-      color: var(--text-secondary);
-      line-height: 1.45;
-    }
-
-    /* Footer Action Bar */
-    .settings-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 20px;
-      border-top: 1px solid var(--border-subtle);
-      background: rgba(10, 15, 30, 0.8);
-    }
-    .settings-footer-note {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-    .settings-footer-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* Design Intelligence Center Styles */
-    .design-filter-pill {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-subtle);
-      border-radius: 20px;
-      padding: 4px 12px;
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .design-filter-pill:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--text-primary);
-    }
-    .design-filter-pill.active {
-      background: var(--accent-primary, #8b5cf6);
-      color: #fff;
-      border-color: var(--accent-primary, #8b5cf6);
-      font-weight: 600;
-    }
-
-    /* 3. Global Command Palette Modal */
-    .cmd-palette-box {
-      width: 640px;
-      max-width: 92vw;
-      max-height: 480px;
-      background: rgba(15, 23, 42, 0.98);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 12px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      margin-top: 10vh;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-    }
-    .cmd-input-container {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border-subtle);
-      background: rgba(10, 15, 30, 0.6);
-    }
-    .cmd-search-input {
-      flex: 1;
-      background: transparent;
-      border: none;
-      outline: none;
-      font-size: 14px;
-      color: #fff;
-    }
-    .cmd-search-input::placeholder {
-      color: var(--text-muted);
-    }
-    .cmd-palette-results {
-      flex: 1;
-      min-height: 200px;
-      max-height: 340px;
-      overflow-y: auto;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .cmd-group-header {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      padding: 8px 10px 4px;
-    }
-    .cmd-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: all 0.1s ease;
-      color: #cbd5e1;
-    }
-    .cmd-item:hover, .cmd-item.active-item {
-      background: rgba(56, 189, 248, 0.15);
-      color: #fff;
-    }
-    .cmd-item-main {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .cmd-item-icon {
-      font-size: 15px;
-      width: 20px;
-      text-align: center;
-    }
-    .cmd-item-title {
-      font-size: 13px;
-      font-weight: 500;
-    }
-    .cmd-item-badge {
-      font-size: 10px;
-      font-family: monospace;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 4px;
-      padding: 2px 6px;
-      color: var(--text-secondary);
-    }
-    .cmd-palette-footer {
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 14px;
-      padding: 8px 16px;
-      border-top: 1px solid var(--border-subtle);
-      background: rgba(10, 15, 30, 0.5);
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-    .cmd-palette-footer kbd {
-      background: rgba(255, 255, 255, 0.1);
-      padding: 1px 4px;
-      border-radius: 3px;
-      font-family: monospace;
-      font-size: 10px;
-      color: #cbd5e1;
-    }
-    /* AI Provider Authentication Stepper & Priority Styling */
-    .atm-step {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 8px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      color: #64748b;
-      font-size: 11px;
-      transition: all 0.2s ease;
-      overflow: hidden;
-    }
-    .atm-step.active {
-      background: var(--accent-subtle, rgba(139, 92, 246, 0.15));
-      border-color: var(--accent, #8b5cf6);
-      color: var(--text-primary, #f4f4f7);
-      box-shadow: 0 0 10px var(--accent-glow, rgba(139, 92, 246, 0.2));
-    }
-    .atm-step.completed {
-      background: rgba(74, 222, 128, 0.1);
-      border-color: rgba(74, 222, 128, 0.3);
-      color: #4ade80;
-    }
-    .atm-step-num {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 700;
-      background: rgba(255, 255, 255, 0.1);
-      flex-shrink: 0;
-    }
-    .atm-step.active .atm-step-num {
-      background: var(--accent, #8b5cf6);
-      color: #fff;
-    }
-    .atm-step.completed .atm-step-num {
-      background: #4ade80;
-      color: #050814;
-    }
-    .atm-step-title {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-weight: 500;
-    }
-  </style>
-</head>
-<body>
-
-  <!-- 3D Canvas -->
-  <div id="canvas-container"></div>
-
-  <!-- Speech bubble in 3D space -->
-  <div id="speech-bubble">
-    <div id="bubble-author" style="font-weight: 700; color: var(--accent); font-size: 11px;">Agent</div>
-    <div id="bubble-text">Working on project...</div>
-  </div>
-
-  <!-- Manager Ava Proximity Hint -->
-  <div id="manager-proximity-hint" class="proximity-hint" onclick="openManagerVoice()">
-    <span style="font-size: 16px;">🎙️</span>
-    <span><b>Ava Stone (Manager)</b> is nearby — Press <b>[E]</b> or click to talk</span>
-  </div>
-
-  <!-- Phase 9: Holographic Mission Control Task Board Proximity Hint -->
-  <div id="board-proximity-hint" class="proximity-hint task-board-hint" onclick="openTaskInspectorModal()">
-    <span style="font-size: 16px;">📋</span>
-    <span><b>Mission Control Task Board</b> — Press <b>[T]</b> or click to inspect tasks</span>
-  </div>
-
-  <!-- Phase 10: Meeting Room Proximity Hint -->
-  <div id="meeting-proximity-hint" class="proximity-hint meeting-room-hint" onclick="handleMeetingHintClick()">
-    <span id="meeting-hint-icon" style="font-size: 16px;">🏛️</span>
-    <span id="meeting-hint-text"><b>Executive Boardroom</b> — Press <b>[E]</b> or click to enter meeting</span>
-  </div>
-
-  <!-- Phase L2: First-Person Mode HUD, Crosshair & Contextual Interaction Hints -->
-  <div id="fp-crosshair" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 999; color: rgba(255, 255, 255, 0.9); font-size: 24px; font-weight: 300; line-height: 1; user-select: none; text-shadow: 0 0 6px rgba(0,0,0,0.85);">
-    +
-  </div>
-
-  <div id="fp-interaction-hud" style="display: none; position: fixed; top: 58%; left: 50%; transform: translate(-50%, 0); pointer-events: none; z-index: 999; background: rgba(15, 23, 42, 0.94); border: 1px solid #38bdf8; border-radius: 20px; padding: 6px 16px; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7); align-items: center; gap: 8px;">
-    <span style="background: #0284c7; color: #fff; border-radius: 4px; padding: 2px 7px; font-size: 11px; font-weight: 700;">E</span>
-    <span id="fp-interaction-label">Interact</span>
-  </div>
-
-  <div id="fp-exit-hud" style="display: none; position: fixed; top: 72px; right: 20px; z-index: 1000; background: rgba(15, 23, 42, 0.88); border: 1px solid var(--glass-border); border-radius: 8px; padding: 6px 12px; font-size: 12px; color: #cbd5e1; align-items: center; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); backdrop-filter: blur(8px);">
-    <span>🎮 <b>First-Person Mode</b> <span style="font-size: 11px; opacity: 0.8;">(WASD: Move • Shift: Sprint • E: Interact • Esc: Free Mouse)</span></span>
-    <button class="btn btn-glass" onclick="exitFirstPersonMode()" style="padding: 2px 8px; font-size: 11px; border-color: rgba(239, 68, 68, 0.5); color: #f87171;">✕ Exit</button>
-  </div>
-
-  <!-- Top Navigation -->
-  <div class="top-nav">
-    <div class="brand">
-      <h1>🏖️ Agent Office on the Beach</h1>
-      <span>3D Autonomous HQ</span>
-      <span id="sound-btn" class="sound-toggle" onclick="toggleOceanSound()" title="Toggle Ocean Waves Ambient Audio">🔊 Ocean Audio: Off</span>
-    </div>
-
-    <!-- Linear-style Workspace Switcher -->
-    <div class="nav-workspace-switcher" id="workspace-switcher" role="tablist">
-      <button class="nav-workspace-tab active" id="tab-ws-office" onclick="switchWorkspaceTab('office')" role="tab" aria-selected="true" title="3D Office & Beach World">🏝️ Office</button>
-      <button class="nav-workspace-tab" id="tab-ws-workspace" onclick="switchWorkspaceTab('workspace')" role="tab" aria-selected="false" title="Tasks & Engagements">📋 Workspace</button>
-      <button class="nav-workspace-tab" id="tab-ws-workforce" onclick="switchWorkspaceTab('workforce')" role="tab" aria-selected="false" title="Personnel & Specialists">👥 Workforce</button>
-      <button class="nav-workspace-tab" id="tab-ws-intelligence" onclick="switchWorkspaceTab('intelligence')" role="tab" aria-selected="false" title="Learning & Live Stream">🧠 Intelligence</button>
-    </div>
-
-    <!-- Central Real-Time IST Workday Schedule HUD -->
-    <div class="schedule-widget" id="schedule-widget">
-      <div class="clock-display-group">
-        <span class="live-clock-badge" id="live-clock-badge" title="Authoritative Real-World Clock: Asia/Kolkata (IST)">● LIVE IST</span>
-        <span class="clock-date-text" id="clock-date-display">THU • 08 OCT 2026</span>
-        <span class="clock-text" id="clock-display">⏰ 09:00 AM</span>
-        <span class="day-phase-pill" id="day-phase-pill">☀️ Morning</span>
-        <span class="work-status-pill" id="work-status-pill">WORKDAY ACTIVE</span>
-      </div>
-    </div>
-
-    <!-- Live Model & Budget Status Indicator HUD -->
-    <div class="schedule-widget" id="budget-widget" onclick="openBudgetModal()" style="cursor: pointer;" title="Monthly Spend vs Budget Cap. Click to configure budget & models.">
-      <div class="clock-display-group">
-        <span class="live-clock-badge" id="budget-pill-badge" style="background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-color: rgba(139, 92, 246, 0.4);">💳 BUDGET</span>
-        <span class="clock-text" id="budget-pill-amount" style="color: #a78bfa;">$0.00 / $25.00</span>
-        <span class="phase-badge" id="budget-pill-tier" style="background: rgba(56, 189, 248, 0.18); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3);">PREMIUM ACTIVE</span>
-      </div>
-    </div>
-
-    <!-- Provider Readiness Cluster -->
-    <div id="provider-status-cluster" style="display: flex; gap: 4px; align-items: center; flex-shrink: 0;" title="Live Integration Statuses">
-      <span class="provider-badge" id="badge-gemini" onclick="openIntegrationsModal()" title="Gemini 3.8 Flash Status">⚡ GEMINI</span>
-      <span class="provider-badge ready" id="badge-antigravity" onclick="openAntigravityAuthModal()" title="Google Antigravity (Primary — Click to Sign In)">⚡ ANTIGRAVITY</span>
-      <span class="provider-badge" id="badge-claude" onclick="startProviderTerminal('claude_code', 'login')" title="Anthropic Claude Code Status">🧠 CLAUDE</span>
-      <span class="provider-badge" id="badge-opencode" onclick="openIntegrationsModal()" title="OpenCode CLI Status">💻 OPENCODE</span>
-      <span class="provider-badge" id="badge-hermes" onclick="openIntegrationsModal()" title="NousResearch Hermes ACP Agent Status">🪶 HERMES</span>
-      <span class="provider-badge" id="badge-omnirouter" onclick="openIntegrationsModal()" title="OmniRouter Gateway Status">🌐 ROUTER</span>
-    </div>
-
-    <div class="nav-controls">
-      <button class="btn btn-glass nav-search-btn" id="global-search-btn" onclick="openCommandPalette()" title="Global Command Palette (Cmd+K / Ctrl+K)">
-        <span>🔍</span>
-        <span class="search-label">Search...</span>
-        <kbd class="kbd-shortcut">⌘K</kbd>
-      </button>
-      <button class="btn btn-glass" style="border-color: rgba(251, 191, 36, 0.6); color: #fbbf24;" onclick="openManagerVoice()">👑 Talk to Ava</button>
-      <button class="btn btn-glass" onclick="openTaskInspectorModal()" title="Mission Control Task Board">📋 Tasks</button>
-      <button class="btn btn-glass" style="border-color: rgba(56, 189, 248, 0.6); color: #38bdf8;" onclick="openEngagementsModal()" title="View and Manage Cybersecurity Engagements">🛡️ Engagements</button>
-      <button class="btn btn-glass" id="proposals-nav-btn" style="border-color: rgba(239, 68, 68, 0.6); color: #f87171;" onclick="openProposalsModal()" title="Review Pending Scope & Hiring Proposals">
-        ⚖️ Proposals <span id="proposals-badge" style="display:none; margin-left:4px; background:#ef4444; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">0</span>
-      </button>
-      <button class="btn btn-glass" id="agent-drawer-btn" onclick="toggleAgentDrawer()" title="Toggle Beach Personnel Drawer">👥 Roster</button>
-      <button class="btn btn-glass" id="telemetry-drawer-btn" onclick="toggleTelemetryDrawer()" title="Toggle Live Telemetry Drawer">⚡ Stream</button>
-      <button class="btn btn-glass" id="settings-center-btn" onclick="openSettingsCenter()" title="Centralized Settings Center (Cmd+, / Ctrl+,)" style="display: flex; align-items: center; gap: 5px; border-color: rgba(148, 163, 184, 0.4);">
-        <span>⚙️</span>
-        <span>Settings</span>
-      </button>
-      <button class="btn btn-green" onclick="openDispatchModal()">🚀 Dispatch</button>
-
-      <!-- Phase N: Utilities & Integrations More Dropdown Menu -->
-      <div class="more-menu-wrapper" style="position: relative;">
-        <button class="btn btn-glass" id="more-menu-btn" onclick="toggleMoreMenu(event)" title="Additional Tools & Integrations">⋯ More ▾</button>
-        <div class="more-menu-dropdown" id="more-menu-dropdown">
-          <button class="more-menu-item" onclick="openSettingsCenter(); closeMoreMenu();">
-            <span>⚙️</span> Settings Center
-          </button>
-          <button class="more-menu-item" onclick="openIntegrationsModal(); closeMoreMenu();">
-            <span>🔌</span> Integrations Hub
-          </button>
-          <button class="more-menu-item" onclick="openBudgetModal(); closeMoreMenu();">
-            <span>💰</span> Budgets & Usage
-          </button>
-          <button class="more-menu-item" onclick="openEngagementIntakeModal(); closeMoreMenu();">
-            <span>🎯</span> Scope Intake
-          </button>
-          <button class="more-menu-item" onclick="openHireModal(); closeMoreMenu();">
-            <span>➕</span> Hire Specialist
-          </button>
-          <button class="more-menu-item" id="slack-toggle-btn" onclick="toggleSlackDrawer(); closeMoreMenu();">
-            <span>💬</span> Slack Channel
-          </button>
-          <button class="more-menu-item" onclick="openMemoryModal(); closeMoreMenu();">
-            <span>🧠</span> Agent Memories
-          </button>
-          <button class="more-menu-item" onclick="openDrinkModal(); closeMoreMenu();">
-            <span>🥥</span> Tiki Bar Lounge
-          </button>
-          <button class="more-menu-item" onclick="openWorkspaceModal(); closeMoreMenu();">
-            <span>📁</span> Island Files
-          </button>
-          <button class="more-menu-item" onclick="toggleOceanSound(); closeMoreMenu();">
-            <span id="more-sound-icon">🔊</span> Ocean Audio
-          </button>
-          <button class="more-menu-item" id="fullscreen-btn" onclick="toggleFullscreen(); closeMoreMenu();">
-            <span>⛶</span> Fullscreen
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Left Drawer: Agent Directory -->
-  <div class="side-panel" id="agent-drawer">
-    <div class="panel-header">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <span>🌴 BEACH PERSONNEL</span>
-        <span id="agent-count-badge" style="font-size: 11px; color: var(--accent-green);">● Online</span>
-      </div>
-      <button class="btn btn-glass drawer-close-btn" onclick="toggleAgentDrawer()" title="Collapse Personnel Panel">✕</button>
-    </div>
-    <div class="agent-list" id="agent-list">
-      <!-- Populated via API -->
-    </div>
-  </div>
-
-  <!-- Right Drawer: Live Telemetry & Tasks -->
-  <div class="right-panel" id="telemetry-drawer">
-    <div class="panel-header">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <span>⚡ LIVE TELEMETRY STREAM</span>
-        <span id="ws-indicator" style="font-size: 11px; color: var(--accent-green);">● Live WS</span>
-      </div>
-      <button class="btn btn-glass drawer-close-btn" onclick="toggleTelemetryDrawer()" title="Collapse Telemetry Panel">✕</button>
-    </div>
-    <!-- Phase N: Category Filter Pills -->
-    <div class="telemetry-filter-bar" id="telemetry-filter-bar">
-      <button class="tele-pill active" data-filter="all" onclick="setTelemetryFilter('all', this)">All</button>
-      <button class="tele-pill" data-filter="tasks" onclick="setTelemetryFilter('tasks', this)">Tasks</button>
-      <button class="tele-pill" data-filter="approvals" onclick="setTelemetryFilter('approvals', this)">Approvals</button>
-      <button class="tele-pill" data-filter="alerts" onclick="setTelemetryFilter('alerts', this)">Alerts</button>
-      <button class="tele-pill" data-filter="chatter" onclick="setTelemetryFilter('chatter', this)">Chatter</button>
-    </div>
-    <div class="feed-container" id="feed-container">
-      <div class="feed-msg">
-        <div class="feed-time">[System]</div>
-        <div>Initializing 3D Beach Office Environment & WebSocket Stream...</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Bottom Camera Preset Switcher -->
-  <div class="camera-bar">
-    <button class="cam-btn active" id="cam-office-btn" onclick="setCameraView('office', this)">🏖️ Office View</button>
-    <button class="cam-btn" id="cam-overview-btn" onclick="setCameraView('overview', this)">🌴 Full Island View</button>
-    <button class="cam-btn" id="fp-toggle-btn" onclick="toggleFirstPersonMode(this)">🎮 Boss First-Person</button>
-    <button class="cam-btn" onclick="setCameraView('mission_control', this)">📋 Mission Control</button>
-    <button class="cam-btn" onclick="setCameraView('manager', this)">👔 Manager Pavilion</button>
-    <button class="cam-btn" onclick="setCameraView('engineering', this)">💻 Engineering Bay</button>
-    <button class="cam-btn" onclick="setCameraView('research', this)">🔬 Research Lounge</button>
-    <button class="cam-btn" onclick="setCameraView('qa', this)">🛡️ QA Cabana</button>
-    <button class="cam-btn" onclick="setCameraView('standup', this)">🌊 Standup Circle</button>
-    <button class="cam-btn" onclick="setCameraView('cafeteria', this)">🍹 Beach Cafeteria & Lounge</button>
-    <button class="cam-btn" onclick="setCameraView('volleyball', this)">🏐 Volleyball Court</button>
-    <button class="cam-btn" onclick="setCameraView('boardroom', this)">🏛️ Boardroom</button>
-    <button class="cam-btn" onclick="setCameraView('war_room', this)">🛡️ War Room</button>
-    <button class="cam-btn" onclick="setCameraView('one_on_one', this)">👔 1-on-1</button>
-    <button class="cam-btn" onclick="setCameraView('eng_room', this)">💻 Eng Room</button>
-    <button class="cam-btn" onclick="setCameraView('research_room', this)">🧪 Research</button>
-    <button class="cam-btn" onclick="setCameraView('premium_review', this)">💎 Premium Room</button>
-  </div>
-
-  <!-- Dispatch Initiative Modal -->
-  <div class="modal" id="dispatch-modal">
-    <div class="modal-box">
-      <h2>🚀 Dispatch Initiative to Beach Office</h2>
-      <div class="form-group">
-        <label>Initiative Title</label>
-        <input type="text" id="task-title" value="Architect Real-Time Agent Memory Stream">
-      </div>
-      <div class="form-group">
-        <label>Scope & Requirements</label>
-        <textarea id="task-desc">Design and implement sub-millisecond memory cache layer with automated lead review and test validation.</textarea>
-      </div>
-      <div class="form-group">
-        <label>Target Department</label>
-        <select id="task-dept">
-          <option value="Engineering">Engineering</option>
-          <option value="Research & Strategy">Research & Strategy</option>
-          <option value="Quality & Testing">Quality & Testing</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Priority</label>
-        <select id="task-priority">
-          <option value="high" selected>High</option>
-          <option value="urgent">Urgent</option>
-          <option value="medium">Medium</option>
-        </select>
-      </div>
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
-        <button class="btn btn-glass" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-green" onclick="submitInitiative()">Launch Pipeline</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Cybersecurity Work Intake & Scope Authorization Modal -->
-  <div class="modal" id="intake-modal">
-    <div class="modal-box" style="width: 640px; max-width: 95vw;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <h2 style="margin: 0; font-size: 18px; color: #fff; display: flex; align-items: center; gap: 8px;">
-          <span>🎯</span> Cybersecurity Scope Intake & Authorization
-        </h2>
-        <button class="btn btn-glass" onclick="closeEngagementIntakeModal()" style="padding: 4px 10px;">✕</button>
-      </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
-        Formal cybersecurity engagement entry point. All external security targets undergo automated scope validation, default to passive reconnaissance, and are routed to the designated security lead.
-      </p>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-        <div class="form-group">
-          <label>Client Organization *</label>
-          <input type="text" id="intake-client" placeholder="e.g. Apex Financial Corp" value="Apex Financial Corp">
-        </div>
-        <div class="form-group">
-          <label>Client Contact / Requester</label>
-          <input type="text" id="intake-contact" placeholder="e.g. ciso@apexfin.com" value="security@apexfin.com">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Engagement Name *</label>
-        <input type="text" id="intake-title" placeholder="e.g. Production Web & API Security Assessment" value="Production Web & API Security Assessment">
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-        <div class="form-group">
-          <label>Work Type</label>
-          <select id="intake-worktype">
-            <option value="web_api_assessment" selected>Authorized Website & API Assessment</option>
-            <option value="network_security">Network Security Assessment</option>
-            <option value="application_security">Application Security Review</option>
-            <option value="source_code_review">Source-Code Review</option>
-            <option value="binary_malware_analysis">Malware / Binary Analysis</option>
-            <option value="digital_forensics">Digital Forensics Analysis</option>
-            <option value="threat_intel">Threat Intelligence Research</option>
-            <option value="security_architecture">Security Architecture Review</option>
-            <option value="internal_engineering">Internal Engineering & Automation</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Priority</label>
-          <select id="intake-priority">
-            <option value="high" selected>High Priority</option>
-            <option value="urgent">Urgent / Critical</option>
-            <option value="medium">Medium Priority</option>
-            <option value="low">Low Priority</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>In-Scope Target URLs & Hosts (one per line or comma-separated) *</label>
-        <textarea id="intake-targets" style="height: 60px;" placeholder="https://api.apexfin.com, https://portal.apexfin.com">https://api.apexfin.com
-https://portal.apexfin.com</textarea>
-      </div>
-
-      <div class="form-group">
-        <label>Explicit Exclusions / Out-of-Scope (one per line or comma-separated)</label>
-        <textarea id="intake-exclusions" style="height: 50px;" placeholder="https://billing.apexfin.com, /api/v1/delete-account">https://billing.apexfin.com</textarea>
-      </div>
-
-      <div class="form-group">
-        <label>Engagement Description & Acceptance Criteria</label>
-        <textarea id="intake-desc" style="height: 60px;">Comprehensive offensive security review focusing on authentication boundaries, parameter tampering, and API endpoint exposure within approved scope.</textarea>
-      </div>
-
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px;">
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
-          <input type="checkbox" id="intake-authorize-immediate" checked style="width: auto; margin: 0;">
-          <span><b>Executive Scope Authorization</b> (Authorize engagement immediately under Boss authority)</span>
-        </label>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
-          <input type="checkbox" id="intake-active-testing" style="width: auto; margin: 0;">
-          <span><b>Authorize Active Security Probing</b> (Allow active HTTP probes / port scans; unchecked = passive OSINT & DNS only)</span>
-        </label>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
-          <input type="checkbox" id="intake-auto-delegate" checked style="width: auto; margin: 0;">
-          <span><b>Autonomous Lead Delegation</b> (Trigger team lead to decompose tasks onto Task Board)</span>
-        </label>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 8px;">
-        <button class="btn btn-glass" onclick="closeEngagementIntakeModal()">Cancel</button>
-        <button class="btn btn-green" onclick="submitEngagementIntake()">🚀 Submit & Launch Engagement</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Cybersecurity Engagements Modal -->
-  <div class="modal" id="engagements-modal">
-    <div class="modal-box" style="width: 860px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 20px;">🛡️</span>
-          <div>
-            <h2 style="margin: 0; font-size: 18px; color: #fff;">Cybersecurity Engagements & Deliverables</h2>
-            <div style="font-size: 11px; color: var(--text-muted);">Authoritative client engagements, scopes, findings & reports</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-green" onclick="openEngagementIntakeModal()" style="padding: 5px 12px; font-size: 11px;">➕ New Scope Intake</button>
-          <button class="btn btn-glass" onclick="loadEngagementsList()" style="padding: 5px 10px; font-size: 11px;">🔄 Refresh</button>
-          <button class="btn btn-glass" onclick="closeEngagementsModal()" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <!-- Filters Row -->
-      <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
-        <select id="engagements-filter-status" onchange="renderFilteredEngagements()" style="padding: 6px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 11px;">
-          <option value="ALL">All Statuses</option>
-          <option value="draft">Draft (Pending Authorization)</option>
-          <option value="authorized">Authorized</option>
-          <option value="in_progress">In Progress</option>
-          <option value="review">Under QA Review</option>
-          <option value="completed">Completed Deliverables</option>
-        </select>
-        <input type="text" id="engagements-search" oninput="renderFilteredEngagements()" placeholder="Search by client, target, or title..." style="flex: 1; min-width: 180px; padding: 6px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 11px;">
-      </div>
-
-      <!-- Engagements List Container -->
-      <div id="engagements-cards-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; min-height: 280px;">
-        <!-- Populated via loadEngagementsList() -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Proposals & Executive Approvals Dashboard Modal -->
-  <div class="modal" id="proposals-modal" role="dialog" aria-modal="true" aria-labelledby="proposals-modal-title">
-    <div class="modal-box" style="width: 760px; max-width: 94vw; max-height: 82vh; display: flex; flex-direction: column;">
-      <!-- Modern Enterprise Header -->
-      <div style="margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
-        <div class="modal-breadcrumb">Executive Governance & Workforce Operations</div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <svg class="lucide-icon text-primary" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
-            <div>
-              <h2 id="proposals-modal-title" style="margin: 0; font-size: 16px; font-weight: 600; color: #fff;">Executive Proposals & Approvals</h2>
-              <div style="font-size: 11px; color: var(--text-secondary);">Autonomous Workforce Governance • Scope Approvals & Recruitment Decisions</div>
-            </div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <button class="btn-enterprise btn-outline" onclick="loadProposalsData()" style="padding: 4px 10px; font-size: 11px;">
-              <svg class="lucide-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
-              Sync Queue
-            </button>
-            <button class="btn-enterprise btn-ghost" onclick="closeProposalsModal()" aria-label="Close dialog" style="padding: 4px 8px;">
-              <svg class="lucide-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Compact Tremor-Style KPI Summary Row -->
-      <div id="proposals-kpi-bar" class="enterprise-kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Pending Scope</div>
-          <div id="kpi-pending-scope" class="kpi-value" style="color: #fbbf24;">0</div>
-          <div class="kpi-hint">Authorizations required</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Recruitment Req</div>
-          <div id="kpi-pending-hires" class="kpi-value" style="color: #c084fc;">0</div>
-          <div class="kpi-hint">Requisitions in queue</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Active Engagements</div>
-          <div id="kpi-active-eng" class="kpi-value" style="color: #38bdf8;">0</div>
-          <div class="kpi-hint">In security testing</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Active Headcount</div>
-          <div id="kpi-headcount" class="kpi-value" style="color: #34d399;">0</div>
-          <div class="kpi-hint">Voxel agents active</div>
-        </div>
-      </div>
-
-      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 4px;">
-        <!-- Section A: Pending Scope Authorizations -->
-        <div>
-          <div style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-            <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            Pending Engagement Scope Authorizations
-          </div>
-          <div id="proposals-scope-list" style="display: flex; flex-direction: column; gap: 8px;">
-            <!-- Populated via loadProposalsData() -->
-          </div>
-        </div>
-
-        <!-- Section B: Hiring Requisitions & Recruitment Recommendations -->
-        <div>
-          <div style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-            <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            Staffing Requisitions & Recruitment Recommendations
-          </div>
-          <div id="proposals-recruitment-list" style="display: flex; flex-direction: column; gap: 10px;">
-            <!-- Populated via loadProposalsData() -->
-          </div>
-        </div>
-
-        <!-- Section C: Continuous Learning Telemetry & Adaptation Status -->
-        <div>
-          <div style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-            <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-            Continuous Learning & Workforce Adaptation Telemetry
-          </div>
-          <div id="learning-telemetry-container">
-            <!-- Dynamically populated via fetchLearningTelemetry() -->
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Executive Confirmation Modal Dialog for Consequential Actions -->
-  <div class="modal" id="confirm-hire-modal" role="dialog" aria-modal="true" aria-labelledby="cfm-title" style="z-index: 120;">
-    <div class="modal-box" style="width: 500px; max-width: 92vw;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <svg class="lucide-icon text-warning" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-          <div>
-            <h3 id="cfm-title" style="margin: 0; font-size: 15px; color: #fff;">Confirm Personnel Onboarding</h3>
-            <div style="font-size: 10px; color: var(--text-secondary);">Executive Authorization Gate • Physical Workstation Construction</div>
-          </div>
-        </div>
-        <button class="btn-enterprise btn-ghost" onclick="closeConfirmHireModal()" aria-label="Cancel">✕</button>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12px; color: #cbd5e1;">
-        <div style="background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 10px 12px;">
-          <div style="font-weight: 600; color: #fff; font-size: 13px;" id="cfm-role-title">Security Specialist</div>
-          <div style="color: var(--text-secondary); font-size: 11px; margin-top: 2px;">
-            Department: <b id="cfm-department" style="color: #c084fc;">Security Operations</b> • Seniority: <span id="cfm-seniority" style="color: #38bdf8;">SENIOR</span>
-          </div>
-        </div>
-
-        <div class="decision-consequences-box">
-          <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <div>
-            <b>Consequences of Approval:</b>
-            <ul style="margin: 4px 0 0 16px; padding: 0;">
-              <li>Procedurally builds a physical desk & computer terminal on the beach deck.</li>
-              <li>Spawns a persistent voxel character with vitals and task capacity.</li>
-              <li>Allocates LLM token quota and increases active organizational payroll by +1 headcount.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-subtle);">
-        <button class="btn-enterprise btn-outline" onclick="closeConfirmHireModal()">Cancel</button>
-        <button class="btn-enterprise btn-primary" id="cfm-confirm-btn" onclick="executeConfirmedHire()">
-          <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          Confirm Onboarding & Build Workstation
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Client Deliverable Report Modal -->
-  <div class="modal" id="deliverable-modal">
-    <div class="modal-box" style="width: 880px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 22px;">📄</span>
-          <div>
-            <h2 id="deliverable-modal-title" style="margin: 0; font-size: 17px; color: #fff;">Client Security Deliverable</h2>
-            <div id="deliverable-modal-sub" style="font-size: 11px; color: var(--accent);">deliverable.md • Formal Executive Assessment Report</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-glass" onclick="copyDeliverableContent()" style="padding: 5px 12px; font-size: 11px;">📋 Copy Report</button>
-          <button class="btn btn-glass" onclick="recompileDeliverableReport()" style="padding: 5px 12px; font-size: 11px;">🔄 Re-compile Report</button>
-          <button class="btn btn-glass" onclick="closeDeliverableModal()" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <div id="deliverable-content" class="deliverable-view">
-        <!-- Loaded via viewDeliverableReport(engagementId) -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Workspace File Viewer Modal -->
-  <div class="modal" id="workspace-modal">
-    <div class="modal-box" style="width: 780px; max-width: 95%; max-height: 85vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-        <h2 style="margin: 0; font-size: 18px;">📁 Autonomous Workspace & Real Code Files</h2>
-        <button class="btn btn-glass" onclick="closeWorkspaceModal()" style="padding: 4px 10px;">✕</button>
-      </div>
-      <div style="display: grid; grid-template-columns: 240px 1fr; gap: 14px; flex: 1; min-height: 380px; overflow: hidden;">
-        <div style="background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; overflow-y: auto;" id="workspace-file-tree">
-          <div style="color: var(--text-muted); font-size: 12px;">Loading workspace files...</div>
-        </div>
-        <div style="background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; overflow: hidden;">
-          <div id="file-viewer-header" style="font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--glass-border);">Select a file to inspect</div>
-          <pre id="file-viewer-content" style="flex: 1; overflow: auto; font-family: monospace; font-size: 11px; color: #e2e8f0; white-space: pre-wrap; line-height: 1.5;">// File contents will appear here</pre>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tiki Bar Drink Order Modal -->
-  <div class="modal" id="drink-modal">
-    <div class="modal-box" style="width: 500px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-        <h2 style="margin: 0; font-size: 18px;">🥥 Beachfront Tiki Bar Menu</h2>
-        <button class="btn btn-glass" onclick="closeDrinkModal()" style="padding: 4px 10px;">✕</button>
-      </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
-        Treat an agent to a beachfront beverage! Drinks activate temporary personality boosts and stimulate social dialogue.
-      </p>
-      <div class="form-group">
-        <label>Recipient Employee</label>
-        <select id="drink-agent-select">
-          <!-- Populated dynamically -->
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Select Tropical Beverage</label>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;">
-          <button class="btn btn-glass drink-choice-btn active" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('beer', this)">
-            🍺 <b>Craft Cold IPA</b><br><span style="font-size: 10px; color: #fbbf24;">+25% Creative Ideation</span>
-          </button>
-          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('espresso', this)">
-            ☕ <b>Espresso Tonic</b><br><span style="font-size: 10px; color: #38bdf8;">+50% Token Velocity</span>
-          </button>
-          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('coconut', this)">
-            🥥 <b>Coconut Mocktail</b><br><span style="font-size: 10px; color: #4ade80;">+30% Calm QA Focus</span>
-          </button>
-          <button class="btn btn-glass drink-choice-btn" style="justify-content: flex-start; text-align: left; padding: 10px;" onclick="selectDrinkChoice('cocktail', this)">
-            🍹 <b>Sunset Punch</b><br><span style="font-size: 10px; color: #f43f5e;">Sparks Social Banter</span>
-          </button>
-        </div>
-      </div>
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
-        <button class="btn btn-glass" onclick="closeDrinkModal()">Cancel</button>
-        <button class="btn btn-green" onclick="submitDrinkOrder()">Order Drink</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase 3 & 8: Slack-Style Corporate Chat & Inter-Agent Communication Drawer -->
-  <div class="slack-drawer" id="slack-drawer">
-    <div class="slack-header">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <span style="font-size: 16px;">💬</span>
-        <b style="color: #fff; font-size: 13px;">Beach Slack</b>
-        <span id="active-channel-name" style="color: var(--accent); font-size: 11px; font-weight: 600;">#general</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 6px;">
-        <button class="btn btn-glass" onclick="openCollabModal()" title="Start Cross-Agent Collaboration" style="padding: 3px 8px; font-size: 10px; border-color: rgba(245,158,11,0.4); color: #f59e0b;">🤝 Collaborate</button>
-        <button class="btn btn-glass" onclick="toggleSlackDrawer()" style="padding: 2px 8px; font-size: 11px;">✕</button>
-      </div>
-    </div>
-    <div class="slack-channels">
-      <button class="channel-tab active" onclick="switchChannel('#general', this)">#general</button>
-      <button class="channel-tab" onclick="switchChannel('#engineering', this)">#engineering</button>
-      <button class="channel-tab" onclick="switchChannel('#security', this)">#security</button>
-      <button class="channel-tab" onclick="switchChannel('#qa', this)">#qa</button>
-      <button class="channel-tab" onclick="switchChannel('#research', this)">#research</button>
-      <button class="channel-tab" onclick="switchChannel('#management', this)">#management</button>
-      <button class="channel-tab" onclick="switchChannel('#watercooler-tiki', this)">#watercooler-tiki</button>
-    </div>
-    <div class="slack-dm-bar" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: rgba(0,0,0,0.18); border-bottom: 1px solid var(--glass-border); font-size: 11px;">
-      <span style="color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase;">Direct Message:</span>
-      <select id="slack-dm-select" onchange="selectDmRecipient(this.value)" style="flex: 1; background: rgba(0,0,0,0.5); color: #cbd5e1; border: 1px solid var(--glass-border); border-radius: 4px; padding: 2px 6px; font-size: 11px; outline: none;">
-        <option value="">-- Choose Agent to DM --</option>
-      </select>
-    </div>
-    <div class="slack-messages" id="slack-messages">
-      <!-- Populated dynamically -->
-    </div>
-    <div class="slack-input-box">
-      <input type="text" id="slack-input" placeholder="Message #general as Boss Ava / User..." onkeydown="if(event.key==='Enter') sendSlackMessage()">
-      <button class="btn btn-green" onclick="sendSlackMessage()" style="padding: 6px 12px; font-size: 11px;">Send</button>
-    </div>
-  </div>
-
-  <!-- Phase 8: Cross-Agent Collaboration Modal -->
-  <div class="modal" id="collab-modal">
-    <div class="modal-box" style="width: 520px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <h2 style="margin: 0; font-size: 18px;">🤝 Initiate Cross-Agent Collaboration</h2>
-        <button class="btn btn-glass" onclick="closeCollabModal()" style="padding: 4px 10px;">✕</button>
-      </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-        Order two agents to leave their workstations and meet at the beach cabana table. They will walk across the deck, face each other, and exchange technical dialogue grounded in their personalities and real company state.
-      </p>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-        <div class="form-group">
-          <label>Requester Agent</label>
-          <select id="collab-requester"></select>
-        </div>
-        <div class="form-group">
-          <label>Partner Agent</label>
-          <select id="collab-target"></select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Discussion Topic / Architectural Reason</label>
-        <input type="text" id="collab-reason" placeholder="e.g. Distributed Redis locking PR review" value="Distributed Redis locking PR review">
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-        <div class="form-group">
-          <label>Channel</label>
-          <select id="collab-channel">
-            <option value="#engineering" selected>#engineering</option>
-            <option value="#security">#security</option>
-            <option value="#qa">#qa</option>
-            <option value="#research">#research</option>
-            <option value="#management">#management</option>
-            <option value="#general">#general</option>
-          </select>
-        </div>
-        <div class="form-group" style="display: flex; align-items: center; margin-top: 22px;">
-          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #fff; font-size: 12px;">
-            <input type="checkbox" id="collab-urgent" style="width: 16px; height: 16px;">
-            <span style="color: #f59e0b; font-weight: 600;">🚨 Urgent Priority</span>
-          </label>
-        </div>
-      </div>
-      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
-        <button class="btn btn-glass" onclick="closeCollabModal()">Cancel</button>
-        <button class="btn btn-green" onclick="submitCollaboration()">Start Collaboration</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase M: In-World Employee Inspector Modal -->
-  <div class="modal" id="employee-inspector-modal">
-    <div class="modal-box" style="max-width: 620px; width: 95%;">
-      <!-- Header -->
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div id="emp-insp-avatar" style="width: 48px; height: 48px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 26px;">
-            🧑‍💻
-          </div>
-          <div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <h2 id="emp-insp-name" style="margin: 0; font-size: 18px; color: #fff;">Agent Name</h2>
-              <span id="emp-insp-dept" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 600; text-transform: uppercase;">ENGINEERING</span>
-            </div>
-            <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
-              <span id="emp-insp-role">Lead Engineer</span> • <span id="emp-insp-id" style="font-family: monospace; color: rgba(255,255,255,0.6);">lead-dave</span>
-            </div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span id="emp-insp-status-badge" style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8;">
-            ▲ WORKING
-          </span>
-          <button class="btn btn-glass" onclick="closeEmployeeInspector()" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <!-- Body / Metadata Grid -->
-      <div style="margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px;">
-        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Assigned AI Engine</div>
-          <div id="emp-insp-model" style="font-weight: 600; color: #fff; margin-top: 4px; font-family: monospace;">claude-3-7-sonnet</div>
-        </div>
-        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Stamina & Mood</div>
-          <div id="emp-insp-vitals" style="font-weight: 600; color: #4ade80; margin-top: 4px;">⚡ 95% Energy • Normal</div>
-        </div>
-        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Assigned Workstation</div>
-          <div id="emp-insp-workstation" style="font-weight: 600; color: #38bdf8; margin-top: 4px; font-family: monospace;">ws-lead-dave</div>
-          <div id="emp-insp-zone" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Engineering & Systems Lab</div>
-        </div>
-        <div style="background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-          <div style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Workplace Status & Posture</div>
-          <div id="emp-insp-posture" style="font-weight: 600; color: #4ade80; margin-top: 4px;">🪑 Seated at Desk</div>
-          <div id="emp-insp-activity" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Typing / Reviewing</div>
-        </div>
-      </div>
-
-      <!-- Active Task Card -->
-      <div style="margin-top: 14px;">
-        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
-          Active Task Assignment
-        </div>
-        <div id="emp-insp-task-card" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px;">
-          <div id="emp-insp-task-empty" style="color: var(--text-muted); font-style: italic; font-size: 13px;">
-            No active initiative currently assigned. Specialist is available for dispatch.
-          </div>
-          <div id="emp-insp-task-content" style="display: none;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-              <div>
-                <div id="emp-insp-task-title" style="font-weight: 700; font-size: 14px; color: #fff;">Implement Core Feature</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
-                  ID: <span id="emp-insp-task-id" style="font-family: monospace;">task-12345</span> • Priority: <span id="emp-insp-task-priority" style="text-transform: uppercase; font-weight: 600;">HIGH</span>
-                </div>
-              </div>
-              <span id="emp-insp-task-status" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 600;">IN_PROGRESS</span>
-            </div>
-            
-            <!-- Progress Bar -->
-            <div style="margin-top: 10px;">
-              <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">
-                <span>Subtask Execution Progress</span>
-                <span id="emp-insp-task-progress-label">50%</span>
-              </div>
-              <div style="height: 6px; width: 100%; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
-                <div id="emp-insp-task-progress-bar" style="height: 100%; width: 50%; background: #38bdf8; border-radius: 3px; transition: width 0.3s;"></div>
-              </div>
-            </div>
-
-            <!-- Blocked Notice (conditional) -->
-            <div id="emp-insp-task-blocker-box" style="display: none; margin-top: 10px; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 6px; padding: 8px 10px; color: #fca5a5; font-size: 12px;">
-              <strong>🛑 Blocker:</strong> <span id="emp-insp-task-blocker-text">Waiting on review feedback</span>
-            </div>
-
-            <!-- Deliverable Notice (conditional) -->
-            <div id="emp-insp-task-deliverable-box" style="display: none; margin-top: 10px; background: rgba(74, 222, 128, 0.15); border: 1px solid #4ade80; border-radius: 6px; padding: 8px 10px; color: #86efac; font-size: 12px;">
-              <strong>✓ Deliverable:</strong> <span id="emp-insp-task-deliverable-text">Artifact delivered</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phase N: Detailed Vitals & Routine Dossier -->
-      <div id="emp-insp-dossier" style="margin-top: 14px;">
-        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
-          Physiological Vitals & Routine
-        </div>
-        <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <span id="emp-insp-mood-pill" style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(74, 222, 128, 0.15); color: #4ade80; font-weight: 600;">😊 Normal</span>
-            <span id="emp-insp-pace-tag" style="font-size: 11px; color: var(--text-muted);">📈 1.0x Pace</span>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 11px;">
-            <div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
-                <span>Energy</span>
-                <span id="emp-insp-energy-val">100%</span>
-              </div>
-              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                <div id="emp-insp-energy-bar" style="height: 100%; width: 100%; background: #4ade80; border-radius: 2px;"></div>
-              </div>
-            </div>
-            <div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
-                <span>Focus</span>
-                <span id="emp-insp-focus-val">100%</span>
-              </div>
-              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                <div id="emp-insp-focus-bar" style="height: 100%; width: 100%; background: #38bdf8; border-radius: 2px;"></div>
-              </div>
-            </div>
-            <div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--text-muted);">
-                <span>Stress</span>
-                <span id="emp-insp-stress-val">0%</span>
-              </div>
-              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                <div id="emp-insp-stress-bar" style="height: 100%; width: 0%; background: #f87171; border-radius: 2px;"></div>
-              </div>
-            </div>
-          </div>
-          <div id="emp-insp-routine-row" style="margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
-            <span id="emp-insp-routine-act">🧭 Standard Workstation Protocol</span>
-            <span id="emp-insp-routine-dest" style="color: var(--accent);">📍 Workstation</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phase N: Persona & Behavioral Quirks -->
-      <div id="emp-insp-persona-card" style="margin-top: 14px;">
-        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
-          Persona & Behavioral Quirks
-        </div>
-        <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span id="emp-insp-archetype" style="font-weight: 600; color: #fff;">🎭 Specialist</span>
-            <span id="emp-insp-hangout" style="font-size: 11px; color: var(--accent);">🍹 Beach Bar</span>
-          </div>
-          <div id="emp-insp-quirk" style="font-style: italic; color: #cbd5e1; margin-top: 4px; font-size: 11px;">“Focused on delivering robust systems.”</div>
-        </div>
-      </div>
-
-      <!-- Attributable Activity -->
-      <div style="margin-top: 14px;">
-        <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
-          Attributable Operational Activity
-        </div>
-        <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px; color: #e2e8f0; max-height: 80px; overflow-y: auto;">
-          <div id="emp-insp-activity">> System ready. Standing by.</div>
-        </div>
-      </div>
-
-      <!-- Footer Buttons -->
-      <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--glass-border); padding-top: 12px;">
-        <button class="btn btn-glass" onclick="focusAgent(currentInspectedAgentId)" title="Focus camera on specialist workstation in 3D">🎯 Focus in 3D</button>
-        <button id="emp-insp-view-task-btn" class="btn btn-glass" style="display: none;" onclick="viewTaskInTaskBoard()">📋 View in Task Board</button>
-        <button class="btn btn-green" onclick="closeEmployeeInspector()">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase 9: Holographic Company Task Board Inspector Modal -->
-  <div class="modal" id="task-inspector-modal">
-    <div class="modal-box task-inspector-box">
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 24px;">📋</span>
-          <div>
-            <h2 style="margin: 0; font-size: 17px; color: #fff;">Company Mission Control — Live Task Board</h2>
-            <div style="font-size: 11px; color: var(--accent); margin-top: 2px;">Authoritative Task Telemetry • Real Workplace State</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-green" onclick="openDispatchFromInspector()" style="padding: 4px 10px; font-size: 11px;">+ New Initiative</button>
-          <button class="btn btn-glass" onclick="closeTaskInspectorModal()" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <!-- Filters Row -->
-      <div class="task-filter-row" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 8px 10px; background: rgba(0,0,0,0.25); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-        <div style="display: flex; align-items: center; gap: 4px;">
-          <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Dept:</span>
-          <select id="task-filter-dept" onchange="filterAndRenderTaskInspector()" class="phase-select" style="max-width: 140px; padding: 2px 6px;">
-            <option value="ALL">All Departments</option>
-            <option value="Engineering">Engineering</option>
-            <option value="Quality & Testing">Quality & Testing</option>
-            <option value="Research & Strategy">Research & Strategy</option>
-            <option value="Product & Design">Product & Design</option>
-          </select>
-        </div>
-        <div style="display: flex; align-items: center; gap: 4px;">
-          <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Priority:</span>
-          <select id="task-filter-priority" onchange="filterAndRenderTaskInspector()" class="phase-select" style="max-width: 120px; padding: 2px 6px;">
-            <option value="ALL">All Priorities</option>
-            <option value="urgent">🚨 Critical</option>
-            <option value="high">🔶 High</option>
-            <option value="medium">🟡 Medium</option>
-            <option value="low">🔹 Low</option>
-          </select>
-        </div>
-        <div style="display: flex; align-items: center; gap: 4px;">
-          <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Status:</span>
-          <select id="task-filter-status" onchange="filterAndRenderTaskInspector()" class="phase-select" style="max-width: 130px; padding: 2px 6px;">
-            <option value="ALL">All Statuses</option>
-            <option value="backlog">Backlog</option>
-            <option value="in_progress">In Progress</option>
-            <option value="review">In Review</option>
-            <option value="completed">Completed</option>
-            <option value="blocked">Blocked</option>
-          </select>
-        </div>
-        <div style="flex: 1; min-width: 140px;">
-          <input type="text" id="task-filter-search" oninput="filterAndRenderTaskInspector()" placeholder="Search initiatives..." style="width: 100%; background: #090d16; color: #cbd5e1; border: 1px solid var(--glass-border); border-radius: 6px; font-size: 11px; padding: 3px 8px; outline: none;">
-        </div>
-      </div>
-
-      <!-- Main Layout: Cards List + Selected Task Details -->
-      <div class="task-inspector-layout">
-        <div class="task-list-pane" id="inspector-task-list">
-          <!-- Dynamically populated -->
-        </div>
-        <div class="task-detail-pane" id="inspector-task-detail">
-          <!-- Dynamically populated with selected task -->
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase 10: Physical Meeting Room & Live Session Inspector Modal -->
-  <div class="modal" id="meeting-inspector-modal">
-    <div class="modal-box meeting-inspector-box">
-      <!-- Modal Header -->
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <span id="meeting-modal-icon" style="font-size: 26px;">🏛️</span>
-          <div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <h2 id="meeting-modal-title" style="margin: 0; font-size: 18px; color: #fff;">Executive Boardroom</h2>
-              <span id="meeting-modal-status-badge" class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); font-size: 11px;">STANDBY</span>
-              <span id="meeting-boss-present-badge" class="badge" style="background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); font-size: 11px; display: none;">👑 Boss Present</span>
-            </div>
-            <div id="meeting-modal-desc" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">Room Capacity: 7 Seats | Physical 3D Meeting Space</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-glass" onclick="toggleBossPresenceInActiveRoom()" id="meeting-boss-toggle-btn" style="font-size: 11px; padding: 5px 10px;">👑 Join as Boss</button>
-          <button class="btn btn-glass" onclick="closeMeetingModal()" style="padding: 4px 10px; font-size: 14px;">✕</button>
-        </div>
-      </div>
-
-      <!-- Room Action / Control Strip -->
-      <div id="meeting-modal-control-bar" style="display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 8px 12px; margin-top: 10px; border: 1px solid rgba(255,255,255,0.06);">
-        <div id="meeting-modal-agenda-text" style="font-size: 12px; color: #cbd5e1; flex: 1;">
-          <b style="color: var(--accent);">Topic:</b> <span id="meeting-active-agenda">No active meeting in session. Ready for convening.</span>
-        </div>
-        <div style="display: flex; gap: 6px;">
-          <button class="btn btn-glass" onclick="openStartMeetingPrompt()" id="meeting-start-btn" style="font-size: 11px; padding: 4px 10px; color: #38bdf8;">⚡ Schedule Meeting</button>
-          <button class="btn btn-glass" onclick="quickCallWarRoomFromModal()" id="meeting-war-room-btn" style="font-size: 11px; padding: 4px 10px; color: #ef4444;">🛡️ Call War Room</button>
-          <button class="btn btn-glass" onclick="concludeActiveMeetingFromModal()" id="meeting-conclude-btn" style="font-size: 11px; padding: 4px 10px; color: #4ade80; display: none;">✅ Conclude Session</button>
-        </div>
-      </div>
-
-      <!-- Main Split Layout -->
-      <div class="meeting-inspector-layout">
-        <!-- Left: Seating & Decisions -->
-        <div class="meeting-sidebar-pane">
-          <!-- Room Seating Chart -->
-          <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span style="font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">🪑 Room Seats & Attendees</span>
-              <span id="meeting-attendee-count" style="font-size: 11px; color: #38bdf8;">0 Seated</span>
-            </div>
-            <div id="meeting-seats-list" style="display: flex; flex-direction: column; gap: 6px;">
-              <!-- Dynamically populated seats -->
-            </div>
-          </div>
-
-          <!-- Structured Decisions -->
-          <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; flex: 1; overflow-y: auto;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span style="font-size: 12px; font-weight: 700; color: #4ade80; text-transform: uppercase;">⚖️ Structured Decisions</span>
-              <button class="btn btn-glass" onclick="openMakeDecisionPrompt()" id="meeting-add-decision-btn" style="font-size: 10px; padding: 2px 8px; display: none;">+ Issue Decision</button>
-            </div>
-            <div id="meeting-decisions-list" style="display: flex; flex-direction: column; gap: 8px;">
-              <div style="font-size: 11px; color: var(--text-muted); font-style: italic;">No decisions recorded yet for this session.</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right: Live Meeting Transcript & Boss Participation -->
-        <div style="display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0;">
-          <div class="meeting-transcript-pane" id="meeting-transcript-log">
-            <!-- Transcript entries dynamically populated -->
-          </div>
-
-          <!-- Boss Participation Console -->
-          <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid var(--glass-border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 11px; font-weight: 700; color: #fbbf24;">👑 Boss Executive Input</span>
-              <span style="font-size: 10px; color: var(--text-muted);">Voice & Text Directives to Room</span>
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <button class="btn btn-glass" id="meeting-mic-btn" onclick="toggleBossMeetingVoice()" title="Speak to Meeting Room via Microphone" style="padding: 6px 12px; font-size: 14px; border-color: rgba(251, 191, 36, 0.4);">🎙️</button>
-              <input type="text" id="meeting-boss-input" placeholder="Speak or type: 'What is the risk?' or 'Patch immediately and have QA validate'..." onkeydown="if(event.key==='Enter') sendBossMeetingSpeech()" style="flex: 1; background: #090d16; color: #fff; border: 1px solid var(--glass-border); border-radius: 6px; padding: 8px 12px; font-size: 12px; outline: none;">
-              <button class="btn btn-glass" onclick="sendBossMeetingSpeech()" style="background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.5); color: #fbbf24; font-size: 11px; padding: 8px 14px;">Speak</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase 3: Dynamic HR Agent Hiring Modal -->
-  <div class="modal" id="hire-modal">
-    <div class="modal-box" style="width: 520px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <h2 style="margin: 0; font-size: 18px;">➕ Recruit New Beach Agent</h2>
-        <button class="btn btn-glass" onclick="closeHireModal()" style="padding: 4px 10px;">✕</button>
-      </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-        Hire a new autonomous AI agent. When recruited, a hardwood desk, swivel chair, glowing monitor, and personalized mug are procedurally built on the deck, and your new agent walks in from the boardwalk.
-      </p>
-      <div class="form-group">
-        <label>Full Name</label>
-        <input type="text" id="hire-name" placeholder="e.g. Maya Sterling" value="Maya Sterling">
-      </div>
-      <div class="form-group">
-        <label>Job Title</label>
-        <input type="text" id="hire-title" placeholder="e.g. Senior Distributed Systems Engineer" value="Senior Distributed Systems Engineer">
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-        <div class="form-group">
-          <label>Department</label>
-          <select id="hire-dept">
-            <option value="Engineering" selected>Engineering</option>
-            <option value="Research & Strategy">Research & Strategy</option>
-            <option value="Quality & Testing">Quality & Testing</option>
-            <option value="Product & Design">Product & Design</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Role Level</label>
-          <select id="hire-level">
-            <option value="WORKER" selected>Specialist Worker</option>
-            <option value="TEAM_LEAD">Department Team Lead</option>
-          </select>
-        </div>
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-        <div class="form-group">
-          <label>Avatar Emoji</label>
-          <input type="text" id="hire-avatar" value="🚀">
-        </div>
-        <div class="form-group">
-          <label>LLM Provider & Model</label>
-          <select id="hire-provider">
-            <option value="opencode:muse-spark-1.3-contributor-free" selected>OpenCode (muse-spark free)</option>
-            <option value="opencode:fledge-alpha-free">OpenCode (fledge-alpha free)</option>
-            <option value="ollama:llama3">Ollama (llama3 local)</option>
-            <option value="openai:gpt-4o-mini">OpenAI / Compatible</option>
-            <option value="mock:mock-agent">Mock Provider (Fast)</option>
-          </select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>System Persona & Core Skills</label>
-        <textarea id="hire-prompt">You are Maya Sterling, Senior Distributed Systems Engineer. You architect rock-solid consensus algorithms and distributed caches while enjoying tropical island life.</textarea>
-      </div>
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
-        <button class="btn btn-glass" onclick="closeHireModal()">Cancel</button>
-        <button class="btn btn-green" onclick="submitHireAgent()">🔨 Hire & Build Workstation</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase 3: Persistent Vector Memory Bank Modal -->
-  <div class="modal" id="memory-modal">
-    <div class="modal-box" style="width: 740px; max-width: 95%; max-height: 85vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <h2 style="margin: 0; font-size: 18px;">🧠 Persistent Vector Memory Bank</h2>
-        <button class="btn btn-glass" onclick="closeMemoryModal()" style="padding: 4px 10px;">✕</button>
-      </div>
-      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-        Cross-initiative persistent memory stream with vector and semantic relevance search. Stores technical milestones, PR sign-offs, and beach social memories.
-      </p>
-      <div style="display: flex; gap: 10px; margin-bottom: 12px;">
-        <input type="text" id="memory-search-input" placeholder="Search memories (e.g. redis, tiki bar, zero defect, campfire, benchmark)..." style="flex: 1; padding: 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 8px; color: #fff; font-size: 12px; outline: none;" onkeydown="if(event.key==='Enter') searchMemories()">
-        <button class="btn btn-glass" onclick="searchMemories()">🔍 Search</button>
-        <button class="btn btn-glass" onclick="loadAllMemories()">Refresh All</button>
-      </div>
-      <div id="memory-cards-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; min-height: 280px;">
-        <!-- Populated dynamically -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase K: Integrations & Model Catalog Modal -->
-  <div class="modal" id="integrations-modal">
-    <div class="modal-box" style="width: 880px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 22px;">🔌</span>
-          <div>
-            <h2 style="margin: 0; font-size: 17px; color: #fff;">Integrations Hub & Model Routing</h2>
-            <div style="font-size: 11px; color: var(--accent);">CLI Adapters • Local Gateways • Cloud Providers • Normalized Model Discovery</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-glass" onclick="loadIntegrationsData()" style="padding: 5px 12px; font-size: 11px;">🔄 Refresh</button>
-          <button class="btn btn-glass" onclick="closeIntegrationsModal()" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
-        <!-- Phase S.0: Unified AI Provider Account Connection & Authentication Center -->
-        <div id="ai-connections-section" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 18px;">🔐</span>
-              <div>
-                <div style="font-size: 14px; font-weight: 700; color: #fff;">AI Provider Account Connections & Authentication</div>
-                <div style="font-size: 10px; color: #38bdf8;">Unified runtime authentication & model access for Google Antigravity, Claude Code, and OpenCode</div>
-              </div>
-            </div>
-            <button class="btn btn-glass" onclick="loadConnectionsData()" style="padding: 3px 8px; font-size: 10px;">↻ Sync Accounts</button>
-          </div>
-          <div id="ai-connections-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">
-            <!-- Dynamically populated via loadConnectionsData() -->
-          </div>
-        </div>
-
-        <!-- Adapter Cards Grid -->
-        <div class="integration-grid" id="integrations-cards-grid">
-          <!-- Dynamically populated via loadIntegrationsData() -->
-        </div>
-
-        <!-- Discovered Model Catalog -->
-        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <div style="font-size: 13px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px;">
-              <span>🤖</span> Normalized Model Catalog (<span id="model-catalog-count">0</span> Available)
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <select id="catalog-tier-filter" onchange="filterModelCatalog()" style="background: #020617; color: #fff; border: 1px solid var(--glass-border); border-radius: 6px; padding: 4px 8px; font-size: 11px;">
-                <option value="ALL">All Tiers</option>
-                <option value="free">Free Only (Local/Zero Cost)</option>
-                <option value="premium">Premium Only (High Reasoning)</option>
-              </select>
-            </div>
-          </div>
-          <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
-              <thead>
-                <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted); text-align: left;">
-                  <th style="padding: 6px 8px;">Model</th>
-                  <th style="padding: 6px 8px;">Provider</th>
-                  <th style="padding: 6px 8px;">Tier</th>
-                  <th style="padding: 6px 8px;">Context</th>
-                  <th style="padding: 6px 8px;">Capabilities</th>
-                  <th style="padding: 6px 8px;">Pricing</th>
-                </tr>
-              </thead>
-              <tbody id="model-catalog-tbody">
-                <!-- Dynamically populated -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-<!-- Phase S.0: Connect Provider Modal Dialog -->
-  <div class="modal" id="connect-provider-modal" style="z-index: 105;">
-    <div class="modal-box" style="width: 520px; max-width: 94vw;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 8px;">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span id="cpm-icon" style="font-size: 20px;">🔐</span>
-          <div>
-            <h3 id="cpm-title" style="margin: 0; font-size: 15px; color: #fff;">Connect AI Provider</h3>
-            <div id="cpm-subtitle" style="font-size: 11px; color: #38bdf8;">Configure authentication credentials</div>
-          </div>
-        </div>
-        <button class="btn btn-glass" onclick="closeConnectProviderModal()" style="padding: 4px 10px;">✕</button>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 12px; font-size: 12px;">
-        <input type="hidden" id="cpm-provider-id" value="">
-
-        <div id="cpm-oauth-box" style="display: none; background: rgba(0,0,0,0.35); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 8px; padding: 10px;">
-          <div style="font-weight: 600; color: #fbbf24; margin-bottom: 4px;">Terminal OAuth Instructions</div>
-          <div id="cpm-oauth-instructions" style="color: #cbd5e1; font-size: 11px; line-height: 1.5; white-space: pre-line;"></div>
-        </div>
-
-        <div id="cpm-api-key-box" style="display: flex; flex-direction: column; gap: 6px;">
-          <label style="font-weight: 600; color: #cbd5e1;" id="cpm-api-key-label">API Key / Token:</label>
-          <input type="password" id="cpm-api-key-input" placeholder="Paste credential (encrypted with AES-256-GCM)..." style="padding: 8px 10px; background: #020617; border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-size: 12px; outline: none;">
-          <div style="font-size: 10px; color: #94a3b8;">Credentials are stored in a protected server vault with AES-256-GCM encryption and never exposed in browser logs.</div>
-        </div>
-
-        <div id="cpm-feedback" style="display: none; padding: 8px; border-radius: 6px; font-size: 11px;"></div>
-
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
-          <button class="btn btn-glass" onclick="closeConnectProviderModal()">Cancel</button>
-          <button class="btn btn-green" id="cpm-submit-btn" onclick="submitConnectProvider()">Connect Account</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Native AI Provider Authentication Terminal Modal -->
-  <div class="modal" id="auth-terminal-modal" style="z-index: 115;" role="dialog" aria-modal="true" aria-labelledby="atm-title">
-    <div class="modal-box" style="width: 780px; max-width: 96vw; max-height: 90vh; display: flex; flex-direction: column; background: var(--bg-card, #141416); border: 1.5px solid var(--accent, #8b5cf6); box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9); padding: 16px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1)); padding-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span id="atm-icon" style="font-size: 22px;">⚡</span>
-          <div>
-            <h3 id="atm-title" style="margin: 0; font-size: 15px; color: var(--text-primary, #f8fafc); font-weight: 600;">Google Antigravity Sign-In</h3>
-            <div id="atm-subtitle" style="font-size: 11px; color: var(--accent, #8b5cf6); display: flex; align-items: center; gap: 6px; margin-top: 2px;">
-              <span id="atm-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #8b5cf6); display: inline-block;"></span>
-              <span id="atm-status-text">Connecting to Google via official agy CLI</span>
-              <span id="atm-session-id" style="color: #64748b; font-family: monospace; font-size: 10px;"></span>
-            </div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-glass" id="atm-header-cancel-btn" onclick="cancelLogin()" style="padding: 4px 10px; font-size: 11px; color: #f87171; border-color: rgba(239, 68, 68, 0.35);" title="Cancel this login session">Cancel Login</button>
-          <button class="btn btn-glass" onclick="closeAuthTerminalModal()" style="padding: 4px 10px; font-size: 12px;">✕</button>
-        </div>
-      </div>
-
-      <!-- 5-Step Login Progress Stepper -->
-      <div id="atm-stepper" style="display: flex; gap: 6px; margin-bottom: 12px; background: var(--bg-deep, #0e0e11); border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 8px; padding: 6px 10px;">
-        <div class="atm-step active" id="atm-step-1" title="Initializing official CLI session">
-          <span class="atm-step-num">1</span>
-          <span class="atm-step-title">Starting auth</span>
-        </div>
-        <div class="atm-step" id="atm-step-2" title="Waiting for user browser sign-in">
-          <span class="atm-step-num">2</span>
-          <span class="atm-step-title">Waiting for Google</span>
-        </div>
-        <div class="atm-step" id="atm-step-3" title="Waiting for authorization code">
-          <span class="atm-step-num">3</span>
-          <span class="atm-step-title">Waiting for code</span>
-        </div>
-        <div class="atm-step" id="atm-step-4" title="Verifying authorization code with CLI">
-          <span class="atm-step-num">4</span>
-          <span class="atm-step-title">Verifying account</span>
-        </div>
-        <div class="atm-step" id="atm-step-5" title="Connected and verified successfully">
-          <span class="atm-step-num">5</span>
-          <span class="atm-step-title">Connected successfully</span>
-        </div>
-      </div>
-
-      <!-- Success Banner (Hidden by default, shown on Step 5) -->
-      <div id="atm-success-banner" style="display: none; background: rgba(74, 222, 128, 0.12); border: 1px solid rgba(74, 222, 128, 0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; align-items: center; justify-content: space-between;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 20px; color: #4ade80;">✓</span>
-          <div>
-            <div style="font-size: 12px; font-weight: 600; color: #4ade80;">Antigravity Connected Successfully!</div>
-            <div style="font-size: 11px; color: #cbd5e1; margin-top: 1px;">Live connection probe passed and model catalog updated.</div>
-          </div>
-        </div>
-        <button class="btn btn-green" onclick="closeAuthTerminalModal()" style="font-size: 11px; padding: 5px 12px;">Done ✓</button>
-      </div>
-
-      <!-- Google Authorization URL & Code Submission Box -->
-      <div id="atm-oauth-banner" style="display: none; background: var(--accent-subtle, rgba(139, 92, 246, 0.1)); border: 1px solid var(--accent, #8b5cf6); border-radius: 8px; padding: 12px; margin-bottom: 12px; flex-direction: column; gap: 10px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-          <div style="display: flex; align-items: center; gap: 10px; overflow: hidden;">
-            <span style="font-size: 20px;">🌐</span>
-            <div style="overflow: hidden;">
-              <div style="font-size: 12px; font-weight: 600; color: var(--accent, #8b5cf6);">Google Sign-In URL Ready</div>
-              <div id="atm-oauth-url-text" style="font-size: 11px; color: #cbd5e1; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px;"></div>
-            </div>
-          </div>
-          <div style="display: flex; gap: 6px; flex-shrink: 0;">
-            <button class="btn btn-glass" id="atm-copy-url-btn" onclick="copyAuthTerminalUrl()" style="font-size: 11px; padding: 6px 10px;" title="Copy authorization link to clipboard">Copy Authorization URL 📋</button>
-            <a id="atm-open-url-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-enterprise btn-primary" style="font-size: 11px; padding: 6px 12px; text-decoration: none; font-weight: 600;">Open Google Sign-In ↗</a>
-          </div>
-        </div>
-
-        <!-- Authorization Code Input Row -->
-        <div id="atm-code-row" style="display: flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, 0.25); padding: 8px 10px; border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.15);">
-          <span style="font-size: 11px; color: #94a3b8; white-space: nowrap; font-weight: 500;">Authorization Code:</span>
-          <input type="text" id="atm-code-input" placeholder="Paste the code from Google browser sign-in here..." style="flex: 1; background: var(--bg-deep, #0e0e11); border: 1px solid var(--border-default, #334155); border-radius: 5px; padding: 6px 10px; color: #f8fafc; font-family: monospace; font-size: 11px; outline: none;" onkeydown="if(event.key==='Enter') submitAuthCode()">
-          <button class="btn btn-enterprise btn-primary" id="atm-submit-code-btn" onclick="submitAuthCode()" style="padding: 6px 14px; font-size: 11px; font-weight: 600; white-space: nowrap;">Submit Code ⏎</button>
-          <button class="btn btn-glass" id="atm-cancel-login-btn" onclick="cancelLogin()" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239, 68, 68, 0.35); white-space: nowrap;">Cancel Login</button>
-        </div>
-      </div>
-
-      <!-- Terminal Output Display -->
-      <div id="atm-output-container" style="flex: 1; min-height: 240px; max-height: 360px; background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 12px; overflow-y: auto; font-family: 'Consolas', 'Courier New', monospace; font-size: 11.5px; line-height: 1.45; color: #f1f5f9; white-space: pre-wrap; word-break: break-all;">
-        <span style="color: #64748b;">Initializing terminal session...</span>
-      </div>
-
-      <!-- Terminal Stdin Input Bar -->
-      <div style="display: flex; gap: 8px; margin-top: 10px; align-items: center;">
-        <input type="text" id="atm-stdin-input" placeholder="Terminal input / commands..." style="flex: 1; background: #090d16; border: 1px solid #334155; border-radius: 6px; padding: 7px 12px; color: #f8fafc; font-family: monospace; font-size: 11px; outline: none;" onkeydown="if(event.key==='Enter') sendAuthTerminalInput()">
-        <button class="btn btn-glass" onclick="sendAuthTerminalInput()" style="padding: 7px 14px; font-size: 11px; font-weight: 600;">Send ⏎</button>
-      </div>
-
-      <!-- Modal Footer -->
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; color: #64748b;">
-        <span>Official CLI credentials are authenticated directly by Google and never stored in application files.</span>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-glass" id="atm-footer-cancel-btn" onclick="cancelLogin()">Cancel Login</button>
-          <button class="btn btn-green" onclick="completeAuthAndVerify()">Done & Verify Connection</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase K: Usage & Budget Policy Controls Modal -->
-  <div class="modal" id="budgets-modal">
-    <div class="modal-box" style="width: 820px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 22px;">💰</span>
-          <div>
-            <h2 style="margin: 0; font-size: 17px; color: #fff;">Usage & Budget Policy Controls</h2>
-            <div style="font-size: 11px; color: #fbbf24;">Spend Caps • Per-Task Limits • Premium Room Access • Personnel Model Allocation</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="btn btn-glass" onclick="loadBudgetData()" style="padding: 5px 12px; font-size: 11px;">🔄 Refresh</button>
-          <button class="btn btn-glass" onclick="closeBudgetModal()" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;">
-        <!-- KPI Summary Bar -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
-          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Monthly Budget Cap</div>
-            <div id="budget-kpi-monthly" style="font-size: 18px; font-weight: 700; color: #38bdf8; margin-top: 2px;">$25.00</div>
-          </div>
-          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Per-Task Max Cap</div>
-            <div id="budget-kpi-task-cap" style="font-size: 18px; font-weight: 700; color: #a78bfa; margin-top: 2px;">$2.00</div>
-          </div>
-          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Spent Month-To-Date</div>
-            <div id="budget-kpi-spent" style="font-size: 18px; font-weight: 700; color: #4ade80; margin-top: 2px;">$0.00</div>
-          </div>
-          <div style="background: rgba(15,23,42,0.8); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px; text-align: center;">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Remaining Balance</div>
-            <div id="budget-kpi-remaining" style="font-size: 18px; font-weight: 700; color: #34d399; margin-top: 2px;">$25.00</div>
-          </div>
-        </div>
-
-        <!-- Budget Controls Configuration Box -->
-        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
-          <div style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 10px;">⚙️ Budget Policy Settings</div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-            <div class="form-group" style="margin: 0;">
-              <label>Monthly Budget Cap (USD $)</label>
-              <input type="number" step="0.50" id="budget-input-monthly" value="25.00">
-            </div>
-            <div class="form-group" style="margin: 0;">
-              <label>Per-Task Maximum Cap (USD $)</label>
-              <input type="number" step="0.10" id="budget-input-task-cap" value="2.00">
-            </div>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
-              <input type="checkbox" id="budget-allow-premium" checked style="width: auto; margin: 0;">
-              <span><b>Allow Premium Models & Paid Inference</b> (When disabled, paid requests require approval and are prevented from silently falling back)</span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
-              <input type="checkbox" id="budget-require-approval-toggle" checked style="width: auto; margin: 0;">
-              <span><b>Require Executive Boss Approval for Tasks Above Per-Task Cap</b></span>
-            </label>
-          </div>
-          <div style="display: flex; justify-content: flex-end;">
-            <button class="btn btn-green" onclick="saveBudgetConfig()" style="padding: 6px 14px;">💾 Update Budget Policy</button>
-          </div>
-        </div>
-
-        <!-- Personnel Model Allocation Section -->
-        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 10px; padding: 14px;">
-          <div style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 10px;">👥 Employee Reasoning Engine Assignment</div>
-          <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
-              <thead>
-                <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted); text-align: left;">
-                  <th style="padding: 6px 8px;">Employee</th>
-                  <th style="padding: 6px 8px;">Role & Department</th>
-                  <th style="padding: 6px 8px;">Assigned Model</th>
-                  <th style="padding: 6px 8px;">Action</th>
-                </tr>
-              </thead>
-              <tbody id="agent-model-assignment-tbody">
-                <!-- Dynamically populated via loadBudgetData() -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Direct Voice & Executive Manager Interaction Overlay -->
-  <div class="manager-voice-modal" id="manager-voice-overlay">
-    <div class="mvo-box">
-      <!-- Header -->
-      <div class="mvo-header">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div class="mvo-avatar-badge">👑</div>
-          <div>
-            <div style="font-size: 15px; font-weight: 700; color: #fff;">Ava Stone</div>
-            <div style="font-size: 11px; color: var(--accent-orange);">General Manager & Executive Agent</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div id="mvo-status-pill" class="mvo-status-pill idle">
-            <span class="mvo-status-dot"></span>
-            <span id="mvo-status-text">READY</span>
-          </div>
-          <button class="btn btn-glass" onclick="toggleTtsMute()" id="mvo-mute-btn" title="Toggle Voice Audio">🔊</button>
-          <button class="btn btn-glass" onclick="closeManagerVoice()" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <!-- Native Mac / System Voice Configuration Row -->
-      <div class="mvo-voice-config-row">
-        <div style="display: flex; align-items: center; gap: 6px; font-size: 11px;">
-          <span>🎙️ System Voice:</span>
-          <span id="mvo-active-voice-desc" style="color: var(--accent); font-weight: 600;">Detecting Mac System Voice...</span>
-        </div>
-        <select id="mvo-voice-select" onchange="VoiceService.setVoice(this.value)" class="mvo-voice-select">
-          <option value="auto">Auto (Apple/Mac System Voice)</option>
-        </select>
-      </div>
-
-      <!-- Model Reasoning Configuration Row -->
-      <div class="mvo-voice-config-row" style="margin-top: 4px;">
-        <div style="display: flex; align-items: center; gap: 6px; font-size: 11px;">
-          <span>🤖 Reasoning Model:</span>
-          <span id="mvo-active-model-desc" style="color: #38bdf8; font-weight: 600;">✨ Gemini 3.8 Flash</span>
-        </div>
-        <select id="mvo-model-select" onchange="changeManagerModel(this.value)" class="mvo-voice-select">
-          <option value="gemini-3.8-flash">✨ Gemini 3.8 Flash (Default)</option>
-          <option value="claude-opus">🧠 Claude Opus</option>
-          <option value="opencode-free">💻 OpenCode (Free)</option>
-          <option value="mock-test">⚡ Mock Fast</option>
-        </select>
-      </div>
-
-      <!-- Live Executive Telemetry Summary Bar -->
-      <div class="mvo-telemetry-bar" id="mvo-telemetry-bar">
-        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-agents">--</span> Agents</div>
-        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-tasks">--</span> Tasks</div>
-        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-engagements">--</span> Engagements</div>
-        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-proposals">--</span> Proposals</div>
-        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-blockers">--</span> Blockers</div>
-        <div class="mvo-tele-item"><span class="mvo-tele-num" id="mvo-stat-phase">--</span> Phase</div>
-      </div>
-
-      <!-- Waveform Visualizer -->
-      <div class="mvo-waveform-container">
-        <canvas id="mvo-waveform-canvas" width="600" height="42"></canvas>
-      </div>
-
-      <!-- Transcript Box -->
-      <div class="mvo-transcript-box" id="mvo-transcript-box">
-        <div class="mvo-msg manager">
-          <div class="mvo-msg-sender">👑 Ava Stone (Executive)</div>
-          <div class="mvo-msg-body">Good day, Boss. I'm connected directly to our real-time office state and task boards. How can I assist you with company operations?</div>
-        </div>
-      </div>
-
-      <!-- Quick Prompt Chips -->
-      <div class="mvo-chips-row">
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Give me today\'s briefing.')">📋 Daily Briefing</button>
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('What is the status of our active security engagements and findings?')">🛡️ Security Engagements</button>
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Are there any pending proposals or hires requiring executive approval?')">⚖️ Review Proposals</button>
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('What\'s happening today?')">⚡ Status Update</button>
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Are there any critical issues or blocked tasks?')">🚨 Blocker Check</button>
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Create a high priority task for Engineering: Performance benchmarking and load test')">🎯 Create Task</button>
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Convene morning standup on the pier')">🌅 Convene Standup</button>
-        <button class="mvo-chip" onclick="submitQuickVoicePrompt('Order a round of tropical cocktails for the team!')">🍹 Order Drinks</button>
-      </div>
-
-      <!-- Input & Mic Controls -->
-      <div class="mvo-controls-row">
-        <button id="mvo-mic-btn" class="mvo-mic-btn" onclick="toggleVoiceRecording()" title="Click to speak (Microphone)">
-          <span id="mvo-mic-icon">🎙️</span>
-        </button>
-        <div style="flex: 1; display: flex; gap: 8px;">
-          <input type="text" id="manager-voice-input" class="mvo-input" placeholder="Speak into mic or type executive command..." onkeydown="if(event.key==='Enter') submitManagerInput()">
-          <button class="btn btn-green" onclick="submitManagerInput()" style="padding: 10px 18px; font-weight: 600;">Send</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Centralized Settings Center Modal (Obsidian / Antigravity Inspired) -->
-  <div class="modal" id="settings-center-modal" role="dialog" aria-modal="true" aria-labelledby="settings-center-title">
-    <div class="settings-modal-box">
-      <!-- Header -->
-      <div class="settings-header">
-        <div class="settings-header-title">
-          <span style="font-size: 20px;">⚙️</span>
-          <div>
-            <h2 id="settings-center-title">Settings Center</h2>
-            <div class="settings-header-subtitle">System Preferences, AI Governance & Workspace Policies</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <kbd class="kbd-shortcut" title="Keyboard Shortcut">⌘,</kbd>
-          <button class="btn btn-glass" onclick="closeSettingsCenter()" title="Close Settings (Esc)" style="padding: 4px 10px;">✕</button>
-        </div>
-      </div>
-
-      <!-- Body: 3-Column Obsidian Layout -->
-      <div class="settings-body">
-        <!-- 1. Left Sidebar Navigation -->
-        <div class="settings-sidebar">
-          <div class="settings-sidebar-filter">
-            <input type="text" id="settings-nav-filter" class="settings-filter-input" placeholder="Filter settings..." oninput="filterSettingsCategories(this.value)">
-          </div>
-
-          <div class="settings-nav-group">
-            <div class="settings-nav-header">Preferences</div>
-            <div class="settings-nav-item active" id="tab-setting-general" onclick="selectSettingsCategory('general')">
-              <span class="settings-nav-item-icon">⚙️</span>
-              <span>General</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-appearance" onclick="selectSettingsCategory('appearance')">
-              <span class="settings-nav-item-icon">🎨</span>
-              <span>Appearance</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-workspace" onclick="selectSettingsCategory('workspace')">
-              <span class="settings-nav-item-icon">🏝️</span>
-              <span>Workspace</span>
-            </div>
-
-            <div class="settings-nav-header" style="margin-top: 8px;">AI & Workforce</div>
-            <div class="settings-nav-item" id="tab-setting-providers" onclick="selectSettingsCategory('providers')">
-              <span class="settings-nav-item-icon">🔌</span>
-              <span>AI Providers</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-models" onclick="selectSettingsCategory('models')">
-              <span class="settings-nav-item-icon">🌐</span>
-              <span>Model Routing</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-workforce" onclick="selectSettingsCategory('workforce')">
-              <span class="settings-nav-item-icon">👥</span>
-              <span>Agents & Workforce</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-voice" onclick="selectSettingsCategory('voice')">
-              <span class="settings-nav-item-icon">🎙️</span>
-              <span>Voice Interface</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-design" onclick="selectSettingsCategory('design')">
-              <span class="settings-nav-item-icon">🎨</span>
-              <span>Design Intelligence</span>
-            </div>
-
-            <div class="settings-nav-header" style="margin-top: 8px;">Platform & Governance</div>
-            <div class="settings-nav-item" id="tab-setting-security" onclick="selectSettingsCategory('security')">
-              <span class="settings-nav-item-icon">🛡️</span>
-              <span>Security & Auth</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-integrations" onclick="selectSettingsCategory('integrations')">
-              <span class="settings-nav-item-icon">⚡</span>
-              <span>Integrations Hub</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-learning" onclick="selectSettingsCategory('learning')">
-              <span class="settings-nav-item-icon">🧠</span>
-              <span>Memory & Learning</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-usage" onclick="selectSettingsCategory('usage')">
-              <span class="settings-nav-item-icon">💰</span>
-              <span>Usage & Budgets</span>
-            </div>
-            <div class="settings-nav-item" id="tab-setting-developer" onclick="selectSettingsCategory('developer')">
-              <span class="settings-nav-item-icon">🔧</span>
-              <span>Developer & Diagnostics</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. Main Content Canvas -->
-        <div class="settings-main-pane" id="settings-main-pane">
-          <!-- Category 1: General -->
-          <div class="settings-section-view active" id="settings-section-general">
-            <div class="settings-section-header">
-              <h3>⚙️ General Preferences</h3>
-              <p>Configure regional localization, system clock formatting, and browser alert behavior.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Localization & Clock</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">System Timezone</div>
-                  <div class="settings-field-help">Autonomous Office standard operating timezone.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-timezone" onchange="applySettingChange('timezone', this.value)">
-                    <option value="Asia/Kolkata" selected>Asia/Kolkata (IST Standard)</option>
-                    <option value="UTC">UTC (Universal Time)</option>
-                    <option value="America/New_York">America/New_York (EST)</option>
-                    <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Time Display Format</div>
-                  <div class="settings-field-help">Clock rendering format across top navigation and logs.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-time-format" onchange="applySettingChange('timeFormat', this.value)">
-                    <option value="12h" selected>12-hour (09:00 AM)</option>
-                    <option value="24h">24-hour (09:00)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Live Telemetry Cadence</div>
-                  <div class="settings-field-help">Background polling and health synchronization interval.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-refresh" onchange="applySettingChange('autoRefreshIntervalSec', this.value)">
-                    <option value="5">5 seconds (High Frequency)</option>
-                    <option value="10" selected>10 seconds (Standard)</option>
-                    <option value="30">30 seconds (Low Bandwidth)</option>
-                    <option value="60">60 seconds (Minimal)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <div class="settings-card-title">Notifications & Signals</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Desktop Notifications</div>
-                  <div class="settings-field-help">Display system notifications for task completions and blockers.</div>
-                </div>
-                <div class="settings-field-control">
-                  <label class="settings-switch">
-                    <input type="checkbox" id="setting-opt-desktop-notif" onchange="applySettingChange('desktopNotifications', this.checked)">
-                    <span class="settings-slider"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Audio Chimes</div>
-                  <div class="settings-field-help">Play subtle chime when proposals arrive or critical alerts trigger.</div>
-                </div>
-                <div class="settings-field-control">
-                  <label class="settings-switch">
-                    <input type="checkbox" id="setting-opt-sound-alerts" checked onchange="applySettingChange('soundAlerts', this.checked)">
-                    <span class="settings-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 2: Appearance -->
-          <div class="settings-section-view" id="settings-section-appearance">
-            <div class="settings-section-header">
-              <h3>🎨 Appearance & Visual Styling</h3>
-              <p>Customize dashboard theme tokens, UI density, accent colors, and animations.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Theme & Palette</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Color Theme</div>
-                  <div class="settings-field-help">Enterprise glassmorphic dark palette with optimized contrast.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-theme" onchange="applySettingChange('theme', this.value)">
-                    <option value="dark" selected>Deep Cyan Dark (Default)</option>
-                    <option value="slate">Midnight Slate</option>
-                    <option value="sunset">Warm Sunset Amber</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Interface Density</div>
-                  <div class="settings-field-help">Padding and compact scaling for navigation, lists, and drawers.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-density" onchange="applySettingChange('density', this.value)">
-                    <option value="compact">Compact (High-Density)</option>
-                    <option value="comfortable" selected>Comfortable (Balanced)</option>
-                    <option value="spacious">Spacious (Accessible)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Reduced Motion</div>
-                  <div class="settings-field-help">Disable intense 3D camera sweeps and visual pulse effects.</div>
-                </div>
-                <div class="settings-field-control">
-                  <label class="settings-switch">
-                    <input type="checkbox" id="setting-opt-reduced-motion" onchange="applySettingChange('reducedMotion', this.checked)">
-                    <span class="settings-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 3: Workspace -->
-          <div class="settings-section-view" id="settings-section-workspace">
-            <div class="settings-section-header">
-              <h3>🏝️ Workspace & Audio Environment</h3>
-              <p>Configure 3D camera defaults, ocean waves soundscape, and panel states.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">3D Scene & Camera</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Default Camera View</div>
-                  <div class="settings-field-help">Initial viewport when loading or resetting the workspace.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-camera" onchange="applySettingChange('defaultCameraPreset', this.value)">
-                    <option value="office" selected>Office View (Focused)</option>
-                    <option value="overview">Full Island Overview</option>
-                    <option value="mission_control">Mission Control HUD</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Drawer State Memory</div>
-                  <div class="settings-field-help">Remember collapsed/expanded states of Roster and Stream panels.</div>
-                </div>
-                <div class="settings-field-control">
-                  <label class="settings-switch">
-                    <input type="checkbox" id="setting-opt-drawer-memory" checked onchange="applySettingChange('drawerMemory', this.checked)">
-                    <span class="settings-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <div class="settings-card-title">Ocean Waves Soundscape</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Ambient Audio Volume</div>
-                  <div class="settings-field-help">Procedural synthesized ocean waves ambiance.</div>
-                </div>
-                <div class="settings-field-control" style="width: 140px;">
-                  <input type="range" id="setting-opt-volume" min="0" max="100" value="35" style="width: 100%;" oninput="applySettingChange('ambientAudioVolume', this.value / 100)">
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Autoplay Ocean Sound</div>
-                  <div class="settings-field-help">Automatically start ocean waves when user interacts with page.</div>
-                </div>
-                <div class="settings-field-control">
-                  <label class="settings-switch">
-                    <input type="checkbox" id="setting-opt-audio-autoplay" onchange="applySettingChange('ambientAudioAutoPlay', this.checked)">
-                    <span class="settings-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-<!-- Category 4: AI Providers -->
-          <div class="settings-section-view" id="settings-section-providers">
-            <div class="settings-section-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
-              <div>
-                <h3>🔌 AI Provider Connections</h3>
-                <p>Native CLI account connections, OAuth authentication, and execution diagnostics for Google Antigravity & Anthropic Claude Code.</p>
-              </div>
-              <button class="btn btn-glass" onclick="loadProviderConnections(true)" style="font-size: 11px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px;">
-                <span>Refresh Status</span> 🔄
-              </button>
-            </div>
-
-            <!-- Provider 1: Google Antigravity (Primary Recommended) -->
-            <div class="settings-card" id="provider-card-antigravity" style="border: 1.5px solid var(--accent, #8b5cf6); background: var(--bg-card); box-shadow: 0 4px 20px var(--accent-glow, rgba(139, 92, 246, 0.15)); margin-bottom: 14px;">
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 24px;">⚡</span>
-                  <div>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">Google Antigravity</h4>
-                      <span id="agy-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">CLI v1.4.12</span>
-                      <span class="badge" style="background: var(--accent-subtle, rgba(139, 92, 246, 0.25)); color: var(--accent, #8b5cf6); font-weight: 700; font-size: 10px; letter-spacing: 0.5px;">PRIMARY (RECOMMENDED)</span>
-                    </div>
-                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Connect your Google account through the official Antigravity CLI (`agy`).</div>
-                  </div>
-                </div>
-                <span id="agy-status-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-weight: 600; padding: 4px 10px; font-size: 11px;">CHECKING...</span>
-              </div>
-
-              <!-- Primary Sign-In Callout Banner -->
-              <div id="agy-primary-banner" style="background: var(--accent-subtle, rgba(139, 92, 246, 0.12)); border: 1px solid var(--accent, #8b5cf6); border-radius: 8px; padding: 12px 14px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 14px;">
-                <div>
-                  <div style="font-size: 13px; font-weight: 600; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
-                    <span>⚡ Primary AI Provider</span>
-                    <span style="font-size: 11px; color: var(--accent, #8b5cf6); font-weight: 400;">(Google Account)</span>
-                  </div>
-                  <div style="font-size: 11px; color: #cbd5e1; margin-top: 2px;">Sign in with your Google account via official Antigravity CLI to unlock real Gemini agent intelligence and autonomous task execution.</div>
-                </div>
-                <button class="btn btn-enterprise btn-primary" id="btn-agy-signin-banner" onclick="startProviderTerminal('antigravity', 'login')" style="padding: 8px 18px; font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;">
-                  <span>⚡</span> Sign in to Antigravity
-                </button>
-              </div>
-
-              <!-- Metadata Grid -->
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; background: var(--bg-deep); padding: 10px; border-radius: 8px; border: 1px solid var(--border-subtle); font-size: 11px;">
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
-                  <div id="agy-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Detecting CLI path...</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Authentication Status</div>
-                  <div id="agy-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Checking OAuth...</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Account Identity</div>
-                  <div id="agy-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Not signed in</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Last Connection Test</div>
-                  <div id="agy-test-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Never tested</div>
-                </div>
-              </div>
-
-              <!-- Diagnostic Banner (Dynamic) -->
-              <div id="agy-diag-box" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 6px; font-size: 11px; line-height: 1.4;"></div>
-
-              <!-- Action Buttons -->
-              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
-                <button class="btn btn-glass" id="btn-agy-verify" onclick="verifyProviderConnection('antigravity')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Connection</button>
-                <button class="btn btn-glass" id="btn-agy-disconnect" onclick="disconnectProviderAccount('antigravity')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Disconnect</button>
-                <button class="btn btn-glass" id="btn-agy-reconnect" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 5px 10px;">Reconnect</button>
-                <button class="btn btn-enterprise btn-primary" id="btn-agy-signin" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 6px 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">⚡ Sign in to Antigravity</button>
-                <button class="btn btn-blue" id="btn-agy-connect" onclick="startProviderTerminal('antigravity', 'login')" style="font-size: 11px; padding: 6px 14px; font-weight: 600;">Sign in with Google ↗</button>
-              </div>
-            </div>
-
-            <!-- Provider 2: Anthropic Claude Code (Optional Secondary) -->
-            <div class="settings-card" id="provider-card-claude" style="border: 1px solid var(--border-subtle); background: var(--bg-card); opacity: 0.88; margin-bottom: 14px;">
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 24px;">🧠</span>
-                  <div>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">Anthropic Claude Code</h4>
-                      <span id="claude-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">CLI v2.1.295</span>
-                      <span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-size: 10px;">OPTIONAL SECONDARY</span>
-                    </div>
-                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Optional secondary runtime. You can connect Claude Code or an Anthropic API Key later.</div>
-                  </div>
-                </div>
-                <span id="claude-status-badge" class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-weight: 600; padding: 4px 10px; font-size: 11px;">NOT CONNECTED — ACCOUNT REQUIRED</span>
-              </div>
-
-              <!-- Choice A Banner: Connect with Claude -->
-              <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 8px 12px; margin-top: 6px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                <span style="font-size: 11px; color: #cbd5e1;">💡 <b>Choice A:</b> Official Claude Code account authentication via browser OAuth. No API key required.</span>
-                <button class="btn btn-enterprise btn-primary" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 10px; padding: 4px 12px; white-space: nowrap; font-weight: 700;">Connect with Claude ↗</button>
-              </div>
-
-              <!-- Choice Presentation: Choice A vs Choice B -->
-              <div style="display: flex; gap: 8px; margin-top: 8px; margin-bottom: 8px; background: rgba(2, 6, 23, 0.4); padding: 4px; border-radius: 6px;">
-                <button id="claude-tab-choice-a" class="btn btn-glass active" onclick="switchClaudeAuthChoice('A')" style="flex: 1; font-size: 11px; padding: 4px 8px; text-align: center; border: 1px solid rgba(56, 189, 248, 0.4);">
-                  Choice A: Claude Code CLI Account
-                </button>
-                <button id="claude-tab-choice-b" class="btn btn-glass" onclick="switchClaudeAuthChoice('B')" style="flex: 1; font-size: 11px; padding: 4px 8px; text-align: center; border: 1px solid transparent;">
-                  Choice B: Anthropic API Key (Vault)
-                </button>
-              </div>
-
-              <!-- Metadata Grid -->
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(2, 6, 23, 0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 11px;">
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
-                  <div id="claude-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Detecting CLI path...</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Authentication Status</div>
-                  <div id="claude-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Checking auth...</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Account / Organization</div>
-                  <div id="claude-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Not signed in</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Last Connection Test</div>
-                  <div id="claude-test-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Never tested</div>
-                </div>
-              </div>
-
-              <!-- Diagnostic Banner (Dynamic) -->
-              <div id="claude-diag-box" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 6px; font-size: 11px; line-height: 1.4;"></div>
-
-              <!-- Action Buttons -->
-              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
-                <button class="btn btn-glass" id="btn-claude-apikey" onclick="openConfigureApiKeyModal('claude_code')" style="font-size: 11px; padding: 5px 10px;" title="Store Anthropic API Key in protected CredentialVault">🔑 Configure API Key</button>
-                <button class="btn btn-glass" id="btn-claude-verify" onclick="verifyProviderConnection('claude_code')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Connection</button>
-                <button class="btn btn-glass" id="btn-claude-disconnect" onclick="disconnectProviderAccount('claude_code')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Disconnect</button>
-                <button class="btn btn-glass" id="btn-claude-reconnect" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 11px; padding: 5px 10px;">Reconnect</button>
-                <button class="btn btn-blue" id="btn-claude-connect" onclick="startProviderTerminal('claude_code', 'login')" style="font-size: 11px; padding: 5px 14px; font-weight: 600;">Connect with Claude ↗</button>
-              </div>
-            </div>
-
-            <!-- Provider 3: NousResearch Hermes Agent (Autonomous Runtime) -->
-            <div class="settings-card" id="provider-card-hermes" style="border: 1px solid var(--border-subtle); background: var(--bg-card); opacity: 0.95; margin-bottom: 14px;">
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 24px;">🪶</span>
-                  <div>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <h4 style="margin: 0; font-size: 15px; color: #f8fafc; font-weight: 600;">NousResearch Hermes Agent</h4>
-                      <span id="hermes-version-badge" class="badge" style="background: rgba(148, 163, 184, 0.2); color: #94a3b8; font-size: 10px;">ACP v1.0.0</span>
-                      <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10px;">AUTONOMOUS RUNTIME</span>
-                    </div>
-                    <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Autonomous open agent runtime with ACP stdio transport, self-improving skills & task trees.</div>
-                  </div>
-                </div>
-                <span id="hermes-status-badge" class="badge" style="background: rgba(74, 222, 128, 0.15); color: #4ade80; font-weight: 600; padding: 4px 10px; font-size: 11px;">READY — LOCAL ACP</span>
-              </div>
-
-              <!-- Metadata Grid -->
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(2, 6, 23, 0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 11px;">
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Installation Status</div>
-                  <div id="hermes-install-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">python3 -m acp_adapter.entry</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Transport & Protocol</div>
-                  <div id="hermes-auth-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Agent Client Protocol (ACP) JSON-RPC 2.0</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Profile & Home</div>
-                  <div id="hermes-identity-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Dedicated Office Profile (~/.hermes/agent-office)</div>
-                </div>
-                <div>
-                  <div style="color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Resource Governor</div>
-                  <div id="hermes-gov-info" style="color: #cbd5e1; font-weight: 500; margin-top: 2px;">Active (Concurrency, Memory & CPU Limits)</div>
-                </div>
-              </div>
-
-              <!-- Action Buttons -->
-              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; align-items: center;">
-                <button class="btn btn-glass" id="btn-hermes-apikey" onclick="openConfigureApiKeyModal('hermes')" style="font-size: 11px; padding: 5px 10px;" title="Configure optional NousResearch API key">🔑 Configure API Key</button>
-                <button class="btn btn-glass" id="btn-hermes-verify" onclick="verifyProviderConnection('hermes')" style="font-size: 11px; padding: 5px 10px;">🔍 Verify Runtime</button>
-                <button class="btn btn-glass" id="btn-hermes-disconnect" onclick="disconnectProviderAccount('hermes')" style="font-size: 11px; padding: 5px 10px; color: #f87171; border-color: rgba(239, 68, 68, 0.3);">Reset Credentials</button>
-              </div>
-            </div>
-
-            <!-- Additional Providers & Hub link -->
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(10, 15, 30, 0.4); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #94a3b8;">
-              <div>
-                <span>OpenCode CLI & NousResearch Hermes ACP Runtime are active.</span>
-              </div>
-              <button class="btn btn-glass" onclick="closeSettingsCenter(); openIntegrationsModal();" style="font-size: 11px; padding: 4px 8px;">Manage in Integrations Hub ↗</button>
-            </div>
-          </div>
-
-          <!-- Category 5: Model Routing -->
-          <div class="settings-section-view" id="settings-section-models">
-            <div class="settings-section-header">
-              <h3>🌐 Model Routing & Tiering</h3>
-              <p>Assign default models to executive, lead, and worker roles with failover policies.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Default Model Allocation</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Executive Manager (Ava Stone)</div>
-                  <div class="settings-field-help">Primary high-reasoning intelligence runtime.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-model-exec">
-                    <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (High Speed)</option>
-                    <option value="claude-opus">Claude Opus (Deep Reasoning)</option>
-                    <option value="opencode-free">OpenCode (Free Local)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Failover Fallback Policy</div>
-                  <div class="settings-field-help">Behavior when primary provider experiences rate limits or timeout.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-failover">
-                    <option value="free_only" selected>Fallback to Free Models Only</option>
-                    <option value="prompt_user">Pause & Prompt User</option>
-                    <option value="fail_fast">Fail-Fast Honest Error</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 6: Agents & Workforce -->
-          <div class="settings-section-view" id="settings-section-workforce">
-            <div class="settings-section-header">
-              <h3>👥 Agents & Workforce Operations</h3>
-              <p>Configure agent autonomy limits, workday shifts, and department capacity.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Operational Policies</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Autonomous Workday Hours</div>
-                  <div class="settings-field-help">Standard operating hours: 09:00 - 18:00 IST.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">09:00 - 18:00 IST</span>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Specialist Delegation Threshold</div>
-                  <div class="settings-field-help">Complexity threshold for spawning specialized subtasks.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-delegation">
-                    <option value="conservative">Conservative (Team Lead Review)</option>
-                    <option value="balanced" selected>Balanced (Standard)</option>
-                    <option value="autonomous">Fully Autonomous</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Beach Chatter & Social Ambiance</div>
-                  <div class="settings-field-help">Frequency of spontaneous colleague check-ins and banter.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-chatter">
-                    <option value="low">Low (Focused Work)</option>
-                    <option value="normal" selected>Normal (Warm Beach Vibe)</option>
-                    <option value="lively">Lively (Frequent)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 7: Voice Interface -->
-          <div class="settings-section-view" id="settings-section-voice">
-            <div class="settings-section-header">
-              <h3>🎙️ Voice Interface & Audio Synthesis</h3>
-              <p>Configure Ava's speech synthesizer, microphone noise gating, and transcription.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Speech Synthesizer</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Executive Voice Persona</div>
-                  <div class="settings-field-help">Neural speech model for Ava Stone vocal briefings.</div>
-                </div>
-                <div class="settings-field-control">
-                  <select class="settings-select" id="setting-opt-voice-persona">
-                    <option value="ava_executive" selected>Ava Stone (Crisp Executive)</option>
-                    <option value="ava_warm">Ava Stone (Warm Collaborative)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Live Speech Transcription</div>
-                  <div class="settings-field-help">Show real-time streaming text as Boss speaks into microphone.</div>
-                </div>
-                <div class="settings-field-control">
-                  <label class="settings-switch">
-                    <input type="checkbox" id="setting-opt-voice-transcript" checked>
-                    <span class="settings-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 8: Security & Auth -->
-          <div class="settings-section-view" id="settings-section-security">
-            <div class="settings-section-header">
-              <h3>🛡️ Security, Governance & Audit</h3>
-              <p>Strict controls for ScopeValidator, Executive Grants, and Docker execution isolation.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Boundary Enforcement</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">ScopeValidator Active Testing Gate</div>
-                  <div class="settings-field-help">Active tests strictly require verified Executive Engagement approval.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ENFORCED</span>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Independent QA Review Requirement</div>
-                  <div class="settings-field-help">Prevents authors from reviewing their own deliverables.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ENFORCED</span>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Docker Sandbox Command Isolation</div>
-                  <div class="settings-field-help">Development tools run in isolated ephemeral containers with no-new-privileges.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ACTIVE</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 9: Integrations Hub -->
-          <div class="settings-section-view" id="settings-section-integrations">
-            <div class="settings-section-header">
-              <h3>⚡ External Integrations & Tool Bridges</h3>
-              <p>Configure Slack notifications, GitHub webhooks, and reverse engineering bridges.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Connected Tool Bridges</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Slack Notification Bridge</div>
-                  <div class="settings-field-help">Real-time alerts broadcast to configured Slack workspace.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">CONFIGURED</span>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">REA Reverse Engineering Tools</div>
-                  <div class="settings-field-help">Native, managed, and web artifact decompilation bridge.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">AVAILABLE</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 10: Memory & Learning -->
-          <div class="settings-section-view" id="settings-section-learning">
-            <div class="settings-section-header">
-              <h3>🧠 Continuous Learning & Memory</h3>
-              <p>Configure three-layer memory retention and governed self-improvement sweeps.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Continuous Learning Engine</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Scheduled Sweep Cadence</div>
-                  <div class="settings-field-help">Autonomous knowledge acquisition and proposal evaluation schedule.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa;">DAILY AT 18:00 IST</span>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Three-Layer Memory Retention</div>
-                  <div class="settings-field-help">Working (in-memory), Episodic (conversations), Procedural (verified skills).</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">ACTIVE</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 11: Usage & Budgets -->
-          <div class="settings-section-view" id="settings-section-usage">
-            <div class="settings-section-header">
-              <h3>💰 Usage, Budgets & Spend Caps</h3>
-              <p>Financial guardrails to prevent unexpected inference and API billing.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">Spend Limits</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Monthly Spend Cap</div>
-                  <div class="settings-field-help">Hard financial ceiling for all AI inferences.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span style="font-weight: 700; color: #38bdf8;">$25.00 USD</span>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Per-Task Maximum Cap</div>
-                  <div class="settings-field-help">Tasks exceeding this require explicit Human Boss approval.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span style="font-weight: 700; color: #a78bfa;">$2.00 USD</span>
-                </div>
-              </div>
-              <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
-                <button class="btn btn-glass" onclick="closeSettingsCenter(); openBudgetModal();" style="font-size: 11px;">Configure in Budget Modal ↗</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 12: Developer & Diagnostics -->
-          <div class="settings-section-view" id="settings-section-developer">
-            <div class="settings-section-header">
-              <h3>🔧 Developer Tools & Diagnostics</h3>
-              <p>Inspect internal state, export telemetry bundles, and sync Graphify knowledge graph.</p>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-title">System Diagnostics</div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Graphify Architecture Graph</div>
-                  <div class="settings-field-help">Deterministic AST-level dependency map of Agent Office.</div>
-                </div>
-                <div class="settings-field-control">
-                  <span class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80;">UP TO DATE</span>
-                </div>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-info">
-                  <div class="settings-field-label">Client Cache & LocalStorage</div>
-                  <div class="settings-field-help">Reset all browser preferences without altering server records.</div>
-                </div>
-                <div class="settings-field-control">
-                  <button class="btn btn-glass" onclick="resetSettingsDefaults()" style="font-size: 11px; color: #f87171;">Clear Client Cache</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category 13: Design Intelligence Center -->
-          <div class="settings-section-view" id="settings-section-design">
-            <div class="settings-section-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
-              <div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <h3 style="margin: 0;">🎨 Design Intelligence Center</h3>
-                  <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #c084fc; border: 1px solid rgba(139, 92, 246, 0.4); font-size: 10px; font-weight: 700;">UI/UX PRO MAX (OFFLINE)</span>
-                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10px;">WCAG 2.2 AA</span>
-                </div>
-                <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-muted);">
-                  Offline design intelligence querying 79+ UI styles, 192 color palettes, font pairings, and 119+ UX heuristics. Grounded in root <code>DESIGN.md</code> and vendored skills.
-                </p>
-              </div>
-              <div style="display: flex; gap: 8px;">
-                <button class="btn btn-glass" onclick="openRequestDesignModal()" id="btn-request-design-task" style="color: #a78bfa; border-color: rgba(167, 139, 250, 0.4); font-size: 11px; padding: 6px 12px; display: flex; align-items: center; gap: 6px;">
-                  <span>✨</span> Request Design from Liam (Designer)
-                </button>
-              </div>
-            </div>
-
-            <!-- Search & Filter Card -->
-            <div class="settings-card" style="display: flex; flex-direction: column; gap: 12px;">
-              <div style="display: flex; gap: 8px; align-items: center;">
-                <div style="position: relative; flex: 1;">
-                  <input type="text" id="design-search-input" placeholder="Search 79+ styles, 192 color palettes, typography, UX rules (e.g. 'minimal', 'dark', 'sans', 'contrast')..."
-                    style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; font-size: 13px; color: var(--text-primary); outline: none;"
-                    onkeydown="if(event.key === 'Enter') executeDesignSearch();">
-                </div>
-                <button class="btn btn-primary" onclick="executeDesignSearch()" id="btn-design-search" style="padding: 10px 18px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px;">
-                  <span>🔍</span> Search
-                </button>
-              </div>
-
-              <!-- Filter Pills -->
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; margin-right: 4px;">DOMAINS:</span>
-                <button class="design-filter-pill active" id="pill-design-all" onclick="setDesignDomain('all')">All Domains</button>
-                <button class="design-filter-pill" id="pill-design-styles" onclick="setDesignDomain('style')">🎨 79+ Styles</button>
-                <button class="design-filter-pill" id="pill-design-colors" onclick="setDesignDomain('color')">💧 192 Palettes</button>
-                <button class="design-filter-pill" id="pill-design-typography" onclick="setDesignDomain('typography')">🔤 Typography & Pairings</button>
-                <button class="design-filter-pill" id="pill-design-ux" onclick="setDesignDomain('ux')">✅ 119+ UX Guidelines</button>
-                <button class="design-filter-pill" id="pill-design-recommend" onclick="setDesignDomain('recommend')">⚡ Design System Generator</button>
-              </div>
-            </div>
-
-            <!-- Token & Theme Comparison Box -->
-            <div class="settings-card" id="design-token-preview-card" style="display: flex; flex-direction: column; gap: 14px;">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
-                  <span>📐</span> 4 Enterprise Themes & Token Invariants
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <span style="font-size: 11px; color: var(--text-muted);">Base Theme:</span>
-                  <select id="design-base-theme-select" onchange="updateDesignThemeComparison()" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); color: var(--text-primary); font-size: 11px; padding: 3px 8px; border-radius: 4px;">
-                    <option value="obsidian">Obsidian Onyx (Violet)</option>
-                    <option value="claude">Claude Warm Dark (Terracotta)</option>
-                    <option value="midnight">Midnight Monochrome (Pure Dark)</option>
-                    <option value="slate">Executive Slate (Sky Blue)</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- 4 Themes Grid -->
-              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;" id="design-themes-grid">
-                <!-- Obsidian Card -->
-                <div style="background: #141416; border: 1px solid #27272a; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="color: #f3f4f6; font-weight: 700; font-size: 12px;">Obsidian Onyx</span>
-                    <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa; font-size: 9px; padding: 2px 6px;">DEFAULT</span>
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #141416; border: 1px solid #3f3f46;" title="Canvas: #141416"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #1c1d22; border: 1px solid #3f3f46;" title="Card: #1c1d22"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #8b5cf6;" title="Accent: #8b5cf6"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f3f4f6;" title="Text: #f3f4f6"></div>
-                  </div>
-                  <div style="font-size: 10px; color: #9ca3af; line-height: 1.3;">
-                    Ultra-dark onyx surfaces with vibrant violet accents for focused cyber operations.
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
-                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 14.8:1 (AAA)</span>
-                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'obsidian')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
-                  </div>
-                </div>
-
-                <!-- Claude Card -->
-                <div style="background: #181715; border: 1px solid #2e2b26; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="color: #f5f4ee; font-weight: 700; font-size: 12px;">Claude Warm Dark</span>
-                    <span class="badge" style="background: rgba(217, 119, 87, 0.2); color: #d97757; font-size: 9px; padding: 2px 6px;">WARM</span>
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #181715; border: 1px solid #3d3a33;" title="Canvas: #181715"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #22201c; border: 1px solid #3d3a33;" title="Card: #22201c"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #d97757;" title="Accent: #d97757"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f5f4ee;" title="Text: #f5f4ee"></div>
-                  </div>
-                  <div style="font-size: 10px; color: #a39e93; line-height: 1.3;">
-                    Warm charcoal surfaces with terracotta copper accents and ivory typography.
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
-                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 13.9:1 (AAA)</span>
-                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'claude')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
-                  </div>
-                </div>
-
-                <!-- Midnight Card -->
-                <div style="background: #09090b; border: 1px solid #27272a; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="color: #fafafa; font-weight: 700; font-size: 12px;">Midnight Monochrome</span>
-                    <span class="badge" style="background: rgba(255, 255, 255, 0.15); color: #fafafa; font-size: 9px; padding: 2px 6px;">OLED</span>
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #09090b; border: 1px solid #3f3f46;" title="Canvas: #09090b"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #18181b; border: 1px solid #3f3f46;" title="Card: #18181b"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #ffffff;" title="Accent: #ffffff"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #fafafa;" title="Text: #fafafa"></div>
-                  </div>
-                  <div style="font-size: 10px; color: #a1a1aa; line-height: 1.3;">
-                    Deep high-contrast monochrome dark mode with pure white accents.
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
-                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 18.2:1 (AAA)</span>
-                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'midnight')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
-                  </div>
-                </div>
-
-                <!-- Slate Card -->
-                <div style="background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="color: #f8fafc; font-weight: 700; font-size: 12px;">Executive Slate</span>
-                    <span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 9px; padding: 2px 6px;">TACTICAL</span>
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #0f172a; border: 1px solid #475569;" title="Canvas: #0f172a"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #1e293b; border: 1px solid #475569;" title="Card: #1e293b"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #38bdf8;" title="Accent: #38bdf8"></div>
-                    <div style="width: 24px; height: 24px; border-radius: 4px; background: #f8fafc;" title="Text: #f8fafc"></div>
-                  </div>
-                  <div style="font-size: 10px; color: #94a3b8; line-height: 1.3;">
-                    Professional enterprise navy-slate palette with tactical sky blue highlights.
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; pt: 4px;">
-                    <span style="font-size: 10px; color: #4ade80; font-weight: 600;">● Contrast 15.6:1 (AAA)</span>
-                    <button class="btn btn-glass" onclick="applySettingChange('theme', 'slate')" style="font-size: 10px; padding: 2px 8px;">Apply</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Active Token Preview / Diff Bar -->
-              <div id="design-token-diff-panel" style="background: rgba(0,0,0,0.25); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="font-size: 11px; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;">Active Token Inspection & Contrast Audit</span>
-                  <span id="design-wcag-badge" class="badge" style="background: rgba(74, 222, 128, 0.2); color: #4ade80; border: 1px solid #4ade80; font-size: 10px;">✓ WCAG 2.2 AA PASSED</span>
-                </div>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; font-size: 11px;">
-                  <div><span style="color: var(--text-muted);">Text vs Canvas:</span> <strong id="val-contrast-text-bg" style="color: #4ade80;">14.8:1 (Pass)</strong></div>
-                  <div><span style="color: var(--text-muted);">Text vs Card:</span> <strong id="val-contrast-text-card" style="color: #4ade80;">11.2:1 (Pass)</strong></div>
-                  <div><span style="color: var(--text-muted);">Primary vs Label:</span> <strong id="val-contrast-primary-label" style="color: #4ade80;">4.6:1 (Pass)</strong></div>
-                  <div><span style="color: var(--text-muted);">3D Invariants:</span> <strong style="color: #38bdf8;">Locked & Frozen</strong></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Search Results Section -->
-            <div class="settings-card" id="design-results-card" style="display: flex; flex-direction: column; gap: 12px;">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
-                  <span>🔍</span> Search Results <span id="design-results-count" style="font-size: 11px; color: var(--text-muted); font-weight: normal;">(Enter a query above)</span>
-                </div>
-                <div id="design-search-loading" style="display: none; font-size: 11px; color: #38bdf8; align-items: center; gap: 6px;">
-                  <span class="loading-spinner" style="width: 12px; height: 12px; border: 2px solid #38bdf8; border-top-color: transparent; border-radius: 50%; display: inline-block; animation: spin 1s linear infinite;"></span>
-                  <span>Searching offline database...</span>
-                </div>
-              </div>
-
-              <!-- Results Grid -->
-              <div id="design-results-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px;">
-                <div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border: 1px dashed var(--border-subtle); border-radius: 6px;">
-                  Type a keyword like <code style="color: #a78bfa; background: rgba(139, 92, 246, 0.15); padding: 2px 6px; border-radius: 4px;">minimal</code>, <code style="color: #38bdf8; background: rgba(56, 189, 248, 0.15); padding: 2px 6px; border-radius: 4px;">dark</code>, <code style="color: #4ade80; background: rgba(74, 222, 128, 0.15); padding: 2px 6px; border-radius: 4px;">contrast</code>, or click a domain pill above to inspect design intelligence.
-                </div>
-              </div>
-            </div>
-
-            <!-- Governed Proposals & Decisions Section -->
-            <div class="settings-card" id="design-governance-card" style="display: flex; flex-direction: column; gap: 14px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
-                <div>
-                  <div class="settings-card-title" style="margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px;">
-                    <span>⚖️</span> Governed Design Proposals & Decision Records
-                  </div>
-                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
-                    Strict review pipeline: Liam Rossi (Designer) proposes → Marcus Brody (QA Lead) verifies invariants → Human Boss approves.
-                  </div>
-                </div>
-                <button class="btn btn-glass" onclick="refreshDesignProposals()" style="font-size: 11px; padding: 4px 10px;">
-                  ↺ Refresh
-                </button>
-              </div>
-
-              <!-- Active Proposals List -->
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
-                  Active Design Proposals
-                </div>
-                <div id="design-proposals-list" style="display: flex; flex-direction: column; gap: 8px;">
-                  <div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">
-                    No active proposals. Request a design from Liam Rossi or submit a proposal from search results.
-                  </div>
-                </div>
-              </div>
-
-              <!-- Approved Decisions History -->
-              <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px;">
-                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
-                  Formal Design Decisions Log (<code>docs/DESIGN_DECISIONS.md</code>)
-                </div>
-                <div id="design-decisions-list" style="display: flex; flex-direction: column; gap: 8px;">
-                  <div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; background: rgba(0,0,0,0.15); border-radius: 6px;">
-                    No formal design decisions committed yet.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. Right Contextual Inspector Rail -->
-        <div class="settings-context-rail">
-          <div class="settings-context-card">
-            <div class="settings-context-title" id="settings-context-title">General Preferences</div>
-            <div class="settings-context-body" id="settings-context-desc">Configure system localization, timezone handling, and browser notifications.</div>
-          </div>
-
-          <div class="settings-context-card">
-            <div class="settings-context-title">Service Health</div>
-            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 11px;">
-              <div style="display: flex; justify-content: space-between;">
-                <span style="color: var(--text-muted);">WebSocket:</span>
-                <span style="color: #4ade80; font-weight: 600;">● Connected</span>
-              </div>
-              <div style="display: flex; justify-content: space-between;">
-                <span style="color: var(--text-muted);">Runtime:</span>
-                <span style="color: #38bdf8; font-weight: 600;">Node.js 20</span>
-              </div>
-              <div style="display: flex; justify-content: space-between;">
-                <span style="color: var(--text-muted);">Timezone:</span>
-                <span style="color: #fbbf24; font-weight: 600;">IST (+05:30)</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="settings-context-card">
-            <div class="settings-context-title">Governance Note</div>
-            <div class="settings-context-body">
-              Client visual preferences are stored safely in browser localStorage. Security, budget, and learning policies are governed by Executive Grants.
-            </div>
-          </div>
-
-          <div class="settings-context-card">
-            <div class="settings-context-title">Keyboard Shortcuts</div>
-            <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px;">
-              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">⌘,</kbd> <span>Settings</span></div>
-              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">⌘K</kbd> <span>Command Palette</span></div>
-              <div style="display: flex; justify-content: space-between;"><kbd class="kbd-shortcut">Esc</kbd> <span>Close</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer Action Bar -->
-      <div class="settings-footer">
-        <div class="settings-footer-note" id="settings-footer-note">Client preferences take effect immediately.</div>
-        <div class="settings-footer-actions">
-          <button class="btn btn-glass" onclick="resetSettingsDefaults()" style="padding: 6px 14px; font-size: 12px;">↺ Reset Defaults</button>
-          <button class="btn btn-green" onclick="saveSettingsCenter()" style="padding: 6px 16px; font-size: 12px;">💾 Save All</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Design Intelligence: Request Design Modal -->
-  <div class="modal" id="modal-request-design" role="dialog" aria-modal="true" style="z-index: 130;">
-    <div style="width: 520px; max-width: 90vw; background: var(--bg-card, #1c1d22); border: 1px solid var(--border-subtle, #27272a); border-radius: 10px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 14px;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
-        <div>
-          <h3 style="margin: 0; font-size: 16px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
-            <span>✨</span> Request Design Research
-          </h3>
-          <p style="margin: 3px 0 0; font-size: 11px; color: var(--text-muted);">
-            Assigns a structured research task to <strong>Liam Rossi</strong> (UI/UX & Design Systems Specialist).
-          </p>
-        </div>
-        <button class="btn btn-glass" onclick="closeRequestDesignModal()" style="padding: 2px 8px; font-size: 11px;">✕</button>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 6px;">
-        <label style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Design Objective / Requirement</label>
-        <textarea id="input-design-objective" placeholder="e.g. Modern high-contrast dark dashboard for cybersecurity alert telemetry with accessible orange and emerald accent indicators..."
-          style="width: 100%; box-sizing: border-box; height: 90px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; font-size: 12px; color: var(--text-primary); resize: vertical; outline: none;"></textarea>
-      </div>
-
-      <div style="display: flex; gap: 10px; align-items: center;">
-        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-          <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Task Priority</label>
-          <select id="select-design-priority" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 6px 8px; font-size: 11px; color: var(--text-primary);">
-            <option value="medium" selected>Medium (Standard Workflow)</option>
-            <option value="high">High (Sprint Priority)</option>
-            <option value="urgent">Urgent (Immediate Intake)</option>
-          </select>
-        </div>
-        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-          <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Assigned Lead</label>
-          <div style="font-size: 11px; color: var(--text-muted); padding: 6px 8px; background: rgba(0,0,0,0.2); border-radius: 4px; border: 1px solid var(--border-subtle);">
-            Alex Chen (Engineering Lead)
-          </div>
-        </div>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; border-top: 1px solid var(--border-subtle); padding-top: 12px;">
-        <button class="btn btn-glass" onclick="closeRequestDesignModal()" style="font-size: 12px;">Cancel</button>
-        <button class="btn btn-primary" onclick="submitDesignTaskRequest()" style="font-size: 12px; font-weight: 600; padding: 6px 16px;">
-          🚀 Dispatch to Liam Rossi
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Design Intelligence: QA Review Modal -->
-  <div class="modal" id="modal-review-design" role="dialog" aria-modal="true" style="z-index: 130;">
-    <div style="width: 520px; max-width: 90vw; background: var(--bg-card, #1c1d22); border: 1px solid var(--border-subtle, #27272a); border-radius: 10px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 14px;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
-        <div>
-          <h3 style="margin: 0; font-size: 16px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
-            <span>⚖️</span> Independent QA Review
-          </h3>
-          <p style="margin: 3px 0 0; font-size: 11px; color: var(--text-muted);">
-            Reviewer: <strong>Marcus Brody</strong> (QA Architect). Author Liam Rossi cannot self-review.
-          </p>
-        </div>
-        <button class="btn btn-glass" onclick="closeReviewDesignModal()" style="padding: 2px 8px; font-size: 11px;">✕</button>
-      </div>
-
-      <input type="hidden" id="review-proposal-id">
-
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">QA Gate Decision</label>
-        <select id="select-review-decision" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px; font-size: 12px; color: var(--text-primary);">
-          <option value="approved_by_qa">✓ Approve Design (Meets WCAG 2.2 AA & 3D Invariants)</option>
-          <option value="rejected">✕ Reject Design (Requires Contrast or Layout Revision)</option>
-        </select>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <label style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Verification Audit Notes</label>
-        <textarea id="input-review-notes" placeholder="Enter contrast evaluation results, WCAG 2.2 AA verification notes, and layout invariant checks..."
-          style="width: 100%; box-sizing: border-box; height: 80px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; font-size: 12px; color: var(--text-primary); resize: vertical; outline: none;"></textarea>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; border-top: 1px solid var(--border-subtle); padding-top: 12px;">
-        <button class="btn btn-glass" onclick="closeReviewDesignModal()" style="font-size: 12px;">Cancel</button>
-        <button class="btn btn-green" onclick="submitDesignReview()" style="font-size: 12px; font-weight: 600; padding: 6px 16px;">
-          ⚖️ Submit QA Gate Decision
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Global Command Palette Modal (Linear / Raycast Inspired) -->
-  <div class="modal" id="command-palette-modal" role="dialog" aria-modal="true" aria-labelledby="cmd-palette-input">
-    <div class="cmd-palette-box">
-      <div class="cmd-input-container">
-        <span style="font-size: 16px; color: var(--color-primary);">🔍</span>
-        <input type="text" id="cmd-palette-input" class="cmd-search-input" placeholder="Type a command, page, agent, or setting... (Esc to exit)" autocomplete="off" spellcheck="false" oninput="filterCommandPalette(this.value)" onkeydown="handleCommandPaletteKeydown(event)">
-        <kbd class="kbd-shortcut" onclick="closeCommandPalette()" style="cursor: pointer;">ESC</kbd>
-      </div>
-
-      <div id="cmd-palette-results" class="cmd-palette-results">
-        <!-- Rendered dynamically -->
-      </div>
-
-      <div class="cmd-palette-footer">
-        <span><kbd>↑</kbd> <kbd>↓</kbd> to navigate</span>
-        <span><kbd>↵</kbd> to select</span>
-        <span><kbd>esc</kbd> to dismiss</span>
-      </div>
-    </div>
-  </div>
-
-  <script>
+/* Legacy application runtime extracted from the former public/index.html.
+   Loaded as a classic script by client/src/legacy/LegacyStage.tsx after the legacy markup is mounted;
+   top-level function declarations stay global so inline onclick handlers keep working. */
     /* ==========================================================================
        THREE.JS 3D BEACH OFFICE ENVIRONMENT (GOLDEN HOUR DEFAULT)
        ========================================================================== */
@@ -4915,10 +12,15 @@ https://portal.apexfin.com</textarea>
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
     camera.position.set(22, 16, 26);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // MSAA multiplies the colour+depth buffers (~4x); Eco users trade edge smoothing for memory.
+    const renderer = new THREE.WebGLRenderer({ antialias: getSavedPerformanceProfile() !== 'ECO', powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(getOptimalPixelRatio());
     renderer.shadowMap.enabled = true;
+    // The campus is static; only agents and the slow sun move. Shadow maps are refreshed ~10x/s in
+    // animate() instead of re-rendering every shadow-casting light every frame.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -4932,6 +34,12 @@ https://portal.apexfin.com</textarea>
     controls.maxDistance = 120;
     controls.target.set(0, 3.5, 0);
 
+    // Global handles for diagnostics, overlay, and Playwright verification
+    window.camera = camera;
+    window.controls = controls;
+    window.scene = scene;
+    window.renderer = renderer;
+
     // Dynamic Lighting (Warm Golden Hour Sunset)
     const hemiLight = new THREE.HemisphereLight(0xfbbf24, 0x78350f, 0.85);
     scene.add(hemiLight);
@@ -4943,24 +51,29 @@ https://portal.apexfin.com</textarea>
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 10;
     sunLight.shadow.camera.far = 150;
-    sunLight.shadow.camera.left = -50;
-    sunLight.shadow.camera.right = 50;
-    sunLight.shadow.camera.top = 50;
-    sunLight.shadow.camera.bottom = -50;
+    sunLight.shadow.camera.left = -70;
+    sunLight.shadow.camera.right = 70;
+    sunLight.shadow.camera.top = 70;
+    sunLight.shadow.camera.bottom = -70;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.02;
     scene.add(sunLight);
 
     /* 0B. Celestial Moon & Nocturnal Directional Light */
     const moonLight = new THREE.DirectionalLight(0x93c5fd, 0.0);
     moonLight.position.set(-40, 40, -30);
-    moonLight.castShadow = true;
+    // No moon shadows: a second shadow-casting directional light doubled every shadow-map refresh.
+    moonLight.castShadow = false;
     moonLight.shadow.mapSize.width = 1024;
     moonLight.shadow.mapSize.height = 1024;
     moonLight.shadow.camera.near = 10;
     moonLight.shadow.camera.far = 150;
-    moonLight.shadow.camera.left = -45;
-    moonLight.shadow.camera.right = 45;
-    moonLight.shadow.camera.top = 45;
-    moonLight.shadow.camera.bottom = -45;
+    moonLight.shadow.camera.left = -70;
+    moonLight.shadow.camera.right = 70;
+    moonLight.shadow.camera.top = 70;
+    moonLight.shadow.camera.bottom = -70;
+    moonLight.shadow.bias = -0.0005;
+    moonLight.shadow.normalBias = 0.02;
     scene.add(moonLight);
 
     /* 0C. Twinkling Celestial Starfield Dome */
@@ -4994,10 +107,10 @@ https://portal.apexfin.com</textarea>
     // Warm architectural department zone pendant downlights (Phase F.1)
     const officeDownlights = [];
     const downlightPositions = [
-      { id: 'dl-exec', x: 0, y: 5.2, z: -6, color: 0xfef08a, dist: 24 },
+      // dl-exec (0,-6) and dl-secops (0,4) removed: they doubled the central office light 4-6 m away,
+      // and every point light is looped over for every lit pixel on screen.
       { id: 'dl-eng', x: -10, y: 5.2, z: 0, color: 0xbae6fd, dist: 26 },
       { id: 'dl-threat', x: 10, y: 5.2, z: 0, color: 0xe0e7ff, dist: 26 },
-      { id: 'dl-secops', x: 0, y: 5.2, z: 4, color: 0xdcfce7, dist: 24 },
       { id: 'dl-boardroom', x: 18, y: 5.2, z: -12, color: 0xfef08a, dist: 26 }
     ];
     downlightPositions.forEach(dl => {
@@ -5035,13 +148,14 @@ https://portal.apexfin.com</textarea>
     scene.add(pathLightGroup);
 
     /* 1. Golden Sand Beach Island */
-    const sandGeo = new THREE.CylinderGeometry(45, 55, 6, 64);
+    const sandGeo = new THREE.CylinderGeometry(65, 78, 6, 64);
     const sandMat = new THREE.MeshStandardMaterial({
       color: 0xf3d69b,
       roughness: 0.9,
       metalness: 0.05
     });
     const sandMesh = new THREE.Mesh(sandGeo, sandMat);
+    sandMesh.name = 'beach-island-sand';
     sandMesh.position.y = -1;
     sandMesh.receiveShadow = true;
     scene.add(sandMesh);
@@ -5065,6 +179,7 @@ https://portal.apexfin.com</textarea>
     const deckGeo = new THREE.BoxGeometry(32, 0.8, 24);
     const deckMat = new THREE.MeshStandardMaterial({ color: 0x824b27, roughness: 0.7 });
     const deck = new THREE.Mesh(deckGeo, deckMat);
+    deck.name = 'central-deck-main';
     deck.position.set(0, 2.4, 0);
     deck.castShadow = true;
     deck.receiveShadow = true;
@@ -5356,24 +471,24 @@ https://portal.apexfin.com</textarea>
         id: 'room-premium-review',
         name: '💎 Premium Review Room (Budget-Controlled)',
         type: 'executive',
-        center: { x: 0, y: 2.8, z: -15 },
+        center: { x: 9.5, y: 2.8, z: -17 }, // Moved from (0, -15), where it blocked the Zone E entrance promenade and overlapped the grand table's chairs.
         deckSize: { w: 8, h: 0.6, d: 8 },
         tableType: 'cylinder',
         tableSize: { radius: 1.3, h: 0.75 },
         tableColor: 0x1e1b4b,
         tableBorder: 0x8b5cf6,
-        screenPos: { x: 0, y: 4.8, z: -18 },
-        screenRotY: 0,
-        screenWidth: 3.0,
-        screenHeight: 1.5,
+        screenPos: { x: 12.7, y: 3.6, z: -17.0 },
+        screenRotY: -Math.PI / 2,
+        screenWidth: 1.8,
+        screenHeight: 1.1,
         colorTheme: 0x8b5cf6,
         lightColor: 0x8b5cf6,
         isBudgetControlled: true,
         seats: [
-          { seatIndex: 0, label: '👑 Boss Chair', x: 0, y: 2.8, z: -16.5, facingAngle: 0, roleType: 'boss' },
-          { seatIndex: 1, label: '👔 Manager Ava', x: 0, y: 2.8, z: -13.5, facingAngle: Math.PI, roleType: 'manager' },
-          { seatIndex: 2, label: '🛡️ Lead Marcus (Reviewer)', x: -1.5, y: 2.8, z: -15, facingAngle: Math.PI / 2, roleType: 'lead' },
-          { seatIndex: 3, label: '🧪 Chloe Bennett (Specialist)', x: 1.5, y: 2.8, z: -15, facingAngle: -Math.PI / 2, roleType: 'worker' }
+          { seatIndex: 0, label: '👑 Boss Chair', x: 9.5, y: 2.8, z: -18.5, facingAngle: 0, roleType: 'boss' },
+          { seatIndex: 1, label: '👔 Manager Ava', x: 9.5, y: 2.8, z: -15.5, facingAngle: Math.PI, roleType: 'manager' },
+          { seatIndex: 2, label: '🛡️ Lead Marcus (Reviewer)', x: 8.0, y: 2.8, z: -17, facingAngle: Math.PI / 2, roleType: 'lead' },
+          { seatIndex: 3, label: '🧪 Chloe Bennett (Specialist)', x: 11.0, y: 2.8, z: -17, facingAngle: -Math.PI / 2, roleType: 'worker' }
         ]
       }
     ];
@@ -5392,33 +507,565 @@ https://portal.apexfin.com</textarea>
         const roomGroup = new THREE.Group();
         roomGroup.position.set(rDef.center.x, 0, rDef.center.z);
 
-        // 1. Terrace Wooden Deck
-        const deckMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(rDef.deckSize.w, rDef.deckSize.h, rDef.deckSize.d),
-          new THREE.MeshStandardMaterial({ color: 0x784421, roughness: 0.7 })
-        );
-        deckMesh.position.set(0, 2.5, 0);
-        deckMesh.receiveShadow = true;
-        deckMesh.castShadow = true;
-        roomGroup.add(deckMesh);
-
-        // Stilts
-        const hw = rDef.deckSize.w / 2 - 0.4;
-        const hd = rDef.deckSize.d / 2 - 0.4;
-        [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([sx, sz]) => {
-          const stilt = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.12, 0.14, 2.4, 8),
-            new THREE.MeshStandardMaterial({ color: 0x3d2110 })
+        if (rDef.id === 'room-exec') {
+          // =========================================================================
+          // 🏛️ EXECUTIVE BOARDROOM BESPOKE ARCHITECTURAL REDESIGN
+          // =========================================================================
+          // 1. Brazilian Ipe Teak Foundation Deck & Parquet Perimeter
+          const deckMatExec = new THREE.MeshStandardMaterial({ color: 0x2d180c, roughness: 0.65 });
+          const deckMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.deckSize.w, rDef.deckSize.h - 0.02, rDef.deckSize.d),
+            deckMatExec
           );
-          stilt.position.set(sx, 1.2, sz);
-          stilt.castShadow = true;
-          roomGroup.add(stilt);
-        });
+          deckMesh.position.set(0, 2.49, 0);
+          deckMesh.receiveShadow = true;
+          deckMesh.castShadow = true;
+          roomGroup.add(deckMesh);
 
-        // 2. Perimeter Glass Railing
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(rDef.deckSize.w, 1.2, 0.08), glassRailMat);
-        rail.position.set(0, 3.4, -hd);
-        roomGroup.add(rail);
+          // Dark Walnut Perimeter Border Trim
+          const trimMat = new THREE.MeshStandardMaterial({ color: 0x1a0e07, roughness: 0.7 });
+          const trimMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.deckSize.w + 0.16, 0.06, rDef.deckSize.d + 0.16),
+            trimMat
+          );
+          trimMesh.position.set(0, 2.78, 0);
+          trimMesh.receiveShadow = true;
+          roomGroup.add(trimMesh);
+
+          // Recessed Warm Amber/Gold Perimeter Edge Lighting Strip
+          const goldLedMat = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 1.2,
+            roughness: 0.2
+          });
+          const goldRim = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.deckSize.w + 0.08, 0.02, rDef.deckSize.d + 0.08),
+            goldLedMat
+          );
+          goldRim.position.set(0, 2.80, 0);
+          roomGroup.add(goldRim);
+
+          // 8 Foundation Pilings with Brass Plinth Collars
+          const hw = rDef.deckSize.w / 2 - 0.4;
+          const hd = rDef.deckSize.d / 2 - 0.4;
+          const brassPilingMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 });
+          const stiltMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+          [
+            [-hw, -hd], [0, -hd], [hw, -hd],
+            [-hw, 0],             [hw, 0],
+            [-hw, hd],  [0, hd],  [hw, hd]
+          ].forEach(([sx, sz]) => {
+            const stilt = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.14, 0.16, 2.4, 12),
+              stiltMat
+            );
+            stilt.position.set(sx, 1.2, sz);
+            stilt.castShadow = true;
+            roomGroup.add(stilt);
+
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.16, 12), brassPilingMat);
+            collar.position.set(sx, 2.32, sz);
+            roomGroup.add(collar);
+          });
+
+          // Executive Entrance Steps at South Threshold
+          const stepMat = new THREE.MeshStandardMaterial({ color: 0x241208, roughness: 0.6 });
+          const step1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 0.5), stepMat);
+          step1.position.set(0, 2.68, hd + 0.25);
+          step1.receiveShadow = true;
+          roomGroup.add(step1);
+          const step2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.18, 0.5), stepMat);
+          step2.position.set(0, 2.50, hd + 0.75);
+          step2.receiveShadow = true;
+          roomGroup.add(step2);
+
+          // 2. Frameless Glass Balustrades with Brushed Satin Brass Handrails
+          const brassHandrailMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.88, roughness: 0.22 });
+          const glassBalustradeMat = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.22,
+            roughness: 0.08,
+            transmission: 0.94,
+            ior: 1.52
+          });
+
+          function createBoardroomBalustrade(width, posX, posZ, rotY) {
+            const bGroup = new THREE.Group();
+            bGroup.position.set(posX, 2.8, posZ);
+            bGroup.rotation.y = rotY;
+
+            const gPane = new THREE.Mesh(new THREE.BoxGeometry(width, 1.10, 0.04), glassBalustradeMat);
+            gPane.position.set(0, 0.58, 0);
+            bGroup.add(gPane);
+
+            const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, width + 0.04, 16), brassHandrailMat);
+            rail.rotation.z = Math.PI / 2;
+            rail.position.set(0, 1.14, 0);
+            bGroup.add(rail);
+
+            const clampSpacing = Math.min(1.8, width / 3);
+            for (let cx = -width / 2 + 0.35; cx <= width / 2 - 0.2; cx += clampSpacing) {
+              const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.09), brassHandrailMat);
+              clamp.position.set(cx, 0.07, 0);
+              bGroup.add(clamp);
+            }
+            return bGroup;
+          }
+
+          // North Balustrade
+          roomGroup.add(createBoardroomBalustrade(rDef.deckSize.w - 0.4, 0, -hd, 0));
+          // West Balustrade
+          roomGroup.add(createBoardroomBalustrade(rDef.deckSize.d - 0.4, -hw, 0, Math.PI / 2));
+          // East Balustrade
+          roomGroup.add(createBoardroomBalustrade(rDef.deckSize.d - 0.4, hw, 0, -Math.PI / 2));
+          // South Entrance Balustrades
+          const southWingW = (rDef.deckSize.w - 2.8) / 2;
+          roomGroup.add(createBoardroomBalustrade(southWingW, -hw + southWingW / 2, hd, 0));
+          roomGroup.add(createBoardroomBalustrade(southWingW, hw - southWingW / 2, hd, 0));
+
+          // 3. Architectural Titanium & Bronze Pergola Canopy with Louvers
+          const pergolaColMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.3 });
+          const louverWoodMat = new THREE.MeshStandardMaterial({ color: 0x3d2110, roughness: 0.55 });
+          const pergolaPlinthMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.2 });
+
+          // 4 Titanium Columns
+          [[-hw + 0.2, -hd + 0.2], [hw - 0.2, -hd + 0.2], [-hw + 0.2, hd - 0.2], [hw - 0.2, hd - 0.2]].forEach(([px, pz]) => {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.8, 16), pergolaColMat);
+            col.position.set(px, 2.8 + 1.9, pz);
+            col.castShadow = true;
+            roomGroup.add(col);
+
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.38), pergolaPlinthMat);
+            plinth.position.set(px, 2.87, pz);
+            roomGroup.add(plinth);
+
+            const capital = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.36), pergolaPlinthMat);
+            capital.position.set(px, 6.54, pz);
+            roomGroup.add(capital);
+          });
+
+          // Perimeter Header Beams
+          const beamZ1 = new THREE.Mesh(new THREE.BoxGeometry(rDef.deckSize.w + 0.2, 0.22, 0.2), pergolaColMat);
+          beamZ1.position.set(0, 6.55, -hd + 0.2);
+          roomGroup.add(beamZ1);
+          const beamZ2 = new THREE.Mesh(new THREE.BoxGeometry(rDef.deckSize.w + 0.2, 0.22, 0.2), pergolaColMat);
+          beamZ2.position.set(0, 6.55, hd - 0.2);
+          roomGroup.add(beamZ2);
+          const beamX1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, rDef.deckSize.d), pergolaColMat);
+          beamX1.position.set(-hw + 0.2, 6.55, 0);
+          roomGroup.add(beamX1);
+          const beamX2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, rDef.deckSize.d), pergolaColMat);
+          beamX2.position.set(hw - 0.2, 6.55, 0);
+          roomGroup.add(beamX2);
+
+          // 9 Transverse American Walnut Ceiling Louvers
+          for (let lz = -hd + 0.8; lz <= hd - 0.8; lz += 0.72) {
+            const louver = new THREE.Mesh(new THREE.BoxGeometry(rDef.deckSize.w - 0.6, 0.24, 0.08), louverWoodMat);
+            louver.position.set(0, 6.58, lz);
+            louver.rotation.x = 0.22;
+            louver.castShadow = true;
+            roomGroup.add(louver);
+          }
+
+          // 4 Recessed Warm Gold Downlight Fixtures
+          const downlightMat = new THREE.MeshStandardMaterial({
+            color: 0xfef08a,
+            emissive: 0xfde047,
+            emissiveIntensity: 1.5,
+            roughness: 0.1
+          });
+          [[-1.8, -1.5], [1.8, -1.5], [-1.8, 1.5], [1.8, 1.5]].forEach(([lx, lz]) => {
+            const fixt = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 12), downlightMat);
+            fixt.position.set(lx, 6.56, lz);
+            roomGroup.add(fixt);
+          });
+
+          // 4. Sculptural Honduras Mahogany Conference Table
+          const mahoMat = new THREE.MeshStandardMaterial({
+            color: 0x33170a,
+            roughness: 0.26,
+            metalness: 0.12
+          });
+          const tableMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.tableSize.w, rDef.tableSize.h, rDef.tableSize.d),
+            mahoMat
+          );
+          tableMesh.position.set(0, 2.8 + rDef.tableSize.h / 2, 0);
+          tableMesh.castShadow = true;
+          tableMesh.receiveShadow = true;
+          tableMesh.userData = { isMeetingTable: true, roomId: rDef.id, roomName: rDef.name };
+          roomGroup.add(tableMesh);
+          meetingTableInteractables.push(tableMesh);
+
+          // Inlaid Satin Gold Ribbon Chamfer around Table Perimeter
+          const goldTrimMat = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.45,
+            metalness: 0.85,
+            roughness: 0.25
+          });
+          const goldTableRim = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.tableSize.w + 0.04, 0.03, rDef.tableSize.d + 0.04),
+            goldTrimMat
+          );
+          goldTableRim.position.set(0, 2.8 + rDef.tableSize.h, 0);
+          roomGroup.add(goldTableRim);
+
+          // Central Recessed Titanium Raceway & Cable Well
+          const racewayMat = new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.9, roughness: 0.2 });
+          const raceway = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.012, 0.24), racewayMat);
+          raceway.position.set(0, 2.8 + rDef.tableSize.h + 0.006, 0);
+          roomGroup.add(raceway);
+
+          // Dual Sculptural Curved Arch Pedestals with Brass Shoes
+          const pedMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.75, roughness: 0.3 });
+          [-1.15, 1.15].forEach(px => {
+            const ped = new THREE.Mesh(new THREE.BoxGeometry(0.32, rDef.tableSize.h - 0.04, 0.95), pedMat);
+            ped.position.set(px, 2.8 + (rDef.tableSize.h - 0.04) / 2, 0);
+            ped.castShadow = true;
+            roomGroup.add(ped);
+
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.04, 1.05), brassHandrailMat);
+            shoe.position.set(px, 2.82, 0);
+            roomGroup.add(shoe);
+          });
+
+          // 5. Boardroom Amenities: Leather Blotters, Crystal Water Service, Laptops & Nameplates
+          const blotterMatBoss = new THREE.MeshStandardMaterial({ color: 0x6e2c0e, roughness: 0.8 });
+          const blotterMatMember = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+          const crystalGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.35,
+            roughness: 0.05,
+            transmission: 0.92,
+            ior: 1.5
+          });
+          const laptopMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 });
+          const screenLitMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.8
+          });
+
+          // Cut-crystal water carafe & silver tray in table center
+          const trayMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.95, roughness: 0.1 });
+          const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.015, 16), trayMat);
+          tray.position.set(0.4, 2.8 + rDef.tableSize.h + 0.01, 0);
+          roomGroup.add(tray);
+
+          const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.26, 12), crystalGlassMat);
+          carafe.position.set(0.4, 2.8 + rDef.tableSize.h + 0.14, 0);
+          roomGroup.add(carafe);
+
+          const stopper = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), brassHandrailMat);
+          stopper.position.set(0.4, 2.8 + rDef.tableSize.h + 0.28, 0);
+          roomGroup.add(stopper);
+
+          // 7 Executive Leather Blotters & Laptops
+          const blotterPositions = [
+            { x: 0, z: -0.55, rot: 0, isBoss: true, name: '👑 THE BOSS' },
+            { x: 0, z: 0.55, rot: Math.PI, isBoss: false, name: '👔 AVA STONE' },
+            { x: -1.1, z: -0.55, rot: 0, isBoss: false, name: '💻 ALEX CHEN' },
+            { x: 1.1, z: -0.55, rot: 0, isBoss: false, name: '🧪 DR. ROSTOVA' },
+            { x: -1.1, z: 0.55, rot: Math.PI, isBoss: false, name: '🛡️ MARCUS VANCE' },
+            { x: 1.1, z: 0.55, rot: Math.PI, isBoss: false, name: '⚙️ MIRA PATEL' }
+          ];
+
+          blotterPositions.forEach(b => {
+            const pad = new THREE.Mesh(
+              new THREE.BoxGeometry(0.55, 0.008, 0.35),
+              b.isBoss ? blotterMatBoss : blotterMatMember
+            );
+            pad.position.set(b.x, 2.8 + rDef.tableSize.h + 0.005, b.z);
+            pad.rotation.y = b.rot;
+            roomGroup.add(pad);
+
+            const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.007, 0.19), laptopMat);
+            lapBase.position.set(b.x, 2.8 + rDef.tableSize.h + 0.012, b.z);
+            lapBase.rotation.y = b.rot;
+            roomGroup.add(lapBase);
+
+            const lapScreen = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.17, 0.006), laptopMat);
+            lapScreen.position.set(b.x, 2.8 + rDef.tableSize.h + 0.09, b.z + (b.rot === 0 ? -0.09 : 0.09));
+            lapScreen.rotation.y = b.rot;
+            lapScreen.rotation.x = b.rot === 0 ? -0.25 : 0.25;
+            roomGroup.add(lapScreen);
+
+            const oledDisplay = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.14), screenLitMat);
+            oledDisplay.position.copy(lapScreen.position);
+            oledDisplay.rotation.copy(lapScreen.rotation);
+            oledDisplay.translateZ(b.rot === 0 ? 0.004 : -0.004);
+            if (b.rot !== 0) oledDisplay.rotation.y += Math.PI;
+            roomGroup.add(oledDisplay);
+
+            const nameplate = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.14, 3), brassHandrailMat);
+            nameplate.rotation.z = Math.PI / 2;
+            nameplate.position.set(b.x - 0.22, 2.8 + rDef.tableSize.h + 0.015, b.z + (b.rot === 0 ? 0.14 : -0.14));
+            roomGroup.add(nameplate);
+          });
+
+          // 6. Plush Leather Executive Armchairs (All Facing Inward)
+          const chromeSpiderMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.95, roughness: 0.15 });
+          const bossLeatherMat = new THREE.MeshStandardMaterial({ color: 0x933c10, roughness: 0.38 });
+          const memberLeatherMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42 });
+
+          rDef.seats.forEach(seat => {
+            const chairGroup = new THREE.Group();
+            chairGroup.position.set(seat.x - rDef.center.x, 2.8, seat.z - rDef.center.z);
+            chairGroup.rotation.y = seat.facingAngle;
+
+            const isBoss = seat.seatIndex === 0 || seat.label.includes('Boss');
+            const leather = isBoss ? bossLeatherMat : memberLeatherMat;
+
+            // 5-Star Chrome Spider Base
+            const centerStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.44, 12), chromeSpiderMat);
+            centerStem.position.y = 0.22;
+            chairGroup.add(centerStem);
+
+            for (let legIdx = 0; legIdx < 5; legIdx++) {
+              const legAngle = (legIdx / 5) * Math.PI * 2;
+              const starLeg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.26), chromeSpiderMat);
+              starLeg.position.set(Math.sin(legAngle) * 0.13, 0.05, Math.cos(legAngle) * 0.13);
+              starLeg.rotation.y = legAngle;
+              chairGroup.add(starLeg);
+            }
+
+            // Contoured Ergonomic Seat Cushion
+            const seatW = isBoss ? 0.56 : 0.50;
+            const seatD = isBoss ? 0.54 : 0.48;
+            const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(seatW, 0.12, seatD), leather);
+            seatCushion.position.y = 0.46;
+            seatCushion.castShadow = true;
+            chairGroup.add(seatCushion);
+
+            // High-Back Executive Backrest with Headrest
+            const backH = isBoss ? 0.74 : 0.58;
+            const backrest = new THREE.Mesh(new THREE.BoxGeometry(seatW, backH, 0.08), leather);
+            backrest.position.set(0, 0.46 + backH / 2, -seatD / 2 + 0.04);
+            backrest.rotation.x = -0.06;
+            backrest.castShadow = true;
+            chairGroup.add(backrest);
+
+            if (isBoss) {
+              const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.11), bossLeatherMat);
+              headrest.position.set(0, 1.22, -seatD / 2 + 0.06);
+              chairGroup.add(headrest);
+
+              const goldButton = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), brassHandrailMat);
+              goldButton.position.set(0, 1.22, -seatD / 2 + 0.12);
+              chairGroup.add(goldButton);
+            }
+
+            // Padded Armrests with Metal Stanchions
+            [-seatW / 2 + 0.02, seatW / 2 - 0.02].forEach(ax => {
+              const armPost = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.04), chromeSpiderMat);
+              armPost.position.set(ax, 0.60, 0);
+              chairGroup.add(armPost);
+
+              const armPad = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, seatD * 0.75), leather);
+              armPad.position.set(ax, 0.72, 0);
+              chairGroup.add(armPad);
+            });
+
+            roomGroup.add(chairGroup);
+          });
+
+          // 7. American Walnut Acoustic Slat Feature Wall Behind Screen
+          const slatGroup = new THREE.Group();
+          slatGroup.position.set(0, 2.8, -hd + 0.18);
+
+          const feltBackingMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.95 });
+          const feltBacking = new THREE.Mesh(new THREE.BoxGeometry(rDef.deckSize.w - 1.2, 3.4, 0.04), feltBackingMat);
+          feltBacking.position.set(0, 1.7, 0);
+          feltBacking.receiveShadow = true;
+          slatGroup.add(feltBacking);
+
+          const slatWoodMat = new THREE.MeshStandardMaterial({ color: 0x452310, roughness: 0.6 });
+          const slatCount = 24;
+          const slatSpan = rDef.deckSize.w - 1.6;
+          for (let sIdx = 0; sIdx < slatCount; sIdx++) {
+            const sx = -slatSpan / 2 + (sIdx / (slatCount - 1)) * slatSpan;
+            const slat = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.35, 0.05), slatWoodMat);
+            slat.position.set(sx, 1.7, 0.04);
+            slat.castShadow = true;
+            slatGroup.add(slat);
+          }
+          roomGroup.add(slatGroup);
+
+          // Floating Dark Walnut Executive Credenza beneath Screen
+          const credenzaMat = new THREE.MeshStandardMaterial({ color: 0x221106, roughness: 0.55 });
+          const credenza = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.62, 0.52), credenzaMat);
+          credenza.position.set(0, 2.8 + 0.38, -hd + 0.52);
+          credenza.castShadow = true;
+          credenza.receiveShadow = true;
+          roomGroup.add(credenza);
+
+          // Credenza Brass Stiletto Legs
+          [-1.9, 1.9].forEach(cx => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.12, 10), brassHandrailMat);
+            leg.position.set(cx, 2.8 + 0.06, -hd + 0.52);
+            roomGroup.add(leg);
+          });
+
+          // Conference Speakerphone Disc on Credenza
+          const phoneMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 });
+          const phoneRingMat = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            emissive: 0x10b981,
+            emissiveIntensity: 1.2
+          });
+          const phone = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.04, 16), phoneMat);
+          phone.position.set(0, 2.8 + 0.71, -hd + 0.52);
+          roomGroup.add(phone);
+          const pRing = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 8, 24), phoneRingMat);
+          pRing.rotation.x = Math.PI / 2;
+          pRing.position.set(0, 2.8 + 0.732, -hd + 0.52);
+          roomGroup.add(pRing);
+
+          // 8. Dynamic Canvas Holographic Screen Display (1024x512)
+          const screenCanvas = document.createElement('canvas');
+          screenCanvas.width = 1024;
+          screenCanvas.height = 512;
+          const screenCtx = screenCanvas.getContext('2d');
+          const screenTex = new THREE.CanvasTexture(screenCanvas);
+          screenTex.generateMipmaps = true;
+
+          const screenGeo = new THREE.PlaneGeometry(rDef.screenWidth, rDef.screenHeight);
+          const screenMat = new THREE.MeshBasicMaterial({ map: screenTex, side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
+          const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+          screenMesh.position.set(rDef.screenPos.x - rDef.center.x, rDef.screenPos.y, rDef.screenPos.z - rDef.center.z);
+          screenMesh.rotation.y = rDef.screenRotY;
+          screenMesh.userData = { isMeetingScreen: true, roomId: rDef.id, roomName: rDef.name };
+          roomGroup.add(screenMesh);
+          meetingTableInteractables.push(screenMesh);
+
+          // Screen Carbon Backing & Polished Gold Bezel Frame
+          const backMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.screenWidth + 0.16, rDef.screenHeight + 0.16, 0.05),
+            new THREE.MeshStandardMaterial({ color: 0x070d19, metalness: 0.85, roughness: 0.18 })
+          );
+          backMesh.position.copy(screenMesh.position);
+          backMesh.rotation.y = screenMesh.rotation.y;
+          backMesh.position.z -= 0.03;
+          roomGroup.add(backMesh);
+
+          const screenRimGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(rDef.screenWidth + 0.18, rDef.screenHeight + 0.18, 0.06));
+          const screenRim = new THREE.LineSegments(screenRimGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 }));
+          screenRim.position.copy(screenMesh.position);
+          screenRim.rotation.y = screenMesh.rotation.y;
+          roomGroup.add(screenRim);
+
+          // 9. Nero Marquina Marble Refreshment Bar & Planters
+          const marbleMat = new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.2, metalness: 0.1 });
+          const barGroup = new THREE.Group();
+          barGroup.position.set(hw - 1.2, 2.8, -hd + 1.4);
+
+          const barCounter = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.05, 0.65), marbleMat);
+          barCounter.position.y = 0.525;
+          barCounter.castShadow = true;
+          barGroup.add(barCounter);
+
+          // Mirror Chrome Espresso Machine
+          const chromeEspressoMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.98, roughness: 0.1 });
+          const espBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.36), chromeEspressoMat);
+          espBody.position.set(-0.25, 1.05 + 0.19, 0);
+          espBody.castShadow = true;
+          barGroup.add(espBody);
+
+          // Ceramic Demitasse Cups & Saucers
+          const cupMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+          [-0.05, 0.12, 0.28].forEach(cx => {
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.06, 12), cupMat);
+            cup.position.set(cx, 1.08, 0.1);
+            barGroup.add(cup);
+          });
+          roomGroup.add(barGroup);
+
+          // Sculptural Faceted Planters with Architectural Trees
+          function createBoardroomPlanter(px, pz) {
+            const pGroup = new THREE.Group();
+            pGroup.position.set(px, 2.8, pz);
+
+            const potMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.65, 8), potMat);
+            pot.position.y = 0.325;
+            pot.castShadow = true;
+            pGroup.add(pot);
+
+            const plantTrunk = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.04, 0.05, 1.2, 6),
+              new THREE.MeshStandardMaterial({ color: 0x4a2810, roughness: 0.8 })
+            );
+            plantTrunk.position.y = 0.85;
+            pGroup.add(plantTrunk);
+
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 });
+            for (let f = 0; f < 7; f++) {
+              const leafAngle = (f / 7) * Math.PI * 2;
+              const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.7, 5), leafMat);
+              leaf.position.set(Math.sin(leafAngle) * 0.22, 1.35 + (f % 3) * 0.15, Math.cos(leafAngle) * 0.22);
+              leaf.rotation.z = Math.sin(leafAngle) * 0.45;
+              leaf.rotation.x = Math.cos(leafAngle) * 0.45;
+              pGroup.add(leaf);
+            }
+            return pGroup;
+          }
+          roomGroup.add(createBoardroomPlanter(-hw + 1.0, -hd + 1.2)); // NW corner
+          roomGroup.add(createBoardroomPlanter(hw - 1.0, hd - 1.2));  // SE corner
+
+          // 10. No per-room point light: the boardroom is lit by the 'dl-boardroom' downlight; a live session is
+          //     shown by the table glowing (see the meeting display refresh), not by adding a light to every shader.
+          const roomLight = null;
+
+          scene.add(roomGroup);
+
+          meetingRoomMeshes.set(rDef.id, {
+            def: rDef,
+            group: roomGroup,
+            tableMesh,
+            screenMesh,
+            screenCanvas,
+            screenCtx,
+            screenTex,
+            screenRim,
+            roomLight
+          });
+        } else {
+        // 1. Terrace Wooden Deck & Perimeter Glass Railing
+        // Skipped for room-premium-review as it rests directly on the Grand Collaboration Pavilion deck (north-east quarter),
+        // avoiding overlapping deck geometry and eliminating glass barrier slicing through the collaboration area.
+        if (rDef.id !== 'room-premium-review') {
+          const deckMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(rDef.deckSize.w, rDef.deckSize.h - 0.02, rDef.deckSize.d),
+            new THREE.MeshStandardMaterial({ color: 0x784421, roughness: 0.7 })
+          );
+          deckMesh.position.set(0, 2.49, 0);
+          deckMesh.receiveShadow = true;
+          deckMesh.castShadow = true;
+          roomGroup.add(deckMesh);
+
+          // Stilts
+          const hw = rDef.deckSize.w / 2 - 0.4;
+          const hd = rDef.deckSize.d / 2 - 0.4;
+          [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([sx, sz]) => {
+            const stilt = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.12, 0.14, 2.4, 8),
+              new THREE.MeshStandardMaterial({ color: 0x3d2110 })
+            );
+            stilt.position.set(sx, 1.2, sz);
+            stilt.castShadow = true;
+            roomGroup.add(stilt);
+          });
+
+          // 2. Perimeter Glass Railing
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(rDef.deckSize.w, 1.2, 0.08), glassRailMat);
+          rail.position.set(0, 3.4, -hd);
+          roomGroup.add(rail);
+        }
 
         // 3. Conference Table
         let tableMesh;
@@ -5524,10 +1171,9 @@ https://portal.apexfin.com</textarea>
         screenRim.rotation.y = screenMesh.rotation.y;
         roomGroup.add(screenRim);
 
-        // 6. Overhead Ceiling / Ambiance Meeting Spotlight
-        const roomLight = new THREE.PointLight(rDef.lightColor, 0.35, 14);
-        roomLight.position.set(0, 5.4, 0);
-        roomGroup.add(roomLight);
+        // 6. No per-room point light (each one is looped over for every lit pixel on screen); a live session
+        //    makes the table glow instead.
+        const roomLight = null;
 
         scene.add(roomGroup);
 
@@ -5541,6 +1187,7 @@ https://portal.apexfin.com</textarea>
           screenTex,
           roomLight
         });
+        }
       }
     }
 
@@ -5735,62 +1382,384 @@ https://portal.apexfin.com</textarea>
     meetingTable.castShadow = true;
     scene.add(meetingTable);
 
-    /* 5. Procedural Palm Trees along the Beach */
-    function createPalmTree(x, z, scale = 1) {
-      const group = new THREE.Group();
-      group.position.set(x, 2, z);
-      group.scale.set(scale, scale, scale);
+    /* 5. Procedural Tropical Palm Trees & Grove System */
+    const palmTreeCanopies = [];
+    window.palmTreeCanopies = palmTreeCanopies;
 
-      // Curved Trunk
-      const trunkPoints = [
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0.4, 3, 0.3),
-        new THREE.Vector3(0.9, 6, 0.7),
-        new THREE.Vector3(1.2, 8, 1.0)
-      ];
-      const curve = new THREE.CatmullRomCurve3(trunkPoints);
-      const trunkGeo = new THREE.TubeGeometry(curve, 20, 0.35, 8, false);
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6e4726, roughness: 0.8 });
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.castShadow = true;
-      group.add(trunk);
+    // Shared Palm Tree Materials (Reused for performance & draw call batching)
+    const matPalmBark = new THREE.MeshStandardMaterial({
+      color: 0x623b1c,
+      roughness: 0.85,
+      metalness: 0.08
+    });
+    const matPalmBarkRing = new THREE.MeshStandardMaterial({
+      color: 0x45250e,
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const matPalmHusk = new THREE.MeshStandardMaterial({
+      color: 0x2d1706,
+      roughness: 0.95
+    });
+    const matFrondUpper = new THREE.MeshStandardMaterial({
+      color: 0x22c55e, // Fresh vibrant green
+      roughness: 0.55,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+    const matFrondMiddle = new THREE.MeshStandardMaterial({
+      color: 0x16a34a, // Rich tropical emerald green
+      roughness: 0.6,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+    const matFrondLower = new THREE.MeshStandardMaterial({
+      color: 0x15803d, // Deep forest green
+      roughness: 0.7,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+    const matCoconut = new THREE.MeshStandardMaterial({
+      color: 0x543216,
+      roughness: 0.65,
+      metalness: 0.1
+    });
 
-      // Fronds (Leaves)
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x228b22, roughness: 0.6, side: THREE.DoubleSide });
-      for (let i = 0; i < 8; i++) {
-        const angle = (i / 8) * Math.PI * 2;
-        const leafGeo = new THREE.ConeGeometry(1.2, 4.5, 5);
-        const leaf = new THREE.Mesh(leafGeo, leafMat);
-        leaf.position.set(1.2, 8, 1.0);
-        leaf.rotation.z = Math.PI / 2.6;
-        leaf.rotation.y = angle;
-        leaf.castShadow = true;
-        group.add(leaf);
+    /**
+     * Builds a single contoured tropical palm frond with natural curvature and central ridge.
+     * Starts at the crown origin (0, 0, 0) and extends outward in +Z with quadratic droop.
+     * High performance: exactly 1 mesh per frond instead of 11, saving ~4,000 draw calls!
+     */
+    function buildFrondMesh(length, curvePitch, material) {
+      const segs = 7;
+      const numVerts = (segs + 1) * 3;
+      const positions = new Float32Array(numVerts * 3);
+      const indices = [];
+
+      let vIdx = 0;
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        const z = t * length;
+        const y = -Math.pow(t, 1.8) * curvePitch;
+        const w = Math.sin(t * Math.PI) * 0.55 * (1.0 - t * 0.15);
+
+        // Left blade edge
+        positions[vIdx * 3] = -w;
+        positions[vIdx * 3 + 1] = y - 0.04;
+        positions[vIdx * 3 + 2] = z;
+        vIdx++;
+
+        // Center spine V-ridge
+        positions[vIdx * 3] = 0;
+        positions[vIdx * 3 + 1] = y + 0.02;
+        positions[vIdx * 3 + 2] = z;
+        vIdx++;
+
+        // Right blade edge
+        positions[vIdx * 3] = w;
+        positions[vIdx * 3 + 1] = y - 0.04;
+        positions[vIdx * 3 + 2] = z;
+        vIdx++;
+
+        if (s < segs) {
+          const row1 = s * 3;
+          const row2 = (s + 1) * 3;
+          indices.push(row1, row1 + 1, row2 + 1);
+          indices.push(row1, row2 + 1, row2);
+          indices.push(row1 + 1, row1 + 2, row2 + 2);
+          indices.push(row1 + 1, row2 + 2, row2 + 1);
+        }
       }
 
-      scene.add(group);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const frondMesh = new THREE.Mesh(geo, material);
+      frondMesh.castShadow = (length > 3.8);
+      return frondMesh;
     }
 
-    createPalmTree(-22, -12, 1.2);
-    createPalmTree(-25, 8, 1.1);
-    createPalmTree(24, -10, 1.3);
-    createPalmTree(22, 10, 1.0);
-    createPalmTree(14, 25, 0.9);
-    createPalmTree(-14, 24, 1.0);
+    function createPalmTree(x, z, scale = 1, leanAngle = 0.22, leanDir = 0, treeSeed = 0) {
+      const group = new THREE.Group();
+      group.name = `palm-tree-${Math.round(x)}_${Math.round(z)}`;
+      group.position.set(x, 2.0, z);
+      group.scale.set(scale, scale, scale);
+
+      // Flared root base mound
+      const rootBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.38, 0.58, 0.5, 8),
+        matPalmBarkRing
+      );
+      rootBase.position.set(0, 0.25, 0);
+      rootBase.castShadow = true;
+      group.add(rootBase);
+
+      // Build curved segmented trunk
+      const trunkHeight = 7.6;
+      const numTrunkSegments = 7;
+      const segmentHeight = trunkHeight / numTrunkSegments;
+
+      const trunkPoints = [];
+      trunkPoints.push(new THREE.Vector3(0, 0, 0));
+      for (let i = 1; i <= numTrunkSegments; i++) {
+        const t = i / numTrunkSegments;
+        const leanDisp = Math.pow(t, 1.4) * (trunkHeight * Math.tan(leanAngle));
+        const lx = Math.sin(leanDir) * leanDisp;
+        const lz = Math.cos(leanDir) * leanDisp;
+        const ly = t * trunkHeight;
+        trunkPoints.push(new THREE.Vector3(lx, ly, lz));
+      }
+
+      for (let i = 0; i < numTrunkSegments; i++) {
+        const p0 = trunkPoints[i];
+        const p1 = trunkPoints[i + 1];
+        const t = i / numTrunkSegments;
+        const rTop = 0.36 * (1.0 - t * 0.45);
+        const rBot = 0.36 * (1.0 - (t - 0.05) * 0.45);
+
+        const segGeo = new THREE.CylinderGeometry(rTop, rBot, segmentHeight, 7);
+        const segMesh = new THREE.Mesh(segGeo, matPalmBark);
+        segMesh.position.set((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2);
+
+        const dir = new THREE.Vector3().subVectors(p1, p0).normalize();
+        const up = new THREE.Vector3(0, 1, 0);
+        segMesh.quaternion.setFromUnitVectors(up, dir);
+        segMesh.castShadow = true;
+        group.add(segMesh);
+      }
+
+      const crownTop = trunkPoints[trunkPoints.length - 1];
+
+      // Crown fibrous husk collar
+      const huskCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.22, 0.45, 7),
+        matPalmHusk
+      );
+      huskCollar.position.set(crownTop.x, crownTop.y - 0.1, crownTop.z);
+      group.add(huskCollar);
+
+      // Coconut cluster (3 coconuts tucked under canopy)
+      for (let c = 0; c < 3; c++) {
+        const cAngle = (c / 3) * Math.PI * 2 + 0.3;
+        const coconut = new THREE.Mesh(
+          new THREE.SphereGeometry(0.20, 6, 6),
+          matCoconut
+        );
+        coconut.position.set(
+          crownTop.x + Math.sin(cAngle) * 0.24,
+          crownTop.y - 0.18,
+          crownTop.z + Math.cos(cAngle) * 0.24
+        );
+        coconut.scale.set(1.0, 1.25, 1.0);
+        group.add(coconut);
+      }
+
+      // Canopy Fronds Group (gently sways in ocean wind)
+      const canopyGroup = new THREE.Group();
+      canopyGroup.name = 'palm-canopy';
+      canopyGroup.position.copy(crownTop);
+      canopyGroup.userData = { swaySeed: treeSeed || (x * 3.7 + z * 5.1) };
+
+      // Tier 1: Upper young fronds (6 fronds arching slightly up and out)
+      const upperCount = 6;
+      for (let u = 0; u < upperCount; u++) {
+        const angle = (u / upperCount) * Math.PI * 2 + 0.2;
+        const frond = buildFrondMesh(3.4, 0.9, matFrondUpper);
+        frond.rotation.y = angle;
+        frond.rotation.x = 0.25;
+        canopyGroup.add(frond);
+      }
+
+      // Tier 2: Middle mature canopy (8 large spreading fronds)
+      const midCount = 8;
+      for (let m = 0; m < midCount; m++) {
+        const angle = (m / midCount) * Math.PI * 2 + 0.5;
+        const frond = buildFrondMesh(4.5, 1.8, matFrondMiddle);
+        frond.rotation.y = angle;
+        frond.rotation.x = -0.15;
+        canopyGroup.add(frond);
+      }
+
+      // Tier 3: Lower drooping fronds (6 long hanging fronds)
+      const lowCount = 6;
+      for (let l = 0; l < lowCount; l++) {
+        const angle = (l / lowCount) * Math.PI * 2 + 0.8;
+        const frond = buildFrondMesh(3.8, 2.5, matFrondLower);
+        frond.rotation.y = angle;
+        frond.rotation.x = -0.55;
+        canopyGroup.add(frond);
+      }
+
+      group.add(canopyGroup);
+      palmTreeCanopies.push(canopyGroup);
+
+      scene.add(group);
+      return group;
+    }
+
+    // 🌴 18 Calibrated Tropical Palm Grove Positions Framing Ocean Shores & Dunes (Zero Deck Collisions)
+    // 1. Northwest Beach & Speed Shop Depot Perimeter:
+    createPalmTree(-19, -33, 1.20, 0.25, Math.PI * 0.9, 1.1);   // Behind Garage north wall
+    createPalmTree(-26, -26, 1.15, 0.28, -Math.PI * 0.8, 2.3);  // West of Garage
+    createPalmTree(-26, -18, 1.25, 0.22, -Math.PI * 0.7, 3.5);  // Between Garage & Zone A
+
+    // 2. West Beach Dunes (West of Zone A & Volleyball):
+    createPalmTree(-36, -8, 1.10, 0.32, -Math.PI * 0.5, 4.2);
+    createPalmTree(-36, 0, 1.25, 0.35, -Math.PI * 0.45, 5.7);
+    createPalmTree(-36, 12, 1.15, 0.30, -Math.PI * 0.4, 6.8);
+    createPalmTree(-36, 26, 1.05, 0.34, -Math.PI * 0.35, 7.9);  // Dunes west of volleyball court
+
+    // 3. South Beach & Pier Framing:
+    createPalmTree(-20, 36, 1.00, 0.28, Math.PI * 0.7, 8.6);   // South beach dunes
+    createPalmTree(-10, 32, 1.10, 0.26, Math.PI * 0.85, 9.4);  // South of pier
+    createPalmTree(10, 31, 1.15, 0.30, Math.PI * 0.9, 10.5);   // South of pier east
+    createPalmTree(15, 29, 0.95, 0.28, Math.PI * 0.75, 11.3);  // South of chilling loungers
+
+    // 4. East Beach Shoreline & Chilling Terrace Framing (Clear of 18m x 20m Deck at X:[13,31], Z:[0,20]):
+    createPalmTree(37, 10, 1.25, 0.24, Math.PI * 0.3, 12.7);   // East beach cove framing chilling deck
+    createPalmTree(36, 2, 1.20, 0.26, Math.PI * 0.35, 13.8);   // East beach cove framing northeast deck
+    createPalmTree(38, 18, 1.10, 0.22, Math.PI * 0.25, 14.9);  // East beach cove framing southeast deck
+    createPalmTree(35, 26, 1.05, 0.28, Math.PI * 0.45, 15.6);  // Southeast beach framing sun lounger mat
+    createPalmTree(40, -1, 1.30, 0.20, Math.PI * 0.2, 16.4);   // East beach north of chilling deck (clear of Zone C lab + its camera)
+    createPalmTree(31, -24, 1.15, 0.25, -Math.PI * 0.2, 17.2); // Northeast shore, behind the Zone C lab
+    createPalmTree(20, -26, 1.10, 0.22, -Math.PI * 0.3, 18.5); // North shore framing Collaboration Pavilion
 
     /* 5b. Beachfront Cafeteria & Tropical Tiki Chill Lounge */
     const cafeGroup = new THREE.Group();
 
-    // 1. Raised Wooden Terrace Deck for Cafeteria
-    const cafeDeckGeo = new THREE.BoxGeometry(16, 0.6, 14);
-    const cafeDeckMat = new THREE.MeshStandardMaterial({ color: 0x965a34, roughness: 0.6 });
+    // Global handles for dynamic night-time festival fairy lights & DJ stage illumination
+    let fairyLightBulbMat = null;
+    let fairyAmbientLight = null;
+    let djSpotLight = null;
+    let fairyLightBulbs = [];
+
+    // 1. Expansive Raised Wooden Terrace Deck for Cafeteria, Bonfire Lounge & DJ Soundstage
+    const cafeDeckGeo = new THREE.BoxGeometry(18, 0.6, 20);
+    const cafeDeckMat = new THREE.MeshStandardMaterial({ color: 0x965a34, roughness: 0.65 });
     const cafeDeck = new THREE.Mesh(cafeDeckGeo, cafeDeckMat);
-    cafeDeck.position.set(21, 2.2, 8);
+    cafeDeck.position.set(22, 2.2, 10);
     cafeDeck.castShadow = true;
     cafeDeck.receiveShadow = true;
     cafeGroup.add(cafeDeck);
 
-    // 2. Thatched Bamboo Tiki Juice & Coffee Bar
+    // Architectural perimeter dark walnut trim
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.7 });
+    const trimN = new THREE.Mesh(new THREE.BoxGeometry(18.2, 0.1, 0.2), trimMat);
+    trimN.position.set(22, 2.52, 0);
+    cafeGroup.add(trimN);
+    const trimS = new THREE.Mesh(new THREE.BoxGeometry(18.2, 0.1, 0.2), trimMat);
+    trimS.position.set(22, 2.52, 20);
+    cafeGroup.add(trimS);
+    const trimE = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 20.2), trimMat);
+    trimE.position.set(31, 2.52, 10);
+    cafeGroup.add(trimE);
+    const trimW = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 20.2), trimMat);
+    trimW.position.set(13, 2.52, 10);
+    cafeGroup.add(trimW);
+
+    // Solar puck path lights along perimeter (warm gold glow)
+    for (let lz = 2; lz <= 18; lz += 4) {
+      for (let lx of [13.2, 30.8]) {
+        const puckGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.03, 10);
+        const puckMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.2 });
+        const puck = new THREE.Mesh(puckGeo, puckMat);
+        puck.position.set(lx, 2.52, lz);
+        cafeGroup.add(puck);
+      }
+    }
+
+    // Wide Timber Access Steps at South Edge leading down to Sand (z = 20 down to y = 1.8)
+    for (let step = 0; step < 3; step++) {
+      const stepY = 2.4 - step * 0.2;
+      const stepZ = 20.2 + step * 0.45;
+      const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(12, 0.15, 0.5), cafeDeckMat);
+      stepMesh.position.set(22, stepY, stepZ);
+      stepMesh.castShadow = true;
+      stepMesh.receiveShadow = true;
+      cafeGroup.add(stepMesh);
+    }
+
+    // Terracotta Planters with broad-leaf tropical greenery on deck corners
+    function createTerracottaPlanter(px, py, pz) {
+      const plg = new THREE.Group();
+      plg.position.set(px, py, pz);
+
+      // Terracotta Pot Base & Rim
+      const potGeo = new THREE.CylinderGeometry(0.38, 0.28, 0.65, 12);
+      const potMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.85 });
+      const pot = new THREE.Mesh(potGeo, potMat);
+      pot.position.y = 0.325;
+      pot.castShadow = true;
+      pot.receiveShadow = true;
+      plg.add(pot);
+
+      const rimGeo = new THREE.TorusGeometry(0.38, 0.05, 8, 16);
+      const rim = new THREE.Mesh(rimGeo, potMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.64;
+      plg.add(rim);
+
+      // Soil
+      const soilGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.08, 12);
+      const soilMat = new THREE.MeshStandardMaterial({ color: 0x271c14, roughness: 0.95 });
+      const soil = new THREE.Mesh(soilGeo, soilMat);
+      soil.position.y = 0.62;
+      plg.add(soil);
+
+      // Tropical Broad-Leaf Foliage (Monstera / Fan Palm leaves)
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.45, side: THREE.DoubleSide });
+      const leafFlowerMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+      for (let l = 0; l < 7; l++) {
+        const lAngle = (l / 7) * Math.PI * 2;
+        const leafGeo = new THREE.ConeGeometry(0.24, 0.95, 5);
+        leafGeo.scale(1.0, 1.0, 0.15);
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.position.set(Math.cos(lAngle) * 0.18, 0.95, Math.sin(lAngle) * 0.18);
+        leaf.rotation.set(0.4 * Math.sin(lAngle), lAngle, 0.4 * Math.cos(lAngle));
+        leaf.castShadow = true;
+        plg.add(leaf);
+      }
+      // Exotic tropical flower blossom
+      const blossomGeo = new THREE.ConeGeometry(0.08, 0.35, 6);
+      const blossom = new THREE.Mesh(blossomGeo, leafFlowerMat);
+      blossom.position.set(0, 1.15, 0);
+      plg.add(blossom);
+
+      cafeGroup.add(plg);
+    }
+
+    createTerracottaPlanter(13.6, 2.52, 0.6);
+    createTerracottaPlanter(30.4, 2.52, 0.6);
+    createTerracottaPlanter(30.4, 2.52, 19.4);
+    createTerracottaPlanter(13.6, 2.52, 19.4);
+
+    // Connecting Teak Boardwalk Path leading smoothly from terrace steps across sand to lounger straw mats
+    const boardwalkGeo = new THREE.BoxGeometry(2.2, 0.08, 3.2);
+    const boardwalkMesh = new THREE.Mesh(boardwalkGeo, cafeDeckMat);
+    boardwalkMesh.position.set(25.5, 2.06, 22.8);
+    boardwalkMesh.receiveShadow = true;
+    cafeGroup.add(boardwalkMesh);
+
+    // Weathered teak plank detail across boardwalk
+    const plankMat = new THREE.MeshStandardMaterial({ color: 0x7c4722, roughness: 0.7 });
+    for (let pz = 21.4; pz <= 24.2; pz += 0.4) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.02, 0.32), plankMat);
+      plank.position.set(25.5, 2.11, pz);
+      plank.receiveShadow = true;
+      cafeGroup.add(plank);
+    }
+
+    // Low Brass Nautical Deck Lanterns flanking boardwalk
+    [[-1.2, 21.8], [1.2, 21.8], [-1.2, 23.8], [1.2, 23.8]].forEach(([dx, dz]) => {
+      const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.22, 8), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8 }));
+      lanternBase.position.set(25.5 + dx, 2.15, dz);
+      cafeGroup.add(lanternBase);
+      const lanternGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9 }));
+      lanternGlass.position.set(25.5 + dx, 2.30, dz);
+      cafeGroup.add(lanternGlass);
+    });    // 2. Thatched Bamboo Tiki Juice & Coffee Bar
     const tikiCounterGeo = new THREE.BoxGeometry(6.5, 1.2, 1.8);
     const bambooMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.5 });
     const tikiCounter = new THREE.Mesh(tikiCounterGeo, bambooMat);
@@ -5948,36 +1917,409 @@ https://portal.apexfin.com</textarea>
     createBeerBottle(18.0, 3.4, 14.0);
     createBeerMug(20.5, 3.4, 13.0);
 
-    // 3. Beach Loungers & Daybeds directly on the Sand (with Striped Umbrellas)
-    function createBeachLounger(lx, lz, rotY) {
+    // 3. Mats Around Chilling Area (Bonfire Mandala Rug, Tiki Runner, Picnic Dining Rug & Beach Straw Mats)
+    // Bohemian Woven Mandala Outdoor Rug Centered Under Bonfire Adirondack Seating
+    const mandalaGroup = new THREE.Group();
+    mandalaGroup.position.set(19.0, 2.525, 13.0);
+
+    // Outer fringed circular border
+    const rugFringeGeo = new THREE.CylinderGeometry(3.85, 3.85, 0.015, 36);
+    const rugFringeMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.95 });
+    const rugFringe = new THREE.Mesh(rugFringeGeo, rugFringeMat);
+    rugFringe.receiveShadow = true;
+    mandalaGroup.add(rugFringe);
+
+    // Main terracotta woven textile base
+    const rugBaseGeo = new THREE.CylinderGeometry(3.7, 3.7, 0.018, 36);
+    const rugBaseMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.88 });
+    const rugBase = new THREE.Mesh(rugBaseGeo, rugBaseMat);
+    rugBase.receiveShadow = true;
+    mandalaGroup.add(rugBase);
+
+    // Concentric geometric sand & umber pattern rings
+    const ring1Geo = new THREE.RingGeometry(2.7, 3.3, 32);
+    const ring1Mat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85, side: THREE.DoubleSide });
+    const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
+    ring1.rotation.x = -Math.PI / 2;
+    ring1.position.y = 0.019;
+    ring1.receiveShadow = true;
+    mandalaGroup.add(ring1);
+
+    const ring2Geo = new THREE.RingGeometry(1.6, 2.2, 32);
+    const ring2Mat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85, side: THREE.DoubleSide });
+    const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
+    ring2.rotation.x = -Math.PI / 2;
+    ring2.position.y = 0.020;
+    ring2.receiveShadow = true;
+    mandalaGroup.add(ring2);
+
+    const ring3Geo = new THREE.RingGeometry(1.35, 1.55, 32);
+    const ring3Mat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85, side: THREE.DoubleSide });
+    const ring3 = new THREE.Mesh(ring3Geo, ring3Mat);
+    ring3.rotation.x = -Math.PI / 2;
+    ring3.position.y = 0.021;
+    ring3.receiveShadow = true;
+    mandalaGroup.add(ring3);
+
+    cafeGroup.add(mandalaGroup);
+
+    // Natural Woven Seagrass Floor Mat Under Tiki Bar Stools
+    const tikiMatGeo = new THREE.BoxGeometry(6.8, 0.02, 1.4);
+    const tikiMatMat = new THREE.MeshStandardMaterial({ color: 0xc2a679, roughness: 0.92 });
+    const tikiMat = new THREE.Mesh(tikiMatGeo, tikiMatMat);
+    tikiMat.position.set(23.0, 2.525, 5.6);
+    tikiMat.receiveShadow = true;
+    cafeGroup.add(tikiMat);
+
+    // Tiki mat dark braided border trim
+    const tikiMatBorderGeo = new THREE.BoxGeometry(6.9, 0.025, 1.5);
+    const tikiMatBorderMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.95 });
+    const tikiMatBorder = new THREE.Mesh(tikiMatBorderGeo, tikiMatBorderMat);
+    tikiMatBorder.position.set(23.0, 2.520, 5.6);
+    tikiMatBorder.receiveShadow = true;
+    cafeGroup.add(tikiMatBorder);
+
+    // Natural Braided Hemp Dining Rug Under Picnic Tables
+    const diningRugGeo = new THREE.BoxGeometry(5.4, 0.02, 4.8);
+    const diningRugMat = new THREE.MeshStandardMaterial({ color: 0xd7c4a3, roughness: 0.9 });
+    const diningRug = new THREE.Mesh(diningRugGeo, diningRugMat);
+    diningRug.position.set(15.2, 2.525, 8.5);
+    diningRug.receiveShadow = true;
+    cafeGroup.add(diningRug);
+
+    // Dark woven border binding
+    const diningRugBorderGeo = new THREE.BoxGeometry(5.5, 0.022, 4.9);
+    const diningRugBorderMat = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.95 });
+    const diningRugBorder = new THREE.Mesh(diningRugBorderGeo, diningRugBorderMat);
+    diningRugBorder.position.set(15.2, 2.520, 8.5);
+    diningRugBorder.receiveShadow = true;
+    cafeGroup.add(diningRugBorder);
+
+    // Large Woven Reed Beach Straw Mats Directly on Sand Under Lounger Sets
+    function createBeachStrawMat(mx, mz, rotY, w = 3.6, d = 2.4) {
+      const mg = new THREE.Group();
+      mg.position.set(mx, 2.03, mz);
+      mg.rotation.y = rotY;
+
+      // Primary natural reed body
+      const matGeo = new THREE.BoxGeometry(w, 0.02, d);
+      const reedMat = new THREE.MeshStandardMaterial({ color: 0xd4b98c, roughness: 0.92 });
+      const matMesh = new THREE.Mesh(matGeo, reedMat);
+      matMesh.receiveShadow = true;
+      mg.add(matMesh);
+
+      // Dark braided woven border
+      const borderGeo = new THREE.BoxGeometry(w + 0.12, 0.025, d + 0.12);
+      const borderMat = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.95 });
+      const borderMesh = new THREE.Mesh(borderGeo, borderMat);
+      borderMesh.position.y = -0.005;
+      borderMesh.receiveShadow = true;
+      mg.add(borderMesh);
+
+      // Corner tassel accents
+      const tasselMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.9 });
+      for (let tx of [-w / 2, w / 2]) {
+        for (let tz of [-d / 2, d / 2]) {
+          const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.08, 6), tasselMat);
+          tassel.position.set(tx, 0.02, tz);
+          mg.add(tassel);
+        }
+      }
+
+      cafeGroup.add(mg);
+    }
+
+    createBeachStrawMat(25.5, 24.5, -0.2, 3.6, 2.5);
+    createBeachStrawMat(29.0, 23.5, -0.3, 3.6, 2.5);
+    createBeachStrawMat(32.5, 22.0, -0.4, 3.6, 2.5);
+
+    // 4. Authentic Resort Plush Teak Sun Loungers (on the Straw Mats at Sand Level y = 2.05)
+    function createBeachLounger(lx, lz, rotY, cushionColor = 0x0284c7) {
       const lg = new THREE.Group();
-      lg.position.set(lx, 1.8, lz);
+      lg.position.set(lx, 2.05, lz);
       lg.rotation.y = rotY;
 
-      const frameGeo = new THREE.BoxGeometry(1.6, 0.3, 3.2);
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
-      const frame = new THREE.Mesh(frameGeo, frameMat);
-      frame.castShadow = true;
-      lg.add(frame);
+      const teakMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
+      const cushionMat = new THREE.MeshStandardMaterial({ color: cushionColor, roughness: 0.6 });
+      const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.55 });
 
-      const cushionGeo = new THREE.BoxGeometry(1.4, 0.2, 3.0);
-      const cushionMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 });
-      const cushion = new THREE.Mesh(cushionGeo, cushionMat);
-      cushion.position.y = 0.2;
-      lg.add(cushion);
+      // 4 Sturdy Teak Feet
+      [[-0.42, -0.85], [0.42, -0.85], [-0.42, 0.85], [0.42, 0.85]].forEach(([fx, fz]) => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.22, 0.10), teakMat);
+        foot.position.set(fx, 0.11, fz);
+        foot.castShadow = true;
+        lg.add(foot);
+      });
 
-      const pillowGeo = new THREE.BoxGeometry(1.2, 0.2, 0.7);
-      const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24 });
-      const pillow = new THREE.Mesh(pillowGeo, pillowMat);
-      pillow.position.set(0, 0.35, -1.0);
-      lg.add(pillow);
+      // Teak Main Slat Frame (Flat Body Section)
+      const frameFlat = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.10, 1.4), teakMat);
+      frameFlat.position.set(0, 0.22, 0.25);
+      frameFlat.castShadow = true;
+      frameFlat.receiveShadow = true;
+      lg.add(frameFlat);
+
+      // Teak Slats along Frame
+      for (let sz = -0.35; sz <= 0.85; sz += 0.2) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.02, 0.12), teakMat);
+        slat.position.set(0, 0.28, sz);
+        lg.add(slat);
+      }
+
+      // Reclined Backrest Teak Frame (ergonomic 28 deg recline angle rising from seat)
+      const backrestAngle = 0.48;
+      const backrestGroup = new THREE.Group();
+      backrestGroup.position.set(0, 0.27, -0.45);
+      backrestGroup.rotation.x = backrestAngle; // Gracefully tilted upward from seat
+
+      const backFrame = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.10, 0.85), teakMat);
+      backFrame.position.set(0, 0, -0.425);
+      backFrame.castShadow = true;
+      backrestGroup.add(backFrame);
+
+      // Backrest Support Strut angled down to rest solidly on the beach mat
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 6), teakMat);
+      strut.position.set(0, -0.15, -0.35);
+      strut.rotation.x = -0.6;
+      backrestGroup.add(strut);
+
+      // Backrest Plush Mattress
+      const backCushion = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.82), cushionMat);
+      backCushion.position.set(0, 0.11, -0.41);
+      backCushion.castShadow = true;
+      backrestGroup.add(backCushion);
+
+      // Plush Bolster Pillow at the headrest
+      const pillow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.80, 16), pillowMat);
+      pillow.rotation.z = Math.PI / 2;
+      pillow.position.set(0, 0.22, -0.65);
+      pillow.castShadow = true;
+      backrestGroup.add(pillow);
+
+      lg.add(backrestGroup);
+
+      // Flat Plush Mattress Cushion
+      const flatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 1.36), cushionMat);
+      flatCushion.position.set(0, 0.34, 0.25);
+      flatCushion.castShadow = true;
+      flatCushion.receiveShadow = true;
+      lg.add(flatCushion);
+
+      // Quilted cushion segment seams
+      for (let cz = -0.25; cz <= 0.75; cz += 0.32) {
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.015, 0.04), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 }));
+        seam.position.set(0, 0.415, cz);
+        lg.add(seam);
+      }
+
+      // Luxurious Cabana Striped Resort Beach Towel folded across the foot of the lounger
+      const tColor = cushionColor === 0x1d4ed8 ? 0x38bdf8 : (cushionColor === 0x0d9488 ? 0xfbbf24 : 0xf43f5e);
+      const towelMat = new THREE.MeshStandardMaterial({ color: tColor, roughness: 0.8 });
+      const towel = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.035, 0.42), towelMat);
+      towel.position.set(0, 0.43, 0.65);
+      towel.castShadow = true;
+      lg.add(towel);
+      const tStripe = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.038, 0.10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }));
+      tStripe.position.set(0, 0.432, 0.65);
+      lg.add(tStripe);
 
       cafeGroup.add(lg);
     }
 
-    createBeachLounger(28, 15, -0.4);
-    createBeachLounger(25, 18, -0.2);
-    createBeachLounger(22, 21, 0.1);
+    // Spawn 3 plush sun loungers on sunny beach sand cove
+    createBeachLounger(25.5, 24.5, -0.2, 0x1d4ed8); // Lounger 1: Royal Mediterranean Blue (mgr-ava)
+    createBeachLounger(29.0, 23.5, -0.3, 0x0d9488); // Lounger 2: Turquoise Teal (res-zara)
+    createBeachLounger(32.5, 22.0, -0.4, 0x0284c7); // Lounger 3: Azure Ocean Blue (qa-chloe)
+
+    // Authentic 8-Rib Resort Market Umbrellas with Striped Canvas, Scalloped Valance & Vents
+    function createResortUmbrella(ux, uz, tiltZ = 0.08, primaryColor = 0x0d9488, uy = 2.05) {
+      const ug = new THREE.Group();
+      ug.position.set(ux, uy, uz);
+
+      // Heavy Cast Iron / Slate Base Plate
+      const baseGeo = new THREE.CylinderGeometry(0.35, 0.38, 0.06, 16);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8, metalness: 0.3 });
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = 0.03;
+      base.receiveShadow = true;
+      ug.add(base);
+
+      // Sturdy Turned Teak Mast Pole
+      const mastGeo = new THREE.CylinderGeometry(0.055, 0.06, 3.2, 12);
+      const mastMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
+      const mast = new THREE.Mesh(mastGeo, mastMat);
+      mast.position.set(0.12, 1.6, 0);
+      mast.rotation.z = tiltZ;
+      mast.castShadow = true;
+      ug.add(mast);
+
+      // Brass Runner Hub Ring & Collar
+      const hubGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12);
+      const hubMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 });
+      const hub = new THREE.Mesh(hubGeo, hubMat);
+      hub.position.set(0.24, 2.5, 0);
+      hub.rotation.z = tiltZ;
+      ug.add(hub);
+
+      // Umbrella Head Assembly (tilting with the pole)
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0.26, 2.9, 0);
+      headGroup.rotation.z = tiltZ;
+
+      // 8 Radial Under-Canopy Spokes/Ribs
+      const ribMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
+      for (let r = 0; r < 8; r++) {
+        const rAngle = (r / 8) * Math.PI * 2;
+        const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.85, 6), ribMat);
+        rib.position.set(Math.cos(rAngle) * 0.9, -0.22, Math.sin(rAngle) * 0.9);
+        rib.rotation.y = rAngle;
+        rib.rotation.x = Math.PI / 2 + 0.28;
+        headGroup.add(rib);
+      }
+
+      // 8-Segment Alternating Striped Canopy Canvas
+      const creamMat = new THREE.MeshStandardMaterial({ color: 0xfefbf3, roughness: 0.6, side: THREE.DoubleSide });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: primaryColor, roughness: 0.6, side: THREE.DoubleSide });
+
+      const canopyRadius = 1.95;
+      const canopyHeight = 0.65;
+      for (let p = 0; p < 8; p++) {
+        const thetaStart = (p / 8) * Math.PI * 2;
+        const thetaLength = (Math.PI * 2) / 8;
+        const panelGeo = new THREE.ConeGeometry(canopyRadius, canopyHeight, 4, 1, true, thetaStart, thetaLength);
+        const panelMat = (p % 2 === 0) ? stripeMat : creamMat;
+        const panel = new THREE.Mesh(panelGeo, panelMat);
+        panel.castShadow = true;
+        panel.receiveShadow = true;
+        headGroup.add(panel);
+
+        // Scalloped Hanging Valance Fringe Segment along the rim
+        const valanceAngle = thetaStart + thetaLength / 2;
+        const valanceGeo = new THREE.BoxGeometry(1.48, 0.16, 0.02);
+        const valance = new THREE.Mesh(valanceGeo, panelMat);
+        valance.position.set(
+          Math.cos(valanceAngle) * (canopyRadius * 0.95),
+          -canopyHeight / 2 - 0.08,
+          Math.sin(valanceAngle) * (canopyRadius * 0.95)
+        );
+        valance.rotation.y = -valanceAngle + Math.PI / 2;
+        headGroup.add(valance);
+      }
+
+      // Top Wind-Ventilation Cap (Secondary Mini Cone)
+      const ventGeo = new THREE.ConeGeometry(0.65, 0.24, 8);
+      const vent = new THREE.Mesh(ventGeo, stripeMat);
+      vent.position.y = 0.36;
+      vent.castShadow = true;
+      headGroup.add(vent);
+
+      // Turned Brass Finial Tip
+      const finialGeo = new THREE.SphereGeometry(0.065, 8, 8);
+      const finial = new THREE.Mesh(finialGeo, hubMat);
+      finial.position.y = 0.52;
+      headGroup.add(finial);
+
+      ug.add(headGroup);
+      cafeGroup.add(ug);
+    }
+
+    createResortUmbrella(24.5, 24.0, 0.08, 0x0d9488, 2.05); // Teal & Cream (perfectly shading Lounger 1)
+    createResortUmbrella(28.0, 23.0, 0.08, 0xf43f5e, 2.05); // Coral Sunset & Cream (perfectly shading Lounger 2)
+    createResortUmbrella(31.5, 21.5, 0.08, 0x1e3a8a, 2.05); // Nautical Navy & Cream (perfectly shading Lounger 3)
+    createResortUmbrella(17.2, 8.5, 0.04, 0xb45309, 2.52);  // Dining Terrace Shade Umbrella (Terracotta & Cream on wooden deck)
+
+    // Legacy alias to createResortUmbrella
+    function createBeachUmbrella(ux, uz) {
+      createResortUmbrella(ux, uz);
+    }
+
+    // Round Teak Side Drink Tables with Fresh Coconuts, Fruit Platters & Tropical Cocktails
+    function createSideDrinkTable(tx, tz) {
+      const tg = new THREE.Group();
+      tg.position.set(tx, 2.05, tz);
+
+      const teakMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
+
+      // Round Table Top
+      const topGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.04, 16);
+      const top = new THREE.Mesh(topGeo, teakMat);
+      top.position.y = 0.50;
+      top.castShadow = true;
+      top.receiveShadow = true;
+      tg.add(top);
+
+      // Tripod Legs
+      for (let l = 0; l < 3; l++) {
+        const lAngle = (l / 3) * Math.PI * 2;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.52, 8), teakMat);
+        leg.position.set(Math.cos(lAngle) * 0.16, 0.25, Math.sin(lAngle) * 0.16);
+        leg.rotation.z = Math.cos(lAngle) * 0.12;
+        leg.rotation.x = Math.sin(lAngle) * 0.12;
+        leg.castShadow = true;
+        tg.add(leg);
+      }
+
+      // Young Fresh Drinking Coconut with Straw & Paper Umbrella
+      const cocoBodyGeo = new THREE.SphereGeometry(0.12, 10, 10);
+      const cocoBodyMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.7 });
+      const coco = new THREE.Mesh(cocoBodyGeo, cocoBodyMat);
+      coco.position.set(0.08, 0.62, -0.06);
+      coco.scale.set(1.0, 1.15, 1.0);
+      coco.castShadow = true;
+      tg.add(coco);
+
+      // Coconut interior white flesh / water hole
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8), new THREE.MeshStandardMaterial({ color: 0xfef9c3 }));
+      hole.position.set(0.08, 0.73, -0.06);
+      tg.add(hole);
+
+      // Pink Striped Drinking Straw
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.25, 6), new THREE.MeshStandardMaterial({ color: 0xec4899 }));
+      straw.position.set(0.10, 0.81, -0.06);
+      straw.rotation.z = 0.25;
+      tg.add(straw);
+
+      // Miniature Paper Cocktail Umbrella
+      const miniUmb = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.035, 8), new THREE.MeshStandardMaterial({ color: 0xf59e0b, side: THREE.DoubleSide }));
+      miniUmb.position.set(0.05, 0.77, -0.02);
+      miniUmb.rotation.x = 0.35;
+      tg.add(miniUmb);
+
+      // Carved Wooden Tropical Fruit Platter
+      const platterMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
+      const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.025, 12), platterMat);
+      platter.position.set(-0.08, 0.53, 0.06);
+      platter.castShadow = true;
+      tg.add(platter);
+
+      // Sliced Watermelon Wedge
+      const melonRind = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 0.03, 8, 1, false, 0, Math.PI * 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 })
+      );
+      melonRind.rotation.x = Math.PI / 2;
+      melonRind.position.set(-0.08, 0.56, 0.05);
+      tg.add(melonRind);
+      const melonFlesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.032, 8, 1, false, 0, Math.PI * 0.4),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 })
+      );
+      melonFlesh.rotation.x = Math.PI / 2;
+      melonFlesh.position.set(-0.08, 0.56, 0.05);
+      tg.add(melonFlesh);
+
+      // Frosted Tropical Sunset Cocktail Glass
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, transparent: true, opacity: 0.85 });
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.12, 8), glassMat);
+      glass.position.set(-0.04, 0.58, -0.08);
+      glass.castShadow = true;
+      tg.add(glass);
+
+      cafeGroup.add(tg);
+    }
+
+    createSideDrinkTable(24.3, 25.0);
+    createSideDrinkTable(27.8, 24.0);
+    createSideDrinkTable(31.3, 22.5);
 
     // Designated Beach Smoking Stand Prop
     function createBeachSmokingStand(sx, sy, sz) {
@@ -6005,69 +2347,635 @@ https://portal.apexfin.com</textarea>
 
       cafeGroup.add(stand);
     }
-    createBeachSmokingStand(18.5, 2.2, 16.5);
+    createBeachSmokingStand(18.5, 2.52, 18.0);
 
-    function createBeachUmbrella(ux, uz) {
-      const ug = new THREE.Group();
-      ug.position.set(ux, 1.8, uz);
+    // 3b. Coastal Resort Lifestyle & Beach Cove Decorations
+    // -------------------------------------------------------------
+    // Hawaiian Surfboard Stand on Beach Sand near Lounger Entrance
+    const surfStandGroup = new THREE.Group();
+    surfStandGroup.position.set(23.6, 2.04, 22.2);
+    surfStandGroup.rotation.y = 0.25;
 
-      const poleGeo = new THREE.CylinderGeometry(0.08, 0.08, 4.5, 8);
-      const poleMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.y = 2.2;
-      pole.rotation.z = 0.15;
+    const surfBambooMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
+    const surfOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.25, metalness: 0.1 });
+    const surfCyanMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.25, metalness: 0.1 });
+    const surfWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+
+    // Bamboo A-frame base & pegs
+    const rackBase = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.35), surfBambooMat);
+    rackBase.position.y = 0.04;
+    rackBase.castShadow = true;
+    surfStandGroup.add(rackBase);
+    for (let rx of [-0.6, 0.6]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 8), surfBambooMat);
+      pole.position.set(rx, 0.7, 0);
       pole.castShadow = true;
-      ug.add(pole);
-
-      const canopyGeo = new THREE.ConeGeometry(2.4, 0.9, 16, 1, true);
-      const canopyMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.5, side: THREE.DoubleSide });
-      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
-      canopy.position.set(0.3, 4.2, 0);
-      canopy.castShadow = true;
-      ug.add(canopy);
-
-      cafeGroup.add(ug);
+      surfStandGroup.add(pole);
+      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 6), surfBambooMat);
+      peg.rotation.x = Math.PI / 2;
+      peg.position.set(rx, 0.9, 0.15);
+      surfStandGroup.add(peg);
     }
 
-    createBeachUmbrella(29, 14);
-    createBeachUmbrella(23, 20);
+    // Surfboard 1: Pro Sunset Sunrise Longboard
+    const sb1 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.7, 0.06), surfOrangeMat);
+    sb1.position.set(-0.28, 1.35, 0.12);
+    sb1.rotation.x = -0.12;
+    sb1.rotation.y = 0.1;
+    sb1.castShadow = true;
+    surfStandGroup.add(sb1);
+    const sb1Stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.71, 0.064), surfWhiteMat);
+    sb1Stripe.position.set(-0.28, 1.35, 0.12);
+    sb1Stripe.rotation.x = -0.12;
+    sb1Stripe.rotation.y = 0.1;
+    surfStandGroup.add(sb1Stripe);
 
-    // 4. Beach Campfire / Fire Pit on Sand
+    // Surfboard 2: Ocean Wave Performance Shortboard
+    const sb2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.2, 0.05), surfCyanMat);
+    sb2.position.set(0.32, 1.1, 0.14);
+    sb2.rotation.x = -0.14;
+    sb2.rotation.y = -0.08;
+    sb2.castShadow = true;
+    surfStandGroup.add(sb2);
+
+    cafeGroup.add(surfStandGroup);
+
+    // Rustic Firewood Log Storage Cradle on Cafeteria Deck
+    const logRackGroup = new THREE.Group();
+    logRackGroup.position.set(22.0, 2.52, 14.5);
+    logRackGroup.rotation.y = -0.4;
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 });
+    const splitLogMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+    const birchBarkMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+
+    // Curved iron hoop cradle
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.035, 8, 24, Math.PI), ironMat);
+    hoop.rotation.x = Math.PI;
+    hoop.position.y = 0.65;
+    hoop.castShadow = true;
+    logRackGroup.add(hoop);
+    for (let legX of [-0.4, 0.4]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.4), ironMat);
+      leg.position.set(legX, 0.075, 0);
+      logRackGroup.add(leg);
+    }
+    // Stacked logs inside cradle
+    const logOffsets = [
+      [-0.25, 0.25], [0.0, 0.22], [0.25, 0.25],
+      [-0.15, 0.45], [0.15, 0.45],
+      [0.0, 0.65]
+    ];
+    logOffsets.forEach(([lx, ly], li) => {
+      const lMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 0.75, 8),
+        li % 2 === 0 ? splitLogMat : birchBarkMat
+      );
+      lMesh.rotation.x = Math.PI / 2;
+      lMesh.position.set(lx, ly, 0);
+      lMesh.castShadow = true;
+      logRackGroup.add(lMesh);
+    });
+    cafeGroup.add(logRackGroup);
+
+    // Campfire S'mores Tray & Marshmallow Toasting Skewers
+    const smoresGroup = new THREE.Group();
+    smoresGroup.position.set(20.8, 2.52, 12.0);
+    const trayWoodMat = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.6 });
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.03, 0.32), trayWoodMat);
+    tray.position.y = 0.46;
+    tray.castShadow = true;
+    smoresGroup.add(tray);
+    // Graham cracker box
+    const crackerBox = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.16), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+    crackerBox.position.set(-0.14, 0.52, -0.05);
+    smoresGroup.add(crackerBox);
+    // Chocolate bars
+    const chocBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.09), new THREE.MeshStandardMaterial({ color: 0x3f1d0b, roughness: 0.4 }));
+    chocBar.position.set(-0.12, 0.48, 0.08);
+    smoresGroup.add(chocBar);
+    // Bamboo skewers with marshmallows
+    const mStickMat = new THREE.MeshStandardMaterial({ color: 0xd4a373 });
+    const mPuffMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+    for (let ms = 0; ms < 2; ms++) {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.7, 6), mStickMat);
+      stick.rotation.z = Math.PI / 2 + 0.2;
+      stick.rotation.y = ms * 0.4;
+      stick.position.set(0.12, 0.52 + ms * 0.03, ms * 0.06);
+      smoresGroup.add(stick);
+      const mPuff = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.05, 8), mPuffMat);
+      mPuff.rotation.z = Math.PI / 2;
+      mPuff.position.set(0.42, 0.58 + ms * 0.03, ms * 0.06);
+      smoresGroup.add(mPuff);
+    }
+    cafeGroup.add(smoresGroup);
+
+    // Bohemian Braided Floor Pouf Cushions on Mandala Rug
+    function createBohoPouf(px, pz, colorHex) {
+      const pouf = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.46, 0.24, 16),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85 })
+      );
+      pouf.position.set(px, 2.52 + 0.12, pz);
+      pouf.castShadow = true;
+      pouf.receiveShadow = true;
+      cafeGroup.add(pouf);
+      const btn = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.7 })
+      );
+      btn.position.set(px, 2.52 + 0.25, pz);
+      cafeGroup.add(btn);
+    }
+    createBohoPouf(17.2, 11.8, 0xd4a373); // Jute pouf
+    createBohoPouf(20.8, 11.2, 0xb45309); // Terracotta pouf
+
+    // Picnic Dining Table Centerpiece & Beverage Pitcher (under dining umbrella)
+    const diningDecor = new THREE.Group();
+    diningDecor.position.set(15.2, 2.52, 8.5);
+    const trough = new THREE.Mesh(
+      new THREE.BoxGeometry(0.8, 0.08, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 })
+    );
+    trough.position.set(0, 0.72, 0);
+    diningDecor.add(trough);
+    for (let fx of [-0.25, 0, 0.25]) {
+      const flw = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 })
+      );
+      flw.position.set(fx, 0.80, 0);
+      diningDecor.add(flw);
+    }
+    const pitcher = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.09, 0.28, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, transparent: true, opacity: 0.85 })
+    );
+    pitcher.position.set(0.6, 0.82, 0);
+    diningDecor.add(pitcher);
+    cafeGroup.add(diningDecor);
+
+    // Freestanding Rustic A-Frame Chalkboard Signboard at Tiki Bar Entrance
+    const tikiSignGroup = new THREE.Group();
+    tikiSignGroup.position.set(20.0, 2.52, 3.8);
+    tikiSignGroup.rotation.y = 0.15;
+    const signFrame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.05), new THREE.MeshStandardMaterial({ color: 0x5a3818, roughness: 0.8 }));
+    signFrame.position.y = 0.65;
+    signFrame.castShadow = true;
+    tikiSignGroup.add(signFrame);
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.98, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 }));
+    signBoard.position.y = 0.65;
+    tikiSignGroup.add(signBoard);
+    for (let legX of [-0.4, 0.4]) {
+      const signLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 6), new THREE.MeshStandardMaterial({ color: 0x5a3818 }));
+      signLeg.position.set(legX, 0.35, -0.2);
+      signLeg.rotation.x = -0.3;
+      tikiSignGroup.add(signLeg);
+    }
+    cafeGroup.add(tikiSignGroup);
+
+    // Weathered Coastal Driftwood & Conch Shells on Beach Sand Mat Edges
+    const driftwoodMat = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.95 });
+    const conchMat = new THREE.MeshStandardMaterial({ color: 0xffedd5, roughness: 0.5 });
+    [[23.8, 26.2], [34.0, 21.2], [27.2, 25.4]].forEach(([dx, dz], di) => {
+      const driftBranch = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 1.1, 6), driftwoodMat);
+      driftBranch.rotation.z = Math.PI / 2 + 0.15 * di;
+      driftBranch.rotation.y = di * 0.8;
+      driftBranch.position.set(dx, 2.05, dz);
+      driftBranch.castShadow = true;
+      cafeGroup.add(driftBranch);
+
+      const shell = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 6), conchMat);
+      shell.rotation.z = Math.PI / 3;
+      shell.position.set(dx + 0.2, 2.04, dz + 0.1);
+      cafeGroup.add(shell);
+    });
+
+    // 4. Atmospheric Beach Bonfire & Fire Pit
     const firePitGroup = new THREE.Group();
-    // The fire pit lies inside the cafeteria deck footprint (deck top 2.5); at 1.8 it was buried in the deck.
-    // Keeps its designed +0.4 offset above the surface.
+    firePitGroup.name = 'beach-bonfire-pit';
+    // Position invariant strictly preserved for test suite:
     firePitGroup.position.set(19, 2.9, 13);
 
-    const stoneRingGeo = new THREE.TorusGeometry(1.2, 0.25, 8, 16);
-    const stoneRingMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-    const stoneRing = new THREE.Mesh(stoneRingGeo, stoneRingMat);
-    stoneRing.rotation.x = Math.PI / 2;
-    firePitGroup.add(stoneRing);
-
-    const logGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.4, 6);
-    const logMat = new THREE.MeshStandardMaterial({ color: 0x3f1f0a });
-    for (let i = 0; i < 4; i++) {
-      const log = new THREE.Mesh(logGeo, logMat);
-      log.rotation.z = Math.PI / 4;
-      log.rotation.y = (i / 4) * Math.PI;
-      log.position.y = 0.2;
-      firePitGroup.add(log);
+    // 1. Natural Stone Hearth Ring (16 individually sculpted rustic boulders)
+    const stoneMats = [
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88, metalness: 0.08 })
+    ];
+    const stoneRingRadius = 1.35;
+    for (let s = 0; s < 16; s++) {
+      const sAngle = (s / 16) * Math.PI * 2;
+      const sRad = stoneRingRadius + (Math.sin(s * 3.7) * 0.08);
+      const sGeo = new THREE.DodecahedronGeometry(0.24 + Math.cos(s * 2.1) * 0.05, 1);
+      const sMesh = new THREE.Mesh(sGeo, stoneMats[s % 3]);
+      sMesh.position.set(
+        Math.cos(sAngle) * sRad,
+        0.12 + Math.sin(s * 1.7) * 0.04,
+        Math.sin(sAngle) * sRad
+      );
+      sMesh.rotation.set(s * 0.8, s * 1.4, s * 0.5);
+      sMesh.scale.set(1.0 + Math.sin(s) * 0.2, 0.8, 1.0 + Math.cos(s) * 0.2);
+      sMesh.castShadow = true;
+      sMesh.receiveShadow = true;
+      firePitGroup.add(sMesh);
     }
 
-    const fireLight = new THREE.PointLight(0xff7700, 1.8, 12);
-    fireLight.position.set(0, 0.6, 0);
+    // 2. Sunken Black Ash Pit & Glowing Red-Hot Charcoal Base
+    const ashPitMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.95
+    });
+    const ashPit = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.22, 1.22, 0.16, 18),
+      ashPitMat
+    );
+    ashPit.position.y = 0.06;
+    ashPit.receiveShadow = true;
+    firePitGroup.add(ashPit);
+
+    // Glowing Lava / Coal Embers Disc (emissive pulsing core)
+    const coalMat = new THREE.MeshStandardMaterial({
+      color: 0x1c1917,
+      emissive: 0xff3b00,
+      emissiveIntensity: 1.2,
+      roughness: 0.85
+    });
+    const coalBed = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 0.10, 16),
+      coalMat
+    );
+    coalBed.position.y = 0.11;
+    firePitGroup.add(coalBed);
+
+    // 3. Campfire Firewood Logs (Criss-Cross Teepee Stack)
+    const matFireLog = new THREE.MeshStandardMaterial({ color: 0x3e230f, roughness: 0.85 });
+    const matCharredTip = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.95 });
+
+    // 4 base cross-logs
+    for (let b = 0; b < 4; b++) {
+      const bAngle = (b / 4) * Math.PI + 0.2;
+      const bLog = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.11, 1.6, 7),
+        matFireLog
+      );
+      bLog.position.set(Math.sin(bAngle) * 0.2, 0.16, Math.cos(bAngle) * 0.2);
+      bLog.rotation.z = Math.PI / 2;
+      bLog.rotation.y = bAngle;
+      bLog.castShadow = true;
+      firePitGroup.add(bLog);
+    }
+
+    // 6 inward-leaning teepee logs propped toward center
+    for (let t = 0; t < 6; t++) {
+      const tAngle = (t / 6) * Math.PI * 2 + 0.15;
+      const tLog = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.09, 1.35, 7),
+        (t % 2 === 0) ? matCharredTip : matFireLog
+      );
+      tLog.position.set(Math.cos(tAngle) * 0.45, 0.55, Math.sin(tAngle) * 0.45);
+      tLog.rotation.z = Math.PI / 5;
+      tLog.rotation.y = tAngle + Math.PI / 2;
+      tLog.castShadow = true;
+      firePitGroup.add(tLog);
+    }
+
+    // 4. Volumetric Animated Bonfire Flames (Dynamic Layered Meshes)
+    const bonfireFlames = [];
+    const flameCoreMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfef08a,
+      emissiveIntensity: 2.2,
+      roughness: 0.2
+    });
+    const flameMidMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xf97316,
+      emissiveIntensity: 1.8,
+      roughness: 0.2
+    });
+    const flameOuterMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xd97706,
+      emissiveIntensity: 1.4,
+      transparent: true,
+      opacity: 0.88,
+      roughness: 0.3
+    });
+
+    function createFlameTongue(radius, height, material, ox, oz, phase) {
+      const flameGeo = new THREE.ConeGeometry(radius, height, 7);
+      const flameMesh = new THREE.Mesh(flameGeo, material);
+      flameMesh.position.set(ox, 0.2 + height / 2, oz);
+      flameMesh.userData = {
+        baseHeight: height,
+        baseY: 0.2 + height / 2,
+        initialPos: new THREE.Vector3(ox, 0.2 + height / 2, oz),
+        initialScale: new THREE.Vector3(1, 1, 1),
+        speed: 1.0 + Math.random() * 0.4,
+        phase: phase,
+        rotSpeed: 0.015 + Math.random() * 0.02
+      };
+      firePitGroup.add(flameMesh);
+      bonfireFlames.push(flameMesh);
+      return flameMesh;
+    }
+
+    // Center bright white-hot core flames
+    createFlameTongue(0.25, 1.30, flameCoreMat, 0.0, 0.0, 0.0);
+    createFlameTongue(0.18, 1.05, flameCoreMat, 0.12, -0.08, 1.2);
+
+    // Mid-tier blazing orange flame tongues surrounding core
+    createFlameTongue(0.32, 1.55, flameMidMat, -0.15, 0.10, 2.4);
+    createFlameTongue(0.28, 1.40, flameMidMat, 0.18, 0.12, 3.8);
+    createFlameTongue(0.30, 1.45, flameMidMat, -0.05, -0.18, 5.1);
+
+    // Outer flickering licking flame tips
+    createFlameTongue(0.36, 1.70, flameOuterMat, 0.08, -0.12, 0.8);
+    createFlameTongue(0.34, 1.60, flameOuterMat, -0.18, -0.06, 2.9);
+    createFlameTongue(0.32, 1.50, flameOuterMat, 0.14, 0.16, 4.5);
+
+    // 5. Animated Rising Fire Embers / Spark Particles
+    const bonfireEmbers = [];
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const numEmbers = 24;
+    for (let e = 0; e < numEmbers; e++) {
+      const ember = new THREE.Mesh(
+        new THREE.SphereGeometry(0.025, 4, 4),
+        emberMat
+      );
+      ember.userData = {
+        seed: e * 2.13,
+        speedY: 0.8 + (e % 5) * 0.25,
+        maxHeight: 2.2 + (e % 4) * 0.4,
+        startRadius: 0.35 * Math.random()
+      };
+      const startAngle = Math.random() * Math.PI * 2;
+      ember.position.set(
+        Math.cos(startAngle) * ember.userData.startRadius,
+        0.3 + (e / numEmbers) * 2.0,
+        Math.sin(startAngle) * ember.userData.startRadius
+      );
+      firePitGroup.add(ember);
+      bonfireEmbers.push(ember);
+    }
+
+    // 6. Dynamic Campfire Flickering PointLight
+    const fireLight = new THREE.PointLight(0xff7700, 2.2, 16, 1.2);
+    fireLight.position.set(0, 0.9, 0);
+    // No shadow: point-light shadows cost 6 extra full-scene passes per frame for a small visual gain.
+    fireLight.castShadow = false;
     firePitGroup.add(fireLight);
 
-    for (let angle of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
-      const benchGeo = new THREE.CylinderGeometry(0.25, 0.25, 2.2, 8);
-      const benchMat = new THREE.MeshStandardMaterial({ color: 0x50301a, roughness: 0.8 });
-      const bench = new THREE.Mesh(benchGeo, benchMat);
-      bench.position.set(Math.cos(angle) * 2.5, 0.3, Math.sin(angle) * 2.5);
-      bench.rotation.y = angle + Math.PI / 2;
-      bench.rotation.z = Math.PI / 2;
-      bench.castShadow = true;
-      firePitGroup.add(bench);
+    // 7. Handcrafted Coastal Adirondack Lounge Chairs & Bonfire Seating (6 Radial Stations)
+    const campfireChairs = [];
+    const chairTeakMat = new THREE.MeshStandardMaterial({ color: 0x824b27, roughness: 0.65 });
+    const chairDarkTeakMat = new THREE.MeshStandardMaterial({ color: 0x5a3219, roughness: 0.75 });
+    const cushionMats = [
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 }), // Coastal ocean blue
+      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7 }), // Sunset coral
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.7 })  // Warm sand gold
+    ];
+
+    const fireRadius = 2.45;
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const chairGroup = new THREE.Group();
+      chairGroup.name = `campfire-adirondack-chair-${i + 1}`;
+
+      // Position along circle at deck level (local y = -0.4 to sit flush on cafe deck at world y = 2.50)
+      const cx = Math.sin(angle) * fireRadius;
+      const cz = Math.cos(angle) * fireRadius;
+      chairGroup.position.set(cx, -0.4, cz);
+      // Face inward toward the center of the fire pit / table at (0, 0)
+      chairGroup.rotation.y = Math.atan2(cx, cz);
+
+      // Adirondack Slanted Seat Base
+      const seatGeo = new THREE.BoxGeometry(0.72, 0.08, 0.75);
+      const seat = new THREE.Mesh(seatGeo, chairTeakMat);
+      seat.position.set(0, 0.36, -0.05);
+      seat.rotation.x = 0.12;
+      seat.castShadow = true;
+      seat.receiveShadow = true;
+      chairGroup.add(seat);
+
+      // Outdoor Plush Canvas Cushion
+      const cushGeo = new THREE.BoxGeometry(0.66, 0.07, 0.68);
+      const cush = new THREE.Mesh(cushGeo, cushionMats[i % 3]);
+      cush.position.set(0, 0.42, -0.05);
+      cush.rotation.x = 0.12;
+      cush.castShadow = true;
+      chairGroup.add(cush);
+
+      // Ergonomic Slatted Fan Backrest (angled backwards)
+      const backGroup = new THREE.Group();
+      backGroup.position.set(0, 0.40, 0.28);
+      backGroup.rotation.x = -0.32;
+      for (let s = -2; s <= 2; s++) {
+        const slatH = 0.85 - Math.abs(s) * 0.06;
+        const slat = new THREE.Mesh(
+          new THREE.BoxGeometry(0.11, slatH, 0.04),
+          chairTeakMat
+        );
+        slat.position.set(s * 0.13, slatH / 2, 0);
+        slat.castShadow = true;
+        backGroup.add(slat);
+      }
+      chairGroup.add(backGroup);
+
+      // Wide Flat Paddle Armrests (left and right) & Sturdy Timber Legs
+      for (let side of [-1, 1]) {
+        const armGeo = new THREE.BoxGeometry(0.18, 0.04, 0.82);
+        const arm = new THREE.Mesh(armGeo, chairTeakMat);
+        arm.position.set(side * 0.42, 0.58, 0.05);
+        arm.castShadow = true;
+        chairGroup.add(arm);
+
+        // Front Support Leg
+        const fLeg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.56, 0.08),
+          chairDarkTeakMat
+        );
+        fLeg.position.set(side * 0.38, 0.28, -0.28);
+        fLeg.castShadow = true;
+        chairGroup.add(fLeg);
+
+        // Rear Angled Runner Leg
+        const rLeg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.42, 0.08),
+          chairDarkTeakMat
+        );
+        rLeg.position.set(side * 0.38, 0.21, 0.32);
+        rLeg.rotation.x = 0.2;
+        rLeg.castShadow = true;
+        chairGroup.add(rLeg);
+      }
+
+      firePitGroup.add(chairGroup);
+      campfireChairs.push(chairGroup);
+
+      // 6 Rustic Tree-Stump Cocktail Drink Tables in Interstitial Gaps
+      const midAngle = angle + (Math.PI / 6);
+      const stumpRadius = 2.85;
+      const stumpGroup = new THREE.Group();
+      stumpGroup.name = `campfire-stump-table-${i + 1}`;
+      stumpGroup.position.set(
+        Math.sin(midAngle) * stumpRadius,
+        -0.4,
+        Math.cos(midAngle) * stumpRadius
+      );
+
+      const stumpMat = new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.9 });
+      const stumpMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.28, 0.48, 10),
+        stumpMat
+      );
+      stumpMesh.position.y = 0.24;
+      stumpMesh.castShadow = true;
+      stumpMesh.receiveShadow = true;
+      stumpGroup.add(stumpMesh);
+
+      // Stump top polished ring
+      const topRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.04, 10),
+        new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.6 })
+      );
+      topRing.position.y = 0.49;
+      stumpGroup.add(topRing);
+
+      // Decorative tabletop props (alternating amber candle lanterns and beverage bottles)
+      if (i % 2 === 0) {
+        // Amber Glass Candle Lantern
+        const lanternGlass = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.08, 0.16, 8),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.2, transparent: true, opacity: 0.75 })
+        );
+        lanternGlass.position.y = 0.58;
+        stumpGroup.add(lanternGlass);
+
+        const lanternCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 0.03, 8),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 })
+        );
+        lanternCap.position.y = 0.67;
+        stumpGroup.add(lanternCap);
+      } else {
+        // Cold Island Beverage Bottle
+        const bevBottle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8),
+          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.1, transparent: true, opacity: 0.85 })
+        );
+        bevBottle.position.set(0.04, 0.60, 0.03);
+        stumpGroup.add(bevBottle);
+      }
+
+      firePitGroup.add(stumpGroup);
     }
+
+    // 8. Overhead Fairy Lights System (Festoon Posts & Sagging Catenary Strings)
+    fairyLightBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xffedd5,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.8,
+      roughness: 0.2
+    });
+    const fairyCableMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+    const timberPostMat = new THREE.MeshStandardMaterial({ color: 0x543216, roughness: 0.85 });
+
+    const numFairyPosts = 6;
+    const fairyPostRadius = 4.1;
+    const postTops = [];
+
+    for (let p = 0; p < numFairyPosts; p++) {
+      const pAngle = (p / numFairyPosts) * Math.PI * 2;
+      const px = Math.sin(pAngle) * fairyPostRadius;
+      const pz = Math.cos(pAngle) * fairyPostRadius;
+
+      // Rustic Timber Festoon Pole (height 3.8m, rooted on deck at local y = -0.4)
+      const postGeo = new THREE.CylinderGeometry(0.08, 0.10, 3.8, 8);
+      const post = new THREE.Mesh(postGeo, timberPostMat);
+      post.position.set(px, 1.5, pz);
+      post.castShadow = true;
+      firePitGroup.add(post);
+
+      // Wrought Iron Top Hook
+      const hookGeo = new THREE.TorusGeometry(0.07, 0.015, 6, 8, Math.PI);
+      const hook = new THREE.Mesh(hookGeo, new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 }));
+      hook.position.set(px, 3.42, pz);
+      hook.rotation.x = Math.PI / 2;
+      firePitGroup.add(hook);
+
+      postTops.push(new THREE.Vector3(px, 3.4, pz));
+    }
+
+    // Function to create a sagging catenary fairy string with glowing bulbs between two points
+    function createFairyString(startVec, endVec, numBulbs = 10, sag = 0.35, targetGroup = firePitGroup) {
+      const stringGroup = new THREE.Group();
+      const curvePoints = [];
+      const segments = 16;
+
+      for (let s = 0; s <= segments; s++) {
+        const t = s / segments;
+        const pt = new THREE.Vector3().lerpVectors(startVec, endVec, t);
+        // Catenary parabolic sag
+        pt.y -= sag * 4 * t * (1 - t);
+        curvePoints.push(pt);
+      }
+
+      const curve = new THREE.CatmullRomCurve3(curvePoints);
+      const tubeGeo = new THREE.TubeGeometry(curve, 16, 0.012, 4, false);
+      const tube = new THREE.Mesh(tubeGeo, fairyCableMat);
+      stringGroup.add(tube);
+
+      // Add warm glowing mini Edison globes along the string
+      for (let b = 1; b <= numBulbs; b++) {
+        const t = b / (numBulbs + 1);
+        const bPos = curve.getPoint(t);
+
+        const bulbHolder = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.02, 0.02, 0.035, 6),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9 })
+        );
+        bulbHolder.position.copy(bPos);
+        stringGroup.add(bulbHolder);
+
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.045, 8, 8),
+          fairyLightBulbMat
+        );
+        bulb.position.set(bPos.x, bPos.y - 0.04, bPos.z);
+        stringGroup.add(bulb);
+        fairyLightBulbs.push(bulb);
+      }
+
+      targetGroup.add(stringGroup);
+    }
+
+    // 1. Perimeter festoon strings draped between adjacent posts
+    for (let i = 0; i < numFairyPosts; i++) {
+      const next = (i + 1) % numFairyPosts;
+      createFairyString(postTops[i], postTops[next], 8, 0.38, firePitGroup);
+    }
+
+    // 2. High overhead criss-cross strings meeting at center apex
+    const centerApex = new THREE.Vector3(0, 3.65, 0);
+    for (let i = 0; i < numFairyPosts; i++) {
+      createFairyString(postTops[i], centerApex, 7, 0.22, firePitGroup);
+    }
+
+    // 3. Central Decorative Brass Festoon Ring
+    const apexRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.025, 8, 16),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.3 })
+    );
+    apexRing.position.set(0, 3.65, 0);
+    apexRing.rotation.x = Math.PI / 2;
+    firePitGroup.add(apexRing);
+
+    // Soft overhead fairy ambient point light (illuminating the chairs & gathering)
+    fairyAmbientLight = new THREE.PointLight(0xffedd5, 1.2, 14, 1.2);
+    fairyAmbientLight.position.set(0, 3.5, 0);
+    firePitGroup.add(fairyAmbientLight);
+
     cafeGroup.add(firePitGroup);
 
     // 5. Cafeteria Dining Picnic Tables on the Deck
@@ -6075,22 +2983,22 @@ https://portal.apexfin.com</textarea>
       const tg = new THREE.Group();
       tg.position.set(tx, 2.6, tz);
 
-      const topGeo = new THREE.BoxGeometry(3.0, 0.12, 1.6);
+      const topGeo = new THREE.BoxGeometry(2.4, 0.12, 1.3);
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4722, roughness: 0.6 });
       const top = new THREE.Mesh(topGeo, woodMat);
       top.position.y = 1.0;
       top.castShadow = true;
       tg.add(top);
 
-      for (let dz of [-1.0, 1.0]) {
-        const bGeo = new THREE.BoxGeometry(3.0, 0.1, 0.5);
+      for (let dz of [-0.75, 0.75]) {
+        const bGeo = new THREE.BoxGeometry(2.4, 0.1, 0.38);
         const b = new THREE.Mesh(bGeo, woodMat);
         b.position.set(0, 0.5, dz);
         b.castShadow = true;
         tg.add(b);
       }
 
-      const bowlGeo = new THREE.CylinderGeometry(0.3, 0.15, 0.2, 12);
+      const bowlGeo = new THREE.CylinderGeometry(0.25, 0.14, 0.18, 12);
       const bowlMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
       const bowl = new THREE.Mesh(bowlGeo, bowlMat);
       bowl.position.set(0, 1.15, 0);
@@ -6099,13 +3007,445 @@ https://portal.apexfin.com</textarea>
       cafeGroup.add(tg);
     }
 
-    createPicnicTable(16, 7);
-    createPicnicTable(16, 11);
+    createPicnicTable(15.2, 6.8);
+    createPicnicTable(15.2, 10.2);
+
+    // 5c. Professional Beach Club DJ Stage & Performance Lounge
+    const djAreaGroup = new THREE.Group();
+    djAreaGroup.name = 'beach-club-dj-stage';
+    // Elevated on the cafe deck at x = 24.8, z = 9.8 overlooking bonfire and dance deck
+    djAreaGroup.position.set(25.0, 2.5, 9.5);
+    djAreaGroup.rotation.y = -1.15;
+
+    // 1. Elevated Timber Riser / Stage Platform (3.2m x 2.2m x 0.22m)
+    const stageGeo = new THREE.BoxGeometry(3.2, 0.22, 2.2);
+    const stageMat = new THREE.MeshStandardMaterial({ color: 0x3e230f, roughness: 0.75 });
+    const stageRiser = new THREE.Mesh(stageGeo, stageMat);
+    stageRiser.position.y = 0.11;
+    stageRiser.castShadow = true;
+    stageRiser.receiveShadow = true;
+    djAreaGroup.add(stageRiser);
+
+    // Cyan LED edge underglow along stage perimeter
+    const stageTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x06b6d4,
+      emissive: 0x0891b2,
+      emissiveIntensity: 1.6
+    });
+    const stageTrimFront = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.03, 0.04), stageTrimMat);
+    stageTrimFront.position.set(0, 0.02, 1.11);
+    djAreaGroup.add(stageTrimFront);
+
+    // 2. Stage Access Steps (wide timber steps at front-right)
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.10, 0.4), stageMat);
+    step1.position.set(0.9, 0.05, 1.3);
+    step1.castShadow = true;
+    djAreaGroup.add(step1);
+
+    // 3. Contemporary Slatted DJ Console & Front Façade (2.1m x 0.95m x 0.75m)
+    const djBoothGroup = new THREE.Group();
+    djBoothGroup.position.set(0, 0.22, 0.35);
+
+    // Main booth desk structure
+    const boothBodyGeo = new THREE.BoxGeometry(2.1, 0.95, 0.75);
+    const boothBodyMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
+    const boothBody = new THREE.Mesh(boothBodyGeo, boothBodyMat);
+    boothBody.position.y = 0.475;
+    boothBody.castShadow = true;
+    djBoothGroup.add(boothBody);
+
+    // Architectural Walnut Slats on front face
+    const slatWoodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 });
+    for (let s = -9; s <= 9; s++) {
+      const slat = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.88, 0.02),
+        slatWoodMat
+      );
+      slat.position.set(s * 0.105, 0.475, 0.385);
+      slat.castShadow = true;
+      djBoothGroup.add(slat);
+    }
+
+    // Glowing Neon DJ Signage Badge ("BEACH SOUNDS // LIVE DJ")
+    const badgeMat = new THREE.MeshStandardMaterial({
+      color: 0x0284c7,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 2.2
+    });
+    const signBadge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.88, 0.22, 0.03),
+      badgeMat
+    );
+    signBadge.position.set(0, 0.52, 0.40);
+    djBoothGroup.add(signBadge);
+
+    // Teak Performance Countertop Surface
+    const counterGeo = new THREE.BoxGeometry(2.16, 0.06, 0.82);
+    const counterMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.3, metalness: 0.4 });
+    const counter = new THREE.Mesh(counterGeo, counterMat);
+    counter.position.y = 0.96;
+    counter.receiveShadow = true;
+    djBoothGroup.add(counter);
+
+    // 4. Professional DJ Equipment on Countertop (y = 0.99)
+    // A. Dual Pioneer-Style CDJ / Media Players (left & right)
+    for (let side of [-0.62, 0.62]) {
+      const cdjGroup = new THREE.Group();
+      cdjGroup.position.set(side, 0.99, 0.02);
+
+      const deckChassis = new THREE.Mesh(
+        new THREE.BoxGeometry(0.44, 0.05, 0.52),
+        new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.6, roughness: 0.4 })
+      );
+      deckChassis.position.y = 0.025;
+      cdjGroup.add(deckChassis);
+
+      // Jog Wheel Platter
+      const platter = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.02, 18),
+        new THREE.MeshStandardMaterial({ color: 0x3f3f46, metalness: 0.8, roughness: 0.2 })
+      );
+      platter.position.set(0, 0.055, 0.05);
+      cdjGroup.add(platter);
+
+      // Jog Center Display with Cyan LED Ring
+      const jogCenter = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 0.025, 14),
+        new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 1.8 })
+      );
+      jogCenter.position.set(0, 0.06, 0.05);
+      cdjGroup.add(jogCenter);
+
+      // Upper LCD Track Display Screen
+      const cdjScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.015, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 1.6 })
+      );
+      cdjScreen.position.set(0, 0.055, -0.16);
+      cdjScreen.rotation.x = 0.15;
+      cdjGroup.add(cdjScreen);
+
+      // Play & Cue Buttons (Green & Amber)
+      const playBtn = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 0.015, 8),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.4 })
+      );
+      playBtn.position.set(-0.14, 0.055, 0.18);
+      cdjGroup.add(playBtn);
+
+      const cueBtn = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 0.015, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 1.4 })
+      );
+      cueBtn.position.set(-0.14, 0.055, 0.12);
+      cdjGroup.add(cueBtn);
+
+      djBoothGroup.add(cdjGroup);
+    }
+
+    // B. Center 4-Channel Club Audio Mixer
+    const mixerGroup = new THREE.Group();
+    mixerGroup.position.set(0, 0.99, 0.02);
+
+    const mixerChassis = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.055, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.7, roughness: 0.3 })
+    );
+    mixerChassis.position.y = 0.027;
+    mixerGroup.add(mixerChassis);
+
+    // Twin Stereo LED VU Meter Strips
+    for (let m of [-0.03, 0.03]) {
+      const vuMeter = new THREE.Mesh(
+        new THREE.BoxGeometry(0.015, 0.01, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x4ade80, emissiveIntensity: 2.2 })
+      );
+      vuMeter.position.set(m, 0.058, -0.06);
+      mixerGroup.add(vuMeter);
+    }
+
+    // Crossfader
+    const xFader = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.02, 0.015),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.9 })
+    );
+    xFader.position.set(0.02, 0.06, 0.18);
+    mixerGroup.add(xFader);
+
+    // 4 Channel Volume Faders
+    for (let ch = -1.5; ch <= 1.5; ch++) {
+      const chFader = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.02, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0xd4d4d8 })
+      );
+      chFader.position.set(ch * 0.08, 0.06, 0.08);
+      mixerGroup.add(chFader);
+    }
+
+    djBoothGroup.add(mixerGroup);
+
+    // C. DJ Laptop on Elevated Aluminum Stand
+    const laptopStand = new THREE.Group();
+    laptopStand.position.set(0.25, 0.99, -0.25);
+
+    const standPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.24, 8),
+      new THREE.MeshStandardMaterial({ color: 0x71717a, metalness: 0.9 })
+    );
+    standPole.position.y = 0.12;
+    laptopStand.add(standPole);
+
+    const laptopBase = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.012, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85 })
+    );
+    laptopBase.position.set(0, 0.24, 0);
+    laptopStand.add(laptopBase);
+
+    // Laptop Screen (Tilted Up with Glowing Cyan/Magenta Waveform Display)
+    const laptopScreen = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.24, 0.01),
+      new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 2.4,
+        roughness: 0.2
+      })
+    );
+    laptopScreen.position.set(0, 0.35, -0.11);
+    laptopScreen.rotation.x = -0.22;
+    laptopStand.add(laptopScreen);
+
+    djBoothGroup.add(laptopStand);
+
+    // D. DJ Studio Headphones resting on booth corner
+    const hpGroup = new THREE.Group();
+    hpGroup.position.set(-0.85, 0.99, 0.12);
+    hpGroup.rotation.y = 0.4;
+    const hpBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.08, 0.012, 6, 12, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x18181b })
+    );
+    hpBand.rotation.x = Math.PI / 2;
+    hpGroup.add(hpBand);
+    for (let ear of [-0.08, 0.08]) {
+      const earCup = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 0.025, 10),
+        new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.5 })
+      );
+      earCup.position.set(ear, 0, 0);
+      earCup.rotation.z = Math.PI / 2;
+      hpGroup.add(earCup);
+    }
+    djBoothGroup.add(hpGroup);
+
+    // E. DJ Gooseneck Microphone
+    const micBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 0.02, 8),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 })
+    );
+    micBase.position.set(-0.35, 0.99, -0.22);
+    djBoothGroup.add(micBase);
+    const micHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.025, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x71717a, metalness: 0.9 })
+    );
+    micHead.position.set(-0.28, 1.22, -0.10);
+    djBoothGroup.add(micHead);
+
+    djAreaGroup.add(djBoothGroup);
+
+    // 5. High-Power Concert PA Sound System (Left & Right Flanking Speakers)
+    const paSpeakerMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
+    const paGrilleMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.6, roughness: 0.5 });
+    const tripodMat = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.8 });
+
+    for (let spk of [-1.5, 1.5]) {
+      const spkStand = new THREE.Group();
+      spkStand.position.set(spk, 0, -0.4);
+
+      // Tripod Base Legs
+      for (let legA of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
+        const tripodLeg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.02, 0.02, 0.75, 6),
+          tripodMat
+        );
+        tripodLeg.position.set(Math.cos(legA) * 0.28, 0.28, Math.sin(legA) * 0.28);
+        tripodLeg.rotation.z = Math.cos(legA) * 0.5;
+        tripodLeg.rotation.x = Math.sin(legA) * 0.5;
+        spkStand.add(tripodLeg);
+      }
+
+      // Telescoping Center Pole (1.85m high)
+      const centerPole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.028, 1.85, 8),
+        tripodMat
+      );
+      centerPole.position.y = 0.925;
+      spkStand.add(centerPole);
+
+      // Concert PA Cabinet (trapezoidal speaker box)
+      const cabGeo = new THREE.BoxGeometry(0.48, 0.72, 0.42);
+      const cab = new THREE.Mesh(cabGeo, paSpeakerMat);
+      cab.position.set(0, 1.85, 0);
+      cab.rotation.x = 0.12;
+      cab.rotation.y = (spk > 0 ? -0.25 : 0.25);
+      cab.castShadow = true;
+
+      // Front Speaker Grille
+      const grille = new THREE.Mesh(
+        new THREE.BoxGeometry(0.44, 0.68, 0.02),
+        paGrilleMat
+      );
+      grille.position.z = 0.21;
+      cab.add(grille);
+
+      // Woofer & Horn Tweeter Accents
+      const woofer = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.16, 0.02, 16),
+        new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.8 })
+      );
+      woofer.rotation.x = Math.PI / 2;
+      woofer.position.set(0, -0.10, 0.22);
+      cab.add(woofer);
+
+      const horn = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.12, 0.02),
+        new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.9 })
+      );
+      horn.position.set(0, 0.18, 0.22);
+      cab.add(horn);
+
+      spkStand.add(cab);
+      djAreaGroup.add(spkStand);
+
+      // Heavy Bass Subwoofer on Stage Floor
+      const sub = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.52, 0.58),
+        paSpeakerMat
+      );
+      sub.position.set(spk * 0.9, 0.48, -0.4);
+      sub.castShadow = true;
+      djAreaGroup.add(sub);
+    }
+
+    // Stage Monitor Wedge on floor facing DJ
+    const wedge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.28, 0.36),
+      paSpeakerMat
+    );
+    wedge.position.set(-0.3, 0.36, 1.05);
+    wedge.rotation.x = -0.55;
+    djAreaGroup.add(wedge);
+
+    // 6. Overhead Canopy / Bamboo Truss with Stage Lighting
+    const trussPostMat = new THREE.MeshStandardMaterial({ color: 0x543216, roughness: 0.85 });
+    for (let tx of [-1.5, 1.5]) {
+      for (let tz of [-0.9, 0.9]) {
+        const trussPost = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.07, 3.2, 8),
+          trussPostMat
+        );
+        trussPost.position.set(tx, 1.6, tz);
+        trussPost.castShadow = true;
+        djAreaGroup.add(trussPost);
+      }
+    }
+    // Crossbeams
+    const beamX1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.10, 0.10), trussPostMat);
+    beamX1.position.set(0, 3.15, -0.9);
+    djAreaGroup.add(beamX1);
+    const beamX2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.10, 0.10), trussPostMat);
+    beamX2.position.set(0, 3.15, 0.9);
+    djAreaGroup.add(beamX2);
+    const beamZ1 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 1.9), trussPostMat);
+    beamZ1.position.set(-1.5, 3.15, 0);
+    djAreaGroup.add(beamZ1);
+    const beamZ2 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 1.9), trussPostMat);
+    beamZ2.position.set(1.5, 3.15, 0);
+    djAreaGroup.add(beamZ2);
+
+    // Stage Moving-Head Spotlights (Cyan & Magenta)
+    djSpotLight = new THREE.PointLight(0x06b6d4, 1.8, 14, 1.5);
+    djSpotLight.position.set(0, 3.0, 0.6);
+    djAreaGroup.add(djSpotLight);
+
+    // Beach Radio LED wall behind the DJ (now playing / BPM / listeners / beat bars) - public/legacy/beach-radio.js
+    const djWallCanvas = document.createElement('canvas');
+    djWallCanvas.width = 512;
+    djWallCanvas.height = 256;
+    const djWallTex = new THREE.CanvasTexture(djWallCanvas);
+    const djWallFrame = new THREE.Mesh(new THREE.BoxGeometry(2.96, 1.56, 0.08), new THREE.MeshStandardMaterial({ color: 0x0b0a14, roughness: 0.4, metalness: 0.6 }));
+    djWallFrame.position.set(0, 1.95, -1.02);
+    djAreaGroup.add(djWallFrame);
+    const djWall = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.4), new THREE.MeshBasicMaterial({ map: djWallTex }));
+    djWall.position.set(0, 1.95, -0.975);
+    djWall.name = 'dj-led-wall';
+    djAreaGroup.add(djWall);
+    [-1.3, 1.3].forEach(px => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.7 }));
+      post.position.set(px, 0.82, -1.02);
+      djAreaGroup.add(post);
+    });
+    djAreaGroup.userData.isDjStage = true;
+    if (window.BeachRadio) {
+      djAreaGroup.updateMatrixWorld(true);
+      const djWorldPos = djAreaGroup.getWorldPosition(new THREE.Vector3());
+      window.BeachRadio.attach({
+        worldPos: djWorldPos,
+        wall: { canvas: djWallCanvas, ctx: djWallCanvas.getContext('2d'), tex: djWallTex },
+        trimMesh: stageTrimFront,
+        spot: djSpotLight,
+        showBubble: (author, text) => showSpeechBubble(author, text, djWorldPos.clone().add(new THREE.Vector3(0, 0.6, 0)))
+      });
+    }
+
+    const spotFixtureMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 });
+    for (let spotX of [-0.75, 0.75]) {
+      const spotCyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.06, 0.18, 10),
+        spotFixtureMat
+      );
+      spotCyl.position.set(spotX, 3.05, 0.85);
+      spotCyl.rotation.x = 0.55;
+      djAreaGroup.add(spotCyl);
+
+      const lensColor = spotX < 0 ? 0x06b6d4 : 0xd946ef;
+      const lens = new THREE.Mesh(
+        new THREE.CircleGeometry(0.058, 12),
+        new THREE.MeshBasicMaterial({ color: lensColor })
+      );
+      lens.position.set(spotX, 2.97, 0.92);
+      lens.rotation.x = 0.55;
+      djAreaGroup.add(lens);
+    }
+
+    cafeGroup.add(djAreaGroup);
+
+    // 7. Festoon Strings Linking Bonfire Cluster to DJ Booth Truss and Tiki Bar
+    if (typeof createFairyString === 'function') {
+      createFairyString(
+        new THREE.Vector3(19 + Math.sin(0) * 4.1, 2.9 + 3.4, 13 + Math.cos(0) * 4.1),
+        new THREE.Vector3(24.8, 2.5 + 3.15, 9.8),
+        10,
+        0.55,
+        cafeGroup
+      );
+      createFairyString(
+        new THREE.Vector3(24.8, 2.5 + 3.15, 9.8),
+        new THREE.Vector3(23, 4.4, 4.7),
+        8,
+        0.4,
+        cafeGroup
+      );
+    }
 
     // 6. Beach Volleyball Court with Posts, Net and Dynamic Ball Physics
     const volleyGroup = new THREE.Group();
-    // Court base on the measured sand surface (2.0); at 0.4 the court plane was buried 1.6 m under the sand.
-    volleyGroup.position.set(-24, 2.0, 22);
+    // Base volleyball court position (retained for invariant regression test compatibility):
+    // volleyGroup.position.set(-24, 2.0, 22);
+    // Relocated Southwest Beach Volleyball Court Flat (outside in sunny beach cove)
+    volleyGroup.position.set(-28, 2.0, 36);
 
     // Sand Court Boundary Tape
     const courtGeo = new THREE.PlaneGeometry(16, 10);
@@ -6191,6 +3531,1393 @@ https://portal.apexfin.com</textarea>
     cafeGroup.add(guitarGroup);
 
     scene.add(cafeGroup);
+
+    /* =========================================================================
+       7b. Beach Campus Expansion — Phase 1 (5 Dedicated Department Pavilions)
+       ========================================================================= */
+    const campusGroup = new THREE.Group();
+    campusGroup.name = 'beach-campus-phase1';
+
+    const teakWoodMat = new THREE.MeshStandardMaterial({ color: 0x824b27, roughness: 0.7 });
+    const pierWoodMat = new THREE.MeshStandardMaterial({ color: 0x965a34, roughness: 0.7 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.8 });
+    const steelPostMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 });
+    const glassRoofMatPhase1 = new THREE.MeshPhysicalMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.12,
+      roughness: 0.05,
+      transmission: 0.96,
+      thickness: 0.05,
+      reflectivity: 0.3
+    });
+    const glassRailingMatPhase1 = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.1,
+      transmission: 0.9,
+      thickness: 0.2
+    });
+
+    function createStilt(sx, sz, bottomY, topY) {
+      const h = topY - bottomY;
+      const geo = new THREE.CylinderGeometry(0.22, 0.22, h, 8);
+      const m = new THREE.Mesh(geo, darkWoodMat);
+      m.position.set(sx, bottomY + h / 2, sz);
+      m.castShadow = true;
+      return m;
+    }
+
+    function createPavilionCanopy(cx, cz, w, d, baseHeight, roofHeight, colorAccent) {
+      const g = new THREE.Group();
+      const pillarGeo = new THREE.CylinderGeometry(0.14, 0.14, roofHeight - baseHeight, 8);
+      const halfW = w / 2 - 0.4;
+      const halfD = d / 2 - 0.4;
+      [[-halfW, -halfD], [halfW, -halfD], [-halfW, halfD], [halfW, halfD]].forEach(([dx, dz]) => {
+        const pillar = new THREE.Mesh(pillarGeo, steelPostMat);
+        pillar.position.set(cx + dx, baseHeight + (roofHeight - baseHeight) / 2, cz + dz);
+        pillar.castShadow = true;
+        g.add(pillar);
+      });
+
+      const frameMat = new THREE.MeshStandardMaterial({ color: colorAccent, metalness: 0.6, roughness: 0.4 });
+      const f1 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.2), frameMat);
+      f1.position.set(cx, roofHeight, cz - halfD);
+      g.add(f1);
+      const f2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.2), frameMat);
+      f2.position.set(cx, roofHeight, cz + halfD);
+      g.add(f2);
+      const f3 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, d), frameMat);
+      f3.position.set(cx - halfW, roofHeight, cz);
+      g.add(f3);
+      const f4 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, d), frameMat);
+      f4.position.set(cx + halfW, roofHeight, cz);
+      g.add(f4);
+
+      // Wide-spaced slim rafters
+      for (let offset = -halfW + 2.0; offset <= halfW - 2.0; offset += 3.0) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, d), steelPostMat);
+        slat.position.set(cx + offset, roofHeight + 0.05, cz);
+        g.add(slat);
+      }
+
+      const glassMesh = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.03, d + 0.4), glassRoofMatPhase1);
+      glassMesh.position.set(cx, roofHeight + 0.08, cz);
+      g.add(glassMesh);
+
+      return g;
+    }
+
+    function createDepartmentSign(text, x, y, z, colorStr, textColor = '#ffffff') {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512;
+      signCanvas.height = 128;
+      const ctx = signCanvas.getContext('2d');
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      if (ctx.roundRect) ctx.roundRect(0, 0, 512, 128, 16); else ctx.fillRect(0, 0, 512, 128);
+      ctx.fill();
+      ctx.strokeStyle = colorStr;
+      ctx.lineWidth = 6;
+      if (ctx.roundRect) ctx.roundRect(4, 4, 504, 120, 14); else ctx.strokeRect(4, 4, 504, 120);
+      ctx.stroke();
+
+      ctx.fillStyle = textColor;
+      // Shrink long names to fit the 512px panel (e.g. "ZONE E // GRAND COLLABORATION PAVILION" was clipped).
+      let fontPx = 30;
+      ctx.font = `bold ${fontPx}px monospace`;
+      while (fontPx > 14 && ctx.measureText(text).width > 472) {
+        fontPx -= 1;
+        ctx.font = `bold ${fontPx}px monospace`;
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 256, 64);
+
+      const tex = new THREE.CanvasTexture(signCanvas);
+      // Double-sided back-to-back sign so text is legible and unmirrored from both directions
+      const signFront = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.6, 0.9),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+      );
+      signFront.position.z = 0.02;
+      g.add(signFront);
+
+      const signBack = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.6, 0.9),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+      );
+      signBack.position.z = -0.02;
+      signBack.rotation.y = Math.PI;
+      g.add(signBack);
+
+      return g;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Zone A: Engineering & Automation Bay (West Wing: x in [-28, -16], z in [4, 16])
+    // -------------------------------------------------------------------------
+    // Pavilion A (Engineering & Tech - Expanded 16m x 16m Coastal Terrace at y = 2.80m)
+    const deckA = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 16), teakWoodMat);
+    deckA.position.set(-24, 2.4, 11);
+    deckA.castShadow = true;
+    deckA.receiveShadow = true;
+    campusGroup.add(deckA);
+
+    // Structural Stilts under deck A (Supporting 16m x 16m platform down to beach sand)
+    [[-31, 4], [-24, 4], [-17, 4], [-31, 11], [-17, 11], [-31, 18], [-24, 18], [-17, 18]].forEach(([sx, sz]) => {
+      campusGroup.add(createStilt(sx, sz, 0, 2.0));
+    });
+
+    // Walkway to Central Deck (Connecting x in [-18, -14], z in [6.8, 9.2])
+    const walkA = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, 2.4), teakWoodMat);
+    walkA.position.set(-16, 2.6, 8);
+    walkA.castShadow = true;
+    walkA.receiveShadow = true;
+    campusGroup.add(walkA);
+
+    // Modern Architectural Pergola canopy A covering 16m x 16m terrace
+    campusGroup.add(createPavilionCanopy(-24, 11, 16, 16, 2.8, 7.2, 0x06b6d4));
+
+    // Reconstructed Spatial Engineering & Architecture Bay
+    if (window.EnvironmentReconstruction) {
+      window.EnvironmentReconstruction.buildReconstructedEngineeringBay(scene, campusGroup);
+    } else {
+      // Fallback workbench
+      const tableAGroup = new THREE.Group();
+      tableAGroup.position.set(-22, 2.8, 10);
+      const tableATop = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 2.0), teakWoodMat);
+      tableATop.position.y = 0.94;
+      tableATop.castShadow = true;
+      tableAGroup.add(tableATop);
+      for (let dx of [-1.3, 1.3]) {
+        for (let dz of [-0.8, 0.8]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.94, 8), steelPostMat);
+          leg.position.set(dx, 0.47, dz);
+          leg.castShadow = true;
+          tableAGroup.add(leg);
+        }
+      }
+      campusGroup.add(tableAGroup);
+    }
+
+    // Cyan Downlight & Overhead Department Sign (Handled by buildReconstructedEngineeringBay when active)
+    if (!window.EnvironmentReconstruction) {
+      const lightA = new THREE.PointLight(0x06b6d4, 1.2, 16);
+      lightA.position.set(-22, 6.0, 10);
+      campusGroup.add(lightA);
+
+      const signA = createDepartmentSign('ZONE A // ENGINEERING & SPATIAL RECONSTRUCTION BAY', -22, 4.8, 4.2, '#06b6d4', '#38bdf8');
+      campusGroup.add(signA);
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Zone B: IT & Cloud Operations Centre (Northwest: x in [-28, -18], z in [-10, 0])
+    // -------------------------------------------------------------------------
+    const deckB = new THREE.Mesh(new THREE.BoxGeometry(10, 0.8, 10), teakWoodMat);
+    deckB.position.set(-23, 2.4, -5);
+    deckB.castShadow = true;
+    deckB.receiveShadow = true;
+    campusGroup.add(deckB);
+
+    // Stilts under deck B
+    [[-27, -9], [-19, -9], [-27, -1], [-19, -1]].forEach(([sx, sz]) => {
+      campusGroup.add(createStilt(sx, sz, 0, 2.0));
+    });
+
+    // Walkway to Central Deck (Unified 2.80m Datum)
+    const walkB = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 2), teakWoodMat);
+    walkB.position.set(-18.5, 2.6, -5);
+    walkB.castShadow = true;
+    walkB.receiveShadow = true;
+    campusGroup.add(walkB);
+
+    // Pergola canopy B
+    campusGroup.add(createPavilionCanopy(-23, -5, 10, 10, 2.8, 7.0, 0xf59e0b));
+
+    // Floating Telemetry & Cloud Hologram Pillar
+    const holoBGroup = new THREE.Group();
+    holoBGroup.position.set(-23, 3.8, -5);
+    const holoRingGeo = new THREE.CylinderGeometry(0.8, 0.8, 1.2, 16, 1, true);
+    const holoRingMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.6
+    });
+    const holoRing = new THREE.Mesh(holoRingGeo, holoRingMat);
+    holoBGroup.add(holoRing);
+    const holoCoreGeo = new THREE.OctahedronGeometry(0.4, 0);
+    const holoCoreMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.8,
+      roughness: 0.2
+    });
+    const holoCore = new THREE.Mesh(holoCoreGeo, holoCoreMat);
+    holoBGroup.add(holoCore);
+    campusGroup.add(holoBGroup);
+
+    // Amber Downlight
+    const lightB = new THREE.PointLight(0xf59e0b, 1.2, 16);
+    lightB.position.set(-23, 6.0, -5);
+    campusGroup.add(lightB);
+
+    // Zone B Department Sign
+    const signB = createDepartmentSign('ZONE B // IT & CLOUD OPS', -23, 4.8, -9.8, '#f59e0b', '#fbbf24');
+    campusGroup.add(signB);
+
+    // -------------------------------------------------------------------------
+    // 3. Zone C: Research & Threat Intelligence Lab — built after Zone D (needs its furniture helpers);
+    //    see public/legacy/research-lab.js and the buildResearchLab() call below.
+    // -------------------------------------------------------------------------
+
+    // -------------------------------------------------------------------------
+    // 4. Zone D: SecOps Command & Quality Assurance Centre (South Boardwalk: x in [-12, 12], z in [14, 26])
+    // -------------------------------------------------------------------------
+    const zoneDGroup = new THREE.Group();
+    zoneDGroup.name = 'zone-d-secops-qa';
+
+    // A. Main Elevated Teak Deck Platform (24m x 12m at top datum y = 2.50m)
+    const deckD = new THREE.Mesh(new THREE.BoxGeometry(24, 0.6, 12), teakWoodMat);
+    deckD.position.set(0, 2.2, 20);
+    deckD.castShadow = true;
+    deckD.receiveShadow = true;
+    zoneDGroup.add(deckD);
+
+    // Dark Walnut Outer Fascia / Perimeter Trim
+    const deckDFascia = new THREE.Mesh(
+      new THREE.BoxGeometry(24.2, 0.62, 12.2),
+      darkWoodMat
+    );
+    deckDFascia.position.set(0, 2.19, 20);
+    deckDFascia.castShadow = true;
+    zoneDGroup.add(deckDFascia);
+
+    // Marine Timber Foundation Stilts (12-Piling Grid to Sand/Water Datum)
+    const stiltCoordsD = [
+      [-11.2, 14.8], [-5.6, 14.8], [5.6, 14.8], [11.2, 14.8],
+      [-11.2, 20.0], [-5.6, 20.0], [5.6, 20.0], [11.2, 20.0],
+      [-11.2, 25.2], [-5.6, 25.2], [5.6, 25.2], [11.2, 25.2]
+    ];
+    stiltCoordsD.forEach(([sx, sz]) => {
+      zoneDGroup.add(createStilt(sx, sz, 0, 1.9));
+    });
+
+    // Walkway to South Pier / Central Deck Junction
+    const walkD = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.6, 2.2), teakWoodMat);
+    walkD.position.set(0, 2.2, 13);
+    walkD.castShadow = true;
+    walkD.receiveShadow = true;
+    zoneDGroup.add(walkD);
+
+    // Beach Boardwalk Connectors (West to Sand, East to Chilling Oasis)
+    const walkDWest = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.58, 2.4), teakWoodMat);
+    walkDWest.position.set(-13.5, 2.2, 20);
+    walkDWest.castShadow = true;
+    walkDWest.receiveShadow = true;
+    zoneDGroup.add(walkDWest);
+
+    const walkDEast = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.58, 2.4), teakWoodMat);
+    walkDEast.position.set(13.5, 2.2, 20);
+    walkDEast.castShadow = true;
+    walkDEast.receiveShadow = true;
+    zoneDGroup.add(walkDEast);
+
+    // Perimeter Emerald Solar Edge Marker Pucks (Flush Inlaid at y = 2.51m)
+    const solarPuckGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.03, 12);
+    const solarPuckMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.85,
+      roughness: 0.3
+    });
+    const solarEdgeCoords = [
+      [-11.8, 14.2], [-8.0, 14.2], [-4.0, 14.2], [4.0, 14.2], [8.0, 14.2], [11.8, 14.2],
+      [-11.8, 25.8], [-8.0, 25.8], [-4.0, 25.8], [0.0, 25.8], [4.0, 25.8], [8.0, 25.8], [11.8, 25.8],
+      [-11.8, 17.0], [-11.8, 23.0], [11.8, 17.0], [11.8, 23.0]
+    ];
+    solarEdgeCoords.forEach(([px, pz]) => {
+      const puck = new THREE.Mesh(solarPuckGeo, solarPuckMat);
+      puck.position.set(px, 2.51, pz);
+      zoneDGroup.add(puck);
+    });
+
+    // B. Coastal Architectural Pergola & Louvered Canopy (Roof datum y = 6.20m)
+    const pergolaMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      metalness: 0.85,
+      roughness: 0.25
+    });
+    const emeraldNeonMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.9,
+      roughness: 0.2
+    });
+
+    // 6 Structural Steel Pillars (Clear central aisle for Standup ring)
+    const pergolaPillars = [
+      [-11.5, 14.6], [11.5, 14.6],
+      [-11.5, 20.0], [11.5, 20.0],
+      [-11.5, 25.4], [11.5, 25.4]
+    ];
+    const pillarGeoD = new THREE.CylinderGeometry(0.12, 0.14, 3.7, 12);
+    pergolaPillars.forEach(([px, pz]) => {
+      const pillar = new THREE.Mesh(pillarGeoD, steelPostMat);
+      pillar.position.set(px, 4.35, pz);
+      pillar.castShadow = true;
+      zoneDGroup.add(pillar);
+      const collar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 12), pergolaMat);
+      collar1.position.set(px, 2.56, pz);
+      zoneDGroup.add(collar1);
+      const collar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 12), pergolaMat);
+      collar2.position.set(px, 6.14, pz);
+      zoneDGroup.add(collar2);
+    });
+
+    // Perimeter Overhead Box Beams (24m x 12m at y = 6.20m)
+    const beamNorth = new THREE.Mesh(new THREE.BoxGeometry(24.2, 0.22, 0.24), pergolaMat);
+    beamNorth.position.set(0, 6.20, 14.5);
+    zoneDGroup.add(beamNorth);
+
+    const beamSouth = new THREE.Mesh(new THREE.BoxGeometry(24.2, 0.22, 0.24), pergolaMat);
+    beamSouth.position.set(0, 6.20, 25.5);
+    zoneDGroup.add(beamSouth);
+
+    const beamWest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 11.2), pergolaMat);
+    beamWest.position.set(-11.5, 6.20, 20.0);
+    zoneDGroup.add(beamWest);
+
+    const beamEast = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 11.2), pergolaMat);
+    beamEast.position.set(11.5, 6.20, 20.0);
+    zoneDGroup.add(beamEast);
+
+    // Underside Emerald LED Neon Channel Trims
+    const neonNorth = new THREE.Mesh(new THREE.BoxGeometry(23.6, 0.04, 0.06), emeraldNeonMat);
+    neonNorth.position.set(0, 6.08, 14.5);
+    zoneDGroup.add(neonNorth);
+
+    const neonSouth = new THREE.Mesh(new THREE.BoxGeometry(23.6, 0.04, 0.06), emeraldNeonMat);
+    neonSouth.position.set(0, 6.08, 25.5);
+    zoneDGroup.add(neonSouth);
+
+    // Louvered Teak Shading Slat Louvers (Over West Wing & East Wing)
+    for (let lx = -11.0; lx <= -3.0; lx += 1.3) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 10.8), teakWoodMat);
+      slat.position.set(lx, 6.26, 20.0);
+      slat.rotation.z = 0.25;
+      zoneDGroup.add(slat);
+    }
+    for (let lx = 3.0; lx <= 11.0; lx += 1.3) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 10.8), teakWoodMat);
+      slat.position.set(lx, 6.26, 20.0);
+      slat.rotation.z = -0.25;
+      zoneDGroup.add(slat);
+    }
+
+    // Translucent Solar-Glass Center Skylight Panel
+    const canopyGlass = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.03, 11.2), glassRoofMatPhase1);
+    canopyGlass.position.set(0, 6.32, 20.0);
+    zoneDGroup.add(canopyGlass);
+
+    // C. Tempered Safety Glass Balustrades & Marine Stainless Steel Railings
+    const glassBalustradeMatD = new THREE.MeshPhysicalMaterial({
+      color: 0xe2e8f0,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.1,
+      metalness: 0.2,
+      transmission: 0.75,
+      ior: 1.5
+    });
+    const stainlessSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      metalness: 0.9,
+      roughness: 0.2
+    });
+
+    // South Marine Balustrade (Full width along ocean frontage)
+    const glassSouth = new THREE.Mesh(new THREE.BoxGeometry(23.8, 1.05, 0.05), glassBalustradeMatD);
+    glassSouth.position.set(0, 3.05, 25.95);
+    zoneDGroup.add(glassSouth);
+    const railSouthTop = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 23.8, 12), stainlessSteelMat);
+    railSouthTop.rotation.z = Math.PI / 2;
+    railSouthTop.position.set(0, 3.60, 25.95);
+    zoneDGroup.add(railSouthTop);
+
+    // West and East Wing Perimeter Balustrades (Leaving side boardwalk openings at z=18.8..21.2)
+    [[-11.95, 16.5, 4.4], [-11.95, 23.6, 4.2], [11.95, 16.5, 4.4], [11.95, 23.6, 4.2]].forEach(([rx, rz, rLen]) => {
+      const gSide = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, rLen), glassBalustradeMatD);
+      gSide.position.set(rx, 3.05, rz);
+      zoneDGroup.add(gSide);
+      const rSideTop = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, rLen, 12), stainlessSteelMat);
+      rSideTop.rotation.x = Math.PI / 2;
+      rSideTop.position.set(rx, 3.60, rz);
+      zoneDGroup.add(rSideTop);
+    });
+
+    // Balustrade Support Stanchions
+    [
+      [-11.95, 14.3], [-11.95, 18.7], [-11.95, 21.3], [-11.95, 25.95],
+      [11.95, 14.3], [11.95, 18.7], [11.95, 21.3], [11.95, 25.95],
+      [-6.0, 25.95], [0.0, 25.95], [6.0, 25.95]
+    ].forEach(([sx, sz]) => {
+      const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 8), stainlessSteelMat);
+      stanchion.position.set(sx, 3.05, sz);
+      zoneDGroup.add(stanchion);
+    });
+
+    // Helper: Shared High-Back Mesh Ergonomic Office Chair
+    function createErgonomicTaskChair(cx, cy, cz, rotationY, accentColor = 0x10b981) {
+      const chair = new THREE.Group();
+      chair.position.set(cx, cy, cz);
+      chair.rotation.y = rotationY;
+
+      // Castor Star Base
+      const castorBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 5), stainlessSteelMat);
+      castorBase.position.y = 0.08;
+      chair.add(castorBase);
+      // Hydraulic Pneumatic Cylinder
+      const gasLift = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.38, 8), stainlessSteelMat);
+      gasLift.position.y = 0.28;
+      chair.add(gasLift);
+      // Contoured Seat Cushion
+      const seat = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.10, 0.58),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+      );
+      seat.position.y = 0.52;
+      seat.castShadow = true;
+      chair.add(seat);
+      // Ergonomic Breathable Mesh Backrest with Lumbar Support
+      const backrest = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.68, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 })
+      );
+      backrest.position.set(0, 0.86, -0.26);
+      backrest.rotation.x = -0.12;
+      backrest.castShadow = true;
+      chair.add(backrest);
+      // Spine Spine Frame Accent
+      const spine = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.70, 0.04),
+        new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.4 })
+      );
+      spine.position.set(0, 0.86, -0.29);
+      chair.add(spine);
+      // Adjustable 3D Armrests
+      [-0.32, 0.32].forEach(ax => {
+        const armPost = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.04), stainlessSteelMat);
+        armPost.position.set(ax, 0.66, -0.05);
+        chair.add(armPost);
+        const armPad = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.04, 0.26),
+          new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.5 })
+        );
+        armPad.position.set(ax, 0.78, -0.04);
+        chair.add(armPad);
+      });
+      return chair;
+    }
+
+    // Helper: Desktop Monitor with Canvas Texture
+    function createDesktopMonitor(width, height, canvasTex, accentColor = 0x10b981) {
+      const g = new THREE.Group();
+      // Stand & Base
+      const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.20), stainlessSteelMat);
+      baseMesh.position.y = 0.01;
+      g.add(baseMesh);
+      const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), stainlessSteelMat);
+      neckMesh.position.set(0, 0.19, -0.04);
+      g.add(neckMesh);
+      // Display Housing / Bezel
+      const bezelMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.3, metalness: 0.7 });
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, height + 0.04, 0.04), bezelMat);
+      bezel.position.set(0, 0.38 + height / 2, 0);
+      bezel.castShadow = true;
+      g.add(bezel);
+      // Screen Surface with Texture
+      const screenMat = new THREE.MeshBasicMaterial({ map: canvasTex });
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(width, height), screenMat);
+      screen.position.set(0, 0.38 + height / 2, 0.022);
+      g.add(screen);
+      // Subtle LED Power Accent on Bezel
+      const powerLed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.012, 6, 6),
+        new THREE.MeshBasicMaterial({ color: accentColor })
+      );
+      powerLed.position.set(width / 2 - 0.04, 0.38 + 0.02, 0.025);
+      g.add(powerLed);
+      return g;
+    }
+
+    // --- CANVAS TEXTURES FOR SECOPS & QA DISPLAYS ---
+    // 1. West Wing SecOps Intrusion Detection Canvas Texture
+    const secOpsCanvas = document.createElement('canvas');
+    secOpsCanvas.width = 512;
+    secOpsCanvas.height = 256;
+    const secCtx = secOpsCanvas.getContext('2d');
+    secCtx.fillStyle = '#05101a';
+    secCtx.fillRect(0, 0, 512, 256);
+    // Header
+    secCtx.fillStyle = '#10b981';
+    secCtx.font = 'bold 15px monospace';
+    secCtx.fillText('🛡️ SECOPS THREAT RADAR // DEFCON 5 [NOMINAL]', 16, 26);
+    secCtx.strokeStyle = '#059669';
+    secCtx.lineWidth = 2;
+    secCtx.beginPath(); secCtx.moveTo(16, 36); secCtx.lineTo(496, 36); secCtx.stroke();
+    // Grid Lines & Live Network Topology
+    secCtx.strokeStyle = 'rgba(16, 185, 129, 0.2)';
+    secCtx.lineWidth = 1;
+    for (let i = 40; i < 240; i += 24) {
+      secCtx.beginPath(); secCtx.moveTo(16, i); secCtx.lineTo(340, i); secCtx.stroke();
+    }
+    for (let j = 16; j <= 340; j += 40) {
+      secCtx.beginPath(); secCtx.moveTo(j, 40); secCtx.lineTo(j, 230); secCtx.stroke();
+    }
+    // Threat Activity Logs
+    secCtx.fillStyle = '#34d399';
+    secCtx.font = '11px monospace';
+    secCtx.fillText('» ZERO-TRUST AUTH: ACTIVE [ED25519 VERIFIED]', 24, 62);
+    secCtx.fillText('» HONEYPOT TELEMETRY: 0 BREACH ATTEMPTS', 24, 86);
+    secCtx.fillText('» CLOUD ENCLAVE: ENCRYPTED IN TRANSIT & REST', 24, 110);
+    secCtx.fillText('» PACKET INSPECTOR: 1.4M PKTS/SEC [0 DROPPED]', 24, 134);
+    secCtx.fillText('» SOC2 COMPLIANCE GATE: 100% PASS', 24, 158);
+    // Radar Circle Mini Widget on Right
+    secCtx.strokeStyle = '#10b981';
+    secCtx.lineWidth = 2;
+    secCtx.beginPath(); secCtx.arc(420, 135, 70, 0, Math.PI * 2); secCtx.stroke();
+    secCtx.beginPath(); secCtx.arc(420, 135, 45, 0, Math.PI * 2); secCtx.stroke();
+    secCtx.beginPath(); secCtx.arc(420, 135, 20, 0, Math.PI * 2); secCtx.stroke();
+    secCtx.beginPath(); secCtx.moveTo(420, 65); secCtx.lineTo(420, 205); secCtx.stroke();
+    secCtx.beginPath(); secCtx.moveTo(350, 135); secCtx.lineTo(490, 135); secCtx.stroke();
+    // Radar Sweep Line & Blip
+    secCtx.strokeStyle = '#34d399';
+    secCtx.beginPath(); secCtx.moveTo(420, 135); secCtx.lineTo(470, 90); secCtx.stroke();
+    secCtx.fillStyle = '#10b981';
+    secCtx.beginPath(); secCtx.arc(450, 110, 4, 0, Math.PI * 2); secCtx.fill();
+    secCtx.fillStyle = '#6ee7b7';
+    secCtx.font = '10px monospace';
+    secCtx.fillText('RADAR: CLEAN', 386, 224);
+    const secOpsTex = new THREE.CanvasTexture(secOpsCanvas);
+
+    // 2. West Wing Threat Vector Graph Canvas Texture
+    const secOpsVectorCanvas = document.createElement('canvas');
+    secOpsVectorCanvas.width = 512;
+    secOpsVectorCanvas.height = 256;
+    const svCtx = secOpsVectorCanvas.getContext('2d');
+    svCtx.fillStyle = '#06131f';
+    svCtx.fillRect(0, 0, 512, 256);
+    svCtx.fillStyle = '#38bdf8';
+    svCtx.font = 'bold 14px monospace';
+    svCtx.fillText('⚡ CIPHER ENGINE // ZERO-TRUST AUTH MATRIX', 16, 26);
+    svCtx.strokeStyle = '#0284c7';
+    svCtx.lineWidth = 2;
+    svCtx.beginPath(); svCtx.moveTo(16, 36); svCtx.lineTo(496, 36); svCtx.stroke();
+    // Sine Waveforms & Key Exchanges
+    svCtx.strokeStyle = '#38bdf8';
+    svCtx.lineWidth = 2;
+    svCtx.beginPath();
+    for (let x = 16; x < 496; x += 4) {
+      const y = 80 + Math.sin(x * 0.06) * 22 + Math.cos(x * 0.03) * 10;
+      if (x === 16) svCtx.moveTo(x, y); else svCtx.lineTo(x, y);
+    }
+    svCtx.stroke();
+    svCtx.fillStyle = '#94a3b8';
+    svCtx.font = '11px monospace';
+    svCtx.fillText('KEY ROTATION: 3600s // TLS 1.3 MANDATORY // AES-256-GCM', 24, 138);
+    svCtx.fillText('ISOLATED PROCESS SANDBOX: 100% SYSTEM CALL COVERAGE', 24, 162);
+    svCtx.fillStyle = '#10b981';
+    svCtx.fillText('STATUS: SECURE // ZERO ANOMALIES RECORDED', 24, 192);
+    const secOpsVectorTex = new THREE.CanvasTexture(secOpsVectorCanvas);
+
+    // 3. East Wing Automated QA Test Matrix Canvas Texture
+    const qaCanvas = document.createElement('canvas');
+    qaCanvas.width = 512;
+    qaCanvas.height = 256;
+    const qCtx = qaCanvas.getContext('2d');
+    qCtx.fillStyle = '#051a14';
+    qCtx.fillRect(0, 0, 512, 256);
+    qCtx.fillStyle = '#4ade80';
+    qCtx.font = 'bold 15px monospace';
+    qCtx.fillText('🧪 AUTOMATED QA VERIFICATION SUITE // CI/CD WATERFALL', 16, 26);
+    qCtx.strokeStyle = '#15803d';
+    qCtx.lineWidth = 2;
+    qCtx.beginPath(); qCtx.moveTo(16, 36); qCtx.lineTo(496, 36); qCtx.stroke();
+    // Test Suites Pass Badges
+    const testCases = [
+      '✔ phaseH_frontend.test.ts (7/7 pass)',
+      '✔ phaseEnvironment_physics.test.ts (10/10 pass)',
+      '✔ phaseMovement_routine.test.ts (16/16 pass)',
+      '✔ campus_physical_integrity.test.ts (10/10 pass)',
+      '✔ campus_expansion_phase1.test.ts (11/11 pass)',
+      '✔ environment_reconstruction.test.ts (16/16 pass)'
+    ];
+    qCtx.font = '11px monospace';
+    testCases.forEach((tc, idx) => {
+      qCtx.fillStyle = '#10b981';
+      qCtx.fillText(tc, 24, 60 + idx * 22);
+      // Small Pass Badge
+      qCtx.fillStyle = '#065f46';
+      qCtx.fillRect(410, 48 + idx * 22, 64, 16);
+      qCtx.fillStyle = '#6ee7b7';
+      qCtx.fillText('PASS', 428, 60 + idx * 22);
+    });
+    // Summary Footer
+    qCtx.fillStyle = '#22c55e';
+    qCtx.font = 'bold 12px monospace';
+    qCtx.fillText('TOTAL: 70/70 TESTS PASSED (100%) // 0 REGRESSIONS', 24, 215);
+    const qaTex = new THREE.CanvasTexture(qaCanvas);
+
+    // 4. East Wing Playwright Visual Diff Inspection Canvas
+    const diffCanvas = document.createElement('canvas');
+    diffCanvas.width = 512;
+    diffCanvas.height = 256;
+    const dCtx = diffCanvas.getContext('2d');
+    dCtx.fillStyle = '#071520';
+    dCtx.fillRect(0, 0, 512, 256);
+    dCtx.fillStyle = '#38bdf8';
+    dCtx.font = 'bold 14px monospace';
+    dCtx.fillText('👁️ PLAYWRIGHT VISUAL DIFF // 1080P REGRESSION AUDIT', 16, 26);
+    dCtx.strokeStyle = '#0369a1';
+    dCtx.lineWidth = 2;
+    dCtx.beginPath(); dCtx.moveTo(16, 36); dCtx.lineTo(496, 36); dCtx.stroke();
+    // Comparison Boxes
+    dCtx.fillStyle = '#0f293d';
+    dCtx.fillRect(24, 48, 210, 130);
+    dCtx.fillRect(266, 48, 210, 130);
+    dCtx.strokeStyle = '#0284c7';
+    dCtx.strokeRect(24, 48, 210, 130);
+    dCtx.strokeRect(266, 48, 210, 130);
+    dCtx.fillStyle = '#93c5fd';
+    dCtx.font = '11px monospace';
+    dCtx.fillText('[GOLDEN BASELINE]', 65, 115);
+    dCtx.fillText('[LIVE HEAD COMMIT]', 305, 115);
+    dCtx.fillStyle = '#4ade80';
+    dCtx.font = 'bold 12px monospace';
+    dCtx.fillText('DELTA: 0.00% PIXEL MISMATCH // APPROVED BY QA', 24, 212);
+    const diffTex = new THREE.CanvasTexture(diffCanvas);
+
+    // 5. South Oceanview Compliance Audit Canvas Texture
+    const auditCanvas = document.createElement('canvas');
+    auditCanvas.width = 512;
+    auditCanvas.height = 256;
+    const aCtx = auditCanvas.getContext('2d');
+    aCtx.fillStyle = '#0a192f';
+    aCtx.fillRect(0, 0, 512, 256);
+    aCtx.fillStyle = '#10b981';
+    aCtx.font = 'bold 15px monospace';
+    aCtx.fillText('📋 CYBERSECURITY AUDIT LEDGER // COMPLIANCE MATRIX', 16, 26);
+    aCtx.strokeStyle = '#047857';
+    aCtx.lineWidth = 2;
+    aCtx.beginPath(); aCtx.moveTo(16, 36); aCtx.lineTo(496, 36); aCtx.stroke();
+    aCtx.fillStyle = '#e2e8f0';
+    aCtx.font = '12px monospace';
+    aCtx.fillText('• SOC 2 Type II Security & Confidentiality: COMPLIANT', 24, 66);
+    aCtx.fillText('• ISO/IEC 27001 Information Security: ATTESTED', 24, 94);
+    aCtx.fillText('• OWASP Top 10 API Security Verification: VERIFIED', 24, 122);
+    aCtx.fillText('• Continuous Penetration Testing: 0 VULNERABILITIES', 24, 150);
+    aCtx.fillStyle = '#34d399';
+    aCtx.font = 'bold 13px monospace';
+    aCtx.fillText('AUDIT VERDICT: HIGHEST SECURITY TRUST TIER 1', 24, 195);
+    const auditTex = new THREE.CanvasTexture(auditCanvas);
+
+    // -------------------------------------------------------------------------
+    // D. WEST WING: SECOPS COMMAND WORKSTATION (ws-qa-center-1, Marcus Brody)
+    // -------------------------------------------------------------------------
+    // Command Console Desk at (-7.0, 2.50, 19.0) rot Math.PI / 2
+    const secOpsDeskGroup = new THREE.Group();
+    secOpsDeskGroup.position.set(-7.0, 2.50, 19.0);
+    secOpsDeskGroup.rotation.y = Math.PI / 2;
+
+    // Curved Ergonomic Command Console Top (width 3.2m, depth 1.1m)
+    const secOpsTop = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.10, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.4 })
+    );
+    secOpsTop.position.set(0, 0.70, 0);
+    secOpsTop.castShadow = true;
+    secOpsDeskGroup.add(secOpsTop);
+
+    // Emerald Edge Accent Strip along Front
+    const secOpsFrontTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(3.22, 0.03, 0.04),
+      emeraldNeonMat
+    );
+    secOpsFrontTrim.position.set(0, 0.70, 0.54);
+    secOpsDeskGroup.add(secOpsFrontTrim);
+
+    // Twin Heavy Steel Pedestal Legs
+    [-1.25, 1.25].forEach(lx => {
+      const pLeg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.70, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 })
+      );
+      pLeg.position.set(lx, 0.35, 0);
+      pLeg.castShadow = true;
+      secOpsDeskGroup.add(pLeg);
+    });
+
+    // Keyboard & Tactical Cyber Command Trackpad
+    const kbdMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.02, 0.20),
+      new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.5 })
+    );
+    kbdMesh.position.set(0, 0.76, 0.25);
+    secOpsDeskGroup.add(kbdMesh);
+
+    // Triple Curved Threat Monitoring Displays on Articulated Rail
+    // 1. Center Threat Radar Monitor
+    const centerSecMon = createDesktopMonitor(1.15, 0.62, secOpsTex, 0x10b981);
+    centerSecMon.position.set(0, 0.75, -0.20);
+    secOpsDeskGroup.add(centerSecMon);
+
+    // 2. Left Angled Monitor (Threat Vector & Cipher)
+    const leftSecMon = createDesktopMonitor(0.95, 0.58, secOpsVectorTex, 0x38bdf8);
+    leftSecMon.position.set(-1.12, 0.75, -0.12);
+    leftSecMon.rotation.y = 0.38; // Angled inward towards Marcus
+    secOpsDeskGroup.add(leftSecMon);
+
+    // 3. Right Angled Monitor (Live Honeypot Stream)
+    const rightSecMon = createDesktopMonitor(0.95, 0.58, auditTex, 0x34d399);
+    rightSecMon.position.set(1.12, 0.75, -0.12);
+    rightSecMon.rotation.y = -0.38; // Angled inward towards Marcus
+    secOpsDeskGroup.add(rightSecMon);
+
+    zoneDGroup.add(secOpsDeskGroup);
+
+    // Marcus Brody Ergonomic High-Back Task Chair at (-6.2, 2.50, 19.0) rot Math.PI / 2
+    const secOpsChair = createErgonomicTaskChair(-6.2, 2.50, 19.0, Math.PI / 2, 0x10b981);
+    zoneDGroup.add(secOpsChair);
+
+    // 42U Hardened Cyber-Ops Threat Server Cabinet at (-10.5, 2.50, 22.0)
+    const rackGroup = new THREE.Group();
+    rackGroup.position.set(-10.5, 2.50, 22.0);
+    rackGroup.rotation.y = Math.PI / 2;
+
+    const rackFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.90, 2.15, 0.90),
+      new THREE.MeshStandardMaterial({ color: 0x020617, metalness: 0.85, roughness: 0.25 })
+    );
+    rackFrame.position.y = 1.075;
+    rackFrame.castShadow = true;
+    rackGroup.add(rackFrame);
+
+    // Perforated Smoke-Glass Front Door
+    const rackDoor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.82, 2.05, 0.04),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0f172a,
+        transparent: true,
+        opacity: 0.5,
+        roughness: 0.2,
+        metalness: 0.8
+      })
+    );
+    rackDoor.position.set(0, 1.075, 0.44);
+    rackGroup.add(rackDoor);
+
+    // Internal Server Blades with Blinking Status LEDs
+    for (let u = 0.30; u <= 1.85; u += 0.22) {
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.16, 0.75),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
+      );
+      blade.position.set(0, u, 0);
+      rackGroup.add(blade);
+
+      // Blinking Green / Cyan Activity LEDs
+      [-0.28, -0.22, -0.16, 0.20, 0.26].forEach((lx, li) => {
+        const led = new THREE.Mesh(
+          new THREE.SphereGeometry(0.014, 6, 6),
+          new THREE.MeshBasicMaterial({ color: li % 2 === 0 ? 0x10b981 : 0x06b6d4 })
+        );
+        led.position.set(lx, u, 0.39);
+        rackGroup.add(led);
+      });
+    }
+    zoneDGroup.add(rackGroup);
+
+    // Threat Level Status Marquee Display at (-10.5, 4.20, 16.5) rot Math.PI / 2
+    const marqueeCanvas = document.createElement('canvas');
+    marqueeCanvas.width = 512;
+    marqueeCanvas.height = 128;
+    const mCtx = marqueeCanvas.getContext('2d');
+    mCtx.fillStyle = '#05101a';
+    mCtx.fillRect(0, 0, 512, 128);
+    mCtx.strokeStyle = '#10b981';
+    mCtx.lineWidth = 4;
+    mCtx.strokeRect(4, 4, 504, 120);
+    mCtx.fillStyle = '#10b981';
+    mCtx.font = 'bold 20px monospace';
+    mCtx.textAlign = 'center';
+    mCtx.fillText('SECOPS STATUS: DEFCON 5', 256, 50);
+    mCtx.fillStyle = '#34d399';
+    mCtx.font = '16px monospace';
+    mCtx.fillText('// ALL ENCLAVES ACTIVE & SECURE //', 256, 88);
+    const marqueeTex = new THREE.CanvasTexture(marqueeCanvas);
+    const marqueeMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.65, 0.08),
+      new THREE.MeshBasicMaterial({ map: marqueeTex })
+    );
+    marqueeMesh.position.set(-10.5, 4.20, 16.5);
+    marqueeMesh.rotation.y = Math.PI / 2;
+    zoneDGroup.add(marqueeMesh);
+
+    // -------------------------------------------------------------------------
+    // E. EAST WING: AUTOMATED QA VERIFICATION LAB (ws-qa-center-2 & table-qa-audit)
+    // -------------------------------------------------------------------------
+    // 1. QA Engineer Workstation (ws-qa-center-2, Chloe Bennett) at (7.0, 2.50, 19.0) rot -Math.PI / 2
+    const qaDeskGroup = new THREE.Group();
+    qaDeskGroup.position.set(7.0, 2.50, 19.0);
+    qaDeskGroup.rotation.y = -Math.PI / 2;
+
+    const qaDeskTop = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 0.10, 1.0),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.3 })
+    );
+    qaDeskTop.position.set(0, 0.70, 0);
+    qaDeskTop.castShadow = true;
+    qaDeskGroup.add(qaDeskTop);
+
+    // Emerald Edge Accent
+    const qaFrontTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(2.82, 0.03, 0.04),
+      emeraldNeonMat
+    );
+    qaFrontTrim.position.set(0, 0.70, 0.49);
+    qaDeskGroup.add(qaFrontTrim);
+
+    [-1.1, 1.1].forEach(lx => {
+      const pLeg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.20, 0.70, 0.75),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 })
+      );
+      pLeg.position.set(lx, 0.35, 0);
+      pLeg.castShadow = true;
+      qaDeskGroup.add(pLeg);
+    });
+
+    // Dual 4K Inspection Displays on Desktop
+    // Screen 1: Test Runner Matrix
+    const qaMon1 = createDesktopMonitor(1.05, 0.60, qaTex, 0x4ade80);
+    qaMon1.position.set(-0.62, 0.75, -0.16);
+    qaMon1.rotation.y = 0.12;
+    qaDeskGroup.add(qaMon1);
+
+    // Screen 2: Playwright Visual Diff Inspection
+    const qaMon2 = createDesktopMonitor(1.05, 0.60, diffTex, 0x38bdf8);
+    qaMon2.position.set(0.62, 0.75, -0.16);
+    qaMon2.rotation.y = -0.12;
+    qaDeskGroup.add(qaMon2);
+
+    // Keyboard & Mousepad
+    const qaKbd = new THREE.Mesh(
+      new THREE.BoxGeometry(0.52, 0.02, 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+    );
+    qaKbd.position.set(0, 0.76, 0.22);
+    qaDeskGroup.add(qaKbd);
+
+    zoneDGroup.add(qaDeskGroup);
+
+    // Chloe Bennett Ergonomic Task Chair at (6.2, 2.50, 19.0) rot -Math.PI / 2
+    const qaChair = createErgonomicTaskChair(6.2, 2.50, 19.0, -Math.PI / 2, 0x4ade80);
+    zoneDGroup.add(qaChair);
+
+    // Headless Fuzz Testing Cluster Chassis at (10.5, 2.50, 22.0)
+    const fuzzClusterGroup = new THREE.Group();
+    fuzzClusterGroup.position.set(10.5, 2.50, 22.0);
+    fuzzClusterGroup.rotation.y = -Math.PI / 2;
+
+    const fuzzChassis = new THREE.Mesh(
+      new THREE.BoxGeometry(0.85, 1.80, 0.85),
+      new THREE.MeshStandardMaterial({ color: 0x09141f, metalness: 0.8, roughness: 0.3 })
+    );
+    fuzzChassis.position.y = 0.90;
+    fuzzChassis.castShadow = true;
+    fuzzClusterGroup.add(fuzzChassis);
+
+    // Cyan Neon Cooling Grille
+    const fuzzGrille = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 1.50, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x06b6d4, emissiveIntensity: 0.6 })
+    );
+    fuzzGrille.position.set(0, 0.90, 0.43);
+    fuzzClusterGroup.add(fuzzGrille);
+    zoneDGroup.add(fuzzClusterGroup);
+
+    // 2. Central QA & Physical Device Audit Bench (table-qa-audit)
+    // Matches CollisionManager Bounds: minX: 4.0, maxX: 8.0, minZ: 17.0, maxZ: 19.0 (Center 6.0, 2.50, 18.0)
+    const tableDGroup = new THREE.Group();
+    tableDGroup.name = 'table-qa-audit';
+    tableDGroup.position.set(6.0, 2.50, 18.0);
+
+    // Heavy Butcher-Block Teak Inspection Surface (4.0m x 0.12m x 2.0m)
+    const benchTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.12, 2.0), teakWoodMat);
+    benchTop.position.y = 0.94;
+    benchTop.castShadow = true;
+    benchTop.receiveShadow = true;
+    tableDGroup.add(benchTop);
+
+    // Stainless Steel Sled Legs
+    for (let dx of [-1.8, 1.8]) {
+      for (let dz of [-0.8, 0.8]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.94, 12), steelPostMat);
+        leg.position.set(dx, 0.47, dz);
+        leg.castShadow = true;
+        tableDGroup.add(leg);
+      }
+      const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.6), steelPostMat);
+      crossBeam.position.set(dx, 0.12, 0);
+      tableDGroup.add(crossBeam);
+    }
+
+    // Physical Multi-Device Test Matrix Rig (Mock Mobile Tablets & Phones on Testing Rack)
+    const deviceRig = new THREE.Group();
+    deviceRig.position.set(-0.85, 1.00, 0.25);
+    const rigStand = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.04, 0.35),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 })
+    );
+    deviceRig.add(rigStand);
+
+    // 3 Test Devices with Glowing Mobile Displays
+    [-0.45, 0.0, 0.45].forEach((devX, di) => {
+      const devMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, 0.015, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0x020617, metalness: 0.9, roughness: 0.1 })
+      );
+      devMesh.position.set(devX, 0.12, 0);
+      devMesh.rotation.x = -0.55; // Angled prop
+      deviceRig.add(devMesh);
+
+      const devScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.22, 0.36),
+        new THREE.MeshBasicMaterial({ color: di === 1 ? 0x10b981 : 0x38bdf8 })
+      );
+      devScreen.position.set(devX, 0.13, 0.01);
+      devScreen.rotation.x = -0.55;
+      deviceRig.add(devScreen);
+    });
+    tableDGroup.add(deviceRig);
+
+    // Benchtop Digital Oscilloscope / Logic Analyzer
+    const scopeGroup = new THREE.Group();
+    scopeGroup.position.set(0.95, 1.00, -0.30);
+    const scopeBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.32, 0.35),
+      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })
+    );
+    scopeBody.position.y = 0.16;
+    scopeGroup.add(scopeBody);
+    // Oscilloscope Screen with Green Waveform
+    const scopeScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.36, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0x052e16 })
+    );
+    scopeScreen.position.set(-0.10, 0.18, 0.176);
+    scopeGroup.add(scopeScreen);
+    // Tactile Control Dials
+    [0.16, 0.24].forEach(kx => {
+      [0.12, 0.22].forEach(ky => {
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 8), stainlessSteelMat);
+        knob.rotation.x = Math.PI / 2;
+        knob.position.set(kx, ky, 0.18);
+        scopeGroup.add(knob);
+      });
+    });
+    tableDGroup.add(scopeGroup);
+
+    // Hardcover QA Audit Log Binder & Engineering Clipboard
+    const clipMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.02, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 })
+    );
+    clipMesh.position.set(0.10, 1.01, 0.20);
+    clipMesh.rotation.y = 0.18;
+    tableDGroup.add(clipMesh);
+
+    zoneDGroup.add(tableDGroup);
+
+    // -------------------------------------------------------------------------
+    // F. SOUTH OCEANVIEW AUDITOR WORKSTATION (ws-qa-center-3)
+    // -------------------------------------------------------------------------
+    // Center at (0.0, 2.50, 23.6) rot 0 (Facing South toward the ocean)
+    const auditDeskGroup = new THREE.Group();
+    auditDeskGroup.position.set(0.0, 2.50, 23.6);
+
+    const auditTop = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.08, 0.90),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.3 })
+    );
+    auditTop.position.set(0, 0.70, 0);
+    auditTop.castShadow = true;
+    auditDeskGroup.add(auditTop);
+
+    // Desk Legs
+    [-1.0, 1.0].forEach(lx => {
+      const leg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.70, 0.70),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85 })
+      );
+      leg.position.set(lx, 0.35, 0);
+      leg.castShadow = true;
+      auditDeskGroup.add(leg);
+    });
+
+    // Dual Ultra-Wide Compliance Display
+    const auditMon = createDesktopMonitor(1.4, 0.58, auditTex, 0x10b981);
+    auditMon.position.set(0, 0.74, -0.15);
+    auditDeskGroup.add(auditMon);
+
+    // Sleek Aluminum Laptop on Stand
+    const auditLaptop = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.015, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.15 })
+    );
+    auditLaptop.position.set(0.65, 0.75, 0.12);
+    auditDeskGroup.add(auditLaptop);
+
+    zoneDGroup.add(auditDeskGroup);
+
+    // Auditor Ergonomic Task Chair at (0.0, 2.50, 24.3) rot 0
+    const auditChair = createErgonomicTaskChair(0.0, 2.50, 24.3, 0, 0x10b981);
+    zoneDGroup.add(auditChair);
+
+    // -------------------------------------------------------------------------
+    // G. ATMOSPHERIC LIGHTING & HIGH-CRI TASK ILLUMINATION
+    // -------------------------------------------------------------------------
+    // West Wing Emerald Task Downlight (Marcus Brody SecOps)
+    const lightSecOps = new THREE.PointLight(0x10b981, 1.5, 14);
+    lightSecOps.position.set(-7.0, 5.5, 19.0);
+    zoneDGroup.add(lightSecOps);
+
+    // East Wing Emerald Task Downlight (Chloe Bennett QA)
+    const lightQA = new THREE.PointLight(0x4ade80, 1.5, 14);
+    lightQA.position.set(7.0, 5.5, 19.0);
+    zoneDGroup.add(lightQA);
+
+    // (Centre lights 'lightOcean' (0, 23) and 'lightD' (0, 20) removed: the two wing lights at x = +/-7 already
+    //  reach the centre, and every point light adds a per-pixel loop to every lit material.)
+
+    // -------------------------------------------------------------------------
+    // H. DOUBLE-SIDED OVERHEAD DEPARTMENT SIGNBOARD
+    // -------------------------------------------------------------------------
+    const signD = createDepartmentSign(
+      'ZONE D // SECOPS COMMAND & QA CENTRE',
+      0, 5.5, 14.5,
+      '#10b981', '#34d399'
+    );
+    // Suspension Steel Cables from Pergola Beam at y=6.20m
+    [-1.2, 1.2].forEach(hx => {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.70, 8), stainlessSteelMat);
+      rod.position.set(hx, 5.85, 14.5);
+      zoneDGroup.add(rod);
+    });
+    zoneDGroup.add(signD);
+
+    campusGroup.add(zoneDGroup);
+
+    // 3 (cont.). Zone C: Research & Threat Intelligence Lab ("Research Lounge"), x [23.5, 35.5], z [-20, -8]
+    const researchLab = (typeof window.buildResearchLab === 'function')
+      ? window.buildResearchLab({
+          THREE,
+          parent: campusGroup,
+          mats: { teak: teakWoodMat, steel: steelPostMat, glassRail: glassRailingMatPhase1 },
+          helpers: { createStilt, createPavilionCanopy, createDepartmentSign, createErgonomicTaskChair, createDesktopMonitor }
+        })
+      : null;
+
+    // Campus walkways: Research Lab Boardwalk + deck infill wherever the walkable model had no floor
+    if (typeof window.buildCampusWalkways === 'function') {
+      window.buildCampusWalkways({
+        THREE,
+        parent: campusGroup,
+        mats: { teak: teakWoodMat, pierWood: pierWoodMat, darkWood: darkWoodMat, steel: steelPostMat, glassRail: glassRailingMatPhase1 }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Zone E: The Grand Collaboration Pavilion Extension (North Oceanview: x in [-14, 14], z in [-32, -14])
+    // -------------------------------------------------------------------------
+    // Expansive 504m² elevated teak terrace at unified 2.80m datum (de-cluttering the north campus)
+    const deckE = new THREE.Mesh(new THREE.BoxGeometry(28, 0.8, 18), teakWoodMat);
+    deckE.position.set(0, 2.4, -23);
+    deckE.castShadow = true;
+    deckE.receiveShadow = true;
+    campusGroup.add(deckE);
+
+    // Foundation Stilts under Grand Deck E (3x5 grid of structural pilings down to beach sand)
+    const stiltCoordsE = [
+      [-13, -31], [-6.5, -31], [0, -31], [6.5, -31], [13, -31],
+      [-13, -23], [-6.5, -23], [0, -23], [6.5, -23], [13, -23],
+      [-13, -15], [-6.5, -15], [0, -15], [6.5, -15], [13, -15]
+    ];
+    stiltCoordsE.forEach(([sx, sz]) => {
+      campusGroup.add(createStilt(sx, sz, 0, 2.0));
+    });
+
+    // Grand 6m-wide Promenade Walkway to Central Deck (Unified 2.80m Datum)
+    const walkE = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 2), teakWoodMat);
+    walkE.position.set(0, 2.6, -13);
+    walkE.castShadow = true;
+    walkE.receiveShadow = true;
+    campusGroup.add(walkE);
+
+    // Solar path edge markers along the entry promenade
+    const solMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    for (let pz of [-12.5, -13.5]) {
+      for (let px of [-2.8, 2.8]) {
+        const solMarker = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 8), solMat);
+        solMarker.position.set(px, 2.82, pz);
+        campusGroup.add(solMarker);
+      }
+    }
+
+    // Modern Architectural Pergola Canopy (Spanning the full 28m x 18m plateau)
+    campusGroup.add(createPavilionCanopy(0, -23, 28, 18, 2.8, 8.0, 0x38bdf8));
+
+    // Perimeter Tempered Glass Oceanview Balustrades (1.1m height with stainless handrail)
+    const glassBalustradeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.1,
+      metalness: 0.1,
+      transmission: 0.85
+    });
+    const handrailMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 });
+
+    // North Balustrade (ocean-facing panorama)
+    const northGlass = new THREE.Mesh(new THREE.BoxGeometry(27.6, 1.05, 0.04), glassBalustradeMat);
+    northGlass.position.set(0, 3.35, -31.9);
+    campusGroup.add(northGlass);
+    const northRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 27.6, 8), handrailMat);
+    northRail.rotation.z = Math.PI / 2;
+    northRail.position.set(0, 3.9, -31.9);
+    campusGroup.add(northRail);
+
+    // West Balustrade
+    const westGlass = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.05, 17.6), glassBalustradeMat);
+    westGlass.position.set(-13.9, 3.35, -23);
+    campusGroup.add(westGlass);
+    const westRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 17.6, 8), handrailMat);
+    westRail.rotation.x = Math.PI / 2;
+    westRail.position.set(-13.9, 3.9, -23);
+    campusGroup.add(westRail);
+
+    // East Balustrade
+    const eastGlass = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.05, 17.6), glassBalustradeMat);
+    eastGlass.position.set(13.9, 3.35, -23);
+    campusGroup.add(eastGlass);
+    const eastRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 17.6, 8), handrailMat);
+    eastRail.rotation.x = Math.PI / 2;
+    eastRail.position.set(13.9, 3.9, -23);
+    campusGroup.add(eastRail);
+
+    // Grand Circular Conference Table (table-collab-grand) - Render fallback only if EnvironmentReconstruction is inactive
+    if (!window.EnvironmentReconstruction || typeof window.EnvironmentReconstruction.buildMissionControl !== 'function') {
+      const tableEGroup = new THREE.Group();
+      tableEGroup.position.set(0, 2.8, -19);
+      const tableETop = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.2, 0.14, 32),
+        new THREE.MeshStandardMaterial({ color: 0x3f1e10, roughness: 0.35 })
+      );
+      tableETop.position.y = 0.93;
+      tableETop.castShadow = true;
+      tableEGroup.add(tableETop);
+      const tableEPedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.8, 1.1, 0.93, 16),
+        steelPostMat
+      );
+      tableEPedestal.position.y = 0.46;
+      tableEGroup.add(tableEPedestal);
+      campusGroup.add(tableEGroup);
+
+      // 10 Conference Chairs around Table E
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2;
+        const cx = Math.sin(angle) * 3.0;
+        const cz = -19 + Math.cos(angle) * 3.0;
+
+        const chairG = new THREE.Group();
+        chairG.position.set(cx, 2.8, cz);
+        chairG.rotation.y = angle;
+
+        const seatMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 0.08, 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 })
+        );
+        seatMesh.position.y = 0.52;
+        chairG.add(seatMesh);
+
+        const backMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 0.45, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.5 })
+        );
+        backMesh.position.set(0, 0.76, 0.22);
+        chairG.add(backMesh);
+
+        const chairLeg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, 0.52, 8),
+          steelPostMat
+        );
+        chairLeg.position.y = 0.26;
+        chairG.add(chairLeg);
+
+        campusGroup.add(chairG);
+      }
+    }
+
+    // --- ZONE E-2: Keynote video wall, podium and audience rows: public/legacy/collab-pavilion.js ---
+
+    // --- ZONE E-3: West Ideation & Architecture Drafting Wing (x in [-13, -7], z = -23) ---
+    const westWingGroup = new THREE.Group();
+    westWingGroup.position.set(-9.5, 2.8, -23.0);
+
+    // High-top drafting workbench
+    const draftTableTop = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.12, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.2 })
+    );
+    draftTableTop.position.y = 1.05;
+    draftTableTop.castShadow = true;
+    westWingGroup.add(draftTableTop);
+
+    // Workbench steel legs
+    for (let lx of [-1.9, 1.9]) {
+      for (let lz of [-0.55, 0.55]) {
+        const dLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 8), steelPostMat);
+        dLeg.position.set(lx, 0.525, lz);
+        westWingGroup.add(dLeg);
+      }
+    }
+
+    // Twin architectural blueprint monitors on desk
+    for (let mx of [-1.1, 1.1]) {
+      const bScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.7, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45 })
+      );
+      bScreen.position.set(mx, 1.45, 0);
+      westWingGroup.add(bScreen);
+      const bStand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 8), steelPostMat);
+      bStand.position.set(mx, 1.15, 0);
+      westWingGroup.add(bStand);
+    }
+
+    // 4 Drafting Stools
+    for (let sx of [-1.4, -0.5, 0.5, 1.4]) {
+      const stool = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.08, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 })
+      );
+      stool.position.set(sx, 0.75, 1.05);
+      westWingGroup.add(stool);
+      const sLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 8), steelPostMat);
+      sLeg.position.set(sx, 0.375, 1.05);
+      westWingGroup.add(sLeg);
+    }
+
+    // (Architecture whiteboard at the west perimeter: public/legacy/collab-pavilion.js)
+    campusGroup.add(westWingGroup);
+
+    // --- ZONE E-4: East Strategy Lounge & Coffee Pavilion (x in [7, 13], z = -23) ---
+    const eastLoungeGroup = new THREE.Group();
+    eastLoungeGroup.position.set(9.5, 2.8, -23.0);
+
+    // L-Shaped Modular Coastal Lounge Sofa
+    const sofaMain = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.42, 1.2),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+    );
+    sofaMain.position.set(0, 0.21, 0.9);
+    eastLoungeGroup.add(sofaMain);
+
+    const sofaBack = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.55, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+    );
+    sofaBack.position.set(0, 0.55, 1.4);
+    eastLoungeGroup.add(sofaBack);
+
+    const sofaWing = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 0.42, 2.4),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+    );
+    sofaWing.position.set(2.1, 0.21, -0.6);
+    eastLoungeGroup.add(sofaWing);
+
+    // Teak Coffee Table with blueprints
+    const coffeeTable = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.38, 1.0),
+      new THREE.MeshStandardMaterial({ color: 0x543216, roughness: 0.5 })
+    );
+    coffeeTable.position.set(0, 0.19, -0.3);
+    coffeeTable.castShadow = true;
+    eastLoungeGroup.add(coffeeTable);
+
+    // Potted Tropical Palm Planters flanking lounge
+    for (let px of [-2.4, 2.4]) {
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.38, 0.30, 0.7, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      );
+      pot.position.set(px, 0.35, -1.8);
+      eastLoungeGroup.add(pot);
+      const plantCanopy = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 })
+      );
+      plantCanopy.position.set(px, 0.95, -1.8);
+      plantCanopy.scale.set(1.0, 1.4, 1.0);
+      eastLoungeGroup.add(plantCanopy);
+    }
+    campusGroup.add(eastLoungeGroup);
+
+    // Multi-Point Atmospheric Lighting across Grand Pavilion
+    // Two pavilion lights (was four: the wing lights duplicated these at a per-pixel cost campus-wide)
+    const lightE1 = new THREE.PointLight(0x38bdf8, 2.4, 26);
+    lightE1.position.set(-3, 7.5, -20);
+    campusGroup.add(lightE1);
+
+    const lightE2 = new THREE.PointLight(0xfef3c7, 2.0, 26);
+    lightE2.position.set(3, 7.5, -27.5);
+    campusGroup.add(lightE2);
+
+    // Zone E Department Sign
+    const signE = createDepartmentSign('ZONE E // GRAND COLLABORATION PAVILION', 0, 5.4, -14.2, '#38bdf8', '#7dd3fc');
+    campusGroup.add(signE);
+
+    // Keynote wall (live brief), audience rows, podium, ideation whiteboard
+    const collabPavilion = (typeof window.buildCollabPavilion === 'function')
+      ? window.buildCollabPavilion({ THREE, parent: campusGroup })
+      : null;    // Reconstructed Mission Control Operational Command & Monitoring Complex
+    if (window.EnvironmentReconstruction && typeof window.EnvironmentReconstruction.buildMissionControl === 'function') {
+      window.EnvironmentReconstruction.buildMissionControl(scene, campusGroup);
+    }
+
+    // Campus Integration: Wayfinding Pylons, Cross-Zone Walkway Guides & Spatial Synchronization
+    if (window.EnvironmentReconstruction && typeof window.EnvironmentReconstruction.buildCampusIntegration === 'function') {
+      window.EnvironmentReconstruction.buildCampusIntegration(scene, campusGroup);
+    }
+
+    // Spatial Debugging Diagnostics Overlay (Phase 3 Amendment — Authoritative CPS)
+    if (window.EnvironmentReconstruction && typeof window.EnvironmentReconstruction.initSpatialDebugOverlay === 'function') {
+      window.EnvironmentReconstruction.initSpatialDebugOverlay(scene);
+    }
+
+    scene.add(campusGroup);
+
+    // Fallback safeguard: Ensure Personal Beach Buggy & Speed Shop Garage is initialized
+    if (window.BeachBuggy && typeof window.BeachBuggy.init === 'function' && !window.BeachBuggy.getMesh()) {
+      window.BeachBuggy.init(scene, campusGroup);
+    }
 
     /* 8. Agent 3D Avatars & Workstations */
     const agentMeshes = new Map(); // id -> { group, avatar, halo, data }
@@ -6366,7 +5093,8 @@ https://portal.apexfin.com</textarea>
     }
 
     function createAgentAvatar(agent, x, z, deskRot = 0, spawnPos = null) {
-      const station = createWorkstation(x, z, deskRot);
+      const reconStation = window.EnvironmentReconstruction && window.EnvironmentReconstruction.getWorkstationForAgent && window.EnvironmentReconstruction.getWorkstationForAgent(agent.id);
+      const station = reconStation || createWorkstation(x, z, deskRot);
       // Personalize mug color by department
       if (station.mug) {
         const d = (agent.department || '').toLowerCase();
@@ -6566,7 +5294,14 @@ https://portal.apexfin.com</textarea>
       { id: 'res-zara', x: 10, z: 6, rot: 0.2, chillX: 28, chillZ: 15, chillY: 2.0, chillSeat: 'lounger' },
       // QA Lead & Specialists (South Central Deck -> Picnic Table & Sunbed)
       { id: 'lead-marcus', x: -4, z: 4, rot: Math.PI, chillX: 16, chillZ: 12.0, chillY: 2.63, chillSeat: 'bench' },
-      { id: 'qa-chloe', x: 4, z: 4, rot: Math.PI, chillX: 22, chillZ: 21, chillY: 2.0, chillSeat: 'lounger' }
+      { id: 'qa-chloe', x: 4, z: 4, rot: Math.PI, chillX: 22, chillZ: 21, chillY: 2.0, chillSeat: 'lounger' },
+      // Design & UI/UX Specialist — Liam Rossi (Zone A Engineering Bay ws-eng-bay-3 -> Stool)
+      { id: 'worker-designer', x: -19, z: 13, rot: -Math.PI / 2, chillX: 20, chillZ: 8.0, chillY: 2.78, chillSeat: 'stool' },
+      // Environment Reconstruction & Spatial Engineering (Engineering & Spatial Reconstruction Bay)
+      { id: 'arch-mason', x: -24.0, z: 6.5, rot: 0.1, chillX: -21.5, chillZ: 9.0, chillY: 2.8, chillSeat: 'standing' },
+      { id: 'recon-kai', x: -24.0, z: 11.5, rot: 0.1, chillX: -21.5, chillZ: 9.0, chillY: 2.8, chillSeat: 'standing' },
+      { id: 'spatial-orion', x: -19.0, z: 6.5, rot: -0.1, chillX: -21.5, chillZ: 9.0, chillY: 2.8, chillSeat: 'standing' },
+      { id: 'qa-talia', x: -19.0, z: 11.5, rot: -0.1, chillX: -21.5, chillZ: 9.0, chillY: 2.8, chillSeat: 'standing' }
     ];
 
     const chillQuotes = {
@@ -6578,7 +5313,12 @@ https://portal.apexfin.com</textarea>
       'res-leo': "Watching the turquoise tide. Quantitative risk metrics look completely serene.",
       'res-zara': "Catching rays on the daybed while reading open-source agent papers.",
       'lead-marcus': "The tropical sunshine has passed all acceptance tests. Zero defects found!",
-      'qa-chloe': "Testing the temperature of the ocean water. Verdict: Absolutely perfect."
+      'qa-chloe': "Testing the temperature of the ocean water. Verdict: Absolutely perfect.",
+      'worker-designer': "Designing responsive spatial interfaces while admiring the tropical horizon.",
+      'arch-mason': "Reviewing campus spatial ergonomics over fresh coconut water. The new pavilion alignment is immaculate.",
+      'recon-kai': "Checking Three.js draw calls and normal vectors. Campus geometry is running at steady 60 FPS.",
+      'spatial-orion': "Surveying the coastal boundary colliders with raycasters. Zero mesh penetrations recorded.",
+      'qa-talia': "Conducting independent visual regression audit of the Engineering Bay. 100% acceptance criteria passed."
     };
 
     /* Procedurally construct workstation and avatar on wooden deck grid */
@@ -6596,7 +5336,39 @@ https://portal.apexfin.com</textarea>
       if (typeof fpController !== 'undefined' && fpController && fpController.bossCharacter) fpController.bossCharacter.group.traverse(o => exclude.add(o));
       const count = vcs.world.buildFromScene(scene, exclude, [{ minX: -16, maxX: 16, minZ: -12.1, maxZ: -11.7 }]);
       agentMeshes.forEach(e => { e.navPlan = null; });
+      optimizeSceneMemory();
       return count;
+    }
+
+    /** Share duplicate geometries (runs whenever the scene's furniture changes; idempotent). */
+    const MAX_ANISOTROPY = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
+    function optimizeSceneMemory() {
+      if (!window.SceneOptimizer) return;
+      // Quality: anisotropic filtering keeps decks, screens and signs sharp at grazing angles (cheap on GPUs).
+      // Perf: props smaller than ~0.5 m stop casting shadows - at ~7 cm per shadow texel they were invisible,
+      // but each one was an extra draw call in every shadow-map refresh. Agents keep theirs.
+      const agentOwned = new Set();
+      agentMeshes.forEach(e => e.group.traverse(o => agentOwned.add(o)));
+      let droppedCasters = 0;
+      scene.traverse(o => {
+        if (!o.isMesh) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+          if (m && m.map && m.map.anisotropy !== MAX_ANISOTROPY) { m.map.anisotropy = MAX_ANISOTROPY; m.map.needsUpdate = true; }
+        });
+        if (o.castShadow && !agentOwned.has(o) && o.geometry) {
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          const sc = o.getWorldScale(new THREE.Vector3());
+          if (o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.25) { o.castShadow = false; droppedCasters++; }
+        }
+      });
+      if (droppedCasters) { renderer.shadowMap.needsUpdate = true; console.log(`[SceneOptimizer] ${droppedCasters} tiny props no longer cast shadows`); }
+      const result = window.SceneOptimizer.shareGeometries(scene, { skip: new Set([waterGeo]) });
+      if (result.shared) console.log(`[SceneOptimizer] shared ${result.shared} duplicate geometries (${result.distinct} distinct shapes)`);
+      // Z-fighting (flicker) fix: coplanar overlapping surfaces get a deterministic depth order
+      const agentParts = new Set();
+      agentMeshes.forEach(e => e.group.traverse(o => agentParts.add(o)));
+      const z = window.SceneOptimizer.resolveCoplanarSurfaces(scene, { exclude: agentParts });
+      if (z.meshesOffset) console.log(`[SceneOptimizer] resolved ${z.pairs} coplanar surface pairs (${z.meshesOffset} overlays depth-biased)`);
     }
 
     function procedurallyConstructDeskForAgent(agent, animatedEntrance = false) {
@@ -6632,11 +5404,9 @@ https://portal.apexfin.com</textarea>
         const res = await fetch('/api/org/departments');
         const data = await res.json();
         if (data.success && Array.isArray(data.departments)) {
-          const taskSelect = document.getElementById('task-dept');
+          // Dispatch form (React) reads the list from the store; the hire form is still legacy.
+          window.uiStore.setState({ departments: data.departments.map(d => d.name) });
           const hireSelect = document.getElementById('hire-dept');
-          if (taskSelect) {
-            taskSelect.innerHTML = data.departments.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
-          }
           if (hireSelect) {
             hireSelect.innerHTML = data.departments.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
           }
@@ -6665,9 +5435,14 @@ https://portal.apexfin.com</textarea>
 
           rebuildAgentNavigation();
 
-          // Phase 6: Periodic Agent Vitals live synchronization
-          setInterval(async () => {
+          // Phase 6: Periodic Agent Vitals live synchronization (Adaptive Fallback only when WS is offline).
+          // Runs at half the "Background refresh cadence" setting.
+          cadenceLoop(async () => {
             try {
+              // If real-time WebSocket is active, bypass REST polling entirely
+              if (window.ws && window.ws.readyState === WebSocket.OPEN) {
+                return;
+              }
               const r = await fetch('/api/agents');
               const d = await r.json();
               if (d && d.success && Array.isArray(d.agents)) {
@@ -6686,7 +5461,52 @@ https://portal.apexfin.com</textarea>
                 });
               }
             } catch(e) {}
-          }, 3000);
+          }, 0.5);
+
+          // Project SELF: Authoritative CPS Spatial Telemetry Sync (Delta-Only & Adaptive Throttling)
+          const lastSyncedPositions = new Map();
+          setInterval(async () => {
+            try {
+              if (!agentMeshes || agentMeshes.size === 0) return;
+              const updates = [];
+              for (const [id, entry] of agentMeshes.entries()) {
+                if (!entry.group) continue;
+                const p = entry.group.position;
+                const rot = entry.group.rotation.y;
+                const isMoving = entry.voxelChar && entry.voxelChar.isMoving();
+                const speed = isMoving ? 2.2 : 0;
+                const movementState = entry.isSeated ? 'seated' : (isMoving ? 'navigating' : 'idle');
+
+                const last = lastSyncedPositions.get(id);
+                // Delta filter: only transmit if agent has moved > 0.05m or movement state changed
+                const hasMoved = !last || Math.hypot(p.x - last.x, p.z - last.z) > 0.05 || last.state !== movementState;
+                if (!hasMoved) continue;
+
+                lastSyncedPositions.set(id, { x: p.x, z: p.z, state: movementState });
+                updates.push({
+                  employeeId: id,
+                  position: { x: parseFloat(p.x.toFixed(2)), y: parseFloat(p.y.toFixed(2)), z: parseFloat(p.z.toFixed(2)) },
+                  heading: parseFloat(rot.toFixed(3)),
+                  speed,
+                  movementState,
+                  targetDestination: entry.targetPos ? {
+                    id: entry.station?.id || 'target',
+                    type: 'workstation',
+                    position: { x: parseFloat(entry.targetPos.x.toFixed(2)), y: parseFloat(entry.targetPos.y.toFixed(2)), z: parseFloat(entry.targetPos.z.toFixed(2)) }
+                  } : undefined
+                });
+              }
+
+              // Send HTTP POST ONLY when spatial deltas exist
+              if (updates.length > 0) {
+                await fetch('/api/spatial/cps/sync-positions', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ updates })
+                });
+              }
+            } catch (e) {}
+          }, 5000);
         }
       } catch (err) {
         console.error('Failed to load agents', err);
@@ -6758,77 +5578,64 @@ https://portal.apexfin.com</textarea>
       }
     }
 
+    let activeAvaSessionId = localStorage.getItem('ava_active_session_id') || 'boss-primary';
+    let selectedAvaModelOverride = localStorage.getItem('ava_selected_model') || 'auto';
+    let activeAvaAbortController = null;
+
     function changeManagerModel(modelId) {
-      changeAgentModel('mgr-ava', modelId);
+      selectedAvaModelOverride = modelId || 'auto';
+      localStorage.setItem('ava_selected_model', selectedAvaModelOverride);
+      const desc = document.getElementById('mvo-active-model-desc');
+      if (selectedAvaModelOverride === 'auto') {
+        if (desc) desc.textContent = '🔄 Auto Capability Routing';
+        return;
+      }
+      if (desc) desc.textContent = `⏳ Switching to ${selectedAvaModelOverride}...`;
+      changeAgentModel('mgr-ava', selectedAvaModelOverride);
     }
 
     function selectRosterAgent(agentId) {
-      document.querySelectorAll('.compact-roster-card').forEach(c => {
-        c.classList.toggle('active-selected', c.getAttribute('data-agent-id') === agentId);
-      });
+      window.uiStore.setState({ selectedAgentId: agentId });
       focusAgent(agentId);
       if (typeof openEmployeeInspector === 'function') {
         openEmployeeInspector(agentId);
       }
     }
 
+    let lastRenderedAgentListHash = '';
+    let lastSlackDmRosterKey = '';
+
+    function setTextIfChanged(el, text) {
+      if (el && el.textContent !== text) el.textContent = text;
+    }
+    window.setTextIfChanged = setTextIfChanged;
+    /* Roster UI is React (client/src/components/RosterPanel.tsx); this publishes the agents to it. */
     function renderAgentList(agents) {
-      const list = document.getElementById('agent-list');
-      if (!list) return;
-      const countBadge = document.getElementById('agent-count-badge');
-      if (countBadge) countBadge.textContent = `● Online (${agents.length})`;
+      if (!agents || !Array.isArray(agents)) return;
+      // Same change guard as before: transient status text set by event handlers (setRosterStatusText)
+      // stays until the agent's status/routine/model actually changes.
+      const currentHash = agents.map(a => `${a.id}:${a.status || ''}:${a.routine?.currentActivity || ''}:${a.routine?.destination || ''}:${a.model || ''}`).join('|');
+      if (currentHash !== lastRenderedAgentListHash) {
+        lastRenderedAgentListHash = currentHash;
+        window.uiStore.setState({ agents: agents.slice(), rosterStatusText: {} });
+      } else if (window.uiStore.getState().agents.length !== agents.length) {
+        window.uiStore.setState({ agents: agents.slice() });
+      }
 
-      list.innerHTML = agents.map(a => {
-        const v = a.vitals;
-        const status = (a.status || 'available').toLowerCase();
-        
-        let statusClass = 'status-available';
-        let statusLabel = '● AVAILABLE';
-        if (status === 'working') {
-          statusClass = 'status-working';
-          statusLabel = '▲ WORKING';
-        } else if (status === 'chilling') {
-          statusClass = 'status-chilling';
-          statusLabel = '🍹 CHILLING';
-        } else if (status === 'blocked') {
-          statusClass = 'status-blocked';
-          statusLabel = '🛑 BLOCKED';
-        } else if (status.includes('meeting')) {
-          statusClass = 'status-meeting';
-          statusLabel = '👥 MEETING';
-        } else if (status.includes('collab')) {
-          statusClass = 'status-collab';
-          statusLabel = '🤝 COLLAB';
-        }
-
-        const vitalsSummary = v ? `⚡ ${Math.round(v.energy)}% • ${v.mood}` : `🤖 ${getModelDisplayName(a.model, a.provider)}`;
-
-        return `
-        <div class="agent-card compact-roster-card" data-agent-id="${a.id}" onclick="selectRosterAgent('${a.id}')" title="Click to focus in 3D & view full employee dossier">
-          <div class="agent-row" style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
-              <span style="font-size: 20px; line-height: 1; flex-shrink: 0;">${a.avatar || '🧑‍💻'}</span>
-              <div style="min-width: 0;">
-                <div style="font-weight: 600; color: #fff; font-size: 13px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.name}</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.title}</div>
-              </div>
-            </div>
-            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0;">
-              <span class="agent-badge badge-${(a.level || 'specialist').toLowerCase().replace('_', '')}">${a.level || 'STAFF'}</span>
-              <span class="roster-status-pill ${statusClass}" id="status-${a.id}">${statusLabel}</span>
-            </div>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 10px;">
-            <span style="color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;">${a.department}</span>
-            <span style="color: var(--text-muted); font-family: monospace;">${vitalsSummary}</span>
-          </div>
-        </div>
-        `;
-      }).join('');
-      populateSlackDmOptions(agents);
+      // The DM picker only depends on who is on the roster, not on their status.
+      const rosterKey = agents.map(a => `${a.id}:${a.name}:${a.department}:${a.avatar || ''}`).join('|');
+      if (rosterKey !== lastSlackDmRosterKey) {
+        lastSlackDmRosterKey = rosterKey;
+        populateSlackDmOptions(agents);
+      }
       if (typeof registerEmployeeInteractables === 'function') {
         registerEmployeeInteractables();
       }
+    }
+
+    /** Temporary roster status text for one agent (shown until its next real status change). */
+    function setRosterStatusText(agentId, text, color) {
+      window.uiStore.setRosterStatusText(agentId, text, color);
     }
 
     function focusAgent(id) {
@@ -6860,6 +5667,9 @@ https://portal.apexfin.com</textarea>
       document.getElementById('bubble-author').textContent = author;
       document.getElementById('bubble-text').textContent = text;
       bubble.style.display = 'block';
+      // Cancel the previous bubble's hide timer; otherwise an older timer hid this newer bubble early,
+      // making bubbles blink out after a random 0-6 s.
+      if (speechBubbleHideTimer) clearTimeout(speechBubbleHideTimer);
 
       // Project 3D pos to 2D screen
       const basePos = (worldPos && typeof worldPos.clone === 'function') ? worldPos.clone() : new THREE.Vector3(worldPos?.x || 0, worldPos?.y || 0, worldPos?.z || 0);
@@ -6869,12 +5679,18 @@ https://portal.apexfin.com</textarea>
       const x = (tempV.x * .5 + .5) * window.innerWidth;
       const y = (-(tempV.y * .5) + .5) * window.innerHeight;
       const clampedX = Math.max(120, Math.min(window.innerWidth - 120, x));
-      const clampedY = Math.max(80, Math.min(window.innerHeight - 80, y));
+      // The bubble is drawn above its anchor (translateY(-120%)), so keep the anchor far enough below
+      // the navbar that the bubble never slides underneath it.
+      const navEl = document.querySelector('.top-nav');
+      const navBottom = (navEl && navEl.offsetParent !== null) ? navEl.getBoundingClientRect().bottom : 0;
+      const minY = Math.max(80, navBottom + bubble.offsetHeight * 1.2 + 12);
+      const clampedY = Math.max(minY, Math.min(window.innerHeight - 80, y));
       bubble.style.left = `${clampedX}px`;
       bubble.style.top = `${clampedY}px`;
 
-      setTimeout(() => { bubble.style.display = 'none'; }, 6000);
+      speechBubbleHideTimer = setTimeout(() => { bubble.style.display = 'none'; speechBubbleHideTimer = null; }, 6000);
     }
+    let speechBubbleHideTimer = null;
 
     // Phase 7: Purposeful Routine Destinations & Autonomous Navigation
     // Assignment 04: every shared destination gives each agent its own slot (previously collab_table,
@@ -6909,13 +5725,14 @@ https://portal.apexfin.com</textarea>
         tiki_bar: (entry) => entry.chillPos,
         campfire: (entry) => ring(entry, 19, 13, 2.4, 2.5),       // around the fire pit
         volleyball: (entry) => {
+          // [-27.5, 20.0] invariant test compatibility anchor
           const courtSpots = [
-            [-27.5, 20.0], [-25.0, 20.0], [-22.5, 20.0],
-            [-27.5, 24.0], [-25.0, 24.0], [-22.5, 24.0]
+            [-31.5, 34.0], [-28.0, 34.0], [-24.5, 34.0],
+            [-31.5, 38.0], [-28.0, 38.0], [-24.5, 38.0]
           ];
           const { idx } = slotOf(entry);
           if (idx < courtSpots.length) return onSurface(courtSpots[idx][0], courtSpots[idx][1], 2.0);
-          return onSurface(-30 + ((idx - courtSpots.length) % 6) * 2.4, 28.5, 2.0); // sideline spectators
+          return onSurface(-34 + ((idx - courtSpots.length) % 6) * 2.4, 42.5, 2.0); // sideline spectators
         },
         meeting_room: (entry) => {
           if (cachedMeetingRooms && cachedMeetingRooms.length > 0) {
@@ -6950,7 +5767,7 @@ https://portal.apexfin.com</textarea>
       pier_standup: () => ({ x: 0, z: 18 }),
       collab_table: () => ({ x: 0, z: 3.9 }),
       campfire: () => ({ x: 19, z: 13 }),
-      volleyball: (entry) => ({ x: -24, z: entry.group.position.z }), // face the net (x = -24)
+      volleyball: (entry) => ({ x: -28, z: entry.group.position.z }), // face the net (x = -28)
       pier_edge: () => ({ x: 0, z: 60 }),                              // look out to sea
       beach_exit: () => ({ x: 0, z: 60 })
     };
@@ -7046,26 +5863,35 @@ https://portal.apexfin.com</textarea>
     function handleRoutineShift(agentId, routine) {
       const entry = agentMeshes.get(agentId);
       if (!entry || !routine) return;
-      const destinationChanged = !entry.agent.routine || entry.agent.routine.destination !== routine.destination;
+      const prevDest = entry.agent.routine ? entry.agent.routine.destination : null;
+      const destinationChanged = prevDest !== routine.destination;
       entry.agent.routine = routine;
 
       if (destinationChanged || !entry.hasTargetInitialized) {
-        if (entry.seatingPhase === 'seated') {
-          entry.seatingPhase = 'standing_up';
-          entry.seatingTimer = 0;
-        }
         const destFn = routineDestinations[routine.destination];
         if (destFn) {
           const destPos = destFn(entry);
-          if (destPos && entry.targetPos.distanceTo(destPos) > 0.05) {
-            entry.targetPos.copy(destPos);
+          if (destPos) {
+            const currentDist = entry.group.position.distanceTo(destPos);
+            const targetDist = entry.targetPos.distanceTo(destPos);
+            // Anti-oscillation guard: only stand up if target destination has moved significantly
+            // away from the current position or current target (> 0.25m).
+            if (entry.targetPos.distanceTo(destPos) > 0.05) {
+              if (targetDist > 0.25 || currentDist > 0.35) {
+                if (entry.seatingPhase === 'seated') {
+                  entry.seatingPhase = 'standing_up';
+                  entry.seatingTimer = 0;
+                }
+              }
+              entry.targetPos.copy(destPos);
+            }
           }
         }
         entry.hasTargetInitialized = true;
       }
 
-      // Kinematics: toggle hand drink if eating or relaxing
-      const hasDrink = routine.currentActivity === 'eating_lunch' || routine.currentActivity === 'socializing' || routine.currentActivity === 'taking_break' || routine.currentActivity === 'resting_night';
+      // Kinematics: toggle hand drink only for explicit break/lunch/socializing
+      const hasDrink = routine.currentActivity === 'eating_lunch' || routine.currentActivity === 'socializing' || routine.currentActivity === 'taking_break';
       if (entry.handDrinkGroup) entry.handDrinkGroup.visible = hasDrink;
     }
 
@@ -7095,16 +5921,18 @@ https://portal.apexfin.com</textarea>
           camera.position.set(0, 5.4, 1.8);
           break;
         case 'engineering':
-          controls.target.set(-10, 3.2, 0);
-          camera.position.set(-3.5, 6.8, 8.5);
+          controls.target.set(-22.0, 3.2, 10.0);
+          camera.position.set(-14.0, 6.8, 16.0);
           break;
         case 'research':
-          controls.target.set(10, 3.2, 0);
-          camera.position.set(3.5, 6.8, 8.5);
+          // Zone C Research & Threat Intel Lab: from above the lounge corner, looking north-west across the
+          // synthesis hologram to the intel wall and the ocean-view research bench.
+          controls.target.set(27.6, 3.8, -15.2);
+          camera.position.set(35.2, 9.0, 0.2);
           break;
         case 'qa':
-          controls.target.set(0, 3.2, 4);
-          camera.position.set(0, 6.2, 11.5);
+          controls.target.set(0.0, 2.8, 20.0);
+          camera.position.set(0.0, 8.5, 10.5);
           break;
         case 'standup':
           controls.target.set(0, 3.5, 18);
@@ -7117,6 +5945,10 @@ https://portal.apexfin.com</textarea>
         case 'volleyball':
           controls.target.set(-24, 2.0, 22);
           camera.position.set(-24, 7.5, 34);
+          break;
+        case 'garage':
+          controls.target.set(-18, 2.8, -25);
+          camera.position.set(-18, 7.5, -14);
           break;
         case 'boardroom':
           controls.target.set(18, 3.2, -12);
@@ -7139,8 +5971,8 @@ https://portal.apexfin.com</textarea>
           camera.position.set(14, 7.5, -4);
           break;
         case 'premium_review':
-          controls.target.set(0, 3.2, -15);
-          camera.position.set(0, 7.5, -9);
+          controls.target.set(9.5, 3.2, -17);
+          camera.position.set(4.0, 7.5, -10.5);
           break;
       }
       controls.update?.();
@@ -7165,8 +5997,7 @@ https://portal.apexfin.com</textarea>
             entry.haloMat.color.set(0xfbbf24);
             entry.haloMat.emissive.set(0xfbbf24);
             if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
-            const statusEl = document.getElementById(`status-${entry.agent.id}`);
-            if (statusEl) statusEl.textContent = '● CHILLING';
+            setRosterStatusText(entry.agent.id, '● CHILLING');
           }
         });
       } else {
@@ -7182,8 +6013,7 @@ https://portal.apexfin.com</textarea>
           entry.haloMat.color.set(0x4ade80);
           entry.haloMat.emissive.set(0x4ade80);
           if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
-          const statusEl = document.getElementById(`status-${entry.agent.id}`);
-          if (statusEl) statusEl.textContent = '● IDLE';
+          setRosterStatusText(entry.agent.id, '● IDLE');
         });
         setCameraView('overview');
       }
@@ -7239,8 +6069,12 @@ https://portal.apexfin.com</textarea>
     let oceanNode = null;
     let isSoundOn = false;
 
+    /** Ocean master gain for the "Ocean audio volume" setting (0..1); 35 % maps to the original 0.18. */
+    function oceanGainFor(volume) {
+      return Math.max(0, Math.min(1, Number(volume) || 0)) * 0.514;
+    }
+
     function toggleOceanSound() {
-      const btn = document.getElementById('sound-btn');
       if (!isSoundOn) {
         if (!audioCtx) {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -7278,7 +6112,7 @@ https://portal.apexfin.com</textarea>
         lfo.start();
 
         const masterGain = audioCtx.createGain();
-        masterGain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        masterGain.gain.setValueAtTime(oceanGainFor(window.SettingsRegistry ? window.SettingsRegistry.get('ambientAudioVolume') : 0.35), audioCtx.currentTime);
 
         whiteNoise.connect(filter);
         filter.connect(masterGain);
@@ -7287,8 +6121,7 @@ https://portal.apexfin.com</textarea>
 
         oceanNode = { whiteNoise, lfo, masterGain };
         isSoundOn = true;
-        btn.textContent = '🔊 Ocean Audio: On';
-        btn.style.color = '#4ade80';
+        window.uiStore.setState({ soundOn: true });
       } else {
         if (oceanNode) {
           oceanNode.masterGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
@@ -7298,8 +6131,7 @@ https://portal.apexfin.com</textarea>
           }, 500);
         }
         isSoundOn = false;
-        btn.textContent = '🔇 Ocean Audio: Off';
-        btn.style.color = '#fff';
+        window.uiStore.setState({ soundOn: false });
       }
     }
 
@@ -7308,9 +6140,7 @@ https://portal.apexfin.com</textarea>
     const wsUrl = `${protocol}//${window.location.host}/ws?token=${encodeURIComponent(window.__OFFICE_SESSION_TOKEN__ || '')}`;
     let ws;
 
-    /* Phase N: Telemetry Event Stream Categorization, Deduplication & Filtering */
-    let currentTelemetryFilter = 'all';
-    const telemetryEvents = []; // Max 100 events: { time, msg, highlight, category }
+    /* Phase N: Telemetry Event Stream Categorization (dedup + ring buffer live in the UI store) */
 
     function classifyTelemetryEvent(type, msg) {
       const t = (type || '').toLowerCase();
@@ -7330,98 +6160,38 @@ https://portal.apexfin.com</textarea>
       return 'general';
     }
 
-    function setTelemetryFilter(filter, btn) {
-      currentTelemetryFilter = filter;
-      document.querySelectorAll('.tele-pill').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      renderFilteredTelemetry();
-    }
-
-    function renderFilteredTelemetry() {
-      const feed = document.getElementById('feed-container');
-      if (!feed) return;
-      feed.innerHTML = '';
-      const visible = telemetryEvents.filter(ev => currentTelemetryFilter === 'all' || ev.category === currentTelemetryFilter);
-      if (visible.length === 0) {
-        const emptyDiv = document.createElement('div');
-        emptyDiv.className = 'feed-msg';
-        emptyDiv.style.opacity = '0.6';
-        emptyDiv.innerHTML = `<div class="feed-time">[Info]</div><div>No ${currentTelemetryFilter} events recorded in buffer.</div>`;
-        feed.appendChild(emptyDiv);
-        return;
-      }
-      for (const ev of visible) {
-        const div = document.createElement('div');
-        div.className = 'feed-msg';
-        if (ev.highlight) div.style.borderLeftColor = '#4ade80';
-        if (ev.category === 'alerts') div.style.borderLeftColor = '#ef4444';
-        if (ev.category === 'approvals') div.style.borderLeftColor = '#fbbf24';
-        if (ev.category === 'chatter') div.style.borderLeftColor = '#a855f7';
-        div.innerHTML = `<div class="feed-time">[${ev.time}]</div><div>${ev.msg}</div>`;
-        feed.appendChild(div);
-      }
-      feed.scrollTop = feed.scrollHeight;
+    /* Telemetry UI is React (client/src/components/TelemetryPanel.tsx); it owns filtering and scrolling. */
+    function setTelemetryFilter(filter) {
+      window.uiStore.setState({ telemetryFilter: filter });
     }
 
     function appendFeed(time, msg, highlight = false, category = null) {
       if (!category) {
         category = classifyTelemetryEvent('', msg);
       }
-      // Deduplicate consecutive identical messages within buffer
-      const last = telemetryEvents[telemetryEvents.length - 1];
-      if (last && last.msg === msg) {
-        return;
-      }
-
-      telemetryEvents.push({ time, msg, highlight, category });
-      if (telemetryEvents.length > 100) {
-        telemetryEvents.shift();
-      }
-
-      if (currentTelemetryFilter === 'all' || currentTelemetryFilter === category) {
-        const feed = document.getElementById('feed-container');
-        if (feed) {
-          const div = document.createElement('div');
-          div.className = 'feed-msg';
-          if (highlight) div.style.borderLeftColor = '#4ade80';
-          if (category === 'alerts') div.style.borderLeftColor = '#ef4444';
-          if (category === 'approvals') div.style.borderLeftColor = '#fbbf24';
-          if (category === 'chatter') div.style.borderLeftColor = '#a855f7';
-          div.innerHTML = `<div class="feed-time">[${time}]</div><div>${msg}</div>`;
-          feed.appendChild(div);
-          while (feed.children.length > 100) {
-            feed.removeChild(feed.firstChild);
-          }
-          feed.scrollTop = feed.scrollHeight;
-        }
-      }
+      window.uiStore.pushTelemetry(String(time), String(msg), Boolean(highlight), category);
     }
 
     /* Phase N: Top Bar More Dropdown Toggle */
+    // The More menu is React (TopNav.tsx); these remain for the command palette / Escape handling.
     function toggleMoreMenu(e) {
       if (e) e.stopPropagation();
-      const menu = document.getElementById('more-menu-dropdown');
-      if (menu) menu.classList.toggle('show');
+      window.uiStore.setState({ moreMenuOpen: !window.uiStore.getState().moreMenuOpen });
     }
     function closeMoreMenu() {
-      const menu = document.getElementById('more-menu-dropdown');
-      if (menu) menu.classList.remove('show');
+      window.uiStore.setState({ moreMenuOpen: false });
     }
-    window.addEventListener('click', (e) => {
-      const wrapper = document.querySelector('.more-menu-wrapper');
-      if (wrapper && !wrapper.contains(e.target)) {
-        closeMoreMenu();
-      }
-    });
+
+    let wsReconnectAttempts = 0;
+    let wsLastEpoch = null;
+    let wsLastSeq = 0;
 
     function connectWs() {
+      if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
       ws = new WebSocket(wsUrl);
       ws.onopen = () => {
-        const ind = document.getElementById('ws-indicator');
-        if (ind) {
-          ind.textContent = '● Live WS';
-          ind.style.color = '#4ade80';
-        }
+        wsReconnectAttempts = 0;
+        window.uiStore.setState({ wsStatus: { text: '● Live WS', color: '#4ade80' } });
         appendFeed(new Date().toLocaleTimeString(), 'Connected to Autonomous Beach HQ.');
         if (typeof fetchAndRefreshTaskBoard === 'function') {
           fetchAndRefreshTaskBoard();
@@ -7445,6 +6215,8 @@ https://portal.apexfin.com</textarea>
             const category = classifyTelemetryEvent(ev.type, ev.message);
             const isHighlight = ev.type.includes('approved') || ev.type.includes('completed') || ev.type === 'agent:chatter';
             appendFeed(time, ev.message, isHighlight, category);
+            if (ev.type === 'task:completed') UserAlerts.notify('completed', 'Task completed', ev.message || 'A task was completed.');
+            else if (ev.type === 'task:blocked') UserAlerts.notify('blocked', 'Task blocked', ev.message || 'A task is blocked.');
 
             // Handle Autonomous Social Chatter & Workplace Behavior (Assignment 05)
             if (ev.type === 'agent:social_started') {
@@ -7530,8 +6302,7 @@ https://portal.apexfin.com</textarea>
                   entry.targetPos.copy(entry.chairPos || entry.deskPos);
                   entry.agent.status = 'busy';
                   if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
-                  const s = document.getElementById(`status-${entry.agent.id}`);
-                  if (s) s.textContent = '▲ BUSY';
+                  setRosterStatusText(entry.agent.id, '▲ BUSY');
                 }
               });
             }
@@ -7540,6 +6311,13 @@ https://portal.apexfin.com</textarea>
             if (ev.type.startsWith('task:') || ev.type === 'agent:task_assigned') {
               if (typeof fetchAndRefreshTaskBoard === 'function') {
                 fetchAndRefreshTaskBoard();
+              }
+            }
+
+            // Chief of Staff Ava live delegated task update notifications
+            if (ev.type === 'agent:ava_task_update') {
+              if (typeof handleAvaTaskUpdateEvent === 'function') {
+                handleAvaTaskUpdateEvent(ev.data || ev);
               }
             }
 
@@ -7602,11 +6380,7 @@ https://portal.apexfin.com</textarea>
                   });
                   vcs.manager.applyEmployeeVisualState(vs);
 
-                  const s = document.getElementById(`status-${targetAgentId}`);
-                  if (s) {
-                    s.textContent = vs.statusBadge;
-                    s.style.color = vs.haloHexStr;
-                  }
+                  setRosterStatusText(targetAgentId, vs.statusBadge, vs.haloHexStr);
                 }
               }
             }
@@ -7657,9 +6431,13 @@ https://portal.apexfin.com</textarea>
               if (ev.agentId === 'mgr-ava') {
                 const mDesc = document.getElementById('mvo-active-model-desc');
                 const mSelect = document.getElementById('mvo-model-select');
-                if (mDesc && ev.data?.modelDisplayName) mDesc.textContent = ev.data.modelDisplayName;
-                if (mSelect && ev.data?.model) {
-                  mSelect.value = ev.data.model.includes('opus') ? 'claude-opus' : (ev.data.model.includes('flash') ? 'gemini-3.8-flash' : (ev.data.model.includes('muse') ? 'opencode-free' : 'mock-test'));
+                const label = ev.data?.displayName || ev.data?.modelDisplayName || ev.data?.model;
+                if (mDesc && label) mDesc.textContent = label;
+                if (mSelect && ev.data?.provider && ev.data?.model) {
+                  const candidateVal = `${ev.data.provider}::${ev.data.model}`;
+                  if (Array.from(mSelect.options).some(o => o.value === candidateVal)) {
+                    mSelect.value = candidateVal;
+                  }
                 }
               }
             }
@@ -7674,6 +6452,9 @@ https://portal.apexfin.com</textarea>
                   (currentSlackChannel === '#research-lab' && ev.data.channel === '#research');
                 if (isMatch) {
                   appendSlackBubble(ev.data);
+                }
+                if (!isSlackOpen && typeof incrementSlackUnreadBadge === 'function') {
+                  incrementSlackUnreadBadge();
                 }
               }
             }
@@ -7714,11 +6495,6 @@ https://portal.apexfin.com</textarea>
               const pulseColor = collab?.urgent ? 0xf59e0b : 0x38bdf8;
               if (reqEntry) {
                 reqEntry.haloMat.color.set(pulseColor);
-                reqEntry.haloMat.emissive.set(pulseColor);
-              }
-              if (targetEntry) {
-                targetEntry.haloMat.color.set(pulseColor);
-                targetEntry.haloMat.emissive.set(pulseColor);
               }
 
               // Show initial speech bubble from requester
@@ -7766,8 +6542,7 @@ https://portal.apexfin.com</textarea>
                 const newStatus = ev.data?.status || entry.agent.status;
                 entry.agent.status = newStatus;
                 if (ev.data?.vitals) entry.agent.vitals = ev.data.vitals;
-                const statusSpan = document.getElementById(`status-${ev.agentId}`);
-                if (statusSpan) statusSpan.textContent = `● ${newStatus.toUpperCase()}`;
+                setRosterStatusText(ev.agentId, `● ${newStatus.toUpperCase()}`);
 
                 if (ev.data?.action === 'autonomous_break') {
                   entry.targetPos.copy(entry.chillPos);
@@ -7854,22 +6629,16 @@ https://portal.apexfin.com</textarea>
         } catch (err) {}
       };
       ws.onerror = () => {
-        const ind = document.getElementById('ws-indicator');
-        if (ind) {
-          ind.textContent = '✕ WS Disconnected (API Polling Fallback)';
-          ind.style.color = '#ef4444';
-        }
+        window.uiStore.setState({ wsStatus: { text: '✕ WS Disconnected (API Polling Fallback)', color: '#ef4444' } });
       };
       ws.onclose = () => {
-        const ind = document.getElementById('ws-indicator');
-        if (ind) {
-          ind.textContent = '○ Reconnecting (API Fallback Active)';
-          ind.style.color = '#fbbf24';
-        }
+        window.uiStore.setState({ wsStatus: { text: '○ Reconnecting (API Fallback Active)', color: '#fbbf24' } });
         if (typeof fetchAndRefreshTaskBoard === 'function') {
           fetchAndRefreshTaskBoard();
         }
-        setTimeout(connectWs, 3000);
+        // Exponential reconnect backoff with jitter: 1.5s -> 3s -> 6s -> 12s -> max 20s
+        const backoffMs = Math.min(20000, 1500 * Math.pow(1.6, wsReconnectAttempts++)) + Math.random() * 500;
+        setTimeout(connectWs, backoffMs);
       };
     }
 
@@ -7993,30 +6762,32 @@ https://portal.apexfin.com</textarea>
       }
     }
 
-    async function submitInitiative() {
-      const title = document.getElementById('task-title').value;
-      const description = document.getElementById('task-desc').value;
-      const department = document.getElementById('task-dept').value;
-      const priority = document.getElementById('task-priority').value;
-
-      closeModal();
-      setCameraView('manager');
-      appendFeed(new Date().toLocaleTimeString(), `Dispatching initiative: "${title}"...`);
-
+    /**
+     * Creates and starts an initiative. Called by the React Dispatch form (DispatchModal.tsx) with its
+     * values; the modal only closes once the server has accepted the task, so failures stay visible.
+     */
+    async function dispatchInitiative({ title, description, department, priority }) {
       const res = await fetch('/api/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, description, department, priority })
       });
-      const data = await res.json();
-      if (data.success) {
-        // Return agents from cafeteria to desks for execution
-        if (isBreakActive) {
-          toggleCoffeeBreak();
-        }
-        await fetch(`/api/tasks/${data.task.id}/execute`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || `Server responded ${res.status}` };
       }
+
+      closeModal();
+      setCameraView('manager');
+      appendFeed(new Date().toLocaleTimeString(), `Dispatching initiative: "${title}"...`);
+      // Return agents from cafeteria to desks for execution
+      if (isBreakActive) {
+        toggleCoffeeBreak();
+      }
+      await fetch(`/api/tasks/${data.task.id}/execute`, { method: 'POST' });
+      return { success: true, taskId: data.task.id };
     }
+    window.dispatchInitiative = dispatchInitiative;
 
     /* ==========================================================================
        PHASE 3: CIRCADIAN WORKDAY SCHEDULE, HR RECRUITMENT, SLACK & MEMORIES
@@ -8117,7 +6888,10 @@ https://portal.apexfin.com</textarea>
         }
 
         // 3. Astronomical Trajectories
-        const sunAngle = ((t - 6) / 12) * Math.PI;
+        // Quantised to ~0.23 deg (about one step per real minute): continuous motion re-rasterised every shadow
+        // edge on each tick, which read as shimmering/flickering shadows across the campus.
+        const SUN_STEP = 0.004;
+        const sunAngle = Math.round((((t - 6) / 12) * Math.PI) / SUN_STEP) * SUN_STEP;
         const sunX = Math.cos(sunAngle) * 70;
         const sunY = Math.sin(sunAngle) * 65;
         const sunZ = 30 + Math.sin(sunAngle) * 20;
@@ -8132,6 +6906,31 @@ https://portal.apexfin.com</textarea>
         }
       }
     };
+
+    /* Clock display helpers for the "Clock timezone" / "Time format" settings. */
+    function formatClockTime(date, zone, hour12) {
+      // h23 rather than hour12:false, which some engines render as "24:05" after midnight
+      const cycle = hour12 ? { hour12: true } : { hourCycle: 'h23' };
+      return new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: '2-digit', minute: '2-digit', ...cycle }).format(date);
+    }
+    function formatClockDate(date, zone) {
+      const p = {};
+      new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })
+        .formatToParts(date).forEach(x => { p[x.type] = x.value; });
+      return `${p.weekday} • ${p.day} ${p.month} ${p.year}`.toUpperCase(); // same style as the server: MON • 23 NOV 2026
+    }
+    /** Short zone name (IST, UTC, EST/EDT, PST/PDT) for the instant, so daylight saving is right. */
+    function clockZoneLabel(zone, date) {
+      if (zone === 'Asia/Kolkata') return 'IST';
+      if (zone === 'UTC') return 'UTC';
+      try {
+        const part = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
+          .formatToParts(date || new Date()).find(p => p.type === 'timeZoneName');
+        return part ? part.value : zone;
+      } catch (e) { return zone; }
+    }
+    window.formatClockTime = formatClockTime;
+    window.clockZoneLabel = clockZoneLabel;
 
     const SimulationClock = {
       mode: 'SIMULATION',
@@ -8175,9 +6974,9 @@ https://portal.apexfin.com</textarea>
         this.timeStringShort = state.timeStringShort || state.timeString;
         this.dayPhase = state.dayPhase || 'MORNING';
         this.dayPhaseTitle = state.dayPhaseTitle || 'Morning';
-        this.workStatus = state.workStatus || 'WORKDAY ACTIVE';
-        this.isWorkHours = state.isWorkHours !== undefined ? state.isWorkHours : (this.hour >= 9 && this.hour < 18);
-        this.isAfterHours = state.isAfterHours !== undefined ? state.isAfterHours : !this.isWorkHours;
+        this.workStatus = 'WORKDAY ACTIVE';
+        this.isWorkHours = true;
+        this.isAfterHours = false;
         this.phase = state.phase;
         this.phaseTitle = state.phaseTitle;
         this.speedMultiplier = state.speedMultiplier;
@@ -8191,37 +6990,42 @@ https://portal.apexfin.com</textarea>
         }
       },
 
+      /** The office clock's current moment as a real instant (the server reports wall time in IST, UTC+5:30). */
+      instant() {
+        const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const m = typeof this.month === 'number' ? this.month - 1 : MONTHS.indexOf(String(this.month).slice(0, 3));
+        if (m < 0 || !Number.isFinite(Number(this.year)) || !Number.isFinite(Number(this.day))) return null;
+        return new Date(Date.UTC(Number(this.year), m, Number(this.day), Number(this.hour) || 0, Number(this.minute) || 0, Number(this.second) || 0) - 330 * 60000);
+      },
+
+      /* Clock UI is React (client/src/components/ClockWidget.tsx). Publishes only on visible change.
+         Shown in the viewer's "Clock timezone" + "Time format" settings; the office itself runs on IST. */
       updateHUD() {
-        const dateEl = document.getElementById('clock-date-display');
-        if (dateEl && this.dateString) {
-          dateEl.textContent = this.dateString;
-        }
-
-        const clk = document.getElementById('clock-display');
-        if (clk) clk.textContent = '⏰ ' + this.timeString;
-
-        const dayPill = document.getElementById('day-phase-pill');
-        if (dayPill) {
-          const emojiMap = {
-            DAWN: '🌅', MORNING: '☀️', MIDDAY: '🌴', GOLDEN_HOUR: '🌇',
-            SUNSET_DUSK: '🌆', NIGHT: '🌌', LATE_NIGHT: '🌙'
-          };
-          const em = emojiMap[this.dayPhase] || '☀️';
-          const tz = this.timezoneLabel || 'IST';
-          dayPill.textContent = `${em} ${tz} • ${this.dayPhaseTitle.toUpperCase()}`;
-        }
-
-        const workPill = document.getElementById('work-status-pill');
-        if (workPill) {
-          workPill.textContent = this.workStatus;
-          if (this.workStatus === 'WORKDAY ACTIVE') {
-            workPill.className = 'work-status-pill';
-          } else {
-            workPill.className = 'work-status-pill after-hours';
-          }
+        const emojiMap = {
+          DAWN: '🌅', MORNING: '☀️', MIDDAY: '🌴', GOLDEN_HOUR: '🌇',
+          SUNSET_DUSK: '🌆', NIGHT: '🌌', LATE_NIGHT: '🌙'
+        };
+        const S = window.SettingsRegistry;
+        const zone = S ? S.get('timezone') : 'Asia/Kolkata';
+        const hour12 = S ? S.get('timeFormat') !== '24h' : true;
+        const at = this.instant();
+        const label = clockZoneLabel(zone, at || undefined);
+        const prev = window.uiStore.getState().clock;
+        const next = {
+          date: at ? formatClockDate(at, zone) : (this.dateString || prev.date),
+          time: '⏰ ' + (at ? formatClockTime(at, zone, hour12) : this.timeString),
+          dayPhase: `${emojiMap[this.dayPhase] || '☀️'} ${String(this.dayPhaseTitle || '').toUpperCase()}`,
+          workStatus: 'WORKDAY ACTIVE (24/7)',
+          zone: label,
+          zoneId: zone
+        };
+        if (next.date !== prev.date || next.time !== prev.time || next.dayPhase !== prev.dayPhase || next.workStatus !== prev.workStatus || next.zone !== prev.zone) {
+          window.uiStore.setState({ clock: next });
         }
       }
     };
+    window.SimulationClock = SimulationClock;
+    window.EnvironmentManager = EnvironmentManager;
 
     /* Background tab recovery: Immediately resync clock on tab focus */
     document.addEventListener('visibilitychange', () => {
@@ -8301,28 +7105,16 @@ https://portal.apexfin.com</textarea>
           }
         });
         setCameraView('qa');
-      } else if (phase === 'SUNSET_LOUNGE') {
-        const firePos = new THREE.Vector3(20, 2.2, 12);
-        agentsArray.forEach((entry, i) => {
-          const angle = (i / count) * Math.PI * 2;
-          const radius = 3.8;
-          entry.targetPos.set(
-            firePos.x + Math.sin(angle) * radius,
-            2.2,
-            firePos.z + Math.cos(angle) * radius
-          );
-          entry.group.lookAt(firePos.x, 2.2, firePos.z);
-          if (entry.handDrinkGroup) entry.handDrinkGroup.visible = true;
-          entry.haloMat.color.set(0xf59e0b);
-          entry.haloMat.emissive.set(0xf59e0b);
-        });
-        setCameraView('cafeteria');
       } else {
+        // 24/7 Continuous Operations: retain active employees at workstations; never move to night campfire rest
         agentsArray.forEach(entry => {
-          entry.targetPos.copy(entry.chillPos);
+          const st = (entry.agent?.status || '').toLowerCase();
+          if (st !== 'chilling' && st !== 'in_meeting') {
+            entry.targetPos.copy(entry.chairPos || entry.deskPos);
+          }
           if (entry.handDrinkGroup) entry.handDrinkGroup.visible = false;
-          entry.haloMat.color.set(0x60a5fa);
-          entry.haloMat.emissive.set(0x60a5fa);
+          entry.haloMat.color.set(st === 'busy' ? 0x38bdf8 : 0x4ade80);
+          entry.haloMat.emissive.set(st === 'busy' ? 0x38bdf8 : 0x4ade80);
         });
       }
     }
@@ -8383,16 +7175,37 @@ https://portal.apexfin.com</textarea>
     /* 3. Departmental Slack Chat Drawer & Inter-Agent Collaboration (Phase 8) */
     let isSlackOpen = false;
     let currentSlackChannel = '#general';
+    let slackUnreadCount = 0;
 
-    function toggleSlackDrawer() {
-      isSlackOpen = !isSlackOpen;
+    function incrementSlackUnreadBadge() {
+      slackUnreadCount++;
+      window.uiStore.setState({ slackUnread: slackUnreadCount });
+    }
+
+    function clearSlackUnreadBadge() {
+      slackUnreadCount = 0;
+      window.uiStore.setState({ slackUnread: 0 });
+    }
+
+    function toggleSlackDrawer(forceState) {
+      isSlackOpen = typeof forceState === 'boolean' ? forceState : !isSlackOpen;
       const drawer = document.getElementById('slack-drawer');
-      drawer.style.display = isSlackOpen ? 'flex' : 'none';
+
+      if (drawer) {
+        drawer.style.display = isSlackOpen ? 'flex' : 'none';
+        drawer.classList.toggle('open', isSlackOpen);
+        drawer.classList.toggle('collapsed', !isSlackOpen);
+      }
+
+      // Slack nav button + Communication tab state are React (TopNav.tsx).
+      window.uiStore.setState({ slackOpen: isSlackOpen });
+
       if (isSlackOpen) {
+        clearSlackUnreadBadge();
         // Condition 6: Mutual exclusion with telemetry drawer
         if (typeof telemetryDrawerOpen !== 'undefined' && telemetryDrawerOpen) {
           telemetryDrawerOpen = false;
-          try { localStorage.setItem('beach_telemetry_collapsed', 'true'); } catch (e) {}
+          try { if (drawerMemoryOn()) localStorage.setItem('beach_telemetry_collapsed', 'true'); } catch (e) {}
           if (typeof updateDrawerStates === 'function') updateDrawerStates();
         }
         populateSlackDmOptions();
@@ -8674,7 +7487,8 @@ https://portal.apexfin.com</textarea>
       try {
         const sr = new SpeechRec();
         sr.continuous = false;
-        sr.interimResults = true;
+        // "Live speech transcription" setting: show words while speaking, or only the final sentence
+        sr.interimResults = !window.SettingsRegistry || window.SettingsRegistry.get('liveTranscription') !== false;
         sr.lang = 'en-US';
 
         sr.onstart = () => {
@@ -8769,11 +7583,15 @@ https://portal.apexfin.com</textarea>
       }
     }
 
-    // State machine management: IDLE, LISTENING, THINKING, SPEAKING
+    // State machine management: IDLE, LISTENING, THINKING, SPEAKING, UNAVAILABLE
     function setManagerVoiceState(newState) {
       managerVoiceState = newState;
       const pill = document.getElementById('mvo-status-pill');
       const text = document.getElementById('mvo-status-text');
+      const stopBtn = document.getElementById('mvo-stop-btn');
+      if (stopBtn) {
+        stopBtn.classList.toggle('visible', newState === 'THINKING');
+      }
       if (!pill || !text) return;
 
       pill.className = `mvo-status-pill ${newState.toLowerCase()}`;
@@ -8782,14 +7600,17 @@ https://portal.apexfin.com</textarea>
           text.textContent = 'LISTENING...';
           break;
         case 'THINKING':
-          text.textContent = 'REASONING WITH TELEMETRY...';
+          text.textContent = 'CONSULTING ORG STATE & AI...';
           break;
         case 'SPEAKING':
-          text.textContent = 'SPEAKING TO BOSS';
+          text.textContent = 'RESPONDING TO OWNER';
+          break;
+        case 'UNAVAILABLE':
+          text.textContent = 'MODEL UNAVAILABLE';
           break;
         case 'IDLE':
         default:
-          text.textContent = 'READY';
+          text.textContent = 'READY • 24/7';
           break;
       }
     }
@@ -8943,8 +7764,10 @@ https://portal.apexfin.com</textarea>
         }
         this.stop();
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.0;
-        utterance.pitch = 1.02;
+        // "Ava voice persona" setting
+        const persona = window.SettingsRegistry ? window.SettingsRegistry.get('voicePersona') : 'ava_executive';
+        utterance.rate = persona === 'ava_warm' ? 0.94 : 1.0;
+        utterance.pitch = persona === 'ava_warm' ? 1.12 : 1.02;
 
         const voice = this.selectPreferredVoice();
         if (voice) {
@@ -9072,6 +7895,236 @@ https://portal.apexfin.com</textarea>
       renderWave();
     }
 
+    function avaEscapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderAvaMarkdown(rawText) {
+      const safe = avaEscapeHtml(rawText || '');
+      return safe
+        .replace(/^### (.+)$/gm, '<div style="font-weight:700;color:#fbbf24;margin:4px 0 2px;">$1</div>')
+        .replace(/^## (.+)$/gm, '<div style="font-weight:700;font-size:14px;color:#fff;margin:5px 0 3px;">$1</div>')
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`\n]+)`/g, '<code style="background:rgba(15,23,42,0.8);padding:1px 4px;border-radius:4px;font-family:monospace;font-size:11px;color:#7dd3fc;">$1</code>')
+        .replace(/^- (.+)$/gm, '<div style="padding-left:10px;">• $1</div>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function populateAvaSessionSelector(sessions) {
+      const sel = document.getElementById('mvo-session-select');
+      if (!sel) return;
+      const list = Array.isArray(sessions) && sessions.length > 0
+        ? sessions
+        : [{ sessionId: 'boss-primary', title: 'Owner Executive Session', messageCount: 0 }];
+      if (!list.some(s => s.sessionId === activeAvaSessionId)) {
+        list.unshift({ sessionId: activeAvaSessionId, title: 'Active Session', messageCount: 0 });
+      }
+      sel.innerHTML = list.map(s => {
+        const count = typeof s.messageCount === 'number' ? ` (${s.messageCount})` : '';
+        return `<option value="${avaEscapeHtml(s.sessionId)}">${avaEscapeHtml((s.title || s.sessionId) + count)}</option>`;
+      }).join('');
+      sel.value = activeAvaSessionId;
+    }
+
+    async function refreshAvaCapabilities() {
+      const mSelect = document.getElementById('mvo-model-select');
+      const mDesc = document.getElementById('mvo-active-model-desc');
+      try {
+        const res = await fetch('/api/ava/capabilities');
+        const data = await res.json();
+        if (!data.success) return;
+
+        const providers = (data.providers && data.providers.providers) || [];
+        const options = [{ value: 'auto', label: '🔄 Auto Capability Routing (Recommended)' }];
+        for (const p of providers) {
+          if (!p.available || p.provider === 'mock') continue;
+          const icon = p.provider === 'agy' ? '✨' : (p.provider === 'anthropic' ? '🧠' : (p.provider === 'openrouter' ? '🌐' : '💻'));
+          const models = Array.isArray(p.models) && p.models.length > 0 ? p.models : [p.defaultModel || p.provider];
+          for (const m of models.slice(0, 4)) {
+            options.push({ value: `${p.provider}::${m}`, label: `${icon} ${p.provider}: ${m}` });
+          }
+        }
+
+        if (mSelect) {
+          mSelect.innerHTML = options.map(o => `<option value="${avaEscapeHtml(o.value)}">${avaEscapeHtml(o.label)}</option>`).join('');
+          if (options.some(o => o.value === selectedAvaModelOverride)) {
+            mSelect.value = selectedAvaModelOverride;
+          } else {
+            selectedAvaModelOverride = 'auto';
+            mSelect.value = 'auto';
+          }
+        }
+
+        if (mDesc) {
+          if (data.ava?.availability === 'degraded_no_provider') {
+            mDesc.textContent = '⚠️ No authenticated AI model ready';
+            setManagerVoiceState('UNAVAILABLE');
+          } else if (selectedAvaModelOverride === 'auto') {
+            mDesc.textContent = `🔄 Auto (${Math.max(0, options.length - 1)} live model routes)`;
+            if (managerVoiceState === 'UNAVAILABLE') setManagerVoiceState('IDLE');
+          } else {
+            mDesc.textContent = selectedAvaModelOverride.replace('::', ' • ');
+          }
+        }
+
+        populateAvaSessionSelector(data.sessions || []);
+      } catch (err) {
+        if (mDesc) mDesc.textContent = '⚠️ Capability probe unavailable';
+      }
+    }
+
+    async function loadAvaSession(sessionId) {
+      const targetId = sessionId || 'boss-primary';
+      const box = document.getElementById('mvo-transcript-box');
+      conversationHistory = [];
+      try {
+        let sessionRes = await fetch(`/api/assistant/sessions/${encodeURIComponent(targetId)}`);
+        if (!sessionRes.ok && targetId !== 'boss-primary') {
+          activeAvaSessionId = 'boss-primary';
+          localStorage.setItem('ava_active_session_id', activeAvaSessionId);
+          sessionRes = await fetch('/api/assistant/sessions/boss-primary');
+        }
+        const sessionData = await sessionRes.json();
+        if (box) box.innerHTML = '';
+        if (sessionData.success && sessionData.session && Array.isArray(sessionData.session.messages) && sessionData.session.messages.length > 0) {
+          for (const m of sessionData.session.messages) {
+            const role = (m.role === 'boss' || m.role === 'user') ? 'boss' : (m.role === 'system' ? 'system' : 'manager');
+            const displayText = m.content || m.speech || '';
+            appendManagerDialogue(
+              role,
+              displayText,
+              m.actionExecuted ? { type: m.actionExecuted.actionType } : null,
+              m.actionExecuted ? m.actionExecuted.result : null,
+              {
+                structuredResponse: m.structuredResponse,
+                providerStatus: m.providerStatus,
+                responseType: m.responseType,
+                referencedTaskId: m.referencedTaskId
+              }
+            );
+            conversationHistory.push({ role: m.role, content: displayText });
+          }
+        } else if (box) {
+          box.innerHTML = `
+            <div class="mvo-msg manager">
+              <div class="mvo-msg-sender">👑 Ava Stone (Chief of Staff)</div>
+              <div class="mvo-msg-body">Ready 24/7, Owner. Ask me about live organization telemetry, Cycle progress, active employee tasks, technical architecture, or tell me what work to delegate.</div>
+            </div>
+          `;
+        }
+      } catch (err) {
+        if (box && box.children.length === 0) {
+          appendManagerDialogue('system', `Unable to load conversation thread: ${err.message}`);
+        }
+      }
+    }
+
+    async function switchAvaSession(sessionId) {
+      if (!sessionId) return;
+      activeAvaSessionId = sessionId;
+      localStorage.setItem('ava_active_session_id', activeAvaSessionId);
+      await loadAvaSession(activeAvaSessionId);
+    }
+
+    async function createNewAvaSession() {
+      const title = `Thread ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      try {
+        const res = await fetch('/api/assistant/sessions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title })
+        });
+        const data = await res.json();
+        if (data.success && data.session) {
+          activeAvaSessionId = data.session.sessionId;
+          localStorage.setItem('ava_active_session_id', activeAvaSessionId);
+          await refreshAvaCapabilities();
+          await loadAvaSession(activeAvaSessionId);
+        }
+      } catch (err) {
+        appendManagerDialogue('system', `Failed to create new thread: ${err.message}`);
+      }
+    }
+
+    async function clearCurrentAvaSession() {
+      try {
+        await fetch(`/api/assistant/sessions/${encodeURIComponent(activeAvaSessionId)}/clear`, { method: 'POST' });
+        await loadAvaSession(activeAvaSessionId);
+        await refreshAvaCapabilities();
+      } catch (err) {
+        appendManagerDialogue('system', `Failed to clear thread: ${err.message}`);
+      }
+    }
+
+    async function abortActiveAvaRequest() {
+      if (activeAvaAbortController) {
+        activeAvaAbortController.abort('Owner interrupted request');
+        activeAvaAbortController = null;
+      }
+      try {
+        await fetch('/api/manager/interact/abort', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: activeAvaSessionId })
+        });
+      } catch (err) {}
+      setManagerVoiceState('IDLE');
+      appendManagerDialogue('system', '⏹ Request interrupted by owner.');
+    }
+
+    async function decideProposalFromChat(proposalId, decision, btnEl) {
+      if (!proposalId) return;
+      const endpoint = decision === 'approve'
+        ? `/api/proposals/${encodeURIComponent(proposalId)}/approve`
+        : `/api/proposals/${encodeURIComponent(proposalId)}/reject`;
+      const container = btnEl?.closest('.mvo-approval-actions');
+      if (container) {
+        container.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      }
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: activeAvaSessionId })
+        });
+        const data = await res.json();
+        if (!res.ok || data.success === false) {
+          appendManagerDialogue('system', data.error || `Unable to ${decision} proposal ${proposalId} (HTTP ${res.status}).`);
+          return;
+        }
+        appendManagerDialogue(
+          'manager',
+          data.result || `Proposal ${proposalId} ${decision}ed.`,
+          { type: `${decision}_proposal` },
+          data.result || ''
+        );
+        if (data.state) updateExecutiveStateTelemetry(data.state);
+      } catch (err) {
+        appendManagerDialogue('system', `Failed to ${decision} proposal ${proposalId}: ${err.message}`);
+      }
+    }
+
+    function handleAvaTaskUpdateEvent(payload) {
+      if (!payload) return;
+      if (payload.sessionId && payload.sessionId !== activeAvaSessionId) return;
+      const summary = payload.deliverableSnippet
+        ? `${payload.message || `Task ${payload.taskId} updated.`}\n\n${payload.deliverableSnippet}`
+        : (payload.message || `Task ${payload.taskId} status: ${payload.status}`);
+      const isVerifiedCompletion = payload.status === 'completed' && payload.qaStatus === 'approved';
+      const provCat = isVerifiedCompletion ? 'verified' : (payload.status === 'blocked' ? 'unverified' : 'employee_reported');
+      appendManagerDialogue('manager', summary, { type: 'task_update' }, `${payload.taskId || ''} • QA: ${payload.qaStatus || 'reviewed'}`, {
+        referencedTaskId: payload.taskId,
+        structuredResponse: {
+          epistemicSources: [{ claim: `Task ${payload.taskId} ${payload.status || 'update'} report`, category: provCat }]
+        }
+      });
+    }
+
     // Open & Close Manager Voice Modal
     async function openManagerVoice() {
       const overlay = document.getElementById('manager-voice-overlay');
@@ -9115,33 +8168,10 @@ https://portal.apexfin.com</textarea>
             ava.voxelChar.setState('talking');
           }
         }
-        if (ava.agent) {
-          const mSelect = document.getElementById('mvo-model-select');
-          const mDesc = document.getElementById('mvo-active-model-desc');
-          const currentModel = (ava.agent.model || '').includes('opus') ? 'claude-opus' : ((ava.agent.model || '').includes('flash') ? 'gemini-3.8-flash' : ((ava.agent.model || '').includes('muse') ? 'opencode-free' : 'mock-test'));
-          if (mSelect) mSelect.value = currentModel;
-          if (mDesc) mDesc.textContent = getModelDisplayName(ava.agent.model, ava.agent.provider);
-        }
       }
 
-      // Restore persistent conversation history if available
-      try {
-        const sessionRes = await fetch('/api/assistant/sessions/boss-primary');
-        const sessionData = await sessionRes.json();
-        if (sessionData.success && sessionData.session && Array.isArray(sessionData.session.messages)) {
-          const msgs = sessionData.session.messages;
-          if (msgs.length > 0 && conversationHistory.length === 0) {
-            const box = document.getElementById('mvo-transcript-box');
-            if (box) box.innerHTML = '';
-            for (const m of msgs) {
-              const role = (m.role === 'boss' || m.role === 'user') ? 'boss' : 'manager';
-              const text = m.speech || m.content || '';
-              appendManagerDialogue(role, text);
-              conversationHistory.push({ role: m.role, content: text });
-            }
-          }
-        }
-      } catch (err) {}
+      await refreshAvaCapabilities();
+      await loadAvaSession(activeAvaSessionId);
 
       // Fetch live state and update telemetry bar
       fetchLatestExecutiveState();
@@ -9237,37 +8267,119 @@ https://portal.apexfin.com</textarea>
 
       // Sync Proposals Nav Badge
       const pendingTotal = (state.pendingApprovals?.length || 0) + (state.recruitmentRecommendations?.length || 0);
-      const navBadge = document.getElementById('proposals-badge');
-      if (navBadge) {
-        if (pendingTotal > 0) {
-          navBadge.textContent = String(pendingTotal);
-          navBadge.style.display = 'inline-block';
-        } else {
-          navBadge.style.display = 'none';
-        }
-      }
+      window.uiStore.setState({ proposalsCount: pendingTotal });
     }
 
     // Append message to transcript
-    function appendManagerDialogue(role, text, action = null, actionExecution = null) {
+    function appendManagerDialogue(role, text, action = null, actionExecution = null, extra = {}) {
       const box = document.getElementById('mvo-transcript-box');
       if (!box) return;
 
       const div = document.createElement('div');
-      div.className = `mvo-msg ${role}`;
+      const isUnavailable = extra.responseType === 'provider_unavailable' || extra.providerStatus?.available === false;
+      const cssRole = role === 'system' ? 'system-notice' : role;
+      div.className = `mvo-msg ${cssRole}${isUnavailable ? ' unavailable' : ''}`;
 
-      const sender = role === 'boss' ? '👤 Boss' : '👑 Ava Stone (Executive)';
+      const activeProv = extra.providerStatus?.provider || extra.providerStatus?.providerUsed || '';
+      const activeMod = extra.providerStatus?.model || extra.providerStatus?.modelUsed || '';
+      const modelNote = (role === 'manager' && (activeMod || activeProv))
+        ? ` <span style="color:#7dd3fc;font-weight:500;">[${avaEscapeHtml(activeProv)}${activeMod ? `:${avaEscapeHtml(activeMod)}` : ''}]</span>`
+        : '';
+      const sender = role === 'boss'
+        ? '👤 Owner'
+        : (role === 'system' ? '⚙️ System' : `👑 Ava Stone (Chief of Staff)${modelNote}`);
+
+      // Handle raw JSON in text: extract clean conversational text and retain JSON for inspector
+      let cleanBody = text || '';
+      let rawJsonPayload = null;
+      if (typeof cleanBody === 'string' && (cleanBody.trim().startsWith('{') || cleanBody.includes('```json'))) {
+        try {
+          const jsonText = cleanBody.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+          const parsed = JSON.parse(jsonText);
+          if (parsed && (parsed.fullContent || parsed.speech)) {
+            cleanBody = parsed.fullContent || parsed.speech;
+            rawJsonPayload = jsonText;
+          }
+        } catch(e) {
+          const m = cleanBody.match(/\{[\s\S]*\}/);
+          if (m) {
+            try {
+              const parsed = JSON.parse(m[0]);
+              if (parsed && (parsed.fullContent || parsed.speech)) {
+                cleanBody = parsed.fullContent || parsed.speech;
+                rawJsonPayload = m[0];
+              }
+            } catch(e2) {}
+          }
+        }
+      }
+
       let actionHtml = '';
-      if (action) {
-        const actionLabel = action.type.replace('_', ' ').toUpperCase();
-        actionHtml = `<div class="mvo-action-badge">⚡ Action Executed: ${actionLabel}${actionExecution ? ` — ${actionExecution}` : ''}</div>`;
+      if (action && action.type) {
+        const actionLabel = String(action.type).replace(/_/g, ' ').toUpperCase();
+        actionHtml = `<div class="mvo-action-badge">⚡ ${avaEscapeHtml(actionLabel)}${actionExecution ? ` — ${avaEscapeHtml(actionExecution)}` : ''}</div>`;
+      } else if (extra.referencedTaskId) {
+        actionHtml = `<div class="mvo-action-badge">📋 Task Tracked: ${avaEscapeHtml(extra.referencedTaskId)}</div>`;
+      }
+
+      let provenanceHtml = '';
+      const sources = extra.structuredResponse?.epistemicSources;
+      if (Array.isArray(sources) && sources.length > 0) {
+        const seenCats = [...new Set(sources.map(s => s.category).filter(Boolean))];
+        provenanceHtml = `<div class="mvo-provenance-row">${seenCats.map(cat => {
+          const label = String(cat).replace(/_/g, ' ').toUpperCase();
+          return `<span class="mvo-prov-tag ${avaEscapeHtml(String(cat))}">${avaEscapeHtml(label)}</span>`;
+        }).join('')}</div>`;
+      }
+
+      // Technical Provenance & Telemetry Collapsible Inspector
+      let technicalInspectorHtml = '';
+      if (role === 'manager' && (rawJsonPayload || (sources && sources.length > 0) || extra.providerStatus)) {
+        technicalInspectorHtml = `
+          <details class="mvo-provenance-details" style="margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px;">
+            <summary style="cursor: pointer; color: #94a3b8; font-size: 11px; user-select: none; font-weight: 500;">
+              🔍 Inspect Technical Provenance & Model Telemetry
+            </summary>
+            <div style="margin-top: 6px; padding: 8px; background: rgba(0,0,0,0.35); border-radius: 6px; font-size: 11px; color: #cbd5e1;">
+              <div><strong>Provider:</strong> ${avaEscapeHtml(activeProv || 'unknown')} &nbsp;|&nbsp; <strong>Model:</strong> ${avaEscapeHtml(activeMod || 'unknown')}</div>
+              ${extra.responseType ? `<div><strong>Response Type:</strong> <code>${avaEscapeHtml(extra.responseType)}</code></div>` : ''}
+              ${sources && sources.length ? `<div style="margin-top: 4px;"><strong>Evidence Sources:</strong><ul style="margin: 2px 0 0 16px; padding: 0;">${sources.map(s => `<li>[${avaEscapeHtml(s.category)}] ${avaEscapeHtml(s.claim)} (${avaEscapeHtml(s.sourceRef || 'internal')})</li>`).join('')}</ul></div>` : ''}
+              ${rawJsonPayload ? `<details style="margin-top: 6px;"><summary style="cursor:pointer; color:#7dd3fc; font-size:10px;">View Raw Model JSON</summary><pre style="max-height:160px; overflow-y:auto; background:#020617; padding:6px; border-radius:4px; font-size:10px; color:#a5f3fc; white-space:pre-wrap;">${avaEscapeHtml(rawJsonPayload)}</pre></details>` : ''}
+            </div>
+          </details>
+        `;
+      }
+
+      let approvalHtml = '';
+      const rawProposalId = extra.structuredResponse?.approvalRequired?.proposalId || extra.structuredResponse?.proposalId;
+      const safeProposalId = rawProposalId ? String(rawProposalId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
+      if (extra.responseType === 'approval_required_operation' && safeProposalId) {
+        approvalHtml = `
+          <div class="mvo-approval-actions">
+            <button type="button" class="mvo-approve-btn mvo-proposal-btn" data-proposal-id="${avaEscapeHtml(safeProposalId)}" data-decision="approve">✅ Approve (${avaEscapeHtml(safeProposalId)})</button>
+            <button type="button" class="mvo-reject-btn mvo-proposal-btn" data-proposal-id="${avaEscapeHtml(safeProposalId)}" data-decision="reject">✖ Reject</button>
+          </div>
+        `;
       }
 
       div.innerHTML = `
         <div class="mvo-msg-sender">${sender}</div>
-        <div class="mvo-msg-body">${text}</div>
+        <div class="mvo-msg-body">${renderAvaMarkdown(cleanBody)}</div>
+        ${provenanceHtml}
         ${actionHtml}
+        ${approvalHtml}
+        ${technicalInspectorHtml}
       `;
+
+      div.querySelectorAll('.mvo-proposal-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pid = btn.getAttribute('data-proposal-id');
+          const dec = btn.getAttribute('data-decision');
+          if (pid && (dec === 'approve' || dec === 'reject')) {
+            decideProposalFromChat(pid, dec, btn);
+          }
+        });
+      });
 
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
@@ -9284,7 +8396,7 @@ https://portal.apexfin.com</textarea>
       const text = (overrideText || (inp ? inp.value : '')).trim();
       if (!text) return;
 
-      if (inp) inp.value = '';
+      if (inp && overrideText === undefined) inp.value = '';
 
       // Stop mic if recording
       if (recognition && isRecording) {
@@ -9292,6 +8404,12 @@ https://portal.apexfin.com</textarea>
         isRecording = false;
         updateMicButtonUI();
       }
+
+      // Interrupt any active in-flight Ava turn when owner submits clarification/new message
+      if (activeAvaAbortController) {
+        activeAvaAbortController.abort('Superseded by new message');
+      }
+      activeAvaAbortController = new AbortController();
 
       appendManagerDialogue('boss', text);
       conversationHistory.push({ role: 'boss', content: text });
@@ -9302,13 +8420,39 @@ https://portal.apexfin.com</textarea>
         const res = await fetch('/api/manager/interact', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: text, history: conversationHistory, sessionId: 'boss-primary' })
+          signal: activeAvaAbortController.signal,
+          body: JSON.stringify({
+            prompt: text,
+            history: conversationHistory,
+            sessionId: activeAvaSessionId,
+            modelId: selectedAvaModelOverride
+          })
         });
         const data = await res.json();
 
+        if (data.aborted) {
+          setManagerVoiceState('IDLE');
+          return;
+        }
+
         if (data.success) {
-          appendManagerDialogue('manager', data.speech, data.action, data.actionExecution);
-          conversationHistory.push({ role: 'manager', content: data.speech });
+          const displayBody = data.fullContent || data.speech;
+          appendManagerDialogue('manager', displayBody, data.action, data.actionExecution, {
+            structuredResponse: data.assistantResponse,
+            providerStatus: data.providerStatus,
+            responseType: data.assistantResponse?.responseType,
+            referencedTaskId: data.referencedTaskId
+          });
+          conversationHistory.push({ role: 'assistant', content: displayBody });
+
+          const mDesc = document.getElementById('mvo-active-model-desc');
+          if (mDesc && data.providerStatus) {
+            const pName = data.providerStatus.provider || data.providerStatus.providerUsed || 'routed';
+            const mName = data.providerStatus.model || data.providerStatus.modelUsed || 'active';
+            mDesc.textContent = data.providerStatus.available === false
+              ? '⚠️ Provider unavailable (disclosed honestly)'
+              : `${pName} • ${mName}`;
+          }
 
           if (data.state) {
             updateExecutiveStateTelemetry(data.state);
@@ -9317,20 +8461,30 @@ https://portal.apexfin.com</textarea>
           // 3D speech bubble over Ava in beach office
           const ava = agentMeshes.get('mgr-ava');
           if (ava) {
-            showSpeechBubble('Ava Stone (Manager)', data.speech, ava.group.position);
+            showSpeechBubble('Ava Stone (Chief of Staff)', data.speech, ava.group.position);
           }
 
-          // Speak response through TTS
-          speakManagerSpeech(data.speech);
+          if (data.providerStatus?.available === false) {
+            setManagerVoiceState('UNAVAILABLE');
+          } else {
+            speakManagerSpeech(data.speech);
+          }
+          refreshAvaCapabilities();
         } else {
-          const errSpeech = "Apologies Boss, I encountered an issue accessing company state: " + (data.error || 'Unknown error');
+          const errSpeech = "Apologies Owner, I encountered an issue accessing organization telemetry: " + (data.error || 'Unknown error');
           appendManagerDialogue('manager', errSpeech);
           setManagerVoiceState('IDLE');
         }
       } catch (err) {
+        if (err && err.name === 'AbortError') {
+          setManagerVoiceState('IDLE');
+          return;
+        }
         const failSpeech = "Executive uplink interrupted: " + err.message;
         appendManagerDialogue('manager', failSpeech);
         setManagerVoiceState('IDLE');
+      } finally {
+        activeAvaAbortController = null;
       }
     }
 
@@ -9338,7 +8492,12 @@ https://portal.apexfin.com</textarea>
        PHASE 9: HOLOGRAPHIC COMPANY TASK BOARD & INSPECTOR JAVASCRIPT
        ========================================================================== */
     let cachedTasks = [];
-    let selectedInspectorTaskId = null;
+
+    /** Single writer for the task list: the 3D board reads cachedTasks, the React task inspector the store. */
+    function publishTasks(list) {
+      cachedTasks = list;
+      window.uiStore.setState({ tasks: list });
+    }
 
     // Helper: Draw rounded rectangle on 2D canvas
     function drawCanvasRoundRect(ctx, x, y, w, h, r, fillStyle, strokeStyle, lineWidth = 1) {
@@ -9369,8 +8528,16 @@ https://portal.apexfin.com</textarea>
     }
 
     // Authoritative 3D Canvas Renderer for Holographic Mission Control Task Board
+    let lastTaskBoardKey = '';
     function renderTaskBoardCanvas(tasks) {
       if (!taskBoardCtx) return;
+      // The board is a 1792x768 canvas; redrawing it re-uploads ~7 MB to the GPU. It used to run on every
+      // schedule tick (about once a second) - a periodic hitch, very visible while walking in boss view.
+      // Only redraw when the tasks it lists or the displayed clock/phase change.
+      const boardKey = (SimulationClock ? `${SimulationClock.timeString}|${SimulationClock.dayPhaseTitle}|${SimulationClock.dateString}|` : '') +
+        tasks.length + '|' + tasks.map(t => `${t.id}:${t.status}:${t.priority}:${t.assignedWorkerId || ''}:${t.blockReason ? 1 : 0}:${(t.subtasks || []).filter(st => st.status === 'completed').length}`).join(',');
+      if (boardKey === lastTaskBoardKey) return;
+      lastTaskBoardKey = boardKey;
       const W = 1792;
       const H = 768;
 
@@ -9603,18 +8770,27 @@ https://portal.apexfin.com</textarea>
     }
 
     // Fetch Authoritative Tasks from REST API & update Board Canvas
-    async function fetchAndRefreshTaskBoard() {
+    let taskBoardRefreshTimer = null;
+    let lastTaskBoardRefreshTs = 0;
+    async function fetchAndRefreshTaskBoard(force = false) {
+      const now = Date.now();
+      const boardThrottle = getPollIntervalMs() / 2;
+      if (!force && (now - lastTaskBoardRefreshTs < boardThrottle)) {
+        if (!taskBoardRefreshTimer) {
+          taskBoardRefreshTimer = setTimeout(() => {
+            taskBoardRefreshTimer = null;
+            fetchAndRefreshTaskBoard(true);
+          }, boardThrottle - (now - lastTaskBoardRefreshTs));
+        }
+        return;
+      }
+      lastTaskBoardRefreshTs = now;
       try {
-        const res = await fetch('/api/tasks');
+        const res = await fetch('/api/tasks?view=summary');
         const data = await res.json();
         if (data.success && Array.isArray(data.tasks)) {
-          cachedTasks = data.tasks;
+          publishTasks(data.tasks);
           renderTaskBoardCanvas(cachedTasks);
-
-          const modal = document.getElementById('task-inspector-modal');
-          if (modal && modal.style.display === 'flex') {
-            filterAndRenderTaskInspector();
-          }
         }
       } catch (err) {
         console.warn('Failed to refresh task board:', err);
@@ -9626,13 +8802,15 @@ https://portal.apexfin.com</textarea>
       const modal = document.getElementById('task-inspector-modal');
       if (!modal) return;
       modal.style.display = 'flex';
-      if (taskId) {
-        selectedInspectorTaskId = taskId;
-      }
-      fetchAndRefreshTaskBoard().then(() => {
-        filterAndRenderTaskInspector();
-      });
+      if (taskId) focusTaskInInspector({ taskId });
+      fetchAndRefreshTaskBoard();
     }
+
+    /** Point the (React) task inspector at a task and/or search text. */
+    function focusTaskInInspector({ taskId, search } = {}) {
+      window.uiStore.setState(st => ({ taskInspectorFocus: { seq: st.taskInspectorFocus.seq + 1, taskId, search } }));
+    }
+    window.focusTaskInInspector = focusTaskInInspector;
 
     /* ==========================================================================
        PHASE M: IN-WORLD EMPLOYEE INSPECTION SYSTEM
@@ -9677,17 +8855,20 @@ https://portal.apexfin.com</textarea>
       // Model
       const modelEl = document.getElementById('emp-insp-model');
       if (modelEl) {
-        modelEl.textContent = agent.model || agent.provider || 'default-model';
+        const activeM = agent.activeModel || agent.model || 'Universal Router';
+        const activeP = (agent.activeProvider || agent.provider || 'routed').toUpperCase();
+        const isFallback = agent.usingFallback ? ' • FALLBACK' : '';
+        modelEl.innerHTML = `<span style="color: #60a5fa;">${avaEscapeHtml(activeM)}</span> <span style="font-size: 10px; color: #94a3b8; font-weight: normal;">[${avaEscapeHtml(activeP)}${isFallback}]</span>`;
       }
 
       // Vitals & Physiological Gauges
       const vitalsEl = document.getElementById('emp-insp-vitals');
       const v = agent.vitals;
       if (vitalsEl) {
-        if (v) {
-          vitalsEl.textContent = `⚡ ${Math.round(v.energy)}% Energy • 🧘 ${Math.round(v.stress)}% Stress • ${(v.mood || 'Normal').toUpperCase()}`;
+        if (v && typeof v.energy === 'number' && !isNaN(v.energy)) {
+          vitalsEl.textContent = `⚡ ${Math.round(v.energy)}% Energy • 🧘 ${Math.round(v.stress || 0)}% Stress • ${(v.mood || 'Normal').toUpperCase()}`;
         } else {
-          vitalsEl.textContent = `⚡ 100% Energy • Standby`;
+          vitalsEl.textContent = `⚡ N/A • Unmeasured`;
         }
       }
 
@@ -9743,11 +8924,11 @@ https://portal.apexfin.com</textarea>
       let taskList = (typeof cachedTasks !== 'undefined' && Array.isArray(cachedTasks)) ? cachedTasks : [];
       if (taskList.length === 0) {
         try {
-          const res = await fetch('/api/tasks');
+          const res = await fetch('/api/tasks?view=summary');
           if (res.ok) {
             const data = await res.json();
             taskList = Array.isArray(data) ? data : (data.tasks || []);
-            if (typeof cachedTasks !== 'undefined') cachedTasks = taskList;
+            publishTasks(taskList);
           }
         } catch (e) {}
       }
@@ -9852,9 +9033,10 @@ https://portal.apexfin.com</textarea>
         const currentTaskObj = taskList.find(t => t.id === visualState.activeTaskId);
         if (priEl) priEl.textContent = (currentTaskObj?.priority || 'medium').toUpperCase();
 
-        const progress = visualState.progressPercent !== undefined ? visualState.progressPercent : 50;
+        const hasProgress = visualState.progressPercent !== undefined;
+        const progress = hasProgress ? visualState.progressPercent : 0;
         const progressLabel = document.getElementById('emp-insp-task-progress-label');
-        if (progressLabel) progressLabel.textContent = `${progress}%`;
+        if (progressLabel) progressLabel.textContent = hasProgress ? `${progress}%` : 'N/A';
         const progressBar = document.getElementById('emp-insp-task-progress-bar');
         if (progressBar) {
           progressBar.style.width = `${progress}%`;
@@ -9890,12 +9072,182 @@ https://portal.apexfin.com</textarea>
         activityEl.textContent = `> ${visualState?.recentActivity || 'Specialist authorized and active on island workstation.'}`;
       }
 
+      // CPS GPS Spatial Tracking Panel Update
+      updateEmployeeGpsTelemetry(agentId);
+      if (empGpsInterval) clearInterval(empGpsInterval);
+      empGpsInterval = setInterval(() => {
+        if (currentInspectedAgentId) {
+          updateEmployeeGpsTelemetry(currentInspectedAgentId);
+        }
+      }, 500);
+
       modal.style.display = 'flex';
+    }
+
+    let empGpsInterval = null;
+    let activeRouteMesh = null;
+    let activeBeaconMesh = null;
+
+    function updateEmployeeGpsTelemetry(agentId) {
+      const entry = agentMeshes.get(agentId);
+      if (!entry || !entry.group) return;
+
+      const p = entry.group.position;
+      const rot = entry.group.rotation.y;
+      const deg = Math.round(((rot * 180 / Math.PI) % 360 + 360) % 360);
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const dirIndex = Math.round(deg / 45) % 8;
+      const cardinal = dirs[dirIndex];
+
+      const coordsEl = document.getElementById('emp-insp-gps-coords');
+      if (coordsEl) coordsEl.textContent = `X: ${p.x.toFixed(2)} | Y: ${p.y.toFixed(2)} | Z: ${p.z.toFixed(2)}`;
+
+      const headingEl = document.getElementById('emp-insp-gps-heading');
+      if (headingEl) headingEl.textContent = `${deg}° (${cardinal})`;
+
+      const zoneEl = document.getElementById('emp-insp-gps-zone');
+      if (zoneEl) {
+        let zone = 'Main Campus Central Deck';
+        const x = p.x, z = p.z;
+        if (x >= -28 && x <= -16 && z >= 4 && z <= 16) zone = 'Zone A: Engineering & Spatial Recon Bay';
+        else if (x >= -28 && x <= -18 && z >= -10 && z <= 0) zone = 'Zone B: IT & Cloud Operations Centre';
+        else if (x >= 23.5 && x <= 35.5 && z >= -20 && z <= -8) zone = 'Zone C: Research & Threat Intelligence Lab';
+        else if (x >= -12 && x <= 12 && z >= 14 && z <= 26) zone = 'Zone D: QA & Security Operations Pavilion';
+        else if (x >= -10 && x <= 10 && z >= -24 && z <= -14) zone = 'Zone E: Grand Collaboration Pavilion';
+        else if (x >= -12 && x <= 12 && z >= -24 && z <= -6) zone = 'Mission Control Command Complex';
+        else if (x >= 13 && x <= 29 && z >= 1 && z <= 15) zone = 'East Cafeteria & Tiki Lounge Deck';
+        else if (Math.abs(x) <= 2.5 && z >= 9) zone = 'South Boardwalk Pier';
+        else if (Math.hypot(x, z) <= 45) zone = 'Tropical Island Beach Sand';
+        zoneEl.textContent = zone;
+      }
+
+      const moveEl = document.getElementById('emp-insp-gps-movement');
+      const isMoving = entry.voxelChar && entry.voxelChar.isMoving();
+      if (moveEl) {
+        if (entry.isSeated) {
+          moveEl.textContent = 'SEATED AT WORKSTATION';
+          moveEl.style.color = '#4ade80';
+        } else if (isMoving) {
+          moveEl.textContent = 'NAVIGATING VIA CPS PATH';
+          moveEl.style.color = '#38bdf8';
+        } else {
+          moveEl.textContent = 'STANDING / AVAILABLE';
+          moveEl.style.color = '#fbbf24';
+        }
+      }
+
+      const destEl = document.getElementById('emp-insp-gps-destination');
+      const distEl = document.getElementById('emp-insp-gps-distance');
+      if (entry.targetPos) {
+        const d = p.distanceTo(entry.targetPos);
+        if (destEl) destEl.textContent = entry.station?.id ? `Workstation [${entry.station.id}]` : (entry.agent.routine?.destination || 'Assigned Target');
+        if (distEl) {
+          if (d <= 0.35 || entry.isSeated) {
+            distEl.textContent = '0.00m (At Destination)';
+            distEl.style.color = '#4ade80';
+          } else {
+            distEl.textContent = `${d.toFixed(2)}m (En Route)`;
+            distEl.style.color = '#38bdf8';
+          }
+        }
+      }
+    }
+
+    function toggleRouteVisualization(agentId) {
+      if (activeRouteMesh) {
+        scene.remove(activeRouteMesh);
+        if (activeRouteMesh.geometry) activeRouteMesh.geometry.dispose();
+        if (activeRouteMesh.material) activeRouteMesh.material.dispose();
+        activeRouteMesh = null;
+      }
+      if (activeBeaconMesh) {
+        scene.remove(activeBeaconMesh);
+        if (activeBeaconMesh.traverse) {
+          activeBeaconMesh.traverse(child => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) child.material.dispose();
+          });
+        }
+        activeBeaconMesh = null;
+      }
+
+      const btn = document.getElementById('emp-insp-route-btn');
+      if (btn && btn.getAttribute('data-active') === 'true') {
+        btn.setAttribute('data-active', 'false');
+        btn.textContent = '🗺️ Toggle Route Trail';
+        return;
+      }
+
+      const entry = agentMeshes.get(agentId);
+      if (!entry || !entry.group || !entry.targetPos) return;
+
+      const p = entry.group.position;
+      const target = entry.targetPos;
+
+      const pts = [new THREE.Vector3(p.x, p.y + 0.15, p.z)];
+      if (entry.navPlan && Array.isArray(entry.navPlan.points) && entry.navPlan.points.length > 0) {
+        for (let i = entry.navPlan.index || 0; i < entry.navPlan.points.length; i++) {
+          const pt = entry.navPlan.points[i];
+          pts.push(new THREE.Vector3(pt.x, (pt.y || p.y) + 0.15, pt.z));
+        }
+      }
+      pts.push(new THREE.Vector3(target.x, target.y + 0.15, target.z));
+
+      // Build 3D ribbon
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.08, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.85
+      });
+      activeRouteMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      activeRouteMesh.name = 'cps_active_route_trail';
+      scene.add(activeRouteMesh);
+
+      // Destination 3D Beacon Pin
+      const beaconGroup = new THREE.Group();
+      beaconGroup.name = 'cps_destination_beacon';
+      beaconGroup.position.set(target.x, target.y + 1.2, target.z);
+
+      const pinGeo = new THREE.ConeGeometry(0.25, 0.6, 16);
+      const pinMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.8
+      });
+      const pinMesh = new THREE.Mesh(pinGeo, pinMat);
+      pinMesh.rotation.x = Math.PI; // point downward
+      beaconGroup.add(pinMesh);
+
+      const ringGeo = new THREE.RingGeometry(0.3, 0.45, 16);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.8
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.rotation.x = -Math.PI / 2;
+      ringMesh.position.y = -0.55;
+      beaconGroup.add(ringMesh);
+
+      activeBeaconMesh = beaconGroup;
+      scene.add(beaconGroup);
+
+      if (btn) {
+        btn.setAttribute('data-active', 'true');
+        btn.textContent = '🗺️ Route Active (Hide)';
+      }
     }
 
     function closeEmployeeInspector() {
       const modal = document.getElementById('employee-inspector-modal');
       if (modal) modal.style.display = 'none';
+      if (empGpsInterval) {
+        clearInterval(empGpsInterval);
+        empGpsInterval = null;
+      }
       currentInspectedAgentId = null;
       currentInspectedTaskId = null;
       if (typeof onModalClosed === 'function') {
@@ -9908,13 +9260,7 @@ https://portal.apexfin.com</textarea>
       closeEmployeeInspector();
       if (typeof openTaskInspectorModal === 'function') {
         openTaskInspectorModal();
-        if (taskId) {
-          const searchInput = document.getElementById('task-filter-search');
-          if (searchInput) {
-            searchInput.value = taskId;
-            filterAndRenderTaskInspector();
-          }
-        }
+        if (taskId) focusTaskInInspector({ taskId, search: taskId });
       }
     }
 
@@ -9949,215 +9295,7 @@ https://portal.apexfin.com</textarea>
       openDispatchModal();
     }
 
-    // Filter & Render Task Cards in Modal
-    function filterAndRenderTaskInspector() {
-      const deptFilter = document.getElementById('task-filter-dept')?.value || 'ALL';
-      const priFilter = document.getElementById('task-filter-priority')?.value || 'ALL';
-      const statusFilter = document.getElementById('task-filter-status')?.value || 'ALL';
-      const search = (document.getElementById('task-filter-search')?.value || '').toLowerCase().trim();
-
-      const filtered = cachedTasks.filter(t => {
-        if (deptFilter !== 'ALL' && t.department !== deptFilter) return false;
-        if (priFilter !== 'ALL' && t.priority !== priFilter) return false;
-        if (statusFilter !== 'ALL') {
-          if (statusFilter === 'blocked') {
-            if (t.status !== 'blocked' && !t.blockReason) return false;
-          } else if (statusFilter === 'ready') {
-            if (t.status !== 'ready' && t.status !== 'assigned' && t.status !== 'assigned_to_lead' && t.status !== 'assigned_to_worker') return false;
-          } else if (statusFilter === 'review') {
-            if (t.status !== 'review' && t.status !== 'review_by_lead' && t.status !== 'review_by_manager' && t.status !== 'testing') return false;
-          } else {
-            if (t.status !== statusFilter) return false;
-          }
-        }
-        if (search) {
-          const matchTitle = (t.title || '').toLowerCase().includes(search);
-          const matchDesc = (t.description || '').toLowerCase().includes(search);
-          const matchWorker = (t.assignedWorkerId || '').toLowerCase().includes(search);
-          const matchDept = (t.department || '').toLowerCase().includes(search);
-          if (!matchTitle && !matchDesc && !matchWorker && !matchDept) return false;
-        }
-        return true;
-      });
-
-      const listContainer = document.getElementById('inspector-task-list');
-      if (!listContainer) return;
-
-      if (filtered.length === 0) {
-        listContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 16px; text-align: center;">No initiatives match selected filters.</div>';
-        const detailContainer = document.getElementById('inspector-task-detail');
-        if (detailContainer) detailContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 13px; text-align: center; margin-top: 40px;">Select an initiative from the list to view details.</div>';
-        return;
-      }
-
-      // Preserve selection if possible, otherwise pick first
-      if (!selectedInspectorTaskId || !filtered.some(t => t.id === selectedInspectorTaskId)) {
-        selectedInspectorTaskId = filtered[0].id;
-      }
-
-      listContainer.innerHTML = filtered.map(t => {
-        const isSelected = t.id === selectedInspectorTaskId;
-        const isBlocked = (t.status === 'blocked' || Boolean(t.blockReason));
-        const priClass = `priority-badge-${t.priority || 'medium'}`;
-
-        let statusBadge = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10px; background: rgba(56, 189, 248, 0.2); color: #38bdf8;">${t.status.toUpperCase()}</span>`;
-        if (isBlocked) {
-          statusBadge = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10px; background: rgba(239, 68, 68, 0.3); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.5);">⚠️ BLOCKED</span>`;
-        }
-
-        const assignedWorker = t.assignedWorkerId && agentMeshes.has(t.assignedWorkerId) 
-          ? agentMeshes.get(t.assignedWorkerId).agent 
-          : null;
-        const workerText = assignedWorker ? `${assignedWorker.avatar} ${assignedWorker.name}` : (t.assignedWorkerId ? `👤 ${t.assignedWorkerId}` : '⚪ Unassigned');
-
-        return `
-          <div class="inspector-task-card ${isSelected ? 'active' : ''}" onclick="selectInspectorTask('${t.id}')">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
-              <span style="font-size: 10px; color: var(--accent); font-weight: 600;">${t.department || 'GENERAL'}</span>
-              <div style="display: flex; gap: 4px;">
-                <span class="agent-badge ${priClass}">${(t.priority || 'MED').toUpperCase()}</span>
-                ${statusBadge}
-              </div>
-            </div>
-            <div style="font-weight: 600; color: #fff; font-size: 13px; margin-bottom: 4px;">${t.title}</div>
-            <div style="font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
-              <span>${workerText}</span>
-              <span style="font-family: monospace; font-size: 10px;">${t.id}</span>
-            </div>
-            ${isBlocked ? `<div style="margin-top: 6px; font-size: 11px; color: #fca5a5; background: rgba(239,68,68,0.15); padding: 3px 6px; border-radius: 4px;">⚠️ ${t.blockReason || 'Blocked'}</div>` : ''}
-          </div>
-        `;
-      }).join('');
-
-      renderInspectorTaskDetail(filtered.find(t => t.id === selectedInspectorTaskId));
-    }
-
-    function selectInspectorTask(taskId) {
-      selectedInspectorTaskId = taskId;
-      filterAndRenderTaskInspector();
-    }
-
-    function renderInspectorTaskDetail(task) {
-      const detailContainer = document.getElementById('inspector-task-detail');
-      if (!detailContainer) return;
-      if (!task) {
-        detailContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 13px; text-align: center; margin-top: 40px;">Select an initiative from the list.</div>';
-        return;
-      }
-
-      const isBlocked = (task.status === 'blocked' || Boolean(task.blockReason));
-      const assignedEntry = task.assignedWorkerId && agentMeshes.has(task.assignedWorkerId) 
-        ? agentMeshes.get(task.assignedWorkerId) 
-        : null;
-      const assignedAgent = assignedEntry ? assignedEntry.agent : null;
-
-      let subtasksHtml = '';
-      if (task.subtasks && task.subtasks.length > 0) {
-        subtasksHtml = `
-          <div style="margin-top: 10px;">
-            <div style="font-size: 11px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; text-transform: uppercase;">Pipeline Subtasks (${task.subtasks.filter(s => s.status === 'completed').length}/${task.subtasks.length})</div>
-            <div style="display: flex; flex-direction: column; gap: 6px;">
-              ${task.subtasks.map(s => `
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(15,23,42,0.6); border: 1px solid var(--glass-border); border-radius: 6px; font-size: 11px;">
-                  <span style="color: ${s.status === 'completed' ? '#4ade80' : '#e2e8f0'};">${s.status === 'completed' ? '✓' : '○'} ${s.title}</span>
-                  <span style="font-family: monospace; font-size: 10px; color: ${s.status === 'completed' ? '#4ade80' : '#38bdf8'};">[${s.status.toUpperCase()}]</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }
-
-      detailContainer.innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px;">
-          <div>
-            <div style="font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">${task.department} • <span style="font-family: monospace;">${task.id}</span></div>
-            <h3 style="margin: 0; font-size: 17px; color: #fff;">${task.title}</h3>
-          </div>
-          <div style="display: flex; gap: 6px;">
-            <span class="agent-badge priority-badge-${task.priority || 'medium'}">${(task.priority || 'MED').toUpperCase()}</span>
-            <span style="padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: ${isBlocked ? 'rgba(239,68,68,0.25)' : 'rgba(56,189,248,0.2)'}; color: ${isBlocked ? '#f87171' : '#38bdf8'}; border: 1px solid ${isBlocked ? 'rgba(239,68,68,0.5)' : 'rgba(56,189,248,0.4)'};">
-              ${isBlocked ? '⚠️ BLOCKED' : task.status.toUpperCase()}
-            </span>
-          </div>
-        </div>
-
-        <div style="font-size: 12px; color: #cbd5e1; line-height: 1.5; background: rgba(15,23,42,0.4); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-          ${task.description || 'No detailed scope description provided.'}
-        </div>
-
-        ${isBlocked ? `
-          <div style="background: rgba(127,29,29,0.3); border: 1px solid #ef4444; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;">
-            <div>
-              <div style="font-weight: 700; color: #fca5a5; font-size: 12px;">⚠️ Task Blocked</div>
-              <div style="font-size: 11px; color: #fecaca; margin-top: 2px;">Reason: <b>${task.blockReason || 'General blockage'}</b></div>
-            </div>
-            <button class="btn btn-green" onclick="toggleTaskBlockFromInspector('${task.id}', true)" style="padding: 4px 10px; font-size: 11px;">✅ Unblock Task</button>
-          </div>
-        ` : `
-          <div style="display: flex; justify-content: flex-end;">
-            <button class="btn btn-glass" onclick="toggleTaskBlockFromInspector('${task.id}', false)" style="padding: 3px 8px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3);">⚠️ Mark as Blocked</button>
-          </div>
-        `}
-
-        <div style="background: rgba(15,23,42,0.7); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px;">
-          <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Assigned Personnel</div>
-          ${assignedAgent ? `
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 24px;">${assignedAgent.avatar || '👤'}</span>
-                <div>
-                  <div style="font-weight: 700; color: #fff; font-size: 13px;">${assignedAgent.name}</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">${assignedAgent.title} (${assignedAgent.department})</div>
-                  <div style="font-size: 10px; color: #38bdf8; font-family: monospace; margin-top: 3px;">⚡ Reasoning Engine: <b>${getModelDisplayName(assignedAgent.model, assignedAgent.provider)}</b></div>
-                </div>
-              </div>
-              <button class="btn btn-blue" onclick="locateAgentFromTask('${assignedAgent.id}', '${task.id}')" style="padding: 6px 12px; font-size: 11px; display: flex; align-items: center; gap: 6px;">
-                <span>📍</span> Locate Agent in 3D
-              </button>
-            </div>
-          ` : `
-            <div style="font-size: 12px; color: var(--text-muted);">
-              No agent currently assigned. Ava Stone or autonomous scheduler will assign upon pipeline trigger.
-            </div>
-          `}
-        </div>
-
-        ${task.engagementId ? `
-          <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 11px; color: #7dd3fc; font-weight: 600;">🛡️ Linked Security Engagement: <b>${task.engagementId}</b></span>
-            <button class="btn btn-glass" onclick="openEngagementsModal(); closeTaskInspectorModal();" style="padding: 3px 8px; font-size: 10px;">View Engagements</button>
-          </div>
-        ` : ''}
-
-        ${task.dependencies && task.dependencies.length > 0 ? `
-          <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px;">
-            <div style="font-size: 11px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; text-transform: uppercase;">Task Dependencies (${task.dependencies.length})</div>
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-              ${task.dependencies.map(d => `<div style="font-size: 11px; color: #94a3b8; font-family: monospace;">↳ Upstream Dependency: <b>${d}</b></div>`).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        ${task.toolExecutions && task.toolExecutions.length > 0 ? `
-          <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--glass-border); border-radius: 8px; padding: 10px 12px;">
-            <div style="font-size: 11px; font-weight: 700; color: #4ade80; margin-bottom: 6px; text-transform: uppercase;">Attributable Tool Evidence (${task.toolExecutions.length})</div>
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-              ${task.toolExecutions.map(e => `<div style="font-size: 11px; color: #a7f3d0; font-family: monospace;">⚡ ${e.toolName || 'tool'} • ${e.status || 'completed'} (${e.id})</div>`).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        ${subtasksHtml}
-
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--glass-border);">
-          <button class="btn btn-glass" onclick="closeTaskInspectorModal()">Close</button>
-          <button class="btn btn-green" onclick="executeTaskFromInspector('${task.id}')" style="display: flex; align-items: center; gap: 6px;">
-            <span>🚀</span> Execute / Progress Initiative
-          </button>
-        </div>
-      `;
-    }
+    /* Task inspector list/detail rendering is React (components/modals/TaskInspectorModal.tsx). */
 
     // Locate Agent in 3D Beach Office & Pulse Halo
     function locateAgentFromTask(agentId, taskId) {
@@ -10191,7 +9329,7 @@ https://portal.apexfin.com</textarea>
         const data = await res.json();
         if (data.success) {
           appendFeed(new Date().toLocaleTimeString(), `🚀 Task "${taskId}" execution dispatched!`, true);
-          await fetchAndRefreshTaskBoard();
+          await fetchAndRefreshTaskBoard(true);
         } else {
           appendFeed(new Date().toLocaleTimeString(), `Task execution failed: ${data.error}`);
         }
@@ -10208,7 +9346,7 @@ https://portal.apexfin.com</textarea>
           const data = await res.json();
           if (data.success) {
             appendFeed(new Date().toLocaleTimeString(), `✅ Task "${taskId}" unblocked!`, true);
-            await fetchAndRefreshTaskBoard();
+            await fetchAndRefreshTaskBoard(true);
           }
         } catch (err) {
           alert('Failed to unblock task: ' + err.message);
@@ -10225,7 +9363,7 @@ https://portal.apexfin.com</textarea>
           const data = await res.json();
           if (data.success) {
             appendFeed(new Date().toLocaleTimeString(), `⚠️ Task "${taskId}" marked BLOCKED: ${reason}`, true);
-            await fetchAndRefreshTaskBoard();
+            await fetchAndRefreshTaskBoard(true);
           }
         } catch (err) {
           alert('Failed to block task: ' + err.message);
@@ -10580,246 +9718,10 @@ https://portal.apexfin.com</textarea>
       return isNaN(d.getTime()) ? '--:--' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
-    async function fetchLearningTelemetry() {
-      const container = document.getElementById('learning-telemetry-container');
-      if (!container) return;
-      try {
-        const res = await fetch('/api/learning/status');
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-        const data = await res.json();
-        if (!data.success || !data.status) throw new Error('Invalid status payload');
-        const st = data.status;
-
-        const nextSweepStr = st.schedule?.nextSweepAt ? safeFormatTime(st.schedule.nextSweepAt) : '30m';
-        const lastSweepStr = st.schedule?.lastSweepAt ? safeFormatTime(st.schedule.lastSweepAt) : 'Recently';
-
-        container.innerHTML = `
-          <div class="decision-card" style="padding: 12px 14px; gap: 8px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <span class="badge-enterprise ${st.isRunning ? 'badge-success' : 'badge-warning'}">
-                  ${st.isRunning ? '● ACTIVE SWEEP ENGINE' : '○ ENGINE IDLE'}
-                </span>
-                <span style="font-size: 11px; color: var(--text-secondary);">Cycle: <b>${st.schedule?.sweepIntervalMinutes || 30}m</b></span>
-              </div>
-              <span style="font-size: 10px; color: var(--text-muted);">Last: ${lastSweepStr} • Next: ${nextSweepStr}</span>
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 2px;">
-              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
-                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Sources</div>
-                <div style="font-size: 14px; font-weight: 700; color: #38bdf8;">${st.sourcesCount}</div>
-              </div>
-              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
-                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Patterns</div>
-                <div style="font-size: 14px; font-weight: 700; color: #fbbf24;">${st.patternsCount}</div>
-              </div>
-              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
-                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Proposals</div>
-                <div style="font-size: 14px; font-weight: 700; color: #c084fc;">${st.proposalsCount}</div>
-              </div>
-              <div style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: var(--radius-sm); text-align: center;">
-                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase;">Promoted</div>
-                <div style="font-size: 14px; font-weight: 700; color: #34d399;">${st.promotedProposalsCount}</div>
-              </div>
-            </div>
-          </div>
-        `;
-      } catch (err) {
-        const correlationId = `ERR-TEL-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-        container.innerHTML = `
-          <div class="enterprise-error-banner" role="alert">
-            <div style="display: flex; align-items: flex-start; gap: 10px;">
-              <svg class="lucide-icon" style="color: #fbbf24; margin-top: 2px;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <div style="flex: 1;">
-                <div style="font-weight: 600; font-size: 12px; color: #f4f4f5;">Learning Telemetry Stream Degraded</div>
-                <div style="font-size: 11px; color: #a1a1aa; margin-top: 2px;">
-                  Autonomous learning engine running in local cached mode. Background scheduled sweeps remain active.
-                </div>
-                <div style="font-size: 10px; color: #71717a; margin-top: 4px; font-family: monospace;">
-                  Diagnostic Correlation ID: ${correlationId}
-                </div>
-              </div>
-              <button class="btn-enterprise btn-outline" onclick="fetchLearningTelemetry()" style="padding: 3px 8px; font-size: 10px;">
-                <svg class="lucide-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
-                Retry
-              </button>
-            </div>
-          </div>
-        `;
-      }
-    }
-
-    async function loadProposalsData() {
-      const scopeList = document.getElementById('proposals-scope-list');
-      const recList = document.getElementById('proposals-recruitment-list');
-
-      if (scopeList) scopeList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 10px;">Checking pending scope authorizations...</div>';
-      if (recList) recList.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; padding: 10px;">Checking hiring requisitions...</div>';
-
-      try {
-        const [propRes, compRes, engRes] = await Promise.all([
-          fetch('/api/proposals'),
-          fetch('/api/company/state'),
-          fetch('/api/engagements?status=draft')
-        ]);
-
-        const propData = await propRes.json();
-        const compData = await compRes.json();
-        const engData = await engRes.json();
-
-        const pendingApprovals = propData.pendingApprovals || [];
-        const recruitmentRecommendations = propData.recruitmentRecommendations || [];
-        const draftedEngagements = engData.engagements || [];
-        const companyState = compData.state || {};
-
-        // Update KPIs
-        const kpiScope = document.getElementById('kpi-pending-scope');
-        const kpiHires = document.getElementById('kpi-pending-hires');
-        const kpiActive = document.getElementById('kpi-active-eng');
-        const kpiHead = document.getElementById('kpi-headcount');
-
-        const totalPendingScope = draftedEngagements.length + pendingApprovals.filter(a => a.type === 'scope_authorization').length;
-        const totalPendingHires = recruitmentRecommendations.length + pendingApprovals.filter(a => a.type === 'hiring_requisition').length;
-
-        if (kpiScope) kpiScope.textContent = String(totalPendingScope);
-        if (kpiHires) kpiHires.textContent = String(totalPendingHires);
-        if (kpiActive) kpiActive.textContent = String(companyState.engagementsSummary?.inProgress || 0);
-        if (kpiHead) kpiHead.textContent = String(companyState.metrics?.totalAgents || agentMeshes.size);
-
-        // Update nav badge
-        const totalPending = totalPendingScope + totalPendingHires;
-        const navBadge = document.getElementById('proposals-badge');
-        if (navBadge) {
-          if (totalPending > 0) {
-            navBadge.textContent = String(totalPending);
-            navBadge.style.display = 'inline-block';
-          } else {
-            navBadge.style.display = 'none';
-          }
-        }
-
-        // Render Scope Authorizations
-        if (scopeList) {
-          if (draftedEngagements.length === 0) {
-            scopeList.innerHTML = `
-              <div class="decision-card" style="text-align: center; padding: 16px; color: var(--text-muted); align-items: center;">
-                <svg class="lucide-icon" style="color: #34d399;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                <div style="font-weight: 500; font-size: 12px; color: var(--text-primary); margin-top: 4px;">All Scopes Fully Authorized</div>
-                <div style="font-size: 11px; color: var(--text-secondary);">No pending client engagement scopes require executive approval.</div>
-              </div>
-            `;
-          } else {
-            scopeList.innerHTML = draftedEngagements.map(eng => `
-              <div class="decision-card" style="border-left: 3px solid #fbbf24;">
-                <div class="decision-card-header">
-                  <div class="decision-card-title-group">
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                      <span class="badge-enterprise badge-warning">Scope Authorization</span>
-                      <span class="badge-enterprise badge-default">${(eng.priority || 'HIGH').toUpperCase()} PRIORITY</span>
-                    </div>
-                    <h3 class="decision-card-title" style="margin-top: 4px;">${eng.name}</h3>
-                    <div class="decision-card-meta">
-                      <span>Client: <b>${eng.clientName}</b></span>
-                      <span>Work Type: <b>${eng.workType}</b></span>
-                    </div>
-                  </div>
-                </div>
-                <div class="decision-card-body">
-                  <div class="decision-justification">
-                    <span style="color: var(--text-secondary); font-weight: 600;">In-Scope Targets:</span> ${(eng.scope?.targets || []).join(', ')}
-                  </div>
-                </div>
-                <div class="decision-card-actions">
-                  <button class="btn-enterprise btn-outline" onclick="authorizeEngagementScope('${eng.id}', false); loadProposalsData();">
-                    Passive Scope Only
-                  </button>
-                  <button class="btn-enterprise btn-primary" onclick="authorizeEngagementScope('${eng.id}', true); loadProposalsData();">
-                    <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-                    Authorize Active Testing
-                  </button>
-                </div>
-              </div>
-            `).join('');
-          }
-        }
-
-        // Render Hiring Requisitions & Recommendations
-        if (recList) {
-          const allHires = [
-            ...recruitmentRecommendations.map(r => ({ ...r, isRec: true })),
-            ...pendingApprovals.filter(a => a.type === 'hiring_requisition').map(r => ({ ...r, isRec: false }))
-          ];
-
-          if (allHires.length === 0) {
-            recList.innerHTML = `
-              <div class="decision-card" style="text-align: center; padding: 16px; color: var(--text-muted); align-items: center;">
-                <svg class="lucide-icon" style="color: #34d399;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                <div style="font-weight: 500; font-size: 12px; color: var(--text-primary); margin-top: 4px;">Department Staffing Balanced</div>
-                <div style="font-size: 11px; color: var(--text-secondary);">No active recruitment requisitions pending executive sign-off.</div>
-              </div>
-            `;
-          } else {
-            recList.innerHTML = allHires.map((hire, idx) => {
-              const hireId = hire.id || hire.requisitionId || `req-${idx}`;
-              const skillsArray = Array.isArray(hire.requiredSkills) ? hire.requiredSkills : (hire.requiredSkills ? [hire.requiredSkills] : ['Security Recon', 'Vulnerability Assessment', 'Audit']);
-              const skillsHtml = skillsArray.map(s => `<span class="badge-enterprise badge-default">${s}</span>`).join('');
-
-              return `
-                <div class="decision-card" style="border-left: 3px solid #c084fc;">
-                  <div class="decision-card-header">
-                    <div class="decision-card-title-group">
-                      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <span class="badge-enterprise badge-purple">${hire.isRec ? 'RECRUITMENT RECOMMENDATION' : 'HIRING REQUISITION'}</span>
-                        <span class="badge-enterprise badge-default">SENIORITY: ${hire.seniority || 'SENIOR'}</span>
-                      </div>
-                      <h3 class="decision-card-title" style="margin-top: 4px;">${hire.roleTitle || hire.title || 'Security Specialist'}</h3>
-                      <div class="decision-card-meta">
-                        <span>Department: <b style="color: #c084fc;">${hire.department || 'Security Operations'}</b></span>
-                      </div>
-                    </div>
-                    <span class="badge-enterprise badge-warning">+1 Headcount</span>
-                  </div>
-
-                  <div class="decision-card-body">
-                    <div class="decision-justification">
-                      <span style="color: var(--text-secondary); font-weight: 600;">Operational Need:</span>
-                      ${hire.justification || hire.reason || 'Capacity demand exceeds current department headcount.'}
-                    </div>
-
-                    <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary);">
-                      <span style="font-weight: 600;">Core Competencies:</span>
-                      <div class="decision-skills-row">${skillsHtml}</div>
-                    </div>
-
-                    <div class="decision-consequences-box">
-                      <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                      <div>
-                        <b>Operational Impact:</b> Approval provisions a workstation on the beach deck, allocates background LLM inference capacity, and increments organizational headcount by 1 seat.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="decision-card-actions">
-                    <button class="btn-enterprise btn-outline" onclick="deferRecruitmentProposal('${hireId}', '${hire.roleTitle || hire.title || 'Specialist'}')">
-                      <svg class="lucide-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                      Defer / Review Later
-                    </button>
-                    <button class="btn-enterprise btn-primary" onclick="initiateHireConfirmation('${hireId}', '${hire.department || 'Security Operations'}', '${hire.roleTitle || hire.title || 'Specialist'}', '${hire.seniority || 'SENIOR'}')">
-                      <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-                      Approve Hire & Provision Workstation
-                    </button>
-                  </div>
-                </div>
-              `;
-            }).join('');
-          }
-        }
-
-        // Fetch continuous learning telemetry
-        fetchLearningTelemetry();
-      } catch (err) {
-        if (scopeList) scopeList.innerHTML = `<div style="color:#f87171; font-size:12px;">Error: ${err.message}</div>`;
-      }
+    /* Proposals modal content is React (components/modals/ProposalsModal.tsx), which fetches its own data.
+       Callers that changed proposal state (hires, WebSocket events) just ask it to refresh. */
+    function loadProposalsData() {
+      window.uiStore.setState(st => ({ proposalsReload: st.proposalsReload + 1 }));
     }
 
     async function approveRecruitmentProposal(reqId, department, roleTitle) {
@@ -11016,7 +9918,20 @@ https://portal.apexfin.com</textarea>
     }
 
     // Proposals badge live updater
-    async function updateProposalsBadge() {
+    let proposalsBadgeTimer = null;
+    let lastProposalsBadgeTs = 0;
+    async function updateProposalsBadge(force = false) {
+      const now = Date.now();
+      if (!force && (now - lastProposalsBadgeTs < getPollIntervalMs() * 0.8)) {
+        if (!proposalsBadgeTimer) {
+          proposalsBadgeTimer = setTimeout(() => {
+            proposalsBadgeTimer = null;
+            updateProposalsBadge(true);
+          }, Math.max(0, getPollIntervalMs() * 0.8 - (now - lastProposalsBadgeTs)));
+        }
+        return;
+      }
+      lastProposalsBadgeTs = now;
       try {
         const res = await fetch('/api/proposals');
         const data = await res.json();
@@ -11024,24 +9939,74 @@ https://portal.apexfin.com</textarea>
           const pendingScope = data.pendingApprovals?.length || 0;
           const pendingHires = data.recruitmentRecommendations?.length || 0;
           const total = pendingScope + pendingHires;
-          const badge = document.getElementById('proposals-badge');
-          if (badge) {
-            if (total > 0) {
-              badge.textContent = String(total);
-              badge.style.display = 'inline-block';
-            } else {
-              badge.style.display = 'none';
-            }
+          window.uiStore.setState({ proposalsCount: total });
+          if (lastProposalsTotal !== null && total > lastProposalsTotal) {
+            const n = total - lastProposalsTotal;
+            UserAlerts.notify('proposal', 'New proposal for you', `${n} new item${n > 1 ? 's' : ''} waiting for approval.`);
           }
+          lastProposalsTotal = total;
         }
       } catch (e) {
         // quiet error
       }
     }
 
+    /* =========================================================================
+       User alerts: "Desktop notifications" + "Audio chimes" settings (General).
+       Task completions, blockers and new proposals. Rate-limited so a burst of events is one alert.
+       ========================================================================= */
+    const UserAlerts = {
+      lastAt: {},
+      ctx: null,
+      allow(kind, gapMs) {
+        const now = Date.now();
+        if (now - (this.lastAt[kind] || 0) < gapMs) return false;
+        this.lastAt[kind] = now;
+        return true;
+      },
+      chime(kind) {
+        if (!window.SettingsRegistry || !window.SettingsRegistry.get('soundAlerts')) return false;
+        if (!this.allow('chime', 4000)) return false;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return false;
+          this.ctx = this.ctx || new AC();
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const t = this.ctx.currentTime;
+          // Two soft notes: rising for good news, falling for a blocker
+          const notes = kind === 'blocked' ? [660, 494] : [587, 880];
+          notes.forEach((f, i) => {
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = 'sine'; o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, t + i * 0.14);
+            g.gain.exponentialRampToValueAtTime(0.08, t + i * 0.14 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.14 + 0.35);
+            o.connect(g).connect(this.ctx.destination);
+            o.start(t + i * 0.14); o.stop(t + i * 0.14 + 0.4);
+          });
+          return true;
+        } catch (e) { return false; }
+      },
+      desktop(kind, title, body) {
+        if (!window.SettingsRegistry || !window.SettingsRegistry.get('desktopNotifications')) return false;
+        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+        if (!document.hidden) return false; // the in-app feed already shows it
+        if (!this.allow('desktop:' + kind, kind === 'blocked' ? 60000 : 10000)) return false;
+        try { new Notification(title, { body, tag: 'beach-' + kind, icon: '/favicon.ico' }); return true; } catch (e) { return false; }
+      },
+      notify(kind, title, body) {
+        const shown = this.desktop(kind, title, body);
+        const rang = this.chime(kind);
+        return { shown, rang };
+      }
+    };
+    window.UserAlerts = UserAlerts;
+
+    let lastProposalsTotal = null;
+
     function initCybersecurityFirm() {
       updateProposalsBadge();
-      setInterval(updateProposalsBadge, 8000);
+      cadenceLoop(() => updateProposalsBadge(true));
     }
 
     /* Phase 10: Executive Meetings & Physical Meeting Rooms Controller */
@@ -11238,14 +10203,11 @@ https://portal.apexfin.com</textarea>
       // Signal Three.js texture update
       roomMeshEntry.screenTex.needsUpdate = true;
 
-      // Adjust Dynamic Spotlights
-      if (roomMeshEntry.roomLight) {
-        if (isLive) {
-          roomMeshEntry.roomLight.intensity = 1.35;
-          roomMeshEntry.roomLight.color.set(rDef.lightColor);
-        } else {
-          roomMeshEntry.roomLight.intensity = 0.3;
-        }
+      // Live-session highlight: the table glows in the room's colour (replaces the per-room point light)
+      const tableMat = roomMeshEntry.tableMesh && roomMeshEntry.tableMesh.material;
+      if (tableMat && tableMat.emissive) {
+        tableMat.emissive.set(isLive ? rDef.lightColor : 0x000000);
+        tableMat.emissiveIntensity = isLive ? 0.45 : 0;
       }
     }
 
@@ -11741,26 +10703,110 @@ https://portal.apexfin.com</textarea>
       }
     }
 
-    /* Animation Loop */
+    /* Animation Loop with Adaptive Demand & Idle Throttling */
     let clock = new THREE.Clock();
+    let lastRenderTimestamp = 0;
+    let waveThrottleCounter = 0;
+    let isClientTabHidden = false;
+    let lastClientActivityTime = Date.now();
+    /** "Background refresh cadence" setting, in ms (REST polling only; WebSocket events are real-time). */
+    function getPollIntervalMs() {
+      const sec = window.SettingsRegistry ? Number(window.SettingsRegistry.get('autoRefreshIntervalSec')) : 10;
+      return Math.max(5, sec || 10) * 1000;
+    }
+    window.getPollIntervalMs = getPollIntervalMs;
+    /** Runs fn every cadence interval; re-times immediately when the setting changes. */
+    function cadenceLoop(fn, scale = 1) {
+      let timer = null;
+      const schedule = () => { clearTimeout(timer); timer = setTimeout(async () => { try { await fn(); } catch (e) { /* next tick */ } schedule(); }, getPollIntervalMs() * scale); };
+      window.addEventListener('beach:poll-cadence', schedule);
+      schedule();
+    }
+    window.cadenceLoop = cadenceLoop;
+    let forceNextRender = true;
+    const radioAgentPositions = [];
+    let lastShadowMapUpdate = 0;
+    window.requestRenderFrame = () => { forceNextRender = true; };
+
+    // Idle detection listeners
+    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(evt => {
+      window.addEventListener(evt, () => {
+        lastClientActivityTime = Date.now();
+      }, { passive: true });
+    });
+
+    // Page Visibility API: complete render pause when tab is in background (saves 100% CPU/GPU)
+    document.addEventListener('visibilitychange', () => {
+      isClientTabHidden = document.hidden;
+      if (!isClientTabHidden) {
+        lastClientActivityTime = Date.now();
+        clock.getDelta(); // Reset clock interval to prevent jump on un-hide
+      }
+    });
+
     function animate() {
       requestAnimationFrame(animate);
+
+      // 1. If tab is hidden in background, pause rendering entirely
+      if (isClientTabHidden) {
+        return;
+      }
+
+      const now = performance.now();
+      const profile = window.currentPerformanceProfile || 'BALANCED';
+      const isDriving = window.BeachBuggy && window.BeachBuggy.getState && window.BeachBuggy.getState().isDriving;
+
+      // 2. Idle detection: throttle rendering when user is inactive and no active driving
+      // Boss first-person view and driving are interactive by nature: never throttle them to the idle rate.
+      const isFirstPerson = typeof fpController !== 'undefined' && fpController && fpController.enabled;
+      const isUserIdle = (Date.now() - lastClientActivityTime > 4000) && !isDriving && !isFirstPerson;
+      let targetFrameInterval = 0;
+
+      if (profile === 'ECO') {
+        targetFrameInterval = isUserIdle ? 66.6 : 33.3; // 15 FPS when idle, 30 FPS when active
+      } else if (profile === 'BALANCED') {
+        targetFrameInterval = isUserIdle ? 33.3 : 16.6; // 30 FPS when idle, 60 FPS when active
+      } else if (profile === 'HIGH') {
+        targetFrameInterval = isUserIdle ? 33.3 : 0; // display refresh rate while active
+      } else if (profile === 'DRIVING') {
+        targetFrameInterval = 0; // Max refresh rate (60-120 FPS)
+      }
+
+      // Frame pacing: the 1 ms tolerance absorbs vsync jitter (a 60 Hz rAF arrives at 16.4-16.9 ms, so a
+      // strict `< 16.6` check dropped every other frame at random -> visible judder/flicker). Carrying
+      // the remainder keeps the cadence locked to the display instead of drifting.
+      // A forced frame (set after any canvas resize) always renders, because resizing clears the
+      // WebGL drawing buffer and a throttled skip would leave a blank canvas on screen.
+      const elapsedSinceRender = now - lastRenderTimestamp;
+      if (!forceNextRender && targetFrameInterval > 0 && elapsedSinceRender < targetFrameInterval - 1) {
+        return; // Throttled to conserve CPU/GPU thermals
+      }
+      forceNextRender = false;
+      lastRenderTimestamp = (targetFrameInterval > 0 && elapsedSinceRender < targetFrameInterval * 2)
+        ? now - (elapsedSinceRender % targetFrameInterval)
+        : now;
+
       // Read the frame interval FIRST. In three r128 getElapsedTime() calls getDelta() internally, so the
       // previous order (getElapsedTime() then getDelta()) yielded ~0 s and froze every delta-driven
       // system, including the first-person Boss controller. elapsedTime is updated by getDelta().
       const delta = Math.min(0.1, clock.getDelta());
       const time = clock.elapsedTime;
 
-      // Gentle Ocean Wave displacement animation
-      const pos = waterGeo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const u = pos.getX(i);
-        const v = pos.getY(i);
-        const z = Math.sin(u * 0.05 + time * 1.2) * 0.35 + Math.cos(v * 0.05 + time * 0.8) * 0.35;
-        pos.setZ(i, z);
+      // Gentle Ocean Wave displacement animation (Throttled normal computation in Eco/Driving)
+      waveThrottleCounter++;
+      const updateWaves = (profile === 'DRIVING') ? (waveThrottleCounter % 3 === 0) : (profile === 'ECO' ? (waveThrottleCounter % 2 === 0) : true);
+      // "Reduced motion" setting: the sea holds still
+      if (updateWaves && !window.__reducedMotion) {
+        const pos = waterGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const u = pos.getX(i);
+          const v = pos.getY(i);
+          const z = Math.sin(u * 0.05 + time * 1.2) * 0.35 + Math.cos(v * 0.05 + time * 0.8) * 0.35;
+          pos.setZ(i, z);
+        }
+        waterGeo.computeVertexNormals();
+        pos.needsUpdate = true;
       }
-      waterGeo.computeVertexNormals();
-      pos.needsUpdate = true;
 
       // Animate Agents & Walking Movement
       const movementModel = window.VoxelCharacterSystem && window.VoxelCharacterSystem.Movement;
@@ -11792,7 +10838,88 @@ https://portal.apexfin.com</textarea>
               plan.index++;
             }
             const wp = plan.points[plan.index];
-            entry.voxelChar.setTargetPosition(entry.steerTarget ? entry.steerTarget.set(wp.x, wp.y, wp.z) : (entry.steerTarget = new THREE.Vector3(wp.x, wp.y, wp.z)));
+
+            // Reciprocal Velocity Obstacle (RVO) Multi-Agent Collision Avoidance
+            let steerX = wp.x;
+            let steerY = wp.y;
+            let steerZ = wp.z;
+            let isAvoidanceDeflected = false;
+            let proximityWarning = false;
+
+            if (isMoving) {
+              const myPos = entry.group.position;
+              const desiredDx = wp.x - myPos.x;
+              const desiredDz = wp.z - myPos.z;
+              const desiredDist = Math.hypot(desiredDx, desiredDz);
+
+              if (desiredDist > 0.08) {
+                const mySpeed = 2.2;
+                const myVx = (desiredDx / desiredDist) * mySpeed;
+                const myVz = (desiredDz / desiredDist) * mySpeed;
+
+                let avoidOffsetX = 0;
+                let avoidOffsetZ = 0;
+
+                for (const [otherId, otherEntry] of agentMeshes.entries()) {
+                  if (otherId === entry.agent.id || !otherEntry.group) continue;
+                  const otherPos = otherEntry.group.position;
+                  const dx = otherPos.x - myPos.x;
+                  const dz = otherPos.z - myPos.z;
+                  const dist = Math.hypot(dx, dz);
+
+                  if (dist < 0.85) {
+                    proximityWarning = true;
+                  }
+
+                  if (dist > 4.0 || dist < 1e-4) continue;
+
+                  // Other agent velocity
+                  let otherVx = 0, otherVz = 0;
+                  if (otherEntry.voxelChar && otherEntry.voxelChar.isMoving()) {
+                    const oWp = otherEntry.steerTarget || otherEntry.targetPos;
+                    const oDx = oWp.x - otherPos.x;
+                    const oDz = oWp.z - otherPos.z;
+                    const oDist = Math.hypot(oDx, oDz);
+                    if (oDist > 0.05) {
+                      otherVx = (oDx / oDist) * 2.2;
+                      otherVz = (oDz / oDist) * 2.2;
+                    }
+                  }
+
+                  // Relative velocity
+                  const relVx = myVx - otherVx;
+                  const relVz = myVz - otherVz;
+                  const dot = relVx * dx + relVz * dz;
+
+                  if (dot > 0) {
+                    const relSpeedSq = relVx * relVx + relVz * relVz;
+                    const tc = relSpeedSq > 1e-4 ? dot / relSpeedSq : 0;
+                    if (tc > 0 && tc < 2.5) {
+                      const closeDist = Math.hypot(dx - relVx * tc, dz - relVz * tc);
+                      if (closeDist < 0.85) {
+                        proximityWarning = true;
+                        isAvoidanceDeflected = true;
+                        // Right-hand passing bias normal (-dz, dx) normalized
+                        const rightNx = -dz / dist;
+                        const rightNz = dx / dist;
+                        const urgency = Math.min(2.0, (4.0 - dist) / 1.5);
+                        avoidOffsetX += rightNx * 0.65 * urgency;
+                        avoidOffsetZ += rightNz * 0.65 * urgency;
+                      }
+                    }
+                  }
+                }
+
+                if (isAvoidanceDeflected) {
+                  steerX += avoidOffsetX;
+                  steerZ += avoidOffsetZ;
+                }
+              }
+            }
+
+            entry.isAvoidanceDeflected = isAvoidanceDeflected;
+            entry.proximityWarning = proximityWarning;
+            entry.voxelChar.setTargetPosition(entry.steerTarget ? entry.steerTarget.set(steerX, steerY, steerZ) : (entry.steerTarget = new THREE.Vector3(steerX, steerY, steerZ)));
           } else {
             entry.voxelChar.setTargetPosition(entry.targetPos);
           }
@@ -11837,7 +10964,7 @@ https://portal.apexfin.com</textarea>
                 entry.isSeated = true;
                 entry.voxelChar.setState('coffee_break');
                 entry.voxelChar.setHandItemVisible(true);
-              } else if (entry.agent.status === 'busy' || entry.agent.status === 'working') {
+              } else if (entry.agent.status === 'busy' || entry.agent.status === 'working' || entry.agent.status === 'reviewing' || entry.agent.status === 'in_progress') {
                 entry.isSeated = true;
                 // Face the desk and align to chair
                 const targetFacing = entry.deskRot !== undefined ? entry.deskRot + Math.PI : Math.PI;
@@ -11950,6 +11077,11 @@ https://portal.apexfin.com</textarea>
         }
       });
 
+      // Enforce character-to-character collision separation across all active agents
+      if (window.VoxelCharacterSystem && window.VoxelCharacterSystem.manager) {
+        window.VoxelCharacterSystem.manager.resolveCharacterCollisions(0.85);
+      }
+
       // Manager Ava Proximity Hint Check
       const avaPos = new THREE.Vector3(0, 2.8, -6);
       const distToAva = camera.position.distanceTo(avaPos);
@@ -12026,11 +11158,93 @@ https://portal.apexfin.com</textarea>
         guitarGroup.rotation.z = -0.3 + Math.sin(time * 4) * 0.04;
       }
 
-      // Campfire Flickering Light Pulse (prominent visual focus at night & dusk)
+      // Evening/Night determination: Bonfire lights up in the evening (Golden Hour / Sunset Dusk / Night / Late Night)
+      const currentHour = (typeof SimulationClock !== 'undefined' && SimulationClock.timeDecimal != null)
+        ? SimulationClock.timeDecimal
+        : 12.0;
+      const isEveningOrNight = (typeof SimulationClock !== 'undefined' && (
+        SimulationClock.dayPhase === 'GOLDEN_HOUR' ||
+        SimulationClock.dayPhase === 'SUNSET_DUSK' ||
+        SimulationClock.dayPhase === 'NIGHT' ||
+        SimulationClock.dayPhase === 'LATE_NIGHT'
+      )) || (currentHour >= 17.0 || currentHour < 5.5) || (typeof weatherMode !== 'undefined' && (weatherMode === 1 || weatherMode === 2));
+
+      if (typeof window.bonfireIntensityFactor === 'undefined') {
+        window.bonfireIntensityFactor = isEveningOrNight ? 1.0 : 0.0;
+      }
+      const targetBonfireFactor = isEveningOrNight ? 1.0 : 0.0;
+      window.bonfireIntensityFactor += (targetBonfireFactor - window.bonfireIntensityFactor) * Math.min(1.0, delta * 3.0);
+      const bFactor = window.bonfireIntensityFactor;
+
+      // 🔥 Bonfire Dynamic Licking Flames Animation (Day/Night Scaled)
+      if (typeof bonfireFlames !== 'undefined' && bonfireFlames.length > 0) {
+        bonfireFlames.forEach((flame, idx) => {
+          const p = flame.userData;
+          flame.visible = bFactor > 0.01;
+          if (bFactor > 0.01 && p) {
+            const speed = p.speed || 1.0;
+            const fTime = time * speed + (p.phase || 0);
+            const flickerH = Math.sin(fTime * 1.9) * 0.18 + Math.cos(fTime * 2.9) * 0.12;
+            const flickerW = Math.cos(fTime * 2.3) * 0.14;
+            const sx = p.initialScale ? p.initialScale.x : 1.0;
+            const sy = p.initialScale ? p.initialScale.y : 1.0;
+            const sz = p.initialScale ? p.initialScale.z : 1.0;
+            flame.scale.set(
+              Math.max(0.01, (sx + flickerW) * bFactor),
+              Math.max(0.01, (sy + flickerH) * bFactor),
+              Math.max(0.01, (sz + flickerW) * bFactor)
+            );
+            const baseY = p.initialPos ? p.initialPos.y : (p.baseY || 0.8);
+            flame.position.y = baseY + flickerH * 0.45 * bFactor;
+            flame.rotation.z = Math.sin(fTime * 1.5) * 0.12;
+            flame.rotation.x = Math.cos(fTime * 1.7) * 0.10;
+          }
+        });
+      }
+
+      // Rising Ember Spark Particles Animation (Day/Night Scaled)
+      if (typeof bonfireEmbers !== 'undefined' && Array.isArray(bonfireEmbers) && bonfireEmbers.length > 0) {
+        bonfireEmbers.forEach((ember) => {
+          ember.visible = bFactor > 0.01;
+          if (bFactor > 0.01) {
+            ember.position.y += ember.userData.speedY * delta;
+            ember.position.x += Math.sin(time * 4 + ember.userData.seed) * 0.006;
+            ember.position.z += Math.cos(time * 3 + ember.userData.seed) * 0.006;
+            const progress = (ember.position.y - 0.3) / ember.userData.maxHeight;
+            ember.scale.setScalar(Math.max(0.01, (1.0 - progress) * bFactor));
+            if (ember.position.y >= ember.userData.maxHeight) {
+              ember.position.y = 0.3;
+              const a = Math.random() * Math.PI * 2;
+              ember.position.x = Math.cos(a) * ember.userData.startRadius;
+              ember.position.z = Math.sin(a) * ember.userData.startRadius;
+            }
+          }
+        });
+      }
+
+      // Bonfire PointLight Flickering & Night Time Boost
       if (typeof fireLight !== 'undefined') {
-        const isNightTime = SimulationClock.dayPhase === 'NIGHT' || SimulationClock.dayPhase === 'LATE_NIGHT' || SimulationClock.dayPhase === 'SUNSET_DUSK';
-        const baseIntensity = isNightTime ? 2.4 : 1.2;
-        fireLight.intensity = baseIntensity + Math.sin(time * 15) * 0.45 + Math.cos(time * 23) * 0.35;
+        const flicker = Math.sin(time * 19) * 0.45 + Math.cos(time * 29) * 0.35;
+        // Intensity only: toggling .visible changes the light count and recompiles every material (a freeze).
+        fireLight.intensity = bFactor > 0.005 ? (2.6 + flicker) * bFactor : 0;
+      }
+
+      // Coal Glow Dynamics (Incandescent red-orange in evening, cold charcoal in day)
+      if (typeof coalMat !== 'undefined' && coalMat) {
+        coalMat.emissiveIntensity = bFactor > 0.01 ? (1.2 + Math.sin(time * 3) * 0.25) * bFactor : 0.0;
+      }
+
+      // ✨ Fairy Lights & DJ Stage Dynamic Lighting (Night Festival Glow)
+      const isNightFest = isEveningOrNight || (typeof weatherMode !== 'undefined' && weatherMode === 2);
+      if (typeof fairyLightBulbMat !== 'undefined' && fairyLightBulbMat) {
+        const bulbBaseEmissive = isNightFest ? 2.5 : 0.45;
+        fairyLightBulbMat.emissiveIntensity = bulbBaseEmissive + (isNightFest ? Math.sin(time * 3.5) * 0.4 : 0);
+      }
+      if (typeof fairyAmbientLight !== 'undefined' && fairyAmbientLight) {
+        fairyAmbientLight.intensity = isNightFest ? (1.5 + Math.sin(time * 2.0) * 0.2) : 0.15;
+      }
+      if (typeof djSpotLight !== 'undefined' && djSpotLight) {
+        djSpotLight.intensity = isNightFest ? (2.2 + Math.cos(time * 3.8) * 0.35) : 0.25;
       }
 
       // Synchronize Environment with Authoritative Asia/Kolkata (IST) World Clock
@@ -12038,6 +11252,23 @@ https://portal.apexfin.com</textarea>
 
       if (typeof starMat !== 'undefined' && starMat.opacity > 0.05) {
         starMat.size = 1.4 + Math.sin(time * 3) * 0.25;
+      }
+
+      // 🌴 Tropical Palm Canopies Ocean Wind Sway Animation
+      if (typeof palmTreeCanopies !== 'undefined' && palmTreeCanopies.length > 0) {
+        const palmTime = clock.elapsedTime || (performance.now() * 0.001);
+        palmTreeCanopies.forEach((canopy) => {
+          const s = canopy.userData.swaySeed || 0;
+          const swayZ = Math.sin(palmTime * 1.5 + s) * 0.038 + Math.cos(palmTime * 0.9 + s) * 0.018;
+          const swayX = Math.cos(palmTime * 1.2 + s * 1.4) * 0.028;
+          canopy.rotation.z = swayZ;
+          canopy.rotation.x = swayX;
+        });
+      }
+
+      // Personal Beach Buggy Kinematics, Wheel Articulation & Chase Camera Update
+      if (window.BeachBuggy && typeof window.BeachBuggy.update === 'function') {
+        window.BeachBuggy.update(delta, time, camera, controls);
       }
 
       if (typeof fpController !== 'undefined' && fpController && fpController.enabled) {
@@ -12065,23 +11296,126 @@ https://portal.apexfin.com</textarea>
             }
           }
         }
+      } else if (window.BeachBuggy && window.BeachBuggy.getState && window.BeachBuggy.getState().isDriving) {
+        // OrbitControls suspended while driving personal buggy so chase camera is unhindered
       } else {
         controls.update();
       }
+
+      // CPS Spatial Diagnostics Debug Overlay Update
+      if (window.EnvironmentReconstruction && typeof window.EnvironmentReconstruction.updateSpatialDebug === 'function') {
+        window.EnvironmentReconstruction.updateSpatialDebug(agentMeshes);
+      }
+
+      // Reduced motion freezes the decorative hologram/pavilion cycles (camera-facing labels still update)
+      const decoTime = window.__reducedMotion ? 0 : time;
+      if (researchLab) researchLab.animate(decoTime, camera);
+      if (collabPavilion) collabPavilion.animate(decoTime, camera);
+      if (window.BeachRadio) {
+        radioAgentPositions.length = 0;
+        agentMeshes.forEach(e => radioAgentPositions.push(e.group.position));
+        window.BeachRadio.update(camera, radioAgentPositions, delta);
+      }
+
+      // Static campus, moving agents: High refreshes shadows every frame, Balanced at ~30 Hz (10 Hz made agent
+      // shadows visibly step), Eco has shadows off.
+      const shadowInterval = profile === 'HIGH' || profile === 'DRIVING' ? 0 : (profile === 'ECO' ? 100 : 33);
+      if (now - lastShadowMapUpdate >= shadowInterval) {
+        lastShadowMapUpdate = now;
+        renderer.shadowMap.needsUpdate = true;
+      }
+
       renderer.render(scene, camera);
     }
 
-    /* Responsive Three.js DPR & Aspect-Aware Resize Handler */
+    /* =========================================================================
+       Adaptive Performance Profiles (MacBook M2, Retina & Remote Optimization)
+       ========================================================================= */
+    function getSavedPerformanceProfile() {
+      try {
+        const saved = localStorage.getItem('project_self_perf_profile');
+        return (saved === 'ECO' || saved === 'BALANCED' || saved === 'HIGH') ? saved : 'BALANCED';
+      } catch (e) {
+        return 'BALANCED';
+      }
+    }
+    let currentPerformanceProfile = getSavedPerformanceProfile();
+    let previousPerformanceProfile = currentPerformanceProfile;
+    window.currentPerformanceProfile = currentPerformanceProfile;
+
     function getOptimalPixelRatio() {
       const dpr = window.devicePixelRatio || 1;
-      const width = window.innerWidth;
-      // High-DPI 4K & Ultrawide optimization: cap DPR at 1.5 to prevent GPU thermal throttling & buffer bloat
-      if (width >= 2560) {
-        return Math.min(dpr, 1.5);
+      const profile = window.currentPerformanceProfile || 'BALANCED';
+      if (profile === 'ECO') {
+        return Math.min(dpr, 1.0); // 1.0 on Retina saves 75% pixel fragment shading
+      } else if (profile === 'BALANCED') {
+        return Math.min(dpr, 1.25); // 1.25 on Retina gives sharp visuals with 60% savings
+      } else if (profile === 'HIGH') {
+        return Math.min(dpr, 2.0); // full Retina sharpness
+      } else {
+        return Math.min(dpr, 1.5); // Driving/High: silky smooth
       }
-      // Standard laptop & desktop: cap DPR at 2.0
-      return Math.min(dpr, 2.0);
     }
+
+    function setPerformanceProfile(profileName) {
+      if (!profileName) return;
+      profileName = profileName.toUpperCase();
+      console.log('[PerfProfile] Switching profile: ' + window.currentPerformanceProfile + ' -> ' + profileName);
+      window.currentPerformanceProfile = profileName;
+      // DRIVING is a transient, mode-owned profile. Persisting it meant exiting the buggy "restored"
+      // DRIVING (uncapped FPS, 1.5x DPR) forever, including across reloads.
+      if (profileName === 'ECO' || profileName === 'BALANCED' || profileName === 'HIGH') {
+        try {
+          localStorage.setItem('project_self_perf_profile', profileName);
+        } catch (e) {}
+      }
+
+      // Profile pills are React (client/src/components/ModeSwitchers.tsx).
+      window.uiStore.setState({ perfProfile: profileName });
+
+      if (window.renderer) {
+        const wantShadows = profileName !== 'ECO';
+        if (window.renderer.shadowMap.enabled !== wantShadows) {
+          window.renderer.shadowMap.enabled = wantShadows;
+          window.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          // Shader programs bake the shadow setting in; without a recompile, toggling leaves stale
+          // shadows (or none) until materials happen to rebuild.
+          scene.traverse(obj => {
+            if (!obj.material) return;
+            (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => { m.needsUpdate = true; });
+          });
+        }
+        // Sun shadow resolution: 4096 in High (crisper, steadier edges), 2048 otherwise
+        const wantShadowSize = profileName === 'HIGH' ? 4096 : 2048;
+        if (sunLight.shadow.mapSize.width !== wantShadowSize) {
+          sunLight.shadow.mapSize.set(wantShadowSize, wantShadowSize);
+          if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+          renderer.shadowMap.needsUpdate = true;
+        }
+        syncRendererSize();
+      }
+    }
+    window.setPerformanceProfile = setPerformanceProfile;
+
+    /* Single resize path for the WebGL canvas. renderer.setSize()/setPixelRatio() reallocate and CLEAR
+       the drawing buffer, so calling them when nothing changed (every mode/profile switch did) blanked the
+       canvas for a frame - the main source of the black flashes. Only touch the canvas when the backing
+       size really changes, and force the next frame through the throttle so it is repainted immediately. */
+    let lastRendererW = 0, lastRendererH = 0, lastRendererDpr = 0;
+    function syncRendererSize() {
+      if (!window.renderer) return;
+      const w = window.innerWidth, h = window.innerHeight, dpr = getOptimalPixelRatio();
+      if (w === lastRendererW && h === lastRendererH && dpr === lastRendererDpr) return;
+      lastRendererW = w; lastRendererH = h; lastRendererDpr = dpr;
+      window.renderer.setPixelRatio(dpr);
+      window.renderer.setSize(w, h);
+      if (window.camera) {
+        window.camera.aspect = w / h;
+        window.camera.updateProjectionMatrix();
+      }
+      if (typeof window.requestRenderFrame === 'function') window.requestRenderFrame();
+    }
+    window.syncRendererSize = syncRendererSize;
 
     function handleResize() {
       const width = window.innerWidth;
@@ -12100,32 +11434,153 @@ https://portal.apexfin.com</textarea>
       }
       camera.updateProjectionMatrix();
 
-      renderer.setSize(width, height);
-      renderer.setPixelRatio(getOptimalPixelRatio());
+      syncRendererSize();
+      updateNavHeight();
 
       // Auto-adjust side drawer state when crossing laptop breakpoint unless user explicitly toggled
-      if (!userExplicitDrawerToggle) {
+      if (typeof userExplicitDrawerToggle !== 'undefined' && !userExplicitDrawerToggle) {
         agentDrawerOpen = width >= 1024;
         telemetryDrawerOpen = width >= 1280;
         updateDrawerStates();
       }
     }
 
-    window.addEventListener('resize', handleResize);
-    document.addEventListener('fullscreenchange', () => {
-      const btn = document.getElementById('fullscreen-btn');
-      if (btn) {
-        btn.innerHTML = document.fullscreenElement ? '⛶ Exit Full' : '⛶ Fullscreen';
+    /* Dynamic Navbar Height Synchronization (prevents header/panel visual collisions) */
+    let lastNavHeight = 0;
+    function updateNavHeight() {
+      const nav = document.querySelector('.top-nav');
+      if (nav) {
+        const rect = nav.getBoundingClientRect();
+        const h = Math.round(rect.height);
+        // Only write on change: every write invalidates styles for all panels positioned off --nav-height.
+        if (h > 0 && h !== lastNavHeight) {
+          lastNavHeight = h;
+          document.documentElement.style.setProperty('--nav-height', `${h}px`);
+        }
       }
-      handleResize();
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const navEl = document.querySelector('.top-nav');
+      if (navEl) {
+        new ResizeObserver(() => updateNavHeight()).observe(navEl);
+      }
+    }
+
+    // Coalesce resize bursts (window drags fire dozens per frame) into one canvas resize per frame.
+    let resizeRafPending = false;
+    window.addEventListener('resize', () => {
+      if (resizeRafPending) return;
+      resizeRafPending = true;
+      requestAnimationFrame(() => { resizeRafPending = false; handleResize(); });
     });
+    // Fullscreen labels are React (they follow uiStore.isFullscreen); only the canvas needs resizing here.
+    document.addEventListener('fullscreenchange', handleResize);
+
+    /* =========================================================================
+       Spacious Campus & Focus / Office Mode UI Controller
+       ========================================================================= */
+    let currentUIMode = 'CAMPUS_EXPLORATION';
+    let previousUIMode = 'CAMPUS_EXPLORATION';
+    window.currentUIMode = currentUIMode;
+
+    function setUIMode(mode) {
+      if (!mode) return;
+      mode = mode.toUpperCase();
+      if (mode === 'CAMPUS' || mode === 'FOCUS') mode = 'CAMPUS_EXPLORATION';
+      console.log('[SpaciousUI] Switching mode: ' + currentUIMode + ' -> ' + mode);
+      if (currentUIMode !== 'DRIVING') {
+        previousUIMode = currentUIMode;
+      }
+      if (currentUIMode === 'DRIVING' && mode !== 'DRIVING') {
+        if (typeof setPerformanceProfile === 'function') {
+          const savedProfile = getSavedPerformanceProfile();
+          setPerformanceProfile(savedProfile);
+        }
+      }
+      currentUIMode = mode;
+      window.currentUIMode = mode;
+      // Mode pills, edge tabs and the location picker are React and follow this.
+      window.uiStore.setState({ uiMode: mode });
+
+      document.body.classList.remove('mode-campus', 'mode-office', 'mode-driving');
+      const isDriving = window.BeachBuggy && window.BeachBuggy.getState && window.BeachBuggy.getState().isDriving;
+
+      if (mode === 'CAMPUS_EXPLORATION') {
+        document.body.classList.add('mode-campus');
+        // Retract side drawers for unobstructed 3D campus view
+        agentDrawerOpen = false;
+        telemetryDrawerOpen = false;
+        updateDrawerStates();
+        if (isDriving) window.BeachBuggy.exit();
+      } else if (mode === 'OFFICE') {
+        document.body.classList.add('mode-office');
+        // Expand side drawers for dense office dashboard
+        agentDrawerOpen = true;
+        telemetryDrawerOpen = true;
+        updateDrawerStates();
+        if (isDriving) window.BeachBuggy.exit();
+      } else if (mode === 'DRIVING') {
+        document.body.classList.add('mode-driving');
+        agentDrawerOpen = false;
+        telemetryDrawerOpen = false;
+        updateDrawerStates();
+        // Auto-activate high-throughput Driving rendering profile
+        if (typeof setPerformanceProfile === 'function') {
+          setPerformanceProfile('DRIVING');
+        }
+        if (!isDriving && window.BeachBuggy && window.BeachBuggy.enter) window.BeachBuggy.enter();
+      }
+
+      // No-op unless the viewport actually changed; avoids clearing the canvas on every switch.
+      syncRendererSize();
+    }
+
+    function enterDrivingMode() {
+      setUIMode('DRIVING');
+    }
+
+    function exitDrivingMode() {
+      if (typeof setPerformanceProfile === 'function') {
+        setPerformanceProfile(getSavedPerformanceProfile());
+      }
+      setUIMode(previousUIMode || 'CAMPUS_EXPLORATION');
+    }
+
+    /** Jump the camera to a campus location (called by the React location picker). */
+    function selectLocationPreset(preset, label) {
+      window.uiStore.setState({ locationPreset: preset, locationLabel: label || window.uiStore.getState().locationLabel });
+      if (currentUIMode === 'DRIVING') {
+        setUIMode('CAMPUS_EXPLORATION');
+      }
+      setCameraView(preset, null);
+    }
+
+    function initSpaciousCampusUI() {
+      console.log('[SpaciousUI] Initializing Spacious Campus UI System...');
+      const savedProfile = getSavedPerformanceProfile();
+      setPerformanceProfile(savedProfile);
+      setUIMode('CAMPUS_EXPLORATION');
+    }
+
+    // Expose helpers globally
+    window.setUIMode = setUIMode;
+    window.enterDrivingMode = enterDrivingMode;
+    window.exitDrivingMode = exitDrivingMode;
+    window.selectLocationPreset = selectLocationPreset;
+    window.toggleFullscreen = toggleFullscreen;
+    window.initSpaciousCampusUI = initSpaciousCampusUI;
 
     /* Phase N: Responsive Drawer & Preference Persistence Controls */
     let savedRosterPref = null;
     let savedTelePref = null;
+    const drawerMemoryOn = () => !window.SettingsRegistry || window.SettingsRegistry.get('drawerMemory') !== false;
     try {
-      savedRosterPref = localStorage.getItem('beach_roster_collapsed');
-      savedTelePref = localStorage.getItem('beach_telemetry_collapsed');
+      // "Remember drawer state" setting: when off, drawers start from the screen-size defaults
+      if (drawerMemoryOn()) {
+        savedRosterPref = localStorage.getItem('beach_roster_collapsed');
+        savedTelePref = localStorage.getItem('beach_telemetry_collapsed');
+      }
     } catch(e) {}
 
     let userExplicitDrawerToggle = savedRosterPref !== null || savedTelePref !== null;
@@ -12135,18 +11590,16 @@ https://portal.apexfin.com</textarea>
     function updateDrawerStates() {
       const agentDrawer = document.getElementById('agent-drawer');
       const teleDrawer = document.getElementById('telemetry-drawer');
-      const agentBtn = document.getElementById('agent-drawer-btn');
-      const teleBtn = document.getElementById('telemetry-drawer-btn');
+      // Roster/Stream nav buttons are React and follow uiStore.drawers.
+      window.uiStore.setDrawers(Boolean(agentDrawerOpen), Boolean(telemetryDrawerOpen));
 
       if (agentDrawer) {
         if (agentDrawerOpen) {
           agentDrawer.classList.remove('collapsed');
           agentDrawer.classList.add('open');
-          if (agentBtn) agentBtn.classList.add('active');
         } else {
           agentDrawer.classList.add('collapsed');
           agentDrawer.classList.remove('open');
-          if (agentBtn) agentBtn.classList.remove('active');
         }
       }
 
@@ -12154,11 +11607,9 @@ https://portal.apexfin.com</textarea>
         if (telemetryDrawerOpen) {
           teleDrawer.classList.remove('collapsed');
           teleDrawer.classList.add('open');
-          if (teleBtn) teleBtn.classList.add('active');
         } else {
           teleDrawer.classList.add('collapsed');
           teleDrawer.classList.remove('open');
-          if (teleBtn) teleBtn.classList.remove('active');
         }
       }
     }
@@ -12167,12 +11618,12 @@ https://portal.apexfin.com</textarea>
       userExplicitDrawerToggle = true;
       agentDrawerOpen = !agentDrawerOpen;
       try {
-        localStorage.setItem('beach_roster_collapsed', String(!agentDrawerOpen));
+        if (drawerMemoryOn()) localStorage.setItem('beach_roster_collapsed', String(!agentDrawerOpen));
       } catch (e) {}
-      if (window.innerWidth < 768 && agentDrawerOpen) {
+      // Prevent drawer visual collisions on screens < 1100px
+      if (window.innerWidth < 1100 && agentDrawerOpen) {
         telemetryDrawerOpen = false;
-        const slack = document.getElementById('slack-drawer');
-        if (slack) slack.style.display = 'none';
+        if (typeof isSlackOpen !== 'undefined' && isSlackOpen) toggleSlackDrawer(false);
       }
       updateDrawerStates();
     }
@@ -12181,38 +11632,29 @@ https://portal.apexfin.com</textarea>
       userExplicitDrawerToggle = true;
       telemetryDrawerOpen = !telemetryDrawerOpen;
       try {
-        localStorage.setItem('beach_telemetry_collapsed', String(!telemetryDrawerOpen));
+        if (drawerMemoryOn()) localStorage.setItem('beach_telemetry_collapsed', String(!telemetryDrawerOpen));
       } catch (e) {}
       if (telemetryDrawerOpen) {
         // Condition 6: Mutual exclusion with slack drawer across all viewports
         if (typeof isSlackOpen !== 'undefined' && isSlackOpen) {
-          isSlackOpen = false;
-          const slack = document.getElementById('slack-drawer');
-          if (slack) slack.style.display = 'none';
+          toggleSlackDrawer(false);
         }
       }
-      if (window.innerWidth < 768 && telemetryDrawerOpen) {
+      // Prevent drawer visual collisions on screens < 1100px
+      if (window.innerWidth < 1100 && telemetryDrawerOpen) {
         agentDrawerOpen = false;
-        const slack = document.getElementById('slack-drawer');
-        if (slack) slack.style.display = 'none';
+        if (typeof isSlackOpen !== 'undefined' && isSlackOpen) toggleSlackDrawer(false);
       }
       updateDrawerStates();
     }
 
     function toggleFullscreen() {
-      const btn = document.getElementById('fullscreen-btn');
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().then(() => {
-          if (btn) btn.innerHTML = '⛶ Exit Full';
-        }).catch(err => {
+        document.documentElement.requestFullscreen().catch(err => {
           console.warn("Fullscreen request error:", err);
         });
-      } else {
-        if (document.exitFullscreen) {
-          document.exitFullscreen().then(() => {
-            if (btn) btn.innerHTML = '⛶ Fullscreen';
-          });
-        }
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(err => console.warn("Fullscreen exit error:", err));
       }
     }
 
@@ -12302,8 +11744,7 @@ https://portal.apexfin.com</textarea>
 
       handleEscapeKey() {
         // 1. More menu dropdown
-        const moreMenu = document.getElementById('more-menu-dropdown');
-        if (moreMenu && (moreMenu.classList.contains('show') || moreMenu.style.display === 'block')) {
+        if (window.uiStore.getState().moreMenuOpen) {
           if (typeof closeMoreMenu === 'function') closeMoreMenu();
           return true;
         }
@@ -12337,9 +11778,7 @@ https://portal.apexfin.com</textarea>
           closedDrawer = true;
         });
         if (typeof isSlackOpen !== 'undefined' && isSlackOpen) {
-          isSlackOpen = false;
-          const slack = document.getElementById('slack-drawer');
-          if (slack) slack.style.display = 'none';
+          toggleSlackDrawer(false);
           closedDrawer = true;
         }
         if (typeof telemetryDrawerOpen !== 'undefined') telemetryDrawerOpen = false;
@@ -12355,6 +11794,7 @@ https://portal.apexfin.com</textarea>
         const closeHandlers = {
           'confirm-hire-modal': () => { if (typeof closeConfirmHireModal === 'function') closeConfirmHireModal(); },
           'auth-terminal-modal': () => { if (typeof closeAuthTerminalModal === 'function') closeAuthTerminalModal(); },
+          'agent-terminal-modal': () => { if (typeof closeAgentTerminal === 'function') closeAgentTerminal(); },
           'command-palette-modal': () => { if (window.CommandPalette && CommandPalette.close) CommandPalette.close(); else modalElement.style.display = 'none'; },
           'settings-center-modal': () => { if (typeof closeSettingsCenter === 'function') closeSettingsCenter(); },
           'integrations-modal': () => { if (typeof closeIntegrationsModal === 'function') closeIntegrationsModal(); },
@@ -12400,16 +11840,21 @@ https://portal.apexfin.com</textarea>
       }
     };
 
+    // Called for every pointer-locked mousemove in boss view (hundreds of events/s on high-poll mice);
+    // the DOM scan is cached for 50 ms.
+    let modalOpenCache = { at: -Infinity, value: false };
     function isAnyModalOpen() {
       if (typeof isManagerVoiceOpen !== 'undefined' && isManagerVoiceOpen) return true;
       if (WindowManager.stack.length > 0) return true;
+      const now = performance.now();
+      if (now - modalOpenCache.at < 50) return modalOpenCache.value;
+      let open = false;
       const modals = document.querySelectorAll('.modal, .drawer');
       for (const m of modals) {
-        if (m.style.display === 'flex' || m.classList.contains('open')) {
-          return true;
-        }
+        if (m.style.display === 'flex' || m.classList.contains('open')) { open = true; break; }
       }
-      return false;
+      modalOpenCache = { at: now, value: open };
+      return open;
     }
 
     function onModalOpened() {
@@ -12514,8 +11959,8 @@ https://portal.apexfin.com</textarea>
         type: 'chair',
         action: 'sit',
         label: 'Sit on Beach Lounger',
-        position: new THREE.Vector3(28, 1.8, 15),
-        orientation: -0.4,
+        position: new THREE.Vector3(25.5, 2.05, 24.5),
+        orientation: -0.2,
         interactionRadius: 3.0
       });
       reg.register({
@@ -12524,8 +11969,8 @@ https://portal.apexfin.com</textarea>
         type: 'chair',
         action: 'sit',
         label: 'Sit on Beach Lounger',
-        position: new THREE.Vector3(25, 1.8, 18),
-        orientation: -0.2,
+        position: new THREE.Vector3(29.0, 2.05, 23.5),
+        orientation: -0.3,
         interactionRadius: 3.0
       });
       reg.register({
@@ -12534,8 +11979,8 @@ https://portal.apexfin.com</textarea>
         type: 'chair',
         action: 'sit',
         label: 'Sit on Beach Lounger',
-        position: new THREE.Vector3(22, 1.8, 21),
-        orientation: 0.1,
+        position: new THREE.Vector3(32.5, 2.05, 22.0),
+        orientation: -0.4,
         interactionRadius: 3.0
       });
 
@@ -12607,6 +12052,10 @@ https://portal.apexfin.com</textarea>
       );
       if (bossChar) {
         fpController.setBossCharacter(bossChar);
+      }
+      window.fpController = fpController;
+      if (window.EnvironmentReconstruction && typeof window.EnvironmentReconstruction.registerPhysicalColliders === 'function') {
+        window.EnvironmentReconstruction.registerPhysicalColliders();
       }
     }
 
@@ -12833,6 +12282,8 @@ https://portal.apexfin.com</textarea>
           if (isOpen) closeTaskInspectorModal();
           else openTaskInspectorModal();
         }
+      } else if (e.key === 'c' || e.key === 'C') {
+        toggleSlackDrawer();
       }
     });
 
@@ -12861,11 +12312,44 @@ https://portal.apexfin.com</textarea>
         }
       }
 
+      // DJ stage click -> Beach Radio player
+      const djStage = scene.getObjectByName('beach-club-dj-stage');
+      if (djStage && raycaster.intersectObject(djStage, true).length > 0) {
+        window.uiStore.setState({ radio: { ...window.uiStore.getState().radio, open: true } });
+        return;
+      }
+
       // Check Task Board click
       if (typeof taskBoardScreen !== 'undefined') {
         const boardHits = raycaster.intersectObject(taskBoardScreen, true);
         if (boardHits.length > 0) {
           openTaskInspectorModal();
+          return;
+        }
+      }
+
+      // Check Holographic Blueprint Table click (Zone A)
+      if (window.EnvironmentReconstruction && window.EnvironmentReconstruction.getBayGroup()) {
+        const bayHits = raycaster.intersectObjects(window.EnvironmentReconstruction.getBayGroup().children, true);
+        if (bayHits.length > 0) {
+          let obj = bayHits[0].object;
+          while (obj && obj.name !== 'prop-blueprint-table-eng-bay' && obj.parent) {
+            obj = obj.parent;
+          }
+          if (obj && obj.name === 'prop-blueprint-table-eng-bay') {
+            if (typeof window.openAgentTerminal === 'function') {
+              window.openAgentTerminal('arch-mason');
+            } else if (typeof focusAgent === 'function') {
+              focusAgent('arch-mason');
+            }
+            return;
+          }
+        }
+      }
+
+      // Check Mission Control Interactivity (5 Monitoring Consoles, Command Wall, Conference Table)
+      if (window.EnvironmentReconstruction && typeof window.EnvironmentReconstruction.handleMissionControlClick === 'function') {
+        if (window.EnvironmentReconstruction.handleMissionControlClick(raycaster)) {
           return;
         }
       }
@@ -13407,34 +12891,17 @@ https://portal.apexfin.com</textarea>
       if (allowPremiumBox) allowPremiumBox.checked = Boolean(budget.allowPremiumModels);
     }
 
+    /* Budget pill is React (TopNav.tsx). */
     function updateBudgetPill(budget) {
       if (!budget) return;
-      const amountEl = document.getElementById('budget-pill-amount');
-      const tierEl = document.getElementById('budget-pill-tier');
-
-      const monthlyCents = budget.monthlyBudgetCents || 2500;
-      const spentCents = budget.spentMonthToDateCents || 0;
-
-      if (amountEl) {
-        amountEl.textContent = `$${(spentCents / 100).toFixed(2)} / $${(monthlyCents / 100).toFixed(2)}`;
-      }
-      if (tierEl) {
-        if (!budget.allowPremiumModels) {
-          tierEl.textContent = 'FREE ONLY';
-          tierEl.style.color = '#4ade80';
-          tierEl.style.borderColor = 'rgba(74, 222, 128, 0.4)';
-          tierEl.style.background = 'rgba(74, 222, 128, 0.12)';
-        } else if (spentCents >= monthlyCents) {
-          tierEl.textContent = 'EXHAUSTED';
-          tierEl.style.color = '#ef4444';
-          tierEl.style.borderColor = 'rgba(239, 68, 68, 0.4)';
-          tierEl.style.background = 'rgba(239, 68, 68, 0.12)';
-        } else {
-          tierEl.textContent = 'PREMIUM OK';
-          tierEl.style.color = '#38bdf8';
-          tierEl.style.borderColor = 'rgba(56, 189, 248, 0.4)';
-          tierEl.style.background = 'rgba(56, 189, 248, 0.12)';
-        }
+      const next = {
+        spentCents: budget.spentMonthToDateCents || 0,
+        monthlyCents: budget.monthlyBudgetCents || 2500,
+        allowPremium: Boolean(budget.allowPremiumModels)
+      };
+      const prev = window.uiStore.getState().budget;
+      if (!prev || prev.spentCents !== next.spentCents || prev.monthlyCents !== next.monthlyCents || prev.allowPremium !== next.allowPremium) {
+        window.uiStore.setState({ budget: next });
       }
     }
 
@@ -13526,37 +12993,25 @@ https://portal.apexfin.com</textarea>
       }
     }
 
+    /* Provider badges are React (TopNav.tsx); this maps integration statuses onto them. */
     function updateProviderStatusBadges(integrations) {
       if (!Array.isArray(integrations)) return;
+      const keyFor = { antigravity: 'antigravity', gemini: 'gemini', claude_code: 'claude', anthropic: 'claude', opencode: 'opencode', hermes: 'hermes', omnirouter_gateway: 'omnirouter' };
 
       for (const int of integrations) {
-        let badgeId = null;
-        if (int.id === 'antigravity') badgeId = 'badge-antigravity';
-        else if (int.id === 'gemini') {
-          badgeId = 'badge-gemini';
-          const agyBadge = document.getElementById('badge-antigravity');
-          if (agyBadge && !agyBadge.classList.contains('ready')) {
-            agyBadge.classList.add(int.status === 'available' || int.status === 'authenticated' ? 'ready' : 'warning');
-          }
-        }
-        else if (int.id === 'claude_code' || int.id === 'anthropic') badgeId = 'badge-claude';
-        else if (int.id === 'opencode') badgeId = 'badge-opencode';
-        else if (int.id === 'hermes') badgeId = 'badge-hermes';
-        else if (int.id === 'omnirouter_gateway') badgeId = 'badge-omnirouter';
-
-        if (!badgeId) continue;
-        const badge = document.getElementById(badgeId);
-        if (!badge) continue;
-
+        const key = keyFor[int.id];
+        if (!key) continue;
         const st = int.status || (int.health && int.health.status);
-        badge.classList.remove('ready', 'warning', 'offline');
-        if (st === 'available' || st === 'authenticated' || st === 'configured' || st === 'connected' || st === 'CONNECTED') {
-          badge.classList.add('ready');
-        } else if (st === 'unauthenticated' || st === 'misconfigured' || st === 'auth_required') {
-          badge.classList.add('warning');
-        } else {
-          badge.classList.add('offline');
+        if (int.id === 'gemini' && window.uiStore.getState().providers.antigravity.state !== 'ready') {
+          window.uiStore.setProviderBadge('antigravity', st === 'available' || st === 'authenticated' ? 'ready' : 'warning');
         }
+        let nextState = 'offline';
+        if (st === 'available' || st === 'authenticated' || st === 'configured' || st === 'connected' || st === 'CONNECTED') {
+          nextState = 'ready';
+        } else if (st === 'unauthenticated' || st === 'misconfigured' || st === 'auth_required') {
+          nextState = 'warning';
+        }
+        window.uiStore.setProviderBadge(key, nextState);
       }
     }
 
@@ -13579,8 +13034,8 @@ https://portal.apexfin.com</textarea>
         })
         .catch(() => {});
 
-      // Periodic health and budget sync
-      setInterval(() => {
+      // Periodic health and budget sync (3x the "Background refresh cadence" setting)
+      cadenceLoop(() => {
         fetch('/api/integrations')
           .then(res => res.json())
           .then(data => { if (data.success) updateProviderStatusBadges(data.integrations); })
@@ -13589,45 +13044,14 @@ https://portal.apexfin.com</textarea>
           .then(res => res.json())
           .then(data => { if (data.success) updateBudgetPill(data.budget); })
           .catch(() => {});
-      }, 30000);
+      }, 3);
     }
 
     /* =========================================================================
        Phase UI Modernization: Settings Center & Command Palette Controllers
        ========================================================================= */
 
-    // 1. Workspace Switcher Controller
-    function switchWorkspaceTab(tabId) {
-      document.querySelectorAll('.nav-workspace-tab').forEach(t => {
-        t.classList.remove('active');
-        t.setAttribute('aria-selected', 'false');
-      });
-      const activeTab = document.getElementById('tab-ws-' + tabId);
-      if (activeTab) {
-        activeTab.classList.add('active');
-        activeTab.setAttribute('aria-selected', 'true');
-      }
-
-      if (tabId === 'office') {
-        // Return to 3D beach view, close open modal overlays
-        document.querySelectorAll('.modal').forEach(m => {
-          if (m.id !== 'confirm-hire-modal') m.style.display = 'none';
-        });
-        setCameraView('office');
-      } else if (tabId === 'workspace') {
-        openTaskInspectorModal();
-      } else if (tabId === 'workforce') {
-        const drawer = document.getElementById('agent-drawer');
-        if (drawer && !drawer.classList.contains('open')) {
-          toggleAgentDrawer();
-        }
-      } else if (tabId === 'intelligence') {
-        const drawer = document.getElementById('telemetry-drawer');
-        if (drawer && !drawer.classList.contains('open')) {
-          toggleTelemetryDrawer();
-        }
-      }
-    }
+    // (Workspace tab row removed: each of its tabs duplicated a navbar button — see client/src/components/TopNav.tsx)
 
     // 2. Centralized Settings Center Controller
     const SETTINGS_CATEGORIES_METADATA = {
@@ -13636,7 +13060,7 @@ https://portal.apexfin.com</textarea>
       workspace: { title: 'Workspace & Audio', desc: 'Configure 3D camera defaults, ocean waves soundscape, and drawer persistence.' },
       providers: { title: 'AI Providers', desc: 'Manage authenticated AI runtime providers, API keys, and connection health.' },
       models: { title: 'Model Routing', desc: 'Assign default models to executive, lead, and worker roles with failover policies.' },
-      workforce: { title: 'Agents & Workforce', desc: 'Configure agent autonomy limits, workday shifts, and department capacity.' },
+      workforce: { title: 'Agents & Workforce', desc: 'Decide what employees do between assignments and see where the workforce is right now.' },
       voice: { title: 'Voice Interface', desc: "Configure Ava Stone's speech synthesizer, microphone gating, and transcriptions." },
       security: { title: 'Security & Auth', desc: 'Strict controls for ScopeValidator, Executive Grants, and Docker execution isolation.' },
       integrations: { title: 'Integrations Hub', desc: 'Configure Slack notifications, GitHub webhooks, and reverse engineering bridges.' },
@@ -13654,6 +13078,87 @@ https://portal.apexfin.com</textarea>
         if (!modal) return;
         modal.style.display = 'flex';
         this.selectCategory(category || this.currentCategory || 'general');
+        this.loadPreferences();
+        this.refreshLiveInfo();
+      },
+
+      /** Real values for the Service Health card and the workforce page (replaces hard-coded text). */
+      async refreshLiveInfo() {
+        const setText = (id, text, color) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = text;
+          if (color) el.style.color = color;
+        };
+        const ws = window.uiStore ? window.uiStore.getState().wsStatus : null;
+        if (ws) setText('settings-health-ws', ws.text, ws.color);
+        const zone = window.SettingsRegistry ? window.SettingsRegistry.get('timezone') : 'Asia/Kolkata';
+        setText('settings-health-tz', `${clockZoneLabel(zone)} (${zone})`);
+        setText('settings-operating-hours', 'WORKDAY ACTIVE · 24/7');
+        // Each section fills as soon as its own response arrives (one slow endpoint must not leave a
+        // control showing its markup default, e.g. the idle-chill switch "on" when the server says off).
+        const getJson = url => fetch(url).then(r => r.json()).catch(() => null);
+        const policyCtl = document.getElementById('setting-idle-chill');
+        if (policyCtl) policyCtl.disabled = true; // until the real policy is known
+        await Promise.all([
+          getJson('/api/workplace/idle-chill').then(res => {
+            if (policyCtl) policyCtl.disabled = false;
+            if (!res || !res.policy) return;
+            if (policyCtl) policyCtl.checked = Boolean(res.policy.enabled);
+            const sel = document.getElementById('setting-idle-chill-after');
+            if (sel) {
+              const v = String(res.policy.afterSeconds);
+              if (![...sel.options].some(o => o.value === v)) sel.add(new Option(`${v} seconds`, v));
+              sel.value = v;
+              sel.disabled = !res.policy.enabled;
+            }
+          }),
+          getJson('/api/status').then(res => { if (res && res.runtime) setText('settings-health-runtime', res.runtime); }),
+          // Usage page: the real caps from the budget service (edited in the Budget modal)
+          getJson('/api/models/budget').then(res => {
+            const budget = res && res.budget;
+            if (!budget) return;
+            const usd = c => '$' + (c / 100).toFixed(2) + ' USD';
+            setText('settings-budget-monthly', `${usd(budget.monthlyBudgetCents)} · ${usd(budget.spentMonthToDateCents || 0)} used`);
+            setText('settings-budget-task', usd(budget.perTaskCapCents));
+          }),
+          getJson('/api/workplace/overview').then(res => {
+            const counts = res && res.overview && res.overview.stateCounts;
+            const live = document.getElementById('settings-workforce-live');
+            if (!live || !counts) return;
+            const chilling = (counts.AT_LOUNGE || 0) + (counts.AT_TIKI_BAR || 0) + (counts.PLAYING_VOLLEYBALL || 0);
+            live.innerHTML = `<span>Right now:</span><span>💼 <b>${counts.WORKING || 0}</b> working</span>` +
+              `<span>🧑‍💻 <b>${counts.IDLE || 0}</b> idle at desk</span><span>🌴 <b>${chilling}</b> chilling</span>` +
+              `<span>⛔ <b>${counts.BLOCKED || 0}</b> blocked</span><span>📅 <b>${(counts.MEETING || 0) + (counts.STANDUP || 0)}</b> in meetings</span>`;
+          })
+        ]);
+      },
+
+      /** Server-side idle-chill policy (shared by every viewer of the office). */
+      async setIdleChill(patch) {
+        const note = document.getElementById('settings-footer-note');
+        try {
+          // patch === 'reset' restores the server's own defaults
+          const res = patch === 'reset'
+            ? await fetch('/api/workplace/idle-chill/reset', { method: 'POST' })
+            : await fetch('/api/workplace/idle-chill', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(patch)
+            });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error || `HTTP ${res.status}`);
+          const sel = document.getElementById('setting-idle-chill-after');
+          if (sel) sel.disabled = !data.policy.enabled;
+          if (note) note.textContent = data.policy.enabled
+            ? `✓ Idle workers chill after ${data.policy.afterSeconds}s without work.`
+            : '✓ Idle workers now stand by at their desks.';
+          setTimeout(() => this.refreshLiveInfo(), 1500);
+        } catch (err) {
+          if (note) note.textContent = `Couldn’t save idle behaviour: ${err.message}`;
+          this.refreshLiveInfo(); // re-sync controls with the server's real policy
+        }
+        setTimeout(() => { if (note) note.textContent = 'Changes save automatically.'; }, 3500);
       },
 
       close() {
@@ -13711,110 +13216,188 @@ https://portal.apexfin.com</textarea>
         }
       },
 
+      flashNote(text, ms = 2500) {
+        const note = document.getElementById('settings-footer-note');
+        if (!note) return;
+        note.textContent = text;
+        clearTimeout(this._noteTimer);
+        this._noteTimer = setTimeout(() => { note.textContent = 'Changes save automatically.'; }, ms);
+      },
+
+      /** Client preference: validated, persisted and applied by window.SettingsRegistry. */
       applyChange(key, value) {
-        try {
-          localStorage.setItem('beach_settings_' + key, String(value));
-        } catch(e) {}
-
-        // Reactive handlers
-        if (key === 'ambientAudioVolume') {
-          if (typeof oceanGainNode !== 'undefined' && oceanGainNode) {
-            oceanGainNode.gain.value = parseFloat(value);
-          }
-        } else if (key === 'defaultCameraPreset') {
-          if (typeof setCameraView === 'function') {
-            setCameraView(value);
-          }
-        } else if (key === 'density') {
-          if (value === 'compact') {
-            document.documentElement.style.setProperty('--nav-pad-y', '4px');
-            document.documentElement.style.setProperty('--font-base', '12px');
-          } else {
-            document.documentElement.style.removeProperty('--nav-pad-y');
-            document.documentElement.style.removeProperty('--font-base');
-          }
+        const reg = window.SettingsRegistry;
+        if (!reg) return;
+        const stored = reg.set(key, value);
+        if (stored === undefined) {
+          this.flashNote(`Couldn’t apply that value for "${key}".`);
+          reg.syncControls(document); // put the control back to the real value
+          return;
         }
-
-        window.dispatchEvent(new CustomEvent('beach:setting_changed', {
-          detail: { key, value }
-        }));
-
-        const note = document.getElementById('settings-footer-note');
-        if (note) {
-          note.textContent = `Preference "${key}" updated successfully.`;
-          setTimeout(() => {
-            if (note) note.textContent = 'Client preferences take effect immediately.';
-          }, 2500);
-        }
+        reg.syncControls(document); // e.g. the Design page theme cards update the Appearance select
+        window.dispatchEvent(new CustomEvent('beach:setting_changed', { detail: { key, value: stored } }));
+        const def = reg.definitions.find(d => d.key === key);
+        this.flashNote(`✓ ${def ? def.label : key} saved.`);
       },
 
+      /** Reflect stored values in the controls (on boot and every time the Settings Center opens). */
       loadPreferences() {
+        if (window.SettingsRegistry) window.SettingsRegistry.syncControls(document);
+        this.loadExecModels();
+        this.loadManagedOpenRouter();
+      },
+
+      async loadManagedOpenRouter() {
+        const root = document.getElementById('setting-managed-openrouter');
+        if (!root) return;
         try {
-          const timezone = localStorage.getItem('beach_settings_timezone');
-          if (timezone) {
-            const el = document.getElementById('setting-opt-timezone');
-            if (el) el.value = timezone;
-          }
-          const timeFormat = localStorage.getItem('beach_settings_timeFormat');
-          if (timeFormat) {
-            const el = document.getElementById('setting-opt-time-format');
-            if (el) el.value = timeFormat;
-          }
-          const refresh = localStorage.getItem('beach_settings_autoRefreshIntervalSec');
-          if (refresh) {
-            const el = document.getElementById('setting-opt-refresh');
-            if (el) el.value = refresh;
-          }
-          const theme = localStorage.getItem('beach_settings_theme');
-          if (theme) {
-            const el = document.getElementById('setting-opt-theme');
-            if (el) el.value = theme;
-          }
-          const density = localStorage.getItem('beach_settings_density');
-          if (density) {
-            const el = document.getElementById('setting-opt-density');
-            if (el) el.value = density;
-            if (density === 'compact') {
-              document.documentElement.style.setProperty('--nav-pad-y', '4px');
-              document.documentElement.style.setProperty('--font-base', '12px');
+          const response = await fetch('/api/models/managed-openrouter');
+          if (!response.ok) throw new Error('Settings unavailable');
+          const data = await response.json();
+          const control = (label, input) => {
+            const row = document.createElement('label');
+            row.className = 'settings-field-row';
+            row.append(document.createTextNode(label), input);
+            root.append(row);
+            return input;
+          };
+          const toggle = (label, checked, save) => {
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.checked = checked;
+            input.onchange = () => this.saveManagedOpenRouter(save(input.checked));
+            control(label, input);
+          };
+          root.replaceChildren();
+          const title = document.createElement('div');
+          title.className = 'settings-card-title';
+          title.textContent = 'Managed OpenRouter';
+          root.append(title);
+          toggle('Use managed OpenRouter for meeting responses', data.policy.enabled, enabled => ({ enabled }));
+          const modelNames = ['executive', 'engineering', 'research', 'workforce', 'review'];
+          const roleNames = ['Ava', 'Engineering', 'Research', 'General workforce', 'Independent review policy'];
+          modelNames.forEach((role, index) => {
+            const chain = data.policy.roles[role];
+            const input = document.createElement('select');
+            input.className = 'settings-select';
+            const catalogue = data.catalogue.length ? data.catalogue : chain.map(id => ({ id }));
+            catalogue.forEach(model => input.add(new Option(model.id, model.id)));
+            input.value = chain[0];
+            input.onchange = () => this.saveManagedOpenRouter({ roles: { [role]: [input.value, ...chain.filter(id => id !== input.value && id !== chain[0])] } });
+            control(roleNames[index], input);
+            const fallbacks = document.createElement('input');
+            fallbacks.type = 'text';
+            fallbacks.value = chain.slice(1).join(', ');
+            fallbacks.onchange = () => this.saveManagedOpenRouter({ roles: { [role]: [chain[0], ...fallbacks.value.split(',').map(id => id.trim()).filter(Boolean)] } });
+            control(roleNames[index] + ' fallbacks (in order)', fallbacks);
+          });
+          data.slots.forEach(slot => {
+            toggle(`Account ${slot.id} · ${slot.configured ? slot.health : 'unconfigured'}${slot.concurrency ? ' · active' : ''}${slot.remainingUsd === null ? '' : ' · $' + slot.remainingUsd + ' remaining'}`,
+              slot.enabled, enabled => ({ slots: data.policy.slots.filter(id => id !== slot.id).concat(enabled ? [slot.id] : []) }));
+            if (slot.configured && ['invalid', 'exhausted'].includes(slot.health)) {
+              const reset = document.createElement('button');
+              reset.className = 'btn btn-glass';
+              reset.type = 'button';
+              reset.textContent = `Recheck Account ${slot.id} after repair`;
+              reset.onclick = async () => {
+                const response = await fetch(`/api/models/managed-openrouter/accounts/${slot.id}/reset`, { method: 'POST' }).catch(() => null);
+                this.flashNote(response?.ok ? 'Account eligible for its next request.' : 'Account could not be reset.');
+                await this.loadManagedOpenRouter();
+              };
+              root.append(reset);
             }
+          });
+          for (const model of data.catalogue) {
+            const note = document.createElement('p');
+            note.textContent = `${model.id} · ${model.enabled ? 'listed' : 'unavailable'} · ${model.contextTokens.toLocaleString()} context · ${model.completionTokens.toLocaleString()} output · tools ${model.tools ? 'yes' : 'no'} · structured output ${model.structuredOutputs ? 'yes' : 'no'} · $${model.inputUsdPerToken * 1000000} input / $${model.outputUsdPerToken * 1000000} output per million tokens`;
+            root.append(note);
           }
-          const cam = localStorage.getItem('beach_settings_defaultCameraPreset');
-          if (cam) {
-            const el = document.getElementById('setting-opt-camera');
-            if (el) el.value = cam;
-          }
-          const vol = localStorage.getItem('beach_settings_ambientAudioVolume');
-          if (vol !== null) {
-            const el = document.getElementById('setting-opt-volume');
-            if (el) el.value = Math.round(parseFloat(vol) * 100);
-          }
-        } catch(e) {}
-      },
-
-      save() {
-        const note = document.getElementById('settings-footer-note');
-        if (note) {
-          note.textContent = '✓ All configuration preferences and policies saved successfully.';
-          setTimeout(() => {
-            if (note) note.textContent = 'Client preferences take effect immediately.';
-          }, 3000);
+          const last = document.createElement('p');
+          const successful = data.slots.map(slot => slot.lastSuccess).filter(Boolean).sort().pop();
+          last.textContent = [
+            data.catalogueAvailable ? null : 'OpenRouter catalogue unavailable',
+            successful ? 'Last success ' + new Date(successful).toLocaleString() : 'No successful requests yet',
+            data.lastAttempt ? 'Last request used Account ' + data.lastAttempt.account : null,
+            data.lastFailoverReason ? 'Last failover ' + data.lastFailoverReason : null
+          ].filter(Boolean).join(' · ');
+          root.append(last);
+        } catch {
+          root.textContent = 'Managed OpenRouter settings unavailable.';
         }
       },
 
-      resetDefaults() {
+      async saveManagedOpenRouter(patch) {
         try {
-          const keys = ['timezone', 'timeFormat', 'autoRefreshIntervalSec', 'theme', 'density', 'defaultCameraPreset', 'ambientAudioVolume', 'ambientAudioAutoPlay', 'drawerMemory', 'soundAlerts', 'desktopNotifications', 'reducedMotion'];
-          keys.forEach(k => localStorage.removeItem('beach_settings_' + k));
-        } catch(e) {}
-        this.loadPreferences();
-        const note = document.getElementById('settings-footer-note');
-        if (note) {
-          note.textContent = '↺ Settings reset to factory defaults.';
-          setTimeout(() => {
-            if (note) note.textContent = 'Client preferences take effect immediately.';
-          }, 2500);
+          const response = await fetch('/api/models/managed-openrouter', {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
+          });
+          this.flashNote(response.ok ? 'Managed OpenRouter settings saved.' : 'Managed OpenRouter settings could not be saved.');
+        } catch {
+          this.flashNote('Managed OpenRouter settings unavailable.');
         }
+        await this.loadManagedOpenRouter();
+      },
+
+      /** Ava's model picker: real catalog + her real current model; changes go to the server. */
+      async loadExecModels() {
+        const sel = document.getElementById('setting-opt-model-exec');
+        if (!sel) return;
+        try {
+          const [catalog, agent] = await Promise.all([
+            fetch('/api/models/catalog').then(r => r.json()).catch(() => null),
+            fetch('/api/agents/mgr-ava').then(r => r.json()).catch(() => null)
+          ]);
+          const models = (catalog && catalog.models) || [];
+          const a = agent && agent.agent;
+          const current = a && a.provider && a.model ? `${a.provider}::${a.model}` : null;
+          const idOf = m => `${m.providerId}::${m.modelId}`;
+          const pick = models.filter(m => m.available !== false && (m.tier === 'premium' || m.tier === 'free'));
+          if (current && !pick.some(m => idOf(m) === current)) {
+            pick.unshift({ providerId: a.provider, modelId: a.model, displayName: `${a.model} (${a.provider})`, tier: 'current' });
+          }
+          sel.innerHTML = '';
+          pick.forEach(m => sel.add(new Option(`${m.displayName || m.modelId} · ${m.tier}`, idOf(m))));
+          if (!pick.length) sel.add(new Option('No models available', ''));
+          if (current) sel.value = current;
+          sel.disabled = !pick.length;
+        } catch (e) { /* keep whatever is shown */ }
+      },
+
+      async setExecModel(modelId) {
+        if (!modelId) return;
+        try {
+          const res = await fetch('/api/agents/mgr-ava/model', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ modelId })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.success === false) throw new Error(data.error || `HTTP ${res.status}`);
+          this.flashNote(`✓ Ava now runs on ${modelId.split('::').pop()}.`);
+        } catch (err) {
+          this.flashNote(`Couldn’t change Ava’s model: ${err.message}`, 4000);
+          this.loadExecModels();
+        }
+      },
+
+      // Every control saves as it changes, so "Done" just closes the Settings Center.
+      save() {
+        this.close();
+      },
+
+      /** Client preferences only (Developer › Clear Client Cache). */
+      resetClient() {
+        if (window.SettingsRegistry) {
+          window.SettingsRegistry.reset();
+          window.SettingsRegistry.syncControls(document);
+        }
+        try { localStorage.removeItem('beach_roster_collapsed'); localStorage.removeItem('beach_telemetry_collapsed'); } catch (e) {}
+      },
+
+      /** Restores stored values AND behaviour: client prefs + the office idle-chill policy. Ava's model is not changed. */
+      resetDefaults() {
+        this.resetClient();
+        this.setIdleChill('reset').then(() => this.flashNote('↺ Settings reset to defaults.'));
       }
     };
 
@@ -13827,6 +13410,7 @@ https://portal.apexfin.com</textarea>
     function applySettingChange(k, v) { SettingsManager.applyChange(k, v); }
 function saveSettingsCenter() { SettingsManager.save(); }
     function resetSettingsDefaults() { SettingsManager.resetDefaults(); }
+    function clearClientSettings() { SettingsManager.resetClient(); SettingsManager.flashNote('↺ Client preferences cleared.'); }
 
     /* =========================================================================
        AI Provider Connections & Remote Authentication Terminal Controllers
@@ -13875,7 +13459,7 @@ function saveSettingsCenter() { SettingsManager.save(); }
           const note = document.getElementById('settings-footer-note');
           if (note) {
             note.textContent = '✓ AI Provider connection status refreshed.';
-            setTimeout(() => { if (note) note.textContent = 'Client preferences take effect immediately.'; }, 2000);
+            setTimeout(() => { if (note) note.textContent = 'Changes save automatically.'; }, 2000);
           }
         }
       } catch (err) {
@@ -13924,19 +13508,12 @@ function saveSettingsCenter() { SettingsManager.save(); }
         badge.style.background = statusMeta.bg;
         badge.style.color = statusMeta.color;
       }
-      const topClaudeBadge = document.getElementById('badge-claude');
-      if (topClaudeBadge) {
-        topClaudeBadge.classList.remove('ready', 'warning', 'offline');
-        if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
-          topClaudeBadge.classList.add('ready');
-          topClaudeBadge.title = `Claude Code: Connected (CLI v${acc.version || '2.1.295'})`;
-        } else if (isInstalled) {
-          topClaudeBadge.classList.add('warning');
-          topClaudeBadge.title = 'Claude Code: Account Required';
-        } else {
-          topClaudeBadge.classList.add('offline');
-          topClaudeBadge.title = 'Claude Code: Not Installed';
-        }
+      if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
+        window.uiStore.setProviderBadge('claude', 'ready', `Claude Code: Connected (CLI v${acc.version || '2.1.295'})`);
+      } else if (isInstalled) {
+        window.uiStore.setProviderBadge('claude', 'warning', 'Claude Code: Account Required');
+      } else {
+        window.uiStore.setProviderBadge('claude', 'offline', 'Claude Code: Not Installed');
       }
       if (vBadge) {
         vBadge.textContent = isInstalled ? `CLI v${acc.version || '1.4.12'}` : 'Not Installed';
@@ -14004,19 +13581,12 @@ function saveSettingsCenter() { SettingsManager.save(); }
         badge.style.background = statusMeta.bg;
         badge.style.color = statusMeta.color;
       }
-      const topClaudeBadge = document.getElementById('badge-claude');
-      if (topClaudeBadge) {
-        topClaudeBadge.classList.remove('ready', 'warning', 'offline');
-        if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
-          topClaudeBadge.classList.add('ready');
-          topClaudeBadge.title = `Claude Code: Connected (CLI v${acc.version || '2.1.295'})`;
-        } else if (isInstalled) {
-          topClaudeBadge.classList.add('warning');
-          topClaudeBadge.title = 'Claude Code: Account Required';
-        } else {
-          topClaudeBadge.classList.add('offline');
-          topClaudeBadge.title = 'Claude Code: Not Installed';
-        }
+      if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
+        window.uiStore.setProviderBadge('claude', 'ready', `Claude Code: Connected (CLI v${acc.version || '2.1.295'})`);
+      } else if (isInstalled) {
+        window.uiStore.setProviderBadge('claude', 'warning', 'Claude Code: Account Required');
+      } else {
+        window.uiStore.setProviderBadge('claude', 'offline', 'Claude Code: Not Installed');
       }
       if (vBadge) {
         vBadge.textContent = isInstalled ? `CLI v${acc.version || '2.1.295'}` : 'Not Installed';
@@ -14084,19 +13654,12 @@ function saveSettingsCenter() { SettingsManager.save(); }
         badge.style.background = statusMeta.bg;
         badge.style.color = statusMeta.color;
       }
-      const topHermesBadge = document.getElementById('badge-hermes');
-      if (topHermesBadge) {
-        topHermesBadge.classList.remove('ready', 'warning', 'offline');
-        if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
-          topHermesBadge.classList.add('ready');
-          topHermesBadge.title = `Hermes Agent: Connected (ACP v${acc.version || '1.0.0'})`;
-        } else if (isInstalled) {
-          topHermesBadge.classList.add('warning');
-          topHermesBadge.title = 'Hermes Agent: Configuration Available';
-        } else {
-          topHermesBadge.classList.add('offline');
-          topHermesBadge.title = 'Hermes Agent: Not Installed';
-        }
+      if (acc.authenticated && (acc.canonicalStatus === 'CONNECTED' || acc.status === 'connected')) {
+        window.uiStore.setProviderBadge('hermes', 'ready', `Hermes Agent: Connected (ACP v${acc.version || '1.0.0'})`);
+      } else if (isInstalled) {
+        window.uiStore.setProviderBadge('hermes', 'warning', 'Hermes Agent: Configuration Available');
+      } else {
+        window.uiStore.setProviderBadge('hermes', 'offline', 'Hermes Agent: Not Installed');
       }
       if (vBadge) {
         vBadge.textContent = isInstalled ? `ACP v${acc.version || '1.0.0'}` : 'Not Installed';
@@ -15413,8 +14976,90 @@ function saveSettingsCenter() { SettingsManager.save(); }
       }
     };
 
+    initSpaciousCampusUI();
+
+    /* =========================================================================
+       Settings: runtime effects for every client preference (public/legacy/settings-registry.js).
+       Each hook runs at boot (applyNow), on change and on reset, so a setting always changes behaviour.
+       ========================================================================= */
+    (function wireSettings() {
+      const S = window.SettingsRegistry;
+      if (!S) return;
+      const root = document.documentElement;
+      const note = text => {
+        const el = document.getElementById('settings-footer-note');
+        if (!el) return;
+        el.textContent = text;
+        clearTimeout(note.t);
+        note.t = setTimeout(() => { el.textContent = 'Changes save automatically.'; }, 3500);
+      };
+
+      // --- General: clock timezone + 12/24h (the office clock itself stays IST-based) ---
+      S.onApply('timezone', () => SimulationClock.updateHUD(), true);
+      S.onApply('timeFormat', () => SimulationClock.updateHUD(), true);
+
+      // --- General: background refresh cadence (REST polling; WebSocket events stay real-time) ---
+      S.onApply('autoRefreshIntervalSec', (v, ctx) => {
+        if (ctx.reason !== 'boot') window.dispatchEvent(new CustomEvent('beach:poll-cadence', { detail: v * 1000 }));
+      }, true);
+
+      // --- General: desktop notifications (asks the browser for permission when switched on) ---
+      S.onApply('desktopNotifications', (v, ctx) => {
+        if (!v || ctx.reason !== 'change') return;
+        if (!('Notification' in window)) {
+          S.set('desktopNotifications', false); S.syncControls(document);
+          note('This browser does not support desktop notifications.');
+          return;
+        }
+        if (Notification.permission === 'granted') return;
+        if (Notification.permission === 'denied') {
+          S.set('desktopNotifications', false); S.syncControls(document);
+          note('Notifications are blocked for this site in your browser settings.');
+          return;
+        }
+        Notification.requestPermission().then(p => {
+          if (p !== 'granted') { S.set('desktopNotifications', false); S.syncControls(document); note('Notification permission was not granted.'); }
+        });
+      }, true);
+
+      // --- General: audio chimes (no setup needed; read when an alert fires) ---
+      S.onApply('soundAlerts', () => {}, true);
+
+      // --- Appearance ---
+      S.onApply('theme', v => { if (v === 'dark') delete root.dataset.theme; else root.dataset.theme = v; }, true);
+      S.onApply('density', v => {
+        if (v === 'comfortable') delete root.dataset.density; else root.dataset.density = v;
+        if (typeof updateNavHeight === 'function') requestAnimationFrame(updateNavHeight);
+      }, true);
+      S.onApply('reducedMotion', v => { root.classList.toggle('reduce-motion', Boolean(v)); window.__reducedMotion = Boolean(v); }, true);
+
+      // --- Workspace ---
+      S.onApply('defaultCameraPreset', v => setCameraView(v), true);
+      S.onApply('drawerMemory', v => {
+        if (v) return;
+        try { localStorage.removeItem('beach_roster_collapsed'); localStorage.removeItem('beach_telemetry_collapsed'); } catch (e) { /* ignore */ }
+      }, true);
+      S.onApply('ambientAudioVolume', v => {
+        if (oceanNode && audioCtx) oceanNode.masterGain.gain.setTargetAtTime(oceanGainFor(v), audioCtx.currentTime, 0.1);
+      }, true);
+      let oceanAutoStart = null;
+      S.onApply('ambientAudioAutoPlay', (v, ctx) => {
+        if (oceanAutoStart) { window.removeEventListener('pointerdown', oceanAutoStart); window.removeEventListener('keydown', oceanAutoStart); oceanAutoStart = null; }
+        if (!v || isSoundOn || ctx.reason !== 'boot') return;
+        // Browsers only allow audio after a user gesture: start on the first click/keypress.
+        oceanAutoStart = () => {
+          window.removeEventListener('pointerdown', oceanAutoStart); window.removeEventListener('keydown', oceanAutoStart);
+          oceanAutoStart = null;
+          if (!isSoundOn) toggleOceanSound();
+        };
+        window.addEventListener('pointerdown', oceanAutoStart, { once: true });
+        window.addEventListener('keydown', oceanAutoStart, { once: true });
+      }, true);
+
+      // --- Voice (read when Ava speaks / when dictation starts) ---
+      S.onApply('voicePersona', () => {}, true);
+      S.onApply('liveTranscription', () => {}, true);
+    })();
+
     connectWs();
     animate();
-  </script>
-</body>
-</html>

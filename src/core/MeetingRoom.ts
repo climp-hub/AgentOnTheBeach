@@ -156,17 +156,18 @@ export class MeetingRoom {
       name: '💎 Premium Review Room (Budget-Controlled)',
       type: 'executive',
       department: 'All Hands',
-      center: { x: 0, y: 2.8, z: -15 },
-      tableCenter: { x: 0, y: 2.8, z: -15 },
-      screenPos: { x: 0, y: 4.8, z: -18 },
+      // Zone E north-east quarter (was (0, -15), on the entrance promenade); mirrors public/legacy/app.js
+      center: { x: 9.5, y: 2.8, z: -17 },
+      tableCenter: { x: 9.5, y: 2.8, z: -17 },
+      screenPos: { x: 12.7, y: 4.8, z: -17 },
       capacity: 4,
       colorTheme: '#8b5cf6',
       isBudgetControlled: true,
       seats: [
-        { seatIndex: 0, label: '👑 Boss Chair', x: 0, y: 2.8, z: -16.5, facingAngle: 0, roleType: 'boss' },
-        { seatIndex: 1, label: '👔 Manager Ava', x: 0, y: 2.8, z: -13.5, facingAngle: Math.PI, roleType: 'manager' },
-        { seatIndex: 2, label: '🛡️ Lead Marcus (Reviewer)', x: -1.5, y: 2.8, z: -15, facingAngle: Math.PI / 2, roleType: 'lead' },
-        { seatIndex: 3, label: '🧪 Chloe Bennett (Specialist)', x: 1.5, y: 2.8, z: -15, facingAngle: -Math.PI / 2, roleType: 'worker' }
+        { seatIndex: 0, label: '👑 Boss Chair', x: 9.5, y: 2.8, z: -18.5, facingAngle: 0, roleType: 'boss' },
+        { seatIndex: 1, label: '👔 Manager Ava', x: 9.5, y: 2.8, z: -15.5, facingAngle: Math.PI, roleType: 'manager' },
+        { seatIndex: 2, label: '🛡️ Lead Marcus (Reviewer)', x: 8.0, y: 2.8, z: -17, facingAngle: Math.PI / 2, roleType: 'lead' },
+        { seatIndex: 3, label: '🧪 Chloe Bennett (Specialist)', x: 11.0, y: 2.8, z: -17, facingAngle: -Math.PI / 2, roleType: 'worker' }
       ]
     };
 

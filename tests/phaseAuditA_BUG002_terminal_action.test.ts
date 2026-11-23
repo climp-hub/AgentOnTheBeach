@@ -33,6 +33,7 @@ import path from 'path';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
 import { AuthTerminalService } from '../src/connection/AuthTerminalService';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bug002-stub-'));
 const stub = path.join(stubDir, 'cli-stub');
@@ -129,7 +130,7 @@ test('Batch A — BUG-002: no interactive CLI shell is reachable over HTTP', asy
     });
 
     await t.test('6. The UI no longer offers an interactive CLI terminal button', () => {
-      const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf-8');
+      const html = readFrontendSource();
       assert.ok(!/startProviderTerminal\(\s*'[a-z_]+'\s*,\s*'terminal'\s*\)/.test(html), 'no UI control may request the terminal action');
     });
   } finally {

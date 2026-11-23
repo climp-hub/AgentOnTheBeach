@@ -15,6 +15,7 @@ import {
 } from '../src/character';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { AgentProfile } from '../src/core/types';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 test('Phase L1: Original Voxel Character System', async (t) => {
 
@@ -301,9 +302,8 @@ test('Phase L1: Original Voxel Character System', async (t) => {
   // ===========================================================================
   await t.test('9. Maintaining compatibility with current scene and camera initialization', () => {
     // Read public/index.html to verify scene and camera setup are preserved
-    const indexPath = path.resolve(process.cwd(), 'public/index.html');
-    assert.ok(fs.existsSync(indexPath), 'public/index.html must exist');
-    const html = fs.readFileSync(indexPath, 'utf-8');
+    assert.ok(frontendSourceExists(), 'public/index.html must exist');
+    const html = readFrontendSource();
 
     assert.ok(html.includes('new THREE.Scene()'), 'Original Three.js Scene must be preserved');
     assert.ok(html.includes('new THREE.PerspectiveCamera'), 'Original PerspectiveCamera must be preserved');
@@ -332,8 +332,7 @@ test('Phase L1: Original Voxel Character System', async (t) => {
     assert.ok(!jsSource.includes('requestAnimationFrame'), 'public/voxel-characters.js must not introduce requestAnimationFrame');
 
     // Verify index.html still has only one animate loop
-    const indexPath = path.resolve(process.cwd(), 'public/index.html');
-    const html = fs.readFileSync(indexPath, 'utf-8');
+    const html = readFrontendSource();
     const rafMatches = html.match(/requestAnimationFrame\(animate\)/g);
     assert.equal(rafMatches?.length, 1, 'Must have exactly one primary render loop in the application');
   });

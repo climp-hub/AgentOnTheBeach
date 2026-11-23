@@ -156,7 +156,10 @@ export type AutonomousWorkplaceLogicalState =
   | 'AT_TIKI_BAR'
   | 'PLAYING_VOLLEYBALL'
   | 'MEETING'
-  | 'RETURNING_TO_WORK';
+  | 'RETURNING_TO_WORK'
+  | 'RESTING_NIGHT'
+  | 'STANDUP'
+  | 'BLOCKED';
 
 export type RoutineDestination = 
   | 'workstation' 
@@ -229,7 +232,7 @@ export interface SubTask {
   title: string;
   description: string;
   assignedWorkerId: string;
-  status: 'pending' | 'in_progress' | 'completed';
+  status: 'pending' | 'in_progress' | 'completed' | 'failed';
   result?: string;
   completedAt?: string;
 }
@@ -282,6 +285,14 @@ export interface Task {
   deliverable?: string;
   reviews: TaskReview[];
   blockReason?: string;
+  /** Bounded recovery metadata. Populated whenever a task enters blocked state. */
+  blockedAt?: string;
+  recoveryOwnerId?: string;
+  recoveryAction?: string;
+  escalationDeadline?: string;
+  escalatedAt?: string;
+  escalationTrigger?: 'immediate' | 'deadline';
+  escalationStatus?: 'pending' | 'escalated' | 'resolved';
   // Phase P: Evidence verification status
   evidence?: TaskEvidence;
   evidenceVerdict?: EvidenceVerdict;
@@ -418,6 +429,7 @@ export type OfficeEventType =
   | 'task:created'
   | 'task:delegated'
   | 'task:progress'
+  | 'task:blockers_escalated'
   | 'task:submitted'
   | 'task:reviewed'
   | 'task:approved'

@@ -13,10 +13,11 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { loadCharacterSystem, loadRoutineHarness, createEntry, extractBalanced, THREE } from './helpers/productionMovementHarness';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 const sys: any = loadCharacterSystem();
 const M = sys.Movement;
-const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+const html = readFrontendSource();
 const AGENTS = ['mgr-ava', 'lead-marcus', 'lead-alex', 'dev-devon', 'ops-mira', 'worker-designer', 'lead-elena', 'res-leo', 'res-zara', 'qa-chloe'];
 
 function loadPoseHarness() {
@@ -148,12 +149,12 @@ test('Assignment 04: environment physics, navigation & activity positioning (pro
       const pose = ph.resolveLocationPose(e);
       assert.ok(!seated.includes(pose.state) && pose.seated === false, `${dest}: standing pose (${pose.state})`);
     }
-    // Volleyball players face the net (x = -24)
+    // Volleyball players face the net (x = -28)
     e.agent.routine = { destination: 'volleyball' };
     e.group.position.copy(ph.routineDestinations.volleyball(e));
     const pose = ph.resolveLocationPose(e);
     const dirX = Math.sin(pose.facing);
-    assert.ok(Math.sign(dirX) === Math.sign(-24 - e.group.position.x), 'faces the net');
+    assert.ok(Math.sign(dirX) === Math.sign(-28 - e.group.position.x), 'faces the net');
     // Lounge seats: seated only on stools, benches and loungers; standing spots stay standing
     e.agent.routine = undefined;
     e.chillPos = new THREE.Vector3(21, 2.78, 5.6); e.chillSeat = 'stool';

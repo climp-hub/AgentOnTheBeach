@@ -19,6 +19,7 @@ import { PersistenceConfig } from '../src/core/PersistenceConfig';
 import { DesignIntelligenceService } from '../src/design/DesignIntelligenceService';
 import { UiUxSearchTool } from '../src/tools/UiUxSearchTool';
 import { DEFAULT_OFFICE_AGENTS } from '../src/presets/defaultOffice';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 test('Phase 2: Design Intelligence Center & Offline Search Suite', async (t) => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'beach-design-test-'));
@@ -326,7 +327,7 @@ test('Phase 2: Design Intelligence Center & Offline Search Suite', async (t) => 
   // 12. Frontend UI Contract in public/index.html
   // =========================================================================
   await t.test('12. public/index.html includes Design Center view, Command Palette commands, and modals', () => {
-    const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const html = readFrontendSource();
 
     // Nav Item & Section
     assert.ok(html.includes('id="tab-setting-design"'), 'Should contain tab-setting-design nav button');

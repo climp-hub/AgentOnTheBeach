@@ -69,7 +69,11 @@ export async function startSafeServer(port) {
   children.add(child);
   let log = '';
   child.stdout.on('data', d => (log += d)); child.stderr.on('data', d => (log += d));
-  for (let i = 0; i < 120; i++) { try { await getJson(`http://127.0.0.1:${port}/api/status`); return { url: `http://127.0.0.1:${port}/`, log: () => log }; } catch { await sleep(500); } }
+  for (let i = 0; i < 120; i++) { try { await getJson(`http://127.0.0.1:${port}/api/status`); return {
+    url: `http://127.0.0.1:${port}/`,
+    log: () => log,
+    close: () => stopChild(child)
+  }; } catch { await sleep(500); } }
   throw new Error('QA server did not start:\n' + log.slice(-2000));
 }
 
@@ -112,7 +116,14 @@ export async function startChrome(cdpPort, { width = 1440, height = 900 } = {}) 
     const close = () => ws.close();
     return { send, evaluate, setViewport, screenshot, close };
   }
-  return { openPage };
+  return { openPage, close: () => stopChild(child) };
+}
+
+function stopChild(child) {
+  if (!child || !children.has(child)) return;
+  try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+  try { child.kill('SIGKILL'); } catch {}
+  children.delete(child);
 }
 
 /** Waits until the app's agents and character system are loaded. */

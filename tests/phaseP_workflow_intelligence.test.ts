@@ -12,6 +12,7 @@ import { WorkforceStateMapper } from '../src/character/WorkforceStateMapper';
 import { OfficeWebSocketManager } from '../src/server/ws';
 import { Task } from '../src/core/types';
 import { PersistenceConfig } from '../src/core/PersistenceConfig';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 // Ensure complete test data isolation so persistent data/*.json is never touched
 const testDataDir = createIsolatedDataDir('beach-office-p'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
@@ -1001,8 +1002,7 @@ test('Phase P: Workflow Intelligence Without Visual Redesign', async (t) => {
   });
 
   await t.test('20. Production client audit: Confirms public/index.html exposes NO window.__office_ws diagnostic hook', () => {
-    const indexPath = path.resolve(process.cwd(), 'public/index.html');
-    const indexHtml = fs.readFileSync(indexPath, 'utf8');
+    const indexHtml = readFrontendSource();
 
     // Confirms __office_ws is completely absent from production client HTML
     assert.strictEqual(indexHtml.includes('__office_ws'), false, 'Security Violation: __office_ws diagnostic backdoor found in public/index.html');

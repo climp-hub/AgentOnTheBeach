@@ -92,7 +92,14 @@ const defaultSuites = [
   'tests/phaseEvent_backup_recovery.test.ts',
   'tests/phaseEvent_backup_consistency.test.ts',
   'tests/phaseEvent_stage1_all.test.ts',
-  'tests/phaseM0_test_isolation.test.ts'
+  'tests/phaseM0_test_isolation.test.ts',
+  'tests/autonomous_24_7_continuous_operations.test.ts',
+  'tests/blocked_workforce_governance.test.ts',
+  'tests/campus_physical_integrity_cps.test.ts',
+  'tests/idle_chill_policy.test.ts',
+  'tests/managed_openrouter.test.ts',
+  'tests/settings_contract.test.ts',
+  'tests/settings_registry.test.ts'
 ];
 
 /**
@@ -101,7 +108,8 @@ const defaultSuites = [
  * docs/test-isolation/IMPLEMENTATION_REPORT.md (Manual tests).
  */
 const manualSuites = [
-  'tests/phaseQ2_secure_runtime_auth.test.ts'
+  'tests/phaseQ2_secure_runtime_auth.test.ts',
+  'tests/settings_playwright.test.ts'
 ];
 
 const GUARD_PATH = path.resolve(__dirname, 'helpers', 'liveDataGuard.cjs');

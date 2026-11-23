@@ -18,6 +18,7 @@ import { execSync } from 'child_process';
 import { SkillRegistry } from '../src/skills/SkillRegistry';
 import { UiUxSearchTool } from '../src/tools/UiUxSearchTool';
 import { ToolRegistry } from '../src/tools/ToolRegistry';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 test('Open-Source References & Skill Registry Integration Suite', async (t) => {
   const registry = new SkillRegistry([]);
@@ -202,7 +203,7 @@ test('Open-Source References & Skill Registry Integration Suite', async (t) => {
     assert.ok(voxelCode.includes('generateEmployeeAppearance'), 'Procedural generator must exist');
 
     // Verify Three.js index scene setup exists
-    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const indexHtml = readFrontendSource();
     assert.ok(indexHtml.includes('new THREE.Scene()'), 'Three.js scene must remain authoritative');
     assert.ok(indexHtml.includes('THREE.WebGLRenderer'), 'WebGL renderer must remain authoritative');
   });

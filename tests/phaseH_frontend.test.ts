@@ -5,11 +5,11 @@ import fs from 'fs';
 import path from 'path';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { createServer } from '../src/server/server';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 test('Phase H: Frontend UI Integration & Cybersecurity Firm Experience', async (t) => {
-  const indexPath = path.resolve(process.cwd(), 'public/index.html');
-  assert.ok(fs.existsSync(indexPath), 'public/index.html must exist');
-  const indexHtml = fs.readFileSync(indexPath, 'utf-8');
+  assert.ok(frontendSourceExists(), 'public/index.html must exist');
+  const indexHtml = readFrontendSource();
 
   await t.test('1. public/index.html contains cybersecurity navbar controls and live proposals badge', () => {
     assert.match(indexHtml, /openEngagementsModal\(\)/, 'Must have Engagements button in nav');
@@ -61,7 +61,7 @@ test('Phase H: Frontend UI Integration & Cybersecurity Firm Experience', async (
       const htmlRes = await fetch(`${baseUrl}/`);
       assert.strictEqual(htmlRes.status, 200);
       const htmlText = await htmlRes.text();
-      assert.ok(htmlText.includes('Agent Office on the Beach'));
+      assert.ok(htmlText.includes('Agent on the Beach'));
 
       // 2. GET /api/proposals returns 200
       const propRes = await fetch(`${baseUrl}/api/proposals`);

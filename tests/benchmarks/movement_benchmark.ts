@@ -16,6 +16,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { loadCharacterSystem, loadRoutineHarness, createEntry, stepEntry, extractBalanced, THREE } from '../helpers/productionMovementHarness';
+import { readFrontendSource, frontendSourceExists } from '../helpers/frontendSource';
 
 const sys = loadCharacterSystem();
 
@@ -141,7 +142,7 @@ function runPollingSync(variant: 'legacy' | 'new') {
   const h = loadRoutineHarness();
   if (variant === 'legacy') {
     // Re-create the previous polling body (pre-assignment before handleRoutineShift) in the same sandbox.
-    const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const html = readFrontendSource();
     const ctx: any = { THREE, window: { VoxelCharacterSystem: sys }, agentMeshes: h.agentMeshes, cachedMeetingRooms: [], console };
     vm.runInNewContext(
       `${extractBalanced(html, 'const routineDestinations = (() => {')})();\n${extractBalanced(html, 'function handleRoutineShift(agentId, routine) {')}\n` +

@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { OfficeEvent, AgentProfile } from '../src/core/types';
+import { readFrontendSource, frontendSourceExists, hasElementId } from './helpers/frontendSource';
 
 test('Phase N: Command Center Visual Refinement & 3D Workspace Readability', async (t) => {
   const engine = new OfficeEngine();
@@ -285,34 +286,48 @@ test('Phase N: Command Center Visual Refinement & 3D Workspace Readability', asy
   // 6. Navigation Bar Structure & Responsive More Menu
   // ===========================================================================
   await t.test('6. Top Navigation Bar contains primary actions and organized More dropdown menu', () => {
-    const htmlPath = path.resolve(__dirname, '../public/index.html');
-    const html = fs.readFileSync(htmlPath, 'utf8');
+    const html = readFrontendSource();
 
     // Primary action buttons in top-nav
     assert.ok(html.includes('👑 Talk to Ava'), 'Must have Talk to Ava button');
     assert.ok(html.includes('📋 Tasks'), 'Must have Tasks button');
     assert.ok(html.includes('🛡️ Engagements'), 'Must have Engagements button');
-    assert.ok(html.includes('id="proposals-nav-btn"'), 'Must have Proposals button with counter');
-    assert.ok(html.includes('id="agent-drawer-btn"'), 'Must have Roster toggle button');
-    assert.ok(html.includes('id="telemetry-drawer-btn"'), 'Must have Stream toggle button');
+    assert.ok(hasElementId(html, 'proposals-nav-btn'), 'Must have Proposals button with counter');
+    assert.ok(hasElementId(html, 'agent-drawer-btn'), 'Must have Roster toggle button');
+    assert.ok(hasElementId(html, 'telemetry-drawer-btn'), 'Must have Stream toggle button');
     assert.ok(html.includes('🚀 Dispatch'), 'Must have Dispatch button');
 
     // More dropdown
-    assert.ok(html.includes('id="more-menu-btn"'), 'Must have More dropdown button');
-    assert.ok(html.includes('id="more-menu-dropdown"'), 'Must have More dropdown menu');
-    assert.ok(html.includes('Integrations Hub'), 'More dropdown must include Integrations');
-    assert.ok(html.includes('Budgets & Usage'), 'More dropdown must include Budgets');
+    assert.ok(hasElementId(html, 'more-menu-btn'), 'Must have More dropdown button');
+    assert.ok(hasElementId(html, 'more-menu-dropdown'), 'Must have More dropdown menu');
     assert.ok(html.includes('Scope Intake'), 'More dropdown must include Scope Intake');
-    assert.ok(html.includes('id="slack-toggle-btn"'), 'More dropdown must include Slack button');
-    assert.ok(html.includes('id="fullscreen-btn"'), 'More dropdown must include Fullscreen button');
+    assert.ok(hasElementId(html, 'fullscreen-btn'), 'More dropdown must include Fullscreen button');
+    // Integrations, budget and Slack each have exactly one entry point (badges, budget pill, Slack button)
+    assert.ok(hasElementId(html, 'budget-widget'), 'Budget pill must open Budgets & Usage');
+    assert.ok(hasElementId(html, 'provider-status-cluster'), 'Provider badges must open the Integrations Hub');
+    assert.ok(hasElementId(html, 'slack-nav-btn'), 'Slack must have its navbar button');
+    assert.ok(!hasElementId(html, 'slack-toggle-btn'), 'Slack must not be repeated in the More menu');
 
     // Telemetry Filter Pills
-    assert.ok(html.includes('id="telemetry-filter-bar"'), 'Must include telemetry filter bar');
-    assert.ok(html.includes('data-filter="all"'), 'Must have All filter pill');
-    assert.ok(html.includes('data-filter="tasks"'), 'Must have Tasks filter pill');
-    assert.ok(html.includes('data-filter="approvals"'), 'Must have Approvals filter pill');
-    assert.ok(html.includes('data-filter="alerts"'), 'Must have Alerts filter pill');
-    assert.ok(html.includes('data-filter="chatter"'), 'Must have Chatter filter pill');
+    assert.ok(hasElementId(html, 'telemetry-filter-bar'), 'Must include telemetry filter bar');
+    // Filter pills are rendered by client/src/components/TelemetryPanel.tsx from its FILTERS list
+    // (each pill gets data-filter={f.filter}).
+    assert.ok(html.includes('data-filter={f.filter}'), 'Filter pills must expose data-filter');
+    for (const f of ['all', 'tasks', 'approvals', 'alerts', 'chatter']) {
+      assert.ok(html.includes(`{ filter: '${f}',`), `Must have ${f} filter pill`);
+    }
+  });
+
+  await t.test('6b. Navbar never repeats a function under a different button name', () => {
+    const root = path.resolve(__dirname, '..');
+    const src = ['client/src/components/TopNav.tsx', 'client/src/components/ModeSwitchers.tsx']
+      .map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+    const counts = new Map<string, number>();
+    for (const m of src.matchAll(/callLegacy\('([A-Za-z]+)'/g)) counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+    // Provider badges are one status group; several of them open the Integrations Hub by design.
+    counts.delete('openIntegrationsModal');
+    const repeated = [...counts.entries()].filter(([, n]) => n > 1).map(([fn, n]) => `${fn} x${n}`);
+    assert.deepStrictEqual(repeated, [], `Navbar actions wired to more than one control: ${repeated.join(', ')}`);
   });
 
   // ===========================================================================

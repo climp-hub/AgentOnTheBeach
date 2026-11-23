@@ -2,13 +2,20 @@ import { EventEmitter } from 'events';
 import { AgentProfile, AgentStatus, OfficeEvent, AgentVitals, AgentRoutineState, AgentActivityType, RoutineDestination } from '../core/types';
 import { ILlmProvider } from '../providers/ILlmProvider';
 import { ProviderFactory } from '../providers/ProviderFactory';
+import { ModelRoutingService } from '../core/ModelRoutingService';
 import { ProviderType, AgentModelConfig, getModelConfig } from '../core/models';
 import { ModelPersistence } from '../core/ModelPersistence';
+import { ManagedOpenRouter } from '../core/ManagedOpenRouter';
+import { getConversationModelRole } from '../core/OpenRouterModelRegistry';
 
 export abstract class BaseAgent {
   public profile: AgentProfile;
   protected provider: ILlmProvider;
   protected bus: EventEmitter;
+  private stateRevision: number = 0;
+  private activeTaskLock: string | null = null;
+  /** Set by AutonomousWorkplaceManager while the agent chills for lack of work (idle-chill policy). */
+  private idleChilling = false;
 
   constructor(profile: AgentProfile, bus: EventEmitter) {
     this.profile = profile;
@@ -37,14 +44,23 @@ export abstract class BaseAgent {
       ...(profile.vitals || {})
     };
 
-    // Phase 7: Initialize Autonomous Daily Routine
-    this.profile.routine = {
+    // Phase 7: Initialize Autonomous Daily Routine (sanitize legacy night-rest snapshots for 24/7 ops)
+    const normalizedRoutine: AgentRoutineState = {
       currentActivity: 'working_at_desk',
-      activityReason: 'Standard morning workstation shift',
+      activityReason: 'Standing by at workstation for 24/7 continuous operations',
       destination: 'workstation',
       activityStartedAt: new Date().toISOString(),
       ...(profile.routine || {})
     };
+    if (normalizedRoutine.currentActivity === 'resting_night') {
+      normalizedRoutine.currentActivity = 'working_at_desk';
+      normalizedRoutine.destination = 'workstation';
+      normalizedRoutine.activityReason = 'Standing by at workstation for 24/7 continuous operations';
+      if (this.profile.status === 'chilling') {
+        this.profile.status = 'idle';
+      }
+    }
+    this.profile.routine = normalizedRoutine;
   }
 
   public getVitals(): AgentVitals {
@@ -57,19 +73,71 @@ export abstract class BaseAgent {
     this.recalculateMoodAndProductivity();
   }
 
+  public getStateRevision(): number {
+    return this.stateRevision;
+  }
+
+  public setIdleChilling(on: boolean): void {
+    this.idleChilling = on;
+  }
+
+  public isIdleChilling(): boolean {
+    return this.idleChilling;
+  }
+
+  public bindActiveTask(taskId: string | null): void {
+    this.activeTaskLock = taskId;
+  }
+
+  public hasActiveTaskBinding(): boolean {
+    return this.activeTaskLock !== null;
+  }
+
   public getRoutine(): AgentRoutineState {
     return this.profile.routine!;
   }
 
   public setRoutine(routine: Partial<AgentRoutineState> | AgentRoutineState): void {
+    const incoming: Partial<AgentRoutineState> = { ...routine };
+    // 24/7 Continuous Operations Invariant: never enter resting_night or automatic night rest
+    if (incoming.currentActivity === 'resting_night') {
+      incoming.currentActivity = 'working_at_desk';
+      incoming.destination = 'workstation';
+      incoming.activityReason = 'Standing by at workstation for 24/7 continuous operations';
+    }
+
+    // Active-task ownership guard: never let leisure/break routines overwrite an active worker/reviewer
+    const isWorkingState = this.profile.status === 'busy' || this.profile.status === 'reviewing' || this.activeTaskLock !== null;
+    const isLeisureRoutine =
+      incoming.currentActivity === 'taking_break' ||
+      incoming.currentActivity === 'eating_lunch' ||
+      incoming.currentActivity === 'playing_volleyball' ||
+      incoming.currentActivity === 'socializing' ||
+      incoming.destination === 'tiki_bar' ||
+      incoming.destination === 'campfire' ||
+      incoming.destination === 'volleyball' ||
+      incoming.destination === 'pier_edge';
+    if (isWorkingState && isLeisureRoutine) {
+      return;
+    }
+
+    const prev = this.profile.routine ? { ...this.profile.routine } : null;
     if (!this.profile.routine) {
-      this.profile.routine = routine as AgentRoutineState;
+      this.profile.routine = incoming as AgentRoutineState;
     } else {
-      Object.assign(this.profile.routine, routine);
+      Object.assign(this.profile.routine, incoming);
     }
     const r = this.profile.routine;
+
+    // Invariant A & E: No-op suppression and Idempotency
+    if (prev && prev.currentActivity === r.currentActivity && prev.destination === r.destination) {
+      return;
+    }
+
+    this.stateRevision++;
     this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${r.currentActivity.replace('_', ' ').toUpperCase()} -> ${r.destination.replace('_', ' ').toUpperCase()} (${r.activityReason})`, {
       routine: r,
+      revision: this.stateRevision,
       action: 'routine_shift',
       destination: r.destination,
       activity: r.currentActivity
@@ -77,20 +145,45 @@ export abstract class BaseAgent {
   }
 
   public setActivity(activity: AgentActivityType, reason: string, destination: RoutineDestination): void {
+    const isUnchanged = this.profile.routine &&
+      this.profile.routine.currentActivity === activity &&
+      this.profile.routine.destination === destination;
+
     this.setRoutine({
       currentActivity: activity,
       activityReason: reason,
       destination,
-      activityStartedAt: new Date().toISOString()
+      activityStartedAt: isUnchanged && this.profile.routine?.activityStartedAt
+        ? this.profile.routine.activityStartedAt
+        : new Date().toISOString()
     });
   }
 
-  public setStatus(status: AgentStatus): void {
+  public setStatus(status: AgentStatus, customMessage?: string, extraData?: any): void {
     const prev = this.profile.status;
+    if (prev === status) {
+      return; // Invariant A: No-op suppression
+    }
+    // Active-task ownership guard: never downgrade busy/reviewing or task-bound employees into chilling mid-task
+    if (
+      status === 'chilling' &&
+      !extraData?.forceOverride &&
+      (prev === 'busy' || prev === 'reviewing' || prev === 'waiting_approval' || this.activeTaskLock !== null)
+    ) {
+      return;
+    }
+    if (status === 'idle' && this.activeTaskLock !== null && !extraData?.forceOverride) {
+      // Allow explicit idle release only after clearing lock OR clear lock when worker completes
+      this.activeTaskLock = null;
+    }
     this.profile.status = status;
-    this.emitEvent('agent:status_changed', `${this.profile.name} (${this.profile.title}) changed status from ${prev} to ${status}`, {
+    this.stateRevision++;
+    const msg = customMessage || `${this.profile.name} (${this.profile.title}) changed status from ${prev} to ${status}`;
+    this.emitEvent('agent:status_changed', msg, {
       status,
-      prev
+      prev,
+      revision: this.stateRevision,
+      ...(extraData || {})
     });
   }
 
@@ -135,6 +228,10 @@ export abstract class BaseAgent {
       badge: config.badge,
       timestamp: new Date().toISOString()
     });
+  }
+
+  public getProvider(): ILlmProvider {
+    return this.provider;
   }
 
   public setCustomProvider(provider: ILlmProvider): void {
@@ -215,25 +312,14 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
         v.focus = Math.max(20, Math.min(100, Math.round((v.focus + (discipline - 6) * 0.08 * deltaMinutes) * 100) / 100));
       }
 
-      // Autonomous break choice: if exhausted or overloaded, agent chooses a break
-      if (v.energy <= 20 || v.stress >= 85) {
-        const spot = p?.preferredHangout || 'tiki_bar';
-        const drink = p?.favoriteDrink || 'coconut';
-        this.setStatus('chilling');
-        v.lastBreakActivity = `Break at ${spot.replace('_', ' ')} enjoying a ${drink}`;
-        this.emitEvent('agent:status_changed', `🧘 ${this.profile.name} reached fatigue threshold (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%) and stepped away to the ${spot.replace('_', ' ')} for a ${drink}.`, {
-          vitals: { ...v },
-          action: 'autonomous_break',
-          spot,
-          drink
-        });
-      }
+      // Active tasks ALWAYS take priority: do not auto-switch busy/reviewing agents to chilling on vitals threshold
+
     } else if (status === 'chilling') {
       v.totalBreakMinutesToday += deltaMinutes;
       v.consecutiveWorkMinutes = 0;
 
       // Beach relaxation: Rapid energy and stress recovery
-      const spotBoost = (workdayPhase === 'LUNCH' || workdayPhase === 'SUNSET_LOUNGE') ? 1.4 : 1.1;
+      const spotBoost = workdayPhase === 'LUNCH' ? 1.4 : 1.1;
       const energyGain = deltaMinutes * 1.2 * spotBoost;
       v.energy = Math.max(0, Math.min(100, Math.round((v.energy + energyGain) * 100) / 100));
 
@@ -243,10 +329,11 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       // Focus refreshes
       v.focus = Math.max(20, Math.min(100, Math.round((v.focus + deltaMinutes * 0.9) * 100) / 100));
 
-      // Autonomous recovery trigger: return to workstation when refreshed (unless scheduled lunch/sunset/night)
-      if (v.energy >= 75 && v.stress <= 30 && workdayPhase !== 'LUNCH' && workdayPhase !== 'SUNSET_LOUNGE' && workdayPhase !== 'NIGHT_REST') {
-        this.setStatus('idle');
-        this.emitEvent('agent:status_changed', `⚡ ${this.profile.name} recharged fully (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%) and returned to workstation.`, {
+      // 24/7 availability: once refreshed, immediately return to idle/standby regardless of hour.
+      // Not for idle-chill: those agents chill because there is no work, not to recover - they stay until
+      // AutonomousWorkplaceManager pulls them back for a task/meeting/blocker.
+      if (!this.idleChilling && v.energy >= 75 && v.stress <= 30) {
+        this.setStatus('idle', `⚡ ${this.profile.name} recharged fully (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%) and returned to workstation.`, {
           vitals: { ...v },
           action: 'autonomous_resume'
         });
@@ -301,7 +388,7 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
 
   public evaluateDailyRoutine(
     scheduleState: { hour: number; minute: number; phase: string; dayPhase: string },
-    activeTasks: Array<{ id: string; title: string; department: string; status: string; priority: string; assignedWorkerId?: string; assignedLeadId?: string }> = []
+    activeTasks: Array<{ id: string; title: string; department: string; status: string; priority: string; assignedWorkerId?: string; assignedLeadId?: string; assignedManagerId?: string; executionStatus?: string }> = []
   ): AgentRoutineState {
     const v = this.profile.vitals!;
     const p = this.profile.personality;
@@ -310,17 +397,31 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
     const isManager = this.profile.level === 'MANAGER' || this.profile.level === 'EXECUTIVE';
 
     // Check personal active task assignment
-    const myActiveTask = activeTasks.find(t => 
-      t.status !== 'completed' && (
-        t.assignedWorkerId === this.profile.id || 
-        t.assignedLeadId === this.profile.id ||
+    const myActiveTask = activeTasks.find(t =>
+      t.status !== 'completed' &&
+      t.status !== 'failed' &&
+      t.status !== 'rejected' && (
+        t.assignedWorkerId === this.profile.id ||
+        (t.assignedLeadId === this.profile.id && (
+          t.status === 'assigned_to_lead' ||
+          t.status === 'delegated_to_worker' ||
+          t.status === 'worker_submitted' ||
+          t.status === 'review_by_lead' ||
+          t.status === 'in_progress' ||
+          t.status === 'blocked'
+        )) ||
+        t.assignedManagerId === this.profile.id ||
         (isManager && t.status === 'review_by_manager') ||
-        (isLead && t.department === dept)
+        (isLead && t.department === dept && (t.executionStatus === 'running' || t.status === 'review_by_lead' || t.status === 'worker_submitted'))
       )
     );
 
-    const hasUrgentTask = Boolean(myActiveTask && (myActiveTask.priority === 'urgent' || myActiveTask.priority === 'high'));
-    const isActivelyWorking = this.profile.status === 'busy' || this.profile.status === 'reviewing';
+    if (myActiveTask) {
+      this.activeTaskLock = myActiveTask.id;
+    } else if (activeTasks.length > 0 || (this.profile.status !== 'busy' && this.profile.status !== 'reviewing')) {
+      this.activeTaskLock = null;
+    }
+
     const isInMeeting = this.profile.status === 'in_meeting';
     const isAuthorizedBreak = this.profile.status === 'chilling';
 
@@ -329,7 +430,14 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
     let reason = 'Executing workstation responsibilities';
 
     // =========================================================================
-    // Behaviour Model Priority Evaluation
+    // Behaviour Model Priority Evaluation (24/7 Continuous Operations Invariant)
+    // 1. Active meeting or required interaction
+    // 2. Blocked or waiting approval task
+    // 3. Authorized active assignment (preempts any routine/break at any hour)
+    // 4. Active social conversation
+    // 5. Active volleyball match
+    // 6. Explicit authorized break (unassigned chilling agents only)
+    // 7. Continuous 24/7 workstation readiness / standup / QA
     // =========================================================================
 
     // 1. Attending an active meeting: remain in meeting room, stationary / seated
@@ -338,17 +446,24 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       destination = 'meeting_room';
       reason = 'Attending authorized project review or team consultation in meeting room';
     }
-    // 2. Urgent / High-priority task: continue working at workstation even outside normal hours
-    else if (hasUrgentTask) {
+    // 2. Blocked task: remain at workstation in waiting state
+    else if (myActiveTask && (myActiveTask.status === 'blocked' || Boolean((myActiveTask as any).blockReason))) {
       nextActivity = 'working_at_desk';
       destination = 'workstation';
-      reason = `Priority execution on initiative "${myActiveTask!.title}"`;
+      reason = (myActiveTask as any).blockReason || `Initiative "${myActiveTask.title}" is blocked`;
+      if (this.profile.status !== 'waiting_approval') {
+        this.setStatus('waiting_approval');
+      }
     }
-    // 3. Actively working on an active task: stay at assigned workstation and sit
-    else if (isActivelyWorking && myActiveTask) {
+    // 3. Authorized active assignment: takes precedence over chilling and visual routines 24/7
+    else if (myActiveTask) {
       nextActivity = 'working_at_desk';
       destination = 'workstation';
-      reason = `Executing active task "${myActiveTask.title}" at workstation`;
+      reason = `Priority execution on initiative "${myActiveTask.title}"`;
+      const targetStatus = (myActiveTask.status === 'review_by_lead' || myActiveTask.status === 'worker_submitted' || myActiveTask.status === 'review_by_manager') ? 'reviewing' : 'busy';
+      if (this.profile.status !== targetStatus) {
+        this.setStatus(targetStatus);
+      }
     }
     // 4. Active social conversation with colleague: maintain conversation
     else if (this.profile.routine?.currentActivity === 'socializing' && this.profile.routine?.targetPartnerId) {
@@ -362,93 +477,59 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
       destination = 'volleyball';
       reason = this.profile.routine?.activityReason || 'Participating in beach volleyball match';
     }
-    // 6. Authorized break or vital fatigue/overload: walk to break location and settle
-    else if (isAuthorizedBreak || v.energy <= 20 || v.stress >= 85) {
+    // 6. Explicit authorized break (unassigned chilling agents only; never forced night/campfire rest)
+    else if (isAuthorizedBreak) {
       const preferred = p?.preferredHangout;
-      const defaultSpot: RoutineDestination = (preferred === 'volleyball' ? 'volleyball' : (preferred === 'campfire' ? 'campfire' : (preferred === 'pier' ? 'pier_edge' : 'tiki_bar')));
-      // Preserve current break destination if already on break to prevent hopping between spots
+      const defaultSpot: RoutineDestination = (preferred === 'volleyball' ? 'volleyball' : (preferred === 'pier' ? 'pier_edge' : 'tiki_bar'));
       const prevDest = this.profile.routine?.destination;
-      const isBreakDest = prevDest === 'tiki_bar' || prevDest === 'campfire' || prevDest === 'volleyball' || prevDest === 'pier_edge';
+      const isBreakDest = prevDest === 'tiki_bar' || prevDest === 'volleyball' || prevDest === 'pier_edge';
       destination = (isBreakDest && this.profile.routine?.currentActivity === 'taking_break') ? prevDest : defaultSpot;
       nextActivity = 'taking_break';
-      reason = `Fatigue recharge (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%). Resting at ${destination.replace('_', ' ')}`;
+      reason = `Refreshing at ${destination.replace('_', ' ')} (Energy: ${Math.round(v.energy)}%, Stress: ${Math.round(v.stress)}%)`;
     }
-    // 5. Normal Workday Schedule Transitions (when available / waiting for tasks)
+    // 7. Continuous 24/7 Autonomous Operations Schedule (unassigned agents)
     else {
-      const totalMinutes = scheduleState.hour * 60 + scheduleState.minute;
-
       if (scheduleState.phase === 'STANDUP') {
         nextActivity = 'collaborating';
         destination = 'pier_standup';
         reason = 'Attending morning all-hands standup on ocean pier circle';
-      } else if (scheduleState.phase === 'LUNCH') {
-        nextActivity = 'eating_lunch';
-        destination = (p?.preferredHangout === 'volleyball' ? 'volleyball' : 'tiki_bar');
-        reason = 'Lunch hour break at the beachfront Tiki Bar & picnic tables';
-      } else if (scheduleState.phase === 'SUNSET_LOUNGE') {
-        nextActivity = 'socializing';
-        destination = 'campfire';
-        reason = `Golden hour sunset lounge at the campfire with ${p?.favoriteDrink || 'cold drinks'}`;
-      } else if (scheduleState.phase === 'NIGHT_REST') {
-        if (totalMinutes >= 5 * 60 && totalMinutes < 9 * 60) {
-          nextActivity = 'arriving';
-          destination = 'workstation';
-          reason = 'Arrived at Beach HQ via morning ocean shuttle, setting up workstation';
-        } else {
-          nextActivity = 'resting_night';
-          destination = 'campfire';
-          reason = 'Office closed for night rest. Stargazing by the quiet campfire';
-        }
-      } else if (totalMinutes < 9 * 60) {
-        // Dawn arrival before official workday
-        nextActivity = 'arriving';
-        destination = 'workstation';
-        reason = 'Arrived at Beach HQ via morning ocean shuttle, setting up workstation';
-      } else if (scheduleState.phase === 'REVIEW_QA') {
-        if (dept === 'Quality & Testing' || isLead) {
-          nextActivity = 'reviewing_deliverable';
-          destination = 'collab_table';
-          reason = 'Supervisory review and automated test audit session at the cabana table';
-        } else if (myActiveTask) {
-          nextActivity = 'working_at_desk';
-          destination = 'workstation';
-          reason = `Refining implementation specs for "${myActiveTask.title}"`;
-        } else {
-          // Waiting for review / next task: remain at workstation seated
-          nextActivity = 'working_at_desk';
-          destination = 'workstation';
-          reason = 'Available at workstation for code review sign-off and next sprint tasks';
-        }
+      } else if (scheduleState.phase === 'REVIEW_QA' && (dept === 'Quality & Testing' || isLead)) {
+        nextActivity = 'reviewing_deliverable';
+        destination = 'collab_table';
+        reason = 'Supervisory review and automated test audit session at the cabana table';
       } else {
-        // DEEP_FOCUS / Standard Workday sprint:
-        // Working on active task, waiting for execution, or task completed: stay at assigned workstation
+        // All hours (day, evening, midnight, pre-dawn): remain available at workstation 24/7
         nextActivity = 'working_at_desk';
         destination = 'workstation';
-        reason = myActiveTask
-          ? `Deep focus sprint on initiative "${myActiveTask.title}"`
-          : 'At assigned workstation preparing deliverables and monitoring systems';
+        reason = 'Available at workstation for 24/7 continuous autonomous operations';
       }
     }
+
+    const isUnchanged = this.profile.routine &&
+      this.profile.routine.currentActivity === nextActivity &&
+      this.profile.routine.destination === destination;
 
     const updatedRoutine: AgentRoutineState = {
       currentActivity: nextActivity,
       activityReason: reason,
       destination,
-      activityStartedAt: (this.profile.routine?.currentActivity === nextActivity && this.profile.routine?.destination === destination)
-        ? (this.profile.routine.activityStartedAt || new Date().toISOString())
+      activityStartedAt: isUnchanged
+        ? (this.profile.routine!.activityStartedAt || new Date().toISOString())
         : new Date().toISOString()
     };
 
-    if (this.profile.routine?.currentActivity !== nextActivity || this.profile.routine?.destination !== destination) {
+    if (!isUnchanged) {
       this.profile.routine = updatedRoutine;
+      this.stateRevision++;
       this.emitEvent('agent:status_changed', `🧭 ${this.profile.name} routine: ${nextActivity.replace('_', ' ').toUpperCase()} -> ${destination.replace('_', ' ').toUpperCase()} (${reason})`, {
         routine: updatedRoutine,
+        revision: this.stateRevision,
         action: 'routine_shift',
         destination,
         activity: nextActivity
       });
-    } else {
-      this.profile.routine = updatedRoutine;
+    } else if (this.profile.routine) {
+      this.profile.routine.activityReason = reason;
     }
 
     return updatedRoutine;
@@ -465,11 +546,24 @@ ${v.mood === 'ecstatic' || v.mood === 'happy' ? 'You are feeling refreshed and t
   public async speakInMeeting(meetingContext: string): Promise<string> {
     this.setStatus('in_meeting');
     const prompt = `You are attending an office meeting. Meeting context and agenda:\n${meetingContext}\n\nProvide your concise update or feedback according to your role (${this.profile.title}) in the ${this.profile.department} department. Keep it professional, crisp, and under 3 sentences.`;
-    const response = await this.provider.generate(prompt, {
-      systemPrompt: this.getEffectiveSystemPrompt()
-    });
-    this.setStatus('idle');
-    return response;
+    try {
+      const managed = ManagedOpenRouter.getInstance();
+      if (managed.enabled) {
+        try {
+          const response = await managed.execute({
+            employeeId: this.profile.id,
+            role: getConversationModelRole(this.profile.id, this.profile.department),
+            prompt: this.getEffectiveSystemPrompt() + '\n\n' + prompt,
+          });
+          return response.text;
+        } catch {
+          return 'My managed model is currently unavailable. I have no model-generated update.';
+        }
+      }
+      return await this.provider.generate(prompt, { systemPrompt: this.getEffectiveSystemPrompt() });
+    } finally {
+      this.setStatus('idle');
+    }
   }
 }
 

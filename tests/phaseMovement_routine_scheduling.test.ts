@@ -11,6 +11,7 @@ import { EventEmitter } from 'events';
 import { OfficeEngine } from '../src/core/OfficeEngine';
 import { CharacterAnimationStateMachine } from '../src/character/animation';
 import { CharacterJoints } from '../src/character/types';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 // Ensure complete test data isolation
 const testDataDir = createIsolatedDataDir('beach-movement-test'); // fixture-seeded temp dir (M0 WS-6); never copies live data/
@@ -101,7 +102,7 @@ test('Bug Fix: Agent Movement, Routine Scheduling & Walking Animation', async (t
   // 2. Repeated API polling does not reset an unchanged target position
   // ===========================================================================
   await t.test('2. Repeated API polling does not reset an unchanged target position', () => {
-    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const indexHtml = readFrontendSource();
 
     // Verify handleRoutineShift checks whether destination or activity actually changed
     assert.match(indexHtml, /destinationChanged\s*\|\|\s*!entry\.hasTargetInitialized/, 'Must guard target position updates behind destination changes');
@@ -112,7 +113,7 @@ test('Bug Fix: Agent Movement, Routine Scheduling & Walking Animation', async (t
   // 3. Volleyball destinations remain stable for each agent
   // ===========================================================================
   await t.test('3. Volleyball destinations remain stable for each agent', () => {
-    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const indexHtml = readFrontendSource();
 
     // Verify volleyball is NO LONGER using Math.random()
     assert.doesNotMatch(indexHtml, /volleyball:\s*\(entry\)\s*=>\s*new\s*THREE\.Vector3\(\s*22\s*\+\s*\(Math\.random\(\)/, 'Volleyball court must NOT generate random coordinates');
@@ -327,7 +328,7 @@ test('Bug Fix: Agent Movement, Routine Scheduling & Walking Animation', async (t
     }
 
     // Verify frontend index.html SeatingPositionResolver workstation facing angle
-    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const indexHtml = readFrontendSource();
     assert.match(indexHtml, /deskFacing\s*=\s*\(deskRot\s*!==\s*undefined\s*\?\s*deskRot\s*:\s*0\)\s*\+\s*Math\.PI/, 'Workstation chair facing must point directly toward desk');
   });
 
@@ -335,7 +336,7 @@ test('Bug Fix: Agent Movement, Routine Scheduling & Walking Animation', async (t
   // 12. Meeting-Room Chair Allocation: Unique chairs & facing conference table
   // ===========================================================================
   await t.test('12. Meeting-Room Chair Allocation: Unique chairs & facing conference table', () => {
-    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const indexHtml = readFrontendSource();
 
     // SeatingPositionResolver must define deterministic meeting chair mappings
     assert.match(indexHtml, /meetingSeatAssignments/, 'Must define meetingSeatAssignments');
@@ -406,7 +407,7 @@ test('Bug Fix: Agent Movement, Routine Scheduling & Walking Animation', async (t
   // 14. API Polling Invariant: Preserves seated state without resetting posture
   // ===========================================================================
   await t.test('14. API Polling Invariant: Preserves seated state without resetting posture', () => {
-    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const indexHtml = readFrontendSource();
 
     // Verify handleRoutineShift only triggers standing_up if destination actually changed
     assert.match(indexHtml, /if\s*\(destinationChanged\s*\|\|\s*!entry\.hasTargetInitialized\)/, 'Must check destinationChanged before issuing movement');
@@ -439,7 +440,7 @@ test('Bug Fix: Agent Movement, Routine Scheduling & Walking Animation', async (t
   // 15. Non-Chair Destinations Distinction: Volleyball & Pier standup remain standing
   // ===========================================================================
   await t.test('15. Non-Chair Destinations Distinction: Volleyball & Pier standup remain standing', () => {
-    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const indexHtml = readFrontendSource();
 
     // SeatingPositionResolver must return hasChair: false, isSeated: false for volleyball & pier
     assert.match(indexHtml, /dest\s*===\s*'volleyball'[\s\S]*?hasChair:\s*false,\s*isSeated:\s*false/, 'Volleyball must be resolved as non-chair standing');

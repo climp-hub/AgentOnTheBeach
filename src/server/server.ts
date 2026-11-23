@@ -31,6 +31,58 @@ import {
 import path from 'path';
 import fs from 'fs';
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { ColabProvider } from '../providers/ColabProvider';
+import { AutonomousWorkplaceManager } from '../core/AutonomousWorkplaceManager';
+import { WorkforceStateMapper } from '../character/WorkforceStateMapper';
+import { EnvironmentReconstructionManager } from '../workplace/EnvironmentReconstructionManager';
+import { AgentTerminalService } from '../terminal/AgentTerminalService';
+import { TerminalStream, TerminalEventType } from '../terminal/types';
+import { CampusPositioningSystem } from '../spatial/CampusPositioningSystem';
+import { ParallelComputePool } from '../core/ParallelComputePool';
+import { BlockedWorkforceRecovery } from '../core/BlockedWorkforceRecovery';
+import { ManagedOpenRouter } from '../core/ManagedOpenRouter';
+import { getConversationModelRole } from '../core/OpenRouterModelRegistry';
+
+const execFileAsync = promisify(execFile);
+
+const clip = (v: unknown, max: number): string | undefined =>
+  typeof v === 'string' ? (v.length > max ? v.slice(0, max) + '…' : v) : undefined;
+
+/** Lightweight task projection for the browser (GET /api/tasks?view=summary). Full detail: GET /api/tasks/:id. */
+export function toTaskSummary(t: any) {
+  return {
+    id: t.id,
+    title: t.title,
+    description: clip(t.description, 600),
+    department: t.department,
+    priority: t.priority,
+    status: t.status,
+    executionStatus: t.executionStatus,
+    blockReason: clip(t.blockReason, 300),
+    blockedAt: t.blockedAt,
+    recoveryOwnerId: t.recoveryOwnerId,
+    recoveryAction: clip(t.recoveryAction, 300),
+    escalationDeadline: t.escalationDeadline,
+    escalatedAt: t.escalatedAt,
+    escalationTrigger: t.escalationTrigger,
+    escalationStatus: t.escalationStatus,
+    assignedWorkerId: t.assignedWorkerId,
+    assignedLeadId: t.assignedLeadId,
+    engagementId: t.engagementId,
+    dependsOn: t.dependsOn,
+    dependencies: t.dependencies,
+    deliverable: clip(t.deliverable, 200),
+    subtasks: Array.isArray(t.subtasks) ? t.subtasks.map((s: any) => ({ id: s.id, title: s.title, status: s.status })) : [],
+    toolExecutions: Array.isArray(t.toolExecutions)
+      ? t.toolExecutions.map((e: any) => ({ id: e.id, toolName: e.toolName, status: e.status }))
+      : undefined,
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt
+  };
+}
+
 export function createServer(engine: OfficeEngine, securityOptions: ServerSecurityOptions = {}) {
   const app = express();
   // BUG-001: Host allow-list, Origin/CSRF validation and session-token auth for state-changing requests.
@@ -43,16 +95,23 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
     ? path.join(process.cwd(), 'public')
     : path.resolve(__dirname, '../../public');
 
+  // React client (client/, built by Vite into client/dist). public/ keeps the legacy runtime and 3D assets.
+  const clientDistDir = fs.existsSync(path.join(process.cwd(), 'client', 'dist'))
+    ? path.join(process.cwd(), 'client', 'dist')
+    : path.resolve(__dirname, '../../client/dist');
+
   // The UI receives the session token same-origin via a meta tag; never cached.
   app.get(['/', '/index.html'], async (_req: Request, res: Response) => {
     try {
-      const html = await fs.promises.readFile(path.join(publicDir, 'index.html'), 'utf-8');
+      const html = await fs.promises.readFile(path.join(clientDistDir, 'index.html'), 'utf-8');
       res.set('Cache-Control', 'no-store');
       res.type('html').send(injectSessionTokenMeta(html, security.sessionToken));
     } catch (err: any) {
-      res.status(500).json({ success: false, error: 'Failed to load UI' });
+      res.status(503).type('text').send('UI bundle not built. Run `npm run build:client` (or `npm run server`, which builds it first).');
     }
   });
+  // Hashed bundle assets are immutable; everything else follows express defaults.
+  app.use('/assets', express.static(path.join(clientDistDir, 'assets'), { index: false, immutable: true, maxAge: '1y' }));
   app.use(express.static(publicDir, { index: false }));
 
   // Production security & authorization guard for sensitive operations
@@ -74,6 +133,21 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws', verifyClient: verifyWebSocketClient(security) });
   const wsManager = new OfficeWebSocketManager(wss, engine);
+  const terminalService = AgentTerminalService.getInstance();
+  const stopTerminalEvents = engine.onEvent(event => {
+    if (event.type !== 'task:progress' || !event.taskId) return;
+    const task = engine.taskBoard.getTask(event.taskId);
+    if (!task?.assignedWorkerId) return;
+    terminalService.emitEvent({
+      employee_id: task.assignedWorkerId,
+      execution_id: task.id,
+      event_type: 'task_status',
+      stream: 'system',
+      task_id: task.id,
+      output: `Task status: ${task.status}`
+    });
+  });
+  server.once('close', stopTerminalEvents);
 
   // BUG-003: authentication-terminal output (OAuth URLs, pasted codes, session ids) is never
   // broadcast over the shared WebSocket stream. The UI reads it through the token-protected
@@ -87,6 +161,7 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
 
     res.json({
       status: 'operational',
+      runtime: `Node.js ${process.version.replace(/^v/, '')}`,
       office: 'AgentOnTheBeach Autonomous Office',
       version: '1.0.0',
       timestamp: new Date().toISOString(),
@@ -96,9 +171,28 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
         busyAgents: agents.filter(a => a.status !== 'idle').length,
         totalTasks: tasks.length,
         completedTasks: tasks.filter(t => t.status === 'completed').length,
+        inProgressTasks: tasks.filter(t => t.status === 'in_progress' || t.status === 'assigned_to_lead' || t.status === 'delegated_to_worker' || t.status === 'review_by_lead' || t.status === 'review_by_manager').length,
+        blockedTasks: tasks.filter(t => t.status === 'blocked').length,
+        backlogTasks: tasks.filter(t => t.status === 'backlog').length,
+        rejectedTasks: tasks.filter(t => t.status === 'rejected').length,
         totalMeetings: meetings.length
-      }
+      },
+      parallelCompute: ParallelComputePool.getStatsIfInitialized()
     });
+  });
+
+  app.get('/api/colab/status', async (_req: Request, res: Response) => {
+    const provider = new ColabProvider();
+    const [availability, health] = await Promise.all([
+      execFileAsync('colab', ['version'], { timeout: 3000 }).then(
+        () => ({ available: true }), () => ({ available: false })
+      ),
+      provider.getHealth()
+    ]);
+    res.json({ success: true, availability, inferenceRouting: {
+      available: health.status === 'available', status: provider.getStatus(),
+      runtimeType: provider.getActiveRuntime(), dualRuntime: provider.getDualRuntimeStatus()
+    } });
   });
 
   // Org Chart & Departments
@@ -160,14 +254,31 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
   // Agents
   app.get('/api/agents', (req: Request, res: Response) => {
     const { lifecycle, department } = req.query;
-    let agents = engine.org.getAllProfiles();
+    let profiles = engine.org.getAllProfiles();
     if (lifecycle) {
-      agents = agents.filter(a => a.lifecycleStatus === lifecycle);
+      profiles = profiles.filter(a => a.lifecycleStatus === lifecycle);
     }
     if (department) {
-      agents = agents.filter(a => a.department.toLowerCase() === (department as string).toLowerCase());
+      profiles = profiles.filter(a => a.department.toLowerCase() === (department as string).toLowerCase());
     }
-    res.json({ success: true, count: agents.length, agents });
+
+    const allTasks = engine.taskBoard.getAllTasks();
+    const enriched = profiles.map(profile => {
+      const activeTask = WorkforceStateMapper.resolveActiveTaskForEmployee(profile.id, allTasks);
+      const visualState = WorkforceStateMapper.computeVisualState({
+        agent: profile,
+        activeTask,
+        allTasks
+      });
+      return {
+        ...profile,
+        activeTaskId: activeTask?.id,
+        activeTaskTitle: activeTask?.title,
+        visualState
+      };
+    });
+
+    res.json({ success: true, count: enriched.length, agents: enriched });
   });
 
   app.get('/api/agents/:id', (req: Request, res: Response) => {
@@ -352,6 +463,161 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
       return res.status(404).json({ success: false, error: 'Tool execution record not found' });
     }
     res.json({ success: true, execution: record });
+  });
+
+  app.get('/api/terminal/overview', (_req: Request, res: Response) => {
+    try {
+      const overview = AgentTerminalService.getInstance().getOverview();
+      res.json({ success: true, ...overview });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/terminal/:employeeId/events', (req: Request, res: Response) => {
+    try {
+      const { employeeId } = req.params;
+      const { stream, eventType, since, limit } = req.query;
+      const events = AgentTerminalService.getInstance().getEvents(String(employeeId), {
+        stream: stream ? (String(stream) as TerminalStream) : undefined,
+        eventType: eventType ? (String(eventType) as TerminalEventType) : undefined,
+        since: since ? String(since) : undefined,
+        limit: limit ? parseInt(String(limit), 10) : 200
+      });
+      res.json({
+        success: true,
+        employeeId,
+        count: events.length,
+        events
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/terminal/:employeeId/download', (req: Request, res: Response) => {
+    try {
+      const { employeeId } = req.params;
+      const logText = AgentTerminalService.getInstance().getDownloadLog(String(employeeId));
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="agent-terminal-${employeeId}-${Date.now()}.log"`);
+      res.send(logText);
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/terminal/:employeeId/stream', (req: Request, res: Response) => {
+    const { employeeId } = req.params;
+    const streamFilter = req.query.stream ? String(req.query.stream) : undefined;
+    const since = req.query.since ? String(req.query.since) : undefined;
+
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no'
+    });
+    res.flushHeaders?.();
+
+    // Replay recent events on reconnect if requested
+    const recentEvents = AgentTerminalService.getInstance().getEvents(String(employeeId), {
+      stream: streamFilter as TerminalStream,
+      since,
+      limit: 50
+    });
+    for (const evt of recentEvents) {
+      res.write(`event: terminal\ndata: ${JSON.stringify(evt)}\n\n`);
+    }
+
+    const unsubscribe = AgentTerminalService.getInstance().subscribe(String(employeeId), (event) => {
+      if (streamFilter && event.stream !== streamFilter) return;
+      res.write(`event: terminal\ndata: ${JSON.stringify(event)}\n\n`);
+    });
+
+    const heartbeat = setInterval(() => {
+      res.write(': heartbeat\n\n');
+    }, 15000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+    });
+  });
+
+  // =========================================================================
+  // ENVIRONMENT RECONSTRUCTION DEPARTMENT APIs
+  // =========================================================================
+
+  app.get('/api/environment/campus', (_req: Request, res: Response) => {
+    try {
+      const overview = EnvironmentReconstructionManager.getInstance().getCampusOverview();
+      res.json(overview);
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/spatial/cps/sync-positions', (req: Request, res: Response) => {
+    try {
+      const { updates } = req.body;
+      if (!Array.isArray(updates)) {
+        return res.status(400).json({ success: false, error: 'updates array is required' });
+      }
+      const cps = engine.campusPositioningSystem;
+      let applied = 0;
+      for (const u of updates) {
+        if (u.employeeId) {
+          if (!cps.getEntity(u.employeeId)) {
+            const agent = engine.org.getAgent(u.employeeId);
+            const p = agent?.profile;
+            if (p) {
+              const role = (p as any).role || p.title || 'Specialist';
+              cps.registerEntity(
+                u.employeeId,
+                p.name,
+                role,
+                p.department,
+                u.position || { x: 0, y: CampusPositioningSystem.CAMPUS_DECK_Y, z: 0 },
+                u.heading || 0
+              );
+            }
+          }
+          const res = cps.updateEntitySpatialState(u.employeeId, u);
+          if (res) applied++;
+        }
+      }
+      res.json({ success: true, applied, total: updates.length });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post('/api/spatial/cps/reserve', (req: Request, res: Response) => {
+    try {
+      const { employeeId, destinationType, destinationId, approachPosition, finalPosition, leaseDurationMs } = req.body;
+      if (!employeeId || !destinationType || !destinationId || !approachPosition || !finalPosition) {
+        return res.status(400).json({
+          success: false,
+          error: 'employeeId, destinationType, destinationId, approachPosition, and finalPosition are required'
+        });
+      }
+      const cps = engine.campusPositioningSystem;
+      const result = cps.reserveDestination(
+        employeeId,
+        destinationType,
+        destinationId,
+        approachPosition,
+        finalPosition,
+        leaseDurationMs
+      );
+      if (!result.success) {
+        return res.status(409).json(result);
+      }
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
   });
 
   // Full HR & Recruitment Workflow APIs
@@ -864,7 +1130,39 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
       filtered = filtered.filter(t => t.priority === priority);
     }
 
+    // ?view=summary: what the browser's task board / inspector / 3D state mapper actually read.
+    // Full tasks carry deliverable reports, raw agent step logs and subtask results (hundreds of KB
+    // each); shipping all of them on every board refresh kept ~70 MB of strings in the page heap.
+    if (req.query.view === 'summary') {
+      return res.json({ success: true, count: filtered.length, view: 'summary', tasks: filtered.map(toTaskSummary) });
+    }
     res.json({ success: true, count: filtered.length, tasks: filtered });
+  });
+
+  app.get('/api/tasks/blocked/audit', (_req: Request, res: Response) => {
+    const tasks = engine.taskBoard.getAllTasks();
+    const recovery = new BlockedWorkforceRecovery();
+    const audit = tasks
+      .filter(task => task.status === 'blocked')
+      .map(task => ({
+        ...recovery.classifyBlockedTask(task, tasks),
+        blockedAt: task.blockedAt,
+        recoveryOwnerId: task.recoveryOwnerId,
+        recoveryAction: task.recoveryAction,
+        escalationStatus: task.escalationStatus,
+        escalationDeadline: task.escalationDeadline,
+        escalatedAt: task.escalatedAt,
+        escalationTrigger: task.escalationTrigger
+      }));
+    res.json({
+      success: true,
+      count: audit.length,
+      invalidDependencies: audit.filter(item => item.missingDependencyIds.length > 0).length,
+      invalidOwners: audit.filter(item => !item.hasValidOwner).length,
+      missingRecoveryPaths: audit.filter(item => !item.hasRecoveryPath).length,
+      escalationRequired: audit.filter(item => item.escalationRequired).length,
+      tasks: audit
+    });
   });
 
   app.get('/api/tasks/:id', (req: Request, res: Response) => {
@@ -1271,6 +1569,27 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
   // Autonomous Workplace Behavior & Recreation Endpoints (Assignment 05)
   app.get('/api/workplace/overview', (req: Request, res: Response) => {
     res.json({ success: true, overview: engine.autonomousWorkplace.getWorkplaceOverview() });
+  });
+
+  // Idle-chill policy: what unassigned employees do (stand by at desk vs. chill until work arrives)
+  app.get('/api/workplace/idle-chill', (_req: Request, res: Response) => {
+    res.json({ success: true, policy: engine.autonomousWorkplace.getIdleChillPolicy() });
+  });
+  app.patch('/api/workplace/idle-chill', (req: Request, res: Response) => {
+    const { enabled, afterSeconds } = req.body || {};
+    if (enabled !== undefined && typeof enabled !== 'boolean') {
+      return res.status(400).json({ success: false, error: 'enabled must be a boolean' });
+    }
+    if (afterSeconds !== undefined && (typeof afterSeconds !== 'number' || !Number.isFinite(afterSeconds) || afterSeconds < 0)) {
+      return res.status(400).json({ success: false, error: 'afterSeconds must be a non-negative number' });
+    }
+    const policy = engine.autonomousWorkplace.setIdleChillPolicy({ enabled, afterSeconds });
+    res.json({ success: true, policy });
+  });
+  // Settings Center "Reset to defaults": back to the server defaults (env or on / 20 s), saved like any change
+  app.post('/api/workplace/idle-chill/reset', (_req: Request, res: Response) => {
+    const policy = engine.autonomousWorkplace.setIdleChillPolicy(AutonomousWorkplaceManager.defaultIdleChillPolicy());
+    res.json({ success: true, policy });
   });
 
   app.post('/api/workplace/tick', (req: Request, res: Response) => {
@@ -1865,6 +2184,41 @@ export function createServer(engine: OfficeEngine, securityOptions: ServerSecuri
       res.json({ success: true, count: models.length, models });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get('/api/models/managed-openrouter', requireSessionToken(security), async (_req: Request, res: Response) => {
+    try {
+      const managed = ManagedOpenRouter.getInstance();
+      const catalogue = await managed.registry.refresh().catch(() => undefined);
+      const status = managed.status();
+      const assignments = engine.org.getAllProfiles().map(agent => {
+        const role = getConversationModelRole(agent.id, agent.department);
+        const [model, ...fallbacks] = status.policy.roles[role];
+        return { agentId: agent.id, role, model, reference: `openrouter/${model}`, fallbacks };
+      });
+      res.json({ success: true, ...status, catalogue: catalogue ?? [], catalogueAvailable: !!catalogue, assignments });
+    } catch {
+      res.status(503).json({ success: false, error: 'Managed OpenRouter settings unavailable' });
+    }
+  });
+
+  app.patch('/api/models/managed-openrouter', (req: Request, res: Response) => {
+    try {
+      const managed = ManagedOpenRouter.getInstance();
+      managed.configure(req.body);
+      res.json({ success: true, ...managed.status() });
+    } catch {
+      res.status(400).json({ success: false, error: 'Managed OpenRouter settings could not be saved' });
+    }
+  });
+
+  app.post('/api/models/managed-openrouter/accounts/:id/reset', (req: Request, res: Response) => {
+    try {
+      ManagedOpenRouter.getInstance().resetAccount(Number(req.params.id));
+      res.json({ success: true });
+    } catch {
+      res.status(400).json({ success: false, error: 'Account health could not be reset' });
     }
   });
 

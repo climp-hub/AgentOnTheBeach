@@ -1,4 +1,6 @@
 import { EventEmitter } from 'events';
+import fs from 'fs';
+import { PersistenceConfig } from './PersistenceConfig';
 import { 
   AgentProfile, 
   AgentStatus, 
@@ -6,6 +8,7 @@ import {
   RoutineDestination, 
   AutonomousWorkplaceLogicalState,
   OfficeEvent,
+  Task,
   WorkdayPhase
 } from './types';
 import { OrgChart } from './OrgChart';
@@ -62,6 +65,15 @@ export interface AgentWorkplaceRecord {
   assignedSlotId?: string;
   activeSessionId?: string;
   activeMeetingId?: string;
+  /** True while the agent is chilling because it had no work (idle-chill policy), not on a timed break. */
+  idleChill?: boolean;
+}
+
+/** What idle (unassigned) employees do: stand by at their desk, or go chill until work arrives. */
+export interface IdleChillPolicy {
+  enabled: boolean;
+  /** How long an agent stands idle at its desk before heading off to chill. */
+  afterSeconds: number;
 }
 
 export interface AutonomousWorkplaceOverview {
@@ -87,6 +99,7 @@ export class AutonomousWorkplaceManager {
   private loungeSlots: RecreationSlot[] = [];
   private volleyballSlots: RecreationSlot[] = [];
   private activeVolleyballMatch: VolleyballMatch | null = null;
+  private evaluatingAgents: Set<string> = new Set();
 
   private tickTimer: NodeJS.Timeout | null = null;
   private running: boolean = false;
@@ -98,6 +111,64 @@ export class AutonomousWorkplaceManager {
   public static readonly GLOBAL_SOCIAL_COOLDOWN_MS = 15000; // 15s before an agent starts another conversation
   public static readonly DEFAULT_SOCIAL_DURATION_MS = 15000;// 15s standard conversation
   public static readonly DEFAULT_BREAK_DURATION_MS = 35000; // 35s standard recreation visit
+
+  /**
+   * Idle-chill policy (default on): employees with no assignment don't stand at their desks indefinitely;
+   * after `afterSeconds` they go to their preferred hangout (volleyball / tiki bar / lounge) and stay there
+   * until a task, meeting or blocker pulls them back (those checks run before recreation every evaluation).
+   */
+  private idleChillPolicy: IdleChillPolicy = AutonomousWorkplaceManager.defaultIdleChillPolicy();
+
+  /** Defaults (env IDLE_CHILL / IDLE_CHILL_AFTER_SECONDS, else on after 20 s). Used on first run and by Reset. */
+  public static defaultIdleChillPolicy(): IdleChillPolicy {
+    return {
+      enabled: process.env.IDLE_CHILL !== 'false',
+      afterSeconds: Number(process.env.IDLE_CHILL_AFTER_SECONDS) > 0 ? Number(process.env.IDLE_CHILL_AFTER_SECONDS) : 20
+    };
+  }
+
+  /** Saved in the data dir so the Settings Center choice survives server restarts. */
+  public static readonly IDLE_CHILL_FILE = 'workplace-idle-chill.json';
+
+  public getIdleChillPolicy(): IdleChillPolicy {
+    return { ...this.idleChillPolicy };
+  }
+
+  public setIdleChillPolicy(patch: Partial<IdleChillPolicy>): IdleChillPolicy {
+    this.applyIdleChillPatch(patch);
+    this.saveIdleChillPolicy();
+    return this.getIdleChillPolicy();
+  }
+
+  private applyIdleChillPatch(patch: Partial<IdleChillPolicy> | null | undefined): void {
+    if (!patch || typeof patch !== 'object') return;
+    if (typeof patch.enabled === 'boolean') this.idleChillPolicy.enabled = patch.enabled;
+    if (typeof patch.afterSeconds === 'number' && Number.isFinite(patch.afterSeconds)) {
+      this.idleChillPolicy.afterSeconds = Math.max(0, Math.min(600, Math.round(patch.afterSeconds)));
+    }
+  }
+
+  private loadIdleChillPolicy(): void {
+    try {
+      const file = PersistenceConfig.getFilePath(AutonomousWorkplaceManager.IDLE_CHILL_FILE);
+      if (!fs.existsSync(file)) return;
+      this.applyIdleChillPatch(JSON.parse(fs.readFileSync(file, 'utf8')));
+    } catch (err) {
+      console.warn('[Workplace] Ignoring unreadable idle-chill settings:', (err as Error).message);
+    }
+  }
+
+  private saveIdleChillPolicy(): void {
+    try {
+      const file = PersistenceConfig.getFilePath(AutonomousWorkplaceManager.IDLE_CHILL_FILE);
+      fs.mkdirSync(PersistenceConfig.getDataDir(), { recursive: true });
+      const tmp = `${file}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(this.idleChillPolicy, null, 2));
+      fs.renameSync(tmp, file);
+    } catch (err) {
+      console.warn('[Workplace] Could not save idle-chill settings:', (err as Error).message);
+    }
+  }
 
   constructor(
     bus: EventEmitter,
@@ -112,6 +183,7 @@ export class AutonomousWorkplaceManager {
     this.scheduler = scheduler;
     this.meetingRoom = meetingRoom;
 
+    this.loadIdleChillPolicy();
     this.initializeRecreationSlots();
     this.initializeAgentRecords();
     this.registerEventListeners();
@@ -158,17 +230,17 @@ export class AutonomousWorkplaceManager {
     }
 
     // 3. 🏐 Sand Volleyball Court: 6 player positions (3 West vs 3 East, Capacity: 6)
-    // Sand elevation y = 2.0m, net at x = -24
+    // Sand elevation y = 2.0m, net at x = -28, relocated to spacious southwest beach arena (z = 36)
     this.volleyballSlots = [
-      // Team West (x = -27.5)
-      { id: 'volley-west-front', zone: 'volleyball', subType: 'court_west', position: { x: -26.0, y: 2.0, z: 22.0 }, facing: Math.PI / 2, occupantId: null },
-      { id: 'volley-west-top', zone: 'volleyball', subType: 'court_west', position: { x: -28.0, y: 2.0, z: 19.5 }, facing: Math.PI / 2, occupantId: null },
-      { id: 'volley-west-bottom', zone: 'volleyball', subType: 'court_west', position: { x: -28.0, y: 2.0, z: 24.5 }, facing: Math.PI / 2, occupantId: null },
+      // Team West (x = -30.0 to -32.0)
+      { id: 'volley-west-front', zone: 'volleyball', subType: 'court_west', position: { x: -30.0, y: 2.0, z: 36.0 }, facing: Math.PI / 2, occupantId: null },
+      { id: 'volley-west-top', zone: 'volleyball', subType: 'court_west', position: { x: -32.0, y: 2.0, z: 33.5 }, facing: Math.PI / 2, occupantId: null },
+      { id: 'volley-west-bottom', zone: 'volleyball', subType: 'court_west', position: { x: -32.0, y: 2.0, z: 38.5 }, facing: Math.PI / 2, occupantId: null },
 
-      // Team East (x = -22.5 to -20.5)
-      { id: 'volley-east-front', zone: 'volleyball', subType: 'court_east', position: { x: -22.0, y: 2.0, z: 22.0 }, facing: -Math.PI / 2, occupantId: null },
-      { id: 'volley-east-top', zone: 'volleyball', subType: 'court_east', position: { x: -20.5, y: 2.0, z: 19.5 }, facing: -Math.PI / 2, occupantId: null },
-      { id: 'volley-east-bottom', zone: 'volleyball', subType: 'court_east', position: { x: -20.5, y: 2.0, z: 24.5 }, facing: -Math.PI / 2, occupantId: null }
+      // Team East (x = -26.0 to -24.5)
+      { id: 'volley-east-front', zone: 'volleyball', subType: 'court_east', position: { x: -26.0, y: 2.0, z: 36.0 }, facing: -Math.PI / 2, occupantId: null },
+      { id: 'volley-east-top', zone: 'volleyball', subType: 'court_east', position: { x: -24.5, y: 2.0, z: 33.5 }, facing: -Math.PI / 2, occupantId: null },
+      { id: 'volley-east-bottom', zone: 'volleyball', subType: 'court_east', position: { x: -24.5, y: 2.0, z: 38.5 }, facing: -Math.PI / 2, occupantId: null }
     ];
   }
 
@@ -254,6 +326,7 @@ export class AutonomousWorkplaceManager {
    * Main periodic decision evaluation loop.
    */
   public tick(currentTime: number = Date.now()): void {
+    this.taskBoard.escalateOverdueBlockedTasks(currentTime);
     // 1. Process active social interaction sessions
     this.evolveSocialSessions(currentTime);
 
@@ -271,117 +344,223 @@ export class AutonomousWorkplaceManager {
   }
 
   /**
-   * Evaluates the behavior state of a single agent against the priority ladder.
+   * Evaluates the behavior state of a single agent against the 24/7 priority ladder.
+   * Serialized per agentId to prevent overlapping routine/scheduler races.
    */
   public evaluateAgentDecision(agent: any, currentTime: number = Date.now()): AutonomousWorkplaceLogicalState {
-    const record = this.getOrCreateRecord(agent.profile.id, currentTime);
-    const activeTasks = this.taskBoard.getAllTasks().filter(t => 
-      t.status === 'in_progress' || t.status === 'assigned_to_lead' || t.status === 'delegated_to_worker'
-    );
-    const myTask = activeTasks.find(t => 
-      t.assignedWorkerId === agent.profile.id || t.assignedLeadId === agent.profile.id
-    );
-
-    const isUrgent = Boolean(myTask && (myTask.priority === 'urgent' || myTask.priority === 'high'));
-    const isMeeting = agent.profile.status === 'in_meeting' || Boolean(record.activeMeetingId);
-
-    // Priority 1: High / Urgent Business Task
-    if (isUrgent) {
-      if (record.currentActivity !== 'WORKING') {
-        this.transitionToWork(agent, record, `High-priority sprint on "${myTask!.title}"`, currentTime);
-      }
-      return 'WORKING';
-    }
-
-    // Priority 2: Scheduled Meeting in Progress
-    if (isMeeting) {
-      if (record.currentActivity !== 'MEETING') {
-        this.transitionToMeeting(agent, record, currentTime);
-      }
-      return 'MEETING';
-    }
-
-    // Priority 3: Standard Assigned Task in Progress
-    if (myTask && (agent.profile.status === 'busy' || agent.profile.status === 'reviewing')) {
-      if (record.currentActivity !== 'WORKING') {
-        this.transitionToWork(agent, record, `Working on deliverable "${myTask.title}"`, currentTime);
-      }
-      return 'WORKING';
-    }
-
-    // Priority 4: Committed Social Conversation
-    if (record.activeSessionId && this.socialSessions.has(record.activeSessionId)) {
-      return 'SOCIALIZING';
-    }
-
-    // Priority 5: Committed Recreational Activity (Volleyball, Tiki Bar, Lounge)
-    if (record.currentActivity === 'PLAYING_VOLLEYBALL' || record.currentActivity === 'AT_TIKI_BAR' || record.currentActivity === 'AT_LOUNGE') {
+    const agentId = agent?.profile?.id;
+    if (!agentId) return 'IDLE';
+    const record = this.getOrCreateRecord(agentId, currentTime);
+    if (this.evaluatingAgents.has(agentId)) {
       return record.currentActivity;
     }
+    this.evaluatingAgents.add(agentId);
 
-    // Priority 6: Returning to Work Transition
-    if (record.currentActivity === 'RETURNING_TO_WORK') {
-      // Arrived at workstation: complete return
-      record.currentActivity = myTask ? 'WORKING' : 'IDLE';
-      record.workStartedAt = currentTime;
-      agent.setStatus(myTask ? 'busy' : 'idle');
-      agent.setActivity('working_at_desk', myTask ? `Executing "${myTask.title}"` : 'At assigned workstation', 'workstation');
-      this.emitActivityChanged(agent.profile.id, record.currentActivity, 'Arrived at desk');
-      return record.currentActivity;
-    }
+    try {
+      const activeTasks = this.taskBoard.getAllTasks().filter(t =>
+        t.status !== 'completed' &&
+        t.status !== 'rejected' &&
+        (t as any).executionStatus !== 'failed' && (
+          t.status === 'in_progress' ||
+          t.status === 'assigned_to_lead' ||
+          t.status === 'delegated_to_worker' ||
+          t.status === 'worker_submitted' ||
+          t.status === 'review_by_lead' ||
+          t.status === 'review_by_manager' ||
+          (t as any).executionStatus === 'running' ||
+          (t as any).executionStatus === 'awaiting_approval' ||
+          t.status === 'blocked'
+        )
+      );
 
-    // Determine schedule phase & fatigue vitals
-    const currentPhase = this.scheduler ? this.scheduler.getPhase() : 'DEEP_FOCUS';
-    const vitals = agent.profile.vitals || { energy: 70, stress: 30 };
-    const workDuration = currentTime - (record.workStartedAt || currentTime);
-    const breakCooldownElapsed = (currentTime - (record.lastBreakFinishedAt || 0)) >= AutonomousWorkplaceManager.BREAK_COOLDOWN_MS;
-    const canTakeOptionalBreak = workDuration >= AutonomousWorkplaceManager.MIN_WORK_DURATION_MS && breakCooldownElapsed;
+      // Resolve authoritative task for which the agent is actively responsible
+      const ownsTask = (t: Task) => {
+        // 1. Worker active execution
+        if (t.assignedWorkerId === agentId) {
+          return t.status === 'in_progress' || t.status === 'delegated_to_worker' || (t as any).executionStatus === 'running' || t.status === 'blocked';
+        }
+        // 2. Team Lead active review or planning
+        if (t.assignedLeadId === agentId) {
+          return t.status === 'review_by_lead' || t.status === 'worker_submitted' || t.status === 'assigned_to_lead' || (!t.assignedWorkerId && t.status === 'in_progress');
+        }
+        // 3. Manager executive sign-off
+        if ((t as any).assignedManagerId === agentId || (agent.profile.level === 'MANAGER' && t.status === 'review_by_manager')) {
+          return t.status === 'review_by_manager';
+        }
+        return false;
+      };
+      const myTask = activeTasks.find(t => t.status !== 'blocked' && ownsTask(t))
+        ?? activeTasks.find(ownsTask);
 
-    // Priority 7: Scheduled Break Periods (LUNCH, SUNSET_LOUNGE)
-    if ((currentPhase === 'LUNCH' || currentPhase === 'SUNSET_LOUNGE') && breakCooldownElapsed) {
-      const preferred = agent.profile.personality?.preferredHangout;
-      if (preferred === 'volleyball' && this.volleyballSlots.some(s => s.occupantId === null)) {
-        if (this.joinVolleyball(agent.profile.id, currentTime)) return 'PLAYING_VOLLEYBALL';
+      const isBlocked = Boolean(myTask && (
+        myTask.status === 'blocked' ||
+        (myTask as any).executionStatus === 'blocked' ||
+        (myTask as any).executionStatus === 'failed' ||
+        Boolean((myTask as any).blockReason)
+      ));
+
+      const isMeeting = Boolean(record.activeMeetingId) || (agent.profile.status === 'in_meeting' && record.currentActivity === 'MEETING');
+
+      // Priority 0: Scheduled Meeting in Progress
+      if (isMeeting) {
+        if (record.currentActivity !== 'MEETING') {
+          this.transitionToMeeting(agent, record, currentTime);
+        }
+        return 'MEETING';
       }
-      if (preferred === 'tiki_bar' || currentPhase === 'LUNCH') {
-        if (this.claimTikiBarSlot(agent.profile.id, currentTime)) return 'AT_TIKI_BAR';
+
+      // Priority 1: Blocked or Recovery State
+      if (isBlocked) {
+        if (typeof agent.bindActiveTask === 'function') agent.bindActiveTask(myTask!.id);
+        if (record.currentActivity !== 'BLOCKED') {
+          this.releaseRecreationAndSocial(agentId, currentTime);
+          record.currentActivity = 'BLOCKED';
+          record.stateEnteredAt = currentTime;
+          agent.setStatus('blocked');
+          agent.setActivity('working_at_desk', `Blocked on task "${myTask!.title}": ${(myTask as any).blockReason || 'Waiting for dependency resolution'}`, 'workstation');
+          this.emitActivityChanged(agentId, 'BLOCKED', `Blocked: ${(myTask as any).blockReason || 'Waiting for dependency'}`);
+        }
+        return 'BLOCKED';
       }
-      if (this.claimLoungeSlot(agent.profile.id, currentTime)) return 'AT_LOUNGE';
-    }
 
-    // Priority 8: Fatigue-Driven Autonomous Break (Energy < 30 or Stress > 70)
-    if ((vitals.energy < 30 || vitals.stress > 70) && canTakeOptionalBreak) {
-      const preferred = agent.profile.personality?.preferredHangout;
-      if (preferred === 'volleyball' && this.volleyballSlots.some(s => s.occupantId === null)) {
-        if (this.joinVolleyball(agent.profile.id, currentTime)) return 'PLAYING_VOLLEYBALL';
+      // Priority 2: ANY Active Assigned Task ALWAYS preempts visual routines, breaks, and socializing 24/7
+      if (myTask) {
+        if (typeof agent.bindActiveTask === 'function') agent.bindActiveTask(myTask.id);
+        const isReviewer = (agentId === myTask.assignedLeadId && agentId !== myTask.assignedWorkerId && (myTask.status === 'review_by_lead' || myTask.status === 'worker_submitted'))
+          || ((agentId === (myTask as any).assignedManagerId || agent.profile.level === 'MANAGER') && myTask.status === 'review_by_manager');
+        const targetStatus: AgentStatus = isReviewer ? 'reviewing' : 'busy';
+        const needsTransition =
+          record.currentActivity !== 'WORKING' ||
+          agent.profile.status !== targetStatus ||
+          agent.profile.routine?.destination !== 'workstation' ||
+          agent.profile.routine?.currentActivity !== 'working_at_desk';
+
+        if (needsTransition) {
+          const reason = isReviewer
+            ? `Reviewing deliverable for "${myTask.title}"`
+            : (myTask.priority === 'urgent' || myTask.priority === 'high'
+              ? `Priority sprint on "${myTask.title}"`
+              : `Working on deliverable "${myTask.title}"`);
+          this.transitionToWork(agent, record, reason, currentTime, targetStatus);
+        }
+        return 'WORKING';
       }
-      if (preferred === 'tiki_bar' || Math.random() < 0.5) {
-        if (this.claimTikiBarSlot(agent.profile.id, currentTime)) return 'AT_TIKI_BAR';
+
+      // Clear task ownership lock when no active TaskBoard task is owned
+      if (typeof agent.bindActiveTask === 'function') {
+        agent.bindActiveTask(null);
       }
-      if (this.claimLoungeSlot(agent.profile.id, currentTime)) return 'AT_LOUNGE';
-    }
 
-    // Priority 9: Spontaneous Socializing between Idle Colleagues
-    const sociability = agent.profile.personality?.traits?.sociability ?? 5;
-    const socialCooldownElapsed = (currentTime - (record.lastSocialFinishedAt || 0)) >= AutonomousWorkplaceManager.GLOBAL_SOCIAL_COOLDOWN_MS;
+      // Committed Social Conversation
+      if (record.activeSessionId && this.socialSessions.has(record.activeSessionId)) {
+        return 'SOCIALIZING';
+      }
 
-    if (sociability >= 6 && socialCooldownElapsed && record.currentActivity === 'IDLE') {
-      const nearbyColleague = this.findAvailableColleague(agent.profile.id, currentTime);
-      if (nearbyColleague) {
-        const success = this.requestSocialInteraction(agent.profile.id, nearbyColleague.profile.id, currentTime);
-        if (success) return 'SOCIALIZING';
+      // Committed Recreational Activity (Volleyball, Tiki Bar, Lounge)
+      if (record.currentActivity === 'PLAYING_VOLLEYBALL' || record.currentActivity === 'AT_TIKI_BAR' || record.currentActivity === 'AT_LOUNGE') {
+        return record.currentActivity;
+      }
+
+      // Returning to Work Transition
+      if (record.currentActivity === 'RETURNING_TO_WORK') {
+        record.currentActivity = 'IDLE';
+        record.stateEnteredAt = currentTime;
+        agent.setStatus('idle');
+        agent.setActivity('working_at_desk', 'Standing by at workstation for 24/7 assignment', 'workstation');
+        this.emitActivityChanged(agentId, 'IDLE', 'Arrived at desk');
+        return 'IDLE';
+      }
+
+      // Determine schedule phase & vitals (24/7 operations: never enter NIGHT_REST / office closure)
+      const currentPhase = this.scheduler ? this.scheduler.getPhase() : 'DEEP_FOCUS';
+      const vitals = agent.profile.vitals || { energy: 70, stress: 30 };
+      const workDuration = currentTime - (record.workStartedAt || currentTime);
+      const breakCooldownElapsed = (currentTime - (record.lastBreakFinishedAt || 0)) >= AutonomousWorkplaceManager.BREAK_COOLDOWN_MS;
+      const canTakeOptionalBreak = workDuration >= AutonomousWorkplaceManager.MIN_WORK_DURATION_MS && breakCooldownElapsed;
+
+      // Scheduled Standup (STANDUP phase: 9:00 - 9:30 AM, unassigned employees only)
+      if (currentPhase === 'STANDUP') {
+        if (record.currentActivity !== 'STANDUP') {
+          this.releaseRecreationAndSocial(agentId, currentTime);
+          record.currentActivity = 'STANDUP';
+          record.stateEnteredAt = currentTime;
+          agent.setStatus('in_meeting');
+          agent.setActivity('collaborating', 'Attending morning all-hands standup on ocean pier circle', 'pier_standup');
+          this.emitActivityChanged(agentId, 'STANDUP', 'Attending morning standup on pier');
+        }
+        return 'STANDUP';
+      }
+
+      // Optional Midday Break Period (LUNCH only — unassigned; never campfire night rest)
+      if (currentPhase === 'LUNCH' && breakCooldownElapsed) {
+        const preferred = agent.profile.personality?.preferredHangout;
+        if (preferred === 'volleyball' && this.volleyballSlots.some(s => s.occupantId === null)) {
+          if (this.joinVolleyball(agentId, currentTime)) return 'PLAYING_VOLLEYBALL';
+        }
+        if (this.claimTikiBarSlot(agentId, currentTime)) return 'AT_TIKI_BAR';
+      }
+
+      // Fatigue-Driven Optional Recreation Break (unassigned employees only; never interrupts tasks or closes office)
+      if ((vitals.energy < 30 || vitals.stress > 70) && canTakeOptionalBreak) {
+        const preferred = agent.profile.personality?.preferredHangout;
+        if (preferred === 'volleyball' && this.volleyballSlots.some(s => s.occupantId === null)) {
+          if (this.joinVolleyball(agentId, currentTime)) return 'PLAYING_VOLLEYBALL';
+        }
+        if (preferred === 'tiki_bar' || Math.random() < 0.5) {
+          if (this.claimTikiBarSlot(agentId, currentTime)) return 'AT_TIKI_BAR';
+        }
+        if (this.claimLoungeSlot(agentId, currentTime)) return 'AT_LOUNGE';
+      }
+
+      // Spontaneous Socializing between Idle Colleagues
+      const sociability = agent.profile.personality?.traits?.sociability ?? 5;
+      const socialCooldownElapsed = (currentTime - (record.lastSocialFinishedAt || 0)) >= AutonomousWorkplaceManager.GLOBAL_SOCIAL_COOLDOWN_MS;
+
+      if (sociability >= 6 && socialCooldownElapsed && record.currentActivity === 'IDLE') {
+        const nearbyColleague = this.findAvailableColleague(agentId, currentTime);
+        if (nearbyColleague) {
+          const success = this.requestSocialInteraction(agentId, nearbyColleague.profile.id, currentTime);
+          if (success) return 'SOCIALIZING';
+        }
+      }
+
+      // Idle-chill policy: nothing to do for a while -> head to a hangout and stay until work arrives
+      if (
+        this.idleChillPolicy.enabled &&
+        record.currentActivity === 'IDLE' &&
+        currentTime - record.stateEnteredAt >= this.idleChillPolicy.afterSeconds * 1000
+      ) {
+        const chillActivity = this.startIdleChill(agentId, agent, currentTime);
+        if (chillActivity) return chillActivity;
+      }
+
+      // Default Idle / Standby at Workstation (24/7 continuous availability at all hours)
+      const needsIdleSync =
+        record.currentActivity !== 'IDLE' ||
+        agent.profile.status !== 'idle' ||
+        agent.profile.routine?.destination !== 'workstation' ||
+        agent.profile.routine?.currentActivity === 'resting_night';
+
+      if (needsIdleSync) {
+        record.currentActivity = 'IDLE';
+        record.stateEnteredAt = currentTime;
+        agent.setStatus('idle');
+        agent.setActivity('working_at_desk', 'Standing by at workstation for 24/7 assignment', 'workstation');
+        this.emitActivityChanged(agentId, 'IDLE', 'Standing by at workstation');
+      }
+
+      return 'IDLE';
+    } finally {
+      this.evaluatingAgents.delete(agentId);
+      // Keep the agent's idle-chill flag in sync with the record (it only holds while actually chilling)
+      const rec = this.agentRecords.get(agentId);
+      const ag: any = this.org.getAgent(agentId);
+      if (rec && ag && typeof ag.setIdleChilling === 'function') {
+        const chilling = rec.currentActivity === 'AT_LOUNGE' || rec.currentActivity === 'AT_TIKI_BAR' || rec.currentActivity === 'PLAYING_VOLLEYBALL';
+        if (!chilling) rec.idleChill = false;
+        ag.setIdleChilling(Boolean(rec.idleChill && chilling));
       }
     }
-
-    // Priority 10: Default Idle at Workstation
-    if (record.currentActivity !== 'IDLE') {
-      record.currentActivity = 'IDLE';
-      agent.setStatus('idle');
-      agent.setActivity('working_at_desk', 'Standing by at workstation for next assignment', 'workstation');
-      this.emitActivityChanged(agent.profile.id, 'IDLE', 'Standing by at workstation');
-    }
-
-    return 'IDLE';
   }
 
   // ===========================================================================
@@ -697,6 +876,7 @@ export class AutonomousWorkplaceManager {
     if (slot) slot.occupantId = null;
 
     const record = this.agentRecords.get(agentId);
+    if (record) record.idleChill = false;
     if (record) {
       record.assignedSlotId = undefined;
       record.currentActivity = 'RETURNING_TO_WORK';
@@ -730,7 +910,8 @@ export class AutonomousWorkplaceManager {
     const agent = this.org.getAgent(agentId);
     if (!agent) return null;
 
-    const freeSlot = this.loungeSlots.find(s => s.occupantId === null);
+    const freeSlot = this.loungeSlots.find(s => s.subType === 'bench' && s.occupantId === null)
+      || this.loungeSlots.find(s => s.occupantId === null);
     if (!freeSlot) return null;
 
     freeSlot.occupantId = agentId;
@@ -739,7 +920,7 @@ export class AutonomousWorkplaceManager {
     record.stateEnteredAt = currentTime;
 
     agent.setStatus('chilling');
-    agent.setActivity('taking_break', `Relaxing at the ${freeSlot.subType === 'bench' ? 'Picnic Bench' : 'Campfire Lounge'}`, 'campfire');
+    agent.setActivity('taking_break', 'Relaxing at the Ocean Picnic Lounge', 'collab_table');
 
     this.bus.emit('office_event', {
       id: Math.random().toString(36).substring(2, 9),
@@ -747,7 +928,7 @@ export class AutonomousWorkplaceManager {
       timestamp: new Date(currentTime).toISOString(),
       agentId,
       agentName: agent.profile.name,
-      message: `🔥 ${agent.profile.name} claimed ${freeSlot.id} at the ocean lounge.`,
+      message: `🌴 ${agent.profile.name} claimed ${freeSlot.id} at the ocean lounge.`,
       data: { zone: 'lounge', slotId: freeSlot.id }
     });
 
@@ -762,6 +943,7 @@ export class AutonomousWorkplaceManager {
     if (slot) slot.occupantId = null;
 
     const record = this.agentRecords.get(agentId);
+    if (record) record.idleChill = false;
     if (record) {
       record.assignedSlotId = undefined;
       record.currentActivity = 'RETURNING_TO_WORK';
@@ -788,11 +970,49 @@ export class AutonomousWorkplaceManager {
   }
 
   /**
+   * Sends an idle employee to its preferred hangout (volleyball, tiki bar or lounge), falling back to any
+   * free spot. Returns the new logical state, or null if every spot is taken (agent keeps standing by).
+   */
+  private startIdleChill(agentId: string, agent: any, currentTime: number): AutonomousWorkplaceLogicalState | null {
+    const record = this.getOrCreateRecord(agentId, currentTime);
+    const preferred = agent.profile.personality?.preferredHangout;
+    const tryVolleyball = () => this.volleyballSlots.some(s => s.occupantId === null) && this.joinVolleyball(agentId, currentTime) ? 'PLAYING_VOLLEYBALL' as const : null;
+    const tryTiki = () => this.claimTikiBarSlot(agentId, currentTime) ? 'AT_TIKI_BAR' as const : null;
+    const tryLounge = () => this.claimLoungeSlot(agentId, currentTime) ? 'AT_LOUNGE' as const : null;
+    const order = preferred === 'volleyball' ? [tryVolleyball, tryTiki, tryLounge]
+      : preferred === 'tiki_bar' ? [tryTiki, tryLounge, tryVolleyball]
+      : [tryLounge, tryTiki, tryVolleyball];
+    for (const attempt of order) {
+      const result = attempt();
+      if (result) {
+        record.idleChill = true;
+        if (typeof agent.setIdleChilling === 'function') agent.setIdleChilling(true);
+        this.emitActivityChanged(agentId, result, 'Idle with no assignment — chilling until work arrives');
+        return result;
+      }
+    }
+    return null;
+  }
+
+  /**
    * Checks expiration of ongoing Tiki Bar and Lounge breaks.
    */
   private evolveRecreationSessions(currentTime: number): void {
     for (const record of this.agentRecords.values()) {
       const elapsed = currentTime - record.stateEnteredAt;
+
+      // Idle-chill visits have no timer: the agent stays until a task/meeting/blocker pulls it back
+      // (evaluateAgent checks those before honouring recreation). Avoids pointless desk <-> lounge trips.
+      if (record.idleChill && (record.currentActivity === 'AT_TIKI_BAR' || record.currentActivity === 'AT_LOUNGE')) {
+        if (this.idleChillPolicy.enabled) continue;
+        record.idleChill = false; // policy switched off: let the visit end normally
+      }
+      // Volleyball runs on its match clock, which knows nothing of the policy: idle-chill players leave the
+      // court as soon as the policy is switched off (otherwise they would play on indefinitely).
+      if (record.idleChill && record.currentActivity === 'PLAYING_VOLLEYBALL' && !this.idleChillPolicy.enabled) {
+        this.leaveVolleyballForDesk(record, currentTime);
+        continue;
+      }
 
       if (record.currentActivity === 'AT_TIKI_BAR' && elapsed >= AutonomousWorkplaceManager.DEFAULT_BREAK_DURATION_MS) {
         this.releaseTikiBarSlot(record.agentId, currentTime);
@@ -941,6 +1161,30 @@ export class AutonomousWorkplaceManager {
   /**
    * Advances active volleyball match state.
    */
+  /** One player leaves the match and walks back to the desk; a match with nobody left ends. */
+  private leaveVolleyballForDesk(record: AgentWorkplaceRecord, currentTime: number): void {
+    const agentId = record.agentId;
+    this.releaseRecreationAndSocial(agentId, currentTime); // frees the court slot, clears idleChill
+    const match = this.activeVolleyballMatch;
+    if (match) {
+      match.teamWest = match.teamWest.filter(id => id !== agentId);
+      match.teamEast = match.teamEast.filter(id => id !== agentId);
+    }
+    record.currentActivity = 'RETURNING_TO_WORK';
+    record.stateEnteredAt = currentTime;
+    record.lastBreakFinishedAt = currentTime;
+    const agent = this.org.getAgent(agentId) as any;
+    if (agent) {
+      agent.setIdleChilling?.(false);
+      agent.setActivity('arriving', 'Idle chill switched off. Returning to workstation', 'workstation');
+    }
+    this.emitActivityChanged(agentId, 'RETURNING_TO_WORK', 'Idle chill switched off');
+    if (match && match.teamWest.length + match.teamEast.length === 0) {
+      match.state = 'completed';
+      this.activeVolleyballMatch = null;
+    }
+  }
+
   private evolveVolleyballMatch(currentTime: number): void {
     if (!this.activeVolleyballMatch) return;
     if (this.activeVolleyballMatch.state === 'in_progress') {
@@ -1059,12 +1303,18 @@ export class AutonomousWorkplaceManager {
   /**
    * Transitions agent to working state at workstation.
    */
-  private transitionToWork(agent: any, record: AgentWorkplaceRecord, reason: string, currentTime: number): void {
+  private transitionToWork(
+    agent: any,
+    record: AgentWorkplaceRecord,
+    reason: string,
+    currentTime: number,
+    targetStatus: AgentStatus = 'busy'
+  ): void {
     this.releaseRecreationAndSocial(agent.profile.id, currentTime);
     record.currentActivity = 'WORKING';
     record.stateEnteredAt = currentTime;
     record.workStartedAt = currentTime;
-    agent.setStatus('busy');
+    agent.setStatus(targetStatus);
     agent.setActivity('working_at_desk', reason, 'workstation');
     this.emitActivityChanged(agent.profile.id, 'WORKING', reason);
   }
@@ -1087,6 +1337,7 @@ export class AutonomousWorkplaceManager {
   private releaseRecreationAndSocial(agentId: string, currentTime: number): void {
     const record = this.agentRecords.get(agentId);
     if (!record) return;
+    record.idleChill = false;
 
     // Release social session
     if (record.activeSessionId) {
@@ -1126,6 +1377,15 @@ export class AutonomousWorkplaceManager {
   }
 
   private emitActivityChanged(agentId: string, activity: AutonomousWorkplaceLogicalState, reason: string): void {
+    const record = this.agentRecords.get(agentId);
+    if (record && (record as any).lastEmittedActivity === activity && (record as any).lastEmittedReason === reason) {
+      return; // Invariant A: No-op suppression
+    }
+    if (record) {
+      (record as any).lastEmittedActivity = activity;
+      (record as any).lastEmittedReason = reason;
+    }
+
     const agent = this.org.getAgent(agentId);
     this.bus.emit('office_event', {
       id: Math.random().toString(36).substring(2, 9),
@@ -1151,7 +1411,10 @@ export class AutonomousWorkplaceManager {
       AT_TIKI_BAR: 0,
       PLAYING_VOLLEYBALL: 0,
       MEETING: 0,
-      RETURNING_TO_WORK: 0
+      RETURNING_TO_WORK: 0,
+      RESTING_NIGHT: 0,
+      STANDUP: 0,
+      BLOCKED: 0
     };
 
     for (const rec of this.agentRecords.values()) {

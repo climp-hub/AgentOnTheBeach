@@ -13,6 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import { loadCharacterSystem, loadRoutineHarness, createEntry, stepEntry, THREE } from './helpers/productionMovementHarness';
 import * as TsMovement from '../src/character/movement';
+import { readFrontendSource, frontendSourceExists } from './helpers/frontendSource';
 
 const sys = loadCharacterSystem();
 const M = sys.Movement;
@@ -144,7 +145,7 @@ test('Assignment 03: constant-speed movement & navigation stabilization (product
   });
 
   await t.test('8. Polling now applies real destination changes (regression: pre-assignment swallowed them)', () => {
-    const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const html = readFrontendSource();
     const pollBody = html.slice(html.indexOf('d.agents.forEach(a => {'), html.indexOf('d.agents.forEach(a => {') + 900);
     assert.ok(!/entry\.agent\.routine\s*=\s*a\.routine;/.test(pollBody), 'poll loop must not pre-assign routine');
     const h = loadRoutineHarness();
@@ -153,7 +154,7 @@ test('Assignment 03: constant-speed movement & navigation stabilization (product
     const seq = ['workstation', 'tiki_bar', 'volleyball', 'workstation'];
     const targets = seq.map(dest => { h.applyPoll({ agents: [{ id: e.agent.id, status: 'busy', routine: { destination: dest } }] }); return e.targetPos.clone(); });
     assert.ok(targets[1].equals(e.chillPos), 'tiki_bar applied');
-    assert.ok(targets[2].distanceTo(new THREE.Vector3(-27.5, 2.0, 20)) < 1e-9, 'volleyball court spot applied (on the measured 2.0 m sand surface)');
+    assert.ok(targets[2].distanceTo(new THREE.Vector3(-31.5, 2.0, 34)) < 1e-9, 'volleyball court spot applied (on the measured 2.0 m sand surface)');
     assert.ok(targets[3].equals(e.chairPos), 'back to workstation chair');
   });
 
@@ -198,7 +199,7 @@ test('Assignment 03: constant-speed movement & navigation stabilization (product
     for (let i = 0; i < 60 * 10; i++) stepEntry(sys, away, 1 / 60, t += 1 / 60, { seatedStatus: true });
     assert.ok(away.group.position.distanceTo(new THREE.Vector3(0, 2.8, 3.8)) < 1e-9, 'stays at its destination, not snapped to chair');
     // The production animate() uses the same guard
-    const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const html = readFrontendSource();
     assert.equal((html.match(/if \(atChair\) entry\.group\.position\.copy\(entry\.chairPos\);/g) || []).length, 2);
     assert.match(html, /const atChair = .*START_MOVING_DISTANCE/);
   });
@@ -232,7 +233,7 @@ test('Assignment 03: constant-speed movement & navigation stabilization (product
     clock.getElapsedTime();
     const oldDelta = Math.min(0.1, clock.getDelta());
     assert.ok(oldDelta < 0.001, `old animate() delta is ~0 (${oldDelta}s), the root cause of frozen walking`);
-    const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    const html = readFrontendSource();
     const animateSrc = html.slice(html.indexOf('function animate() {'), html.indexOf('function animate() {') + 30000);
     // Assignment 04: the shared clock order is fixed (getDelta() first), so every consumer gets a real interval.
     assert.match(animateSrc, /const delta = Math\.min\(0\.1, clock\.getDelta\(\)\);\s*const time = clock\.elapsedTime;/);
