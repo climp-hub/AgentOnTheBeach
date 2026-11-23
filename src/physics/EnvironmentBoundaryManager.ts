@@ -4,11 +4,11 @@ import { IEnvironmentBoundaryManager } from './types';
 export class EnvironmentBoundaryManager implements IEnvironmentBoundaryManager {
   public minX: number = -36.0;
   public maxX: number = 36.0;
-  public minZ: number = -24.0;
+  public minZ: number = -30.0;
   public maxZ: number = 36.0;
 
   // Coastal soft water margin radius from island center (0, 0)
-  public maxCoastalRadius: number = 42.0;
+  public maxCoastalRadius: number = 46.0;
 
   constructor(customBounds?: { minX?: number; maxX?: number; minZ?: number; maxZ?: number }) {
     if (customBounds?.minX !== undefined) this.minX = customBounds.minX;

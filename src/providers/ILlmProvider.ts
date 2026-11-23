@@ -4,6 +4,8 @@ export interface GenerateOptions {
   maxTokens?: number;
   agentId?: string;
   taskId?: string;
+  abortSignal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export interface ProviderHealth {

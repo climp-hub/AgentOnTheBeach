@@ -104,10 +104,10 @@ export class SeatingManager {
       {
         roomId: 'room-premium-review',
         seats: [
-          { index: 0, x: 0, y: 2.8, z: -16.5, rot: 0 },
-          { index: 1, x: 0, y: 2.8, z: -13.5, rot: Math.PI },
-          { index: 2, x: -1.6, y: 2.8, z: -15, rot: Math.PI / 2 },
-          { index: 3, x: 1.6, y: 2.8, z: -15, rot: -Math.PI / 2 }
+          { index: 0, x: 9.5, y: 2.8, z: -18.5, rot: 0 },
+          { index: 1, x: 9.5, y: 2.8, z: -15.5, rot: Math.PI },
+          { index: 2, x: 7.9, y: 2.8, z: -17, rot: Math.PI / 2 },
+          { index: 3, x: 11.1, y: 2.8, z: -17, rot: -Math.PI / 2 }
         ]
       }
     ];
@@ -189,6 +189,13 @@ export class SeatingManager {
   public getSeatForEmployee(employeeId: string): SeatDef | undefined {
     const seatId = this.employeeToSeat.get(employeeId);
     return seatId ? this.seats.get(seatId) : undefined;
+  }
+
+  public registerSeat(seat: SeatDef): void {
+    this.seats.set(seat.id, seat);
+    if (seat.occupantId) {
+      this.employeeToSeat.set(seat.occupantId, seat.id);
+    }
   }
 
   public getAllSeats(): SeatDef[] {

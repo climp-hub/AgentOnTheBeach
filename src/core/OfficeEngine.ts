@@ -16,6 +16,14 @@ import { TrustedExecutiveAuth, ExecutiveGrant } from './TrustedExecutiveAuth';
 import { SkillRegistry } from '../skills/SkillRegistry';
 import { ContinuousLearningLifecycle } from '../learning/ContinuousLearningLifecycle';
 import { AutonomousWorkplaceManager } from './AutonomousWorkplaceManager';
+import { WorkstationManager } from '../workplace/WorkstationManager';
+import { SeatingManager } from '../workplace/SeatingManager';
+import { CampusExpansionManager } from '../workplace/CampusExpansionManager';
+import { EnvironmentReconstructionManager } from '../workplace/EnvironmentReconstructionManager';
+import { CollisionManager } from '../physics/CollisionManager';
+import { GroundDetector } from '../physics/GroundDetection';
+import { EnvironmentBoundaryManager } from '../physics/EnvironmentBoundaryManager';
+import { CampusPositioningSystem } from '../spatial/CampusPositioningSystem';
 import { DEFAULT_OFFICE_AGENTS } from '../presets/defaultOffice';
 import { Department, OfficeEvent, Task, TaskPriority, ManagerActionCommand, SecurityEngagement } from './types';
 import { ManagerAgent } from '../agents/ManagerAgent';
@@ -40,6 +48,14 @@ export class OfficeEngine {
   public skillRegistry: SkillRegistry;
   public learning: ContinuousLearningLifecycle;
   public autonomousWorkplace: AutonomousWorkplaceManager;
+  public collisionManager: CollisionManager;
+  public workstationManager: WorkstationManager;
+  public seatingManager: SeatingManager;
+  public groundDetector: GroundDetector;
+  public boundaryManager: EnvironmentBoundaryManager;
+  public campusExpansionManager: CampusExpansionManager;
+  public environmentReconstructionManager: EnvironmentReconstructionManager;
+  public campusPositioningSystem: CampusPositioningSystem;
   private recentEvents: OfficeEvent[] = [];
   private maxStoredEvents = 100;
   private socialInterval: NodeJS.Timeout | null = null;
@@ -97,6 +113,38 @@ export class OfficeEngine {
       engagements: this.engagements,
       org: this.org
     }));
+
+    this.collisionManager = new CollisionManager();
+    this.workstationManager = new WorkstationManager(this.collisionManager);
+    this.seatingManager = new SeatingManager(this.workstationManager);
+    this.groundDetector = new GroundDetector();
+    this.boundaryManager = new EnvironmentBoundaryManager();
+    this.campusExpansionManager = CampusExpansionManager.getInstance();
+    this.campusExpansionManager.applyExpansionPhase1(
+      this.workstationManager,
+      this.collisionManager,
+      this.groundDetector,
+      this.boundaryManager,
+      this.seatingManager
+    );
+    this.environmentReconstructionManager = EnvironmentReconstructionManager.getInstance();
+    this.environmentReconstructionManager.applyReconstruction(
+      this.workstationManager,
+      this.collisionManager
+    );
+
+    this.campusPositioningSystem = CampusPositioningSystem.getInstance();
+    const defaultWsMap = new Map<string, { x: number; y: number; z: number }>();
+    for (const profile of this.org.getAllProfiles()) {
+      const ws = this.environmentReconstructionManager.getWorkstationForEmployee(profile.id);
+      const pos = ws ? ws.chairPosition : { x: 0, y: 2.80, z: 0 };
+      defaultWsMap.set(profile.id, pos);
+    }
+    this.campusPositioningSystem.reconcileAfterRestart(
+      this.org.getAllProfiles(),
+      defaultWsMap,
+      this.taskBoard.getAllTasks()
+    );
 
     this.bus.on('office_event', (event: OfficeEvent) => {
       // Exclude high-frequency schedule ticks from the persistent event buffer

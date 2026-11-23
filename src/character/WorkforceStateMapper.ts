@@ -53,17 +53,26 @@ export class WorkforceStateMapper {
   public static resolveActiveTaskForEmployee(employeeId: string, tasks: Task[] = []): Task | undefined {
     const assignedTasks = tasks.filter(t => 
       t.assignedWorkerId === employeeId || 
-      (t.assignedLeadId === employeeId && !t.assignedWorkerId)
+      t.assignedLeadId === employeeId ||
+      (t as any).assignedManagerId === employeeId
     );
 
     if (assignedTasks.length === 0) return undefined;
 
-    // 1. In-progress / Running
-    const inProgress = assignedTasks.find(t => 
-      t.status === 'in_progress' || 
-      t.executionStatus === 'running'
-    );
-    if (inProgress) return inProgress;
+    // 1. In-progress / Running for worker, active review for lead, executive review for manager
+    const active = assignedTasks.find(t => {
+      if (t.assignedWorkerId === employeeId && (t.status === 'in_progress' || t.executionStatus === 'running')) {
+        return true;
+      }
+      if (t.assignedLeadId === employeeId && (t.status === 'review_by_lead' || t.status === 'worker_submitted' || t.status === 'assigned_to_lead' || (!t.assignedWorkerId && t.status === 'in_progress'))) {
+        return true;
+      }
+      if ((t as any).assignedManagerId === employeeId && t.status === 'review_by_manager') {
+        return true;
+      }
+      return false;
+    });
+    if (active) return active;
 
     // 2. Blocked / Rejected / Failed
     const blocked = assignedTasks.find(t => 
@@ -131,15 +140,13 @@ export class WorkforceStateMapper {
     const role = agent.title || agent.level || 'Specialist';
     const model = agent.model || agent.provider || 'default-model';
 
-    // Calculate subtask progress if available
+    // Calculate subtask progress strictly from empirical subtasks (never fabricate 50%)
     let progressPercent: number | undefined = undefined;
     if (activeTask && activeTask.subtasks && activeTask.subtasks.length > 0) {
       const completed = activeTask.subtasks.filter(s => s.status === 'completed').length;
       progressPercent = Math.round((completed / activeTask.subtasks.length) * 100);
     } else if (activeTask && activeTask.status === 'completed') {
       progressPercent = 100;
-    } else if (activeTask && activeTask.status === 'in_progress') {
-      progressPercent = 50;
     }
 
     const prereqsMet = activeTask ? this.arePrerequisitesMet(activeTask, allTasks) : true;
@@ -271,9 +278,9 @@ export class WorkforceStateMapper {
       };
     }
 
-    // 4. Waiting for Approval or Prerequisites
+    // 4. Waiting for Approval or Prerequisites (when agent is not actively reviewing)
     if (
-      activeTask && (
+      activeTask && agent.status !== 'reviewing' && (
         !prereqsMet ||
         activeTask.status === 'review_by_lead' ||
         activeTask.status === 'review_by_manager' ||
@@ -381,11 +388,42 @@ export class WorkforceStateMapper {
       };
     }
 
-    // 6. Working on Assigned Task
+    // 6. Working / Researching / Reviewing on Assigned Task
     if (
-      (activeTask && (activeTask.status === 'in_progress' || activeTask.executionStatus === 'running')) ||
+      (activeTask && (
+        activeTask.status === 'in_progress' ||
+        activeTask.executionStatus === 'running' ||
+        activeTask.status === 'review_by_lead' ||
+        activeTask.status === 'review_by_manager' ||
+        activeTask.status === 'worker_submitted'
+      )) ||
       (!activeTask && (agent.status === 'busy' || agent.status === 'reviewing'))
     ) {
+      const isReviewing = agent.status === 'reviewing' ||
+        activeTask?.status === 'review_by_lead' ||
+        activeTask?.status === 'review_by_manager' ||
+        activeTask?.status === 'worker_submitted';
+
+      const isResearch = !isReviewing && (
+        department.toLowerCase().includes('research') ||
+        role.toLowerCase().includes('research') ||
+        (activeTask?.department && activeTask.department.toLowerCase().includes('research'))
+      );
+
+      let haloColor = 0x38bdf8; // Cyan default
+      let haloHexStr = '#38bdf8';
+      let statusBadge = '▲ WORKING';
+
+      if (isReviewing) {
+        haloColor = 0xa855f7; // Purple
+        haloHexStr = '#a855f7';
+        statusBadge = '🔍 REVIEWING';
+      } else if (isResearch) {
+        haloColor = 0x06b6d4; // Cyan-teal
+        haloHexStr = '#06b6d4';
+        statusBadge = '🔬 RESEARCHING';
+      }
+
       return {
         employeeId,
         employeeName,
@@ -393,24 +431,50 @@ export class WorkforceStateMapper {
         role,
         model,
         animationState: 'typing',
-        haloColor: 0x38bdf8, // Cyan
-        haloHexStr: '#38bdf8',
-        statusBadge: '▲ WORKING',
+        haloColor,
+        haloHexStr,
+        statusBadge,
         isMoving: false,
         isSitting: true,
         handItemVisible: false,
         activeTaskId: activeTask?.id,
         activeTaskTitle: activeTask?.title,
-        taskStatus: activeTask?.status || 'in_progress',
+        taskStatus: activeTask?.status || (isReviewing ? 'review_by_lead' : 'in_progress'),
         executionStatus: activeTask?.executionStatus || 'running',
         blockReason: undefined,
-        progressPercent: progressPercent ?? 50,
-        recentActivity: recentActivity || (activeTask ? `Executing ${activeTask.title}` : 'Working on initiative'),
+        progressPercent: progressPercent,
+        recentActivity: recentActivity || (activeTask ? `${isReviewing ? 'Reviewing' : (isResearch ? 'Researching' : 'Executing')} ${activeTask.title}` : 'Working on initiative'),
         deliverableSnippet: activeTask?.deliverable?.slice(0, 160)
       };
     }
 
-    // 7. Chilling / Rest break
+    // 7. Standup Meeting on Pier
+    if (agent.routine?.currentActivity === 'collaborating' && agent.routine?.destination === 'pier_standup') {
+      return {
+        employeeId,
+        employeeName,
+        department,
+        role,
+        model,
+        animationState: 'idle',
+        haloColor: 0xc084fc,
+        haloHexStr: '#c084fc',
+        statusBadge: '● STANDUP (PIER)',
+        isMoving: false,
+        isSitting: false,
+        handItemVisible: false,
+        activeTaskId: undefined,
+        activeTaskTitle: undefined,
+        taskStatus: undefined,
+        executionStatus: undefined,
+        blockReason: undefined,
+        progressPercent: undefined,
+        recentActivity: 'Attending morning all-hands standup on pier circle',
+        deliverableSnippet: undefined
+      };
+    }
+
+    // 8. Chilling / Optional Break (24/7 mode: no automatic night rest / campfire shutdown)
     if (agent.status === 'chilling') {
       return {
         employeeId,
@@ -419,9 +483,9 @@ export class WorkforceStateMapper {
         role,
         model,
         animationState: 'sitting',
-        haloColor: 0x4ade80, // Green
-        haloHexStr: '#4ade80',
-        statusBadge: '● CHILLING',
+        haloColor: 0xf59e0b,
+        haloHexStr: '#f59e0b',
+        statusBadge: '🌴 ON BREAK',
         isMoving: false,
         isSitting: true,
         handItemVisible: true,
@@ -431,12 +495,14 @@ export class WorkforceStateMapper {
         executionStatus: undefined,
         blockReason: undefined,
         progressPercent: undefined,
-        recentActivity: 'Taking a coastal rest break',
+        recentActivity: agent.routine?.activityReason && !agent.routine.activityReason.toLowerCase().includes('night rest')
+          ? agent.routine.activityReason
+          : 'Taking a coastal rest break',
         deliverableSnippet: undefined
       };
     }
 
-    // 8. Available / Idle default
+    // 9. Available / Idle default
     return {
       employeeId,
       employeeName,

@@ -107,9 +107,9 @@ export class WorkstationManager {
         zone: 'SecOps Red-Team Enclave',
         deskPosition: { x: -4, y: 2.8, z: 4 },
         deskRotation: Math.PI,
-        chairPosition: { x: -4, y: 2.8, z: 4.8 },
+        chairPosition: { x: -4, y: 2.8, z: 3.15 },
         chairRotation: Math.PI,
-        monitorPosition: { x: -4, y: 3.5, z: 3.6 },
+        monitorPosition: { x: -4, y: 3.5, z: 4.4 },
         assignedEmployeeId: 'lead-marcus',
         hardwareType: 'dual_monitor'
       },
@@ -119,9 +119,9 @@ export class WorkstationManager {
         zone: 'QA & Compliance Bay',
         deskPosition: { x: 4, y: 2.8, z: 4 },
         deskRotation: Math.PI,
-        chairPosition: { x: 4, y: 2.8, z: 4.8 },
+        chairPosition: { x: 4, y: 2.8, z: 3.15 },
         chairRotation: Math.PI,
-        monitorPosition: { x: 4, y: 3.5, z: 3.6 },
+        monitorPosition: { x: 4, y: 3.5, z: 4.4 },
         assignedEmployeeId: 'qa-chloe',
         hardwareType: 'dual_monitor'
       }
@@ -149,24 +149,48 @@ export class WorkstationManager {
 
     // Register desk obstacle collider into CollisionManager if present
     if (this.collisionManager) {
+      const rot = ws.deskRotation || 0;
+      const cosR = Math.abs(Math.cos(rot));
+      const sinR = Math.abs(Math.sin(rot));
       const halfW = 1.3;
       const halfD = 0.9;
+      const effHalfX = cosR * halfW + sinR * halfD;
+      const effHalfZ = sinR * halfW + cosR * halfD;
       this.collisionManager.addCollider({
         id: `desk-collider-${ws.id}`,
         shape: 'box',
         layer: CollisionLayer.FURNITURE,
-        minX: ws.deskPosition.x - halfW,
-        maxX: ws.deskPosition.x + halfW,
-        minZ: ws.deskPosition.z - halfD,
-        maxZ: ws.deskPosition.z + halfD,
+        minX: ws.deskPosition.x - effHalfX,
+        maxX: ws.deskPosition.x + effHalfX,
+        minZ: ws.deskPosition.z - effHalfZ,
+        maxZ: ws.deskPosition.z + effHalfZ,
         minY: ws.deskPosition.y,
         maxY: ws.deskPosition.y + 1.2
       });
     }
   }
 
+  public removeWorkstation(id: string): boolean {
+    const ws = this.workstations.get(id);
+    if (!ws) return false;
+    if (ws.assignedEmployeeId) {
+      if (this.employeeToWorkstation.get(ws.assignedEmployeeId) === id) {
+        this.employeeToWorkstation.delete(ws.assignedEmployeeId);
+      }
+    }
+    if (this.collisionManager) {
+      this.collisionManager.removeCollider(`desk-collider-${id}`);
+    }
+    return this.workstations.delete(id);
+  }
+
   public getWorkstation(id: string): WorkstationDef | undefined {
-    return this.workstations.get(id);
+    const ws = this.workstations.get(id);
+    if (ws) return ws;
+    if (id === 'ws-eng-bay-1') return this.workstations.get('ws-arch-mason');
+    if (id === 'ws-eng-bay-2') return this.workstations.get('ws-recon-kai');
+    if (id === 'ws-eng-bay-4') return this.workstations.get('ws-spatial-orion');
+    return undefined;
   }
 
   public getWorkstationForEmployee(employeeId: string): WorkstationDef | undefined {

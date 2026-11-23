@@ -5,8 +5,8 @@
   "source": "src/presets/defaultOffice.ts (DEFAULT_DEPARTMENTS, DEFAULT_OFFICE_AGENTS, DEFAULT_COMPANY_POLICY)",
   "files": {
     "company_org.json": {
-      "sha256": "baec3173950e57af0924be9b6247b4ca9a3ea35636bacab814b820ae9b8712ad",
-      "bytes": 28880
+      "sha256": "6b461961c559ee13ebc706ad715726d1f200aff24554c61bdabad977637f5e39",
+      "bytes": 37447
     }
   }
 }
